@@ -286,7 +286,7 @@ impl ContentStore {
     }
 
     #[inline]
-    pub(crate) fn last_caret_visible(
+    pub(crate) fn last_caret_state(
         e: Entity,
         cont_input_contents: &InputContentsSparse,
     ) -> Option<CaretBlinkState> {
@@ -294,7 +294,7 @@ impl ContentStore {
     }
 
     #[inline]
-    pub(crate) fn current_caret_visible(
+    pub(crate) fn current_caret_state(
         e: Entity,
         cont_input_contents: &InputContentsSparse,
     ) -> Option<CaretBlinkState> {
@@ -303,14 +303,14 @@ impl ContentStore {
     }
 
     #[inline]
-    pub(crate) fn clear_caret_visible(e: Entity, cont_input_contents: &mut InputContentsSparse) {
+    pub(crate) fn clear_caret_state(e: Entity, cont_input_contents: &mut InputContentsSparse) {
         if let Some(c) = cont_input_contents.find_mut(e) {
             c.last_caret_visible = None;
         }
     }
 
     #[inline]
-    pub(crate) fn sync_caret_visible(
+    pub(crate) fn sync_caret_state(
         evt_interaction_states: &ActiveInteractionStates,
         cont_input_contents: &mut InputContentsSparse,
     ) -> bool {

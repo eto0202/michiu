@@ -1022,16 +1022,19 @@ impl Context {
         )
     }
 
+    /// Whether there is currently an active transition.
     #[inline]
     pub fn has_transitions(&self) -> bool {
         RenderStore::has_transitions(&self.renders.rnd_active_transitions)
     }
 
+    /// Whether there is currently an active animation.
     #[inline]
     pub fn has_animations(&self) -> bool {
         RenderStore::has_animations(&self.renders.rnd_active_animations)
     }
 
+    /// Checks whether the active caret is blinking.
     #[inline]
     pub fn has_blinking_caret(&self) -> bool {
         RenderStore::has_blinking_caret(
@@ -1040,29 +1043,36 @@ impl Context {
         )
     }
 
+    /// Get the blinking status of the caret.
     #[inline]
-    pub fn last_caret_visible(&self, e: Entity) -> Option<CaretBlinkState> {
-        ContentStore::last_caret_visible(e, &self.contents.cont_input_contents)
+    pub fn last_caret_state(&self, e: Entity) -> Option<CaretBlinkState> {
+        ContentStore::last_caret_state(e, &self.contents.cont_input_contents)
     }
 
+    /// Get the current blinking status of the caret.
     #[inline]
-    pub fn current_caret_visible(&self, e: Entity) -> Option<CaretBlinkState> {
-        ContentStore::current_caret_visible(e, &self.contents.cont_input_contents)
+    pub fn current_caret_state(&self, e: Entity) -> Option<CaretBlinkState> {
+        ContentStore::current_caret_state(e, &self.contents.cont_input_contents)
     }
 
+    /// Clear the blinking state of the caret.
     #[inline]
-    pub fn clear_caret_visible(&mut self, e: Entity) {
-        ContentStore::clear_caret_visible(e, &mut self.contents.cont_input_contents);
+    pub fn clear_caret_state(&mut self, e: Entity) {
+        ContentStore::clear_caret_state(e, &mut self.contents.cont_input_contents);
     }
 
+    /// Synchronizes the blinking state of the caret.
+    ///
+    /// Returns `true` if the state has been updated (i.e., if the blinking state has changed).
     #[inline]
-    pub fn sync_caret_visible(&mut self) -> bool {
-        ContentStore::sync_caret_visible(
+    pub fn sync_caret_state(&mut self) -> bool {
+        ContentStore::sync_caret_state(
             &self.events.evt_interaction_states,
             &mut self.contents.cont_input_contents,
         )
     }
 
+    /// Whether there is currently an active transient scrollbar.
     #[inline]
     pub fn has_active_transient_scrollbar(&self) -> bool {
         RenderStore::has_active_transient_scrollbar(&self.layouts.scrollbar.bar_styles)

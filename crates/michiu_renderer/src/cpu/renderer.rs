@@ -324,7 +324,7 @@ impl Renderer for CpuRenderer {
             self.external_textures.remove(&e);
         }
 
-        if !cx.has_dirty() && !cx.window_is_resized() && !cx.sync_caret_visible() {
+        if !cx.has_dirty() && !cx.window_is_resized() && !cx.sync_caret_state() {
             return Ok(());
         }
 

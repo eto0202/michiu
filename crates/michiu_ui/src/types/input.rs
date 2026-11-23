@@ -698,25 +698,25 @@ impl InputContents {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaretBlinkState {
-    /// 表示（点滅あり・描画ループ継続）
+    /// Visible (blinking; rendering loop continues)
     BlinkingVisible,
-    /// 非表示（点滅あり・描画ループ継続）
+    /// Hidden (blinking; rendering loop continues)
     BlinkingHidden,
-    /// 常時表示（点滅なし・描画ループ停止可）
+    /// Always visible (no blinking; rendering loop can be paused)
     StaticVisible,
-    /// 非表示（キャレットなし・描画ループ停止）
+    /// Hidden (no caret; rendering loop paused)
     Hidden,
 }
 
 impl CaretBlinkState {
-    /// キャレットを描画するかどうか
+    /// Whether to draw the caret
     #[inline]
     #[must_use]
     pub const fn is_visible(self) -> bool {
         matches!(self, Self::BlinkingVisible | Self::StaticVisible)
     }
 
-    /// 描画ループ（再描画の継続）が必要かどうか
+    /// Whether a rendering loop (continuous redrawing) is necessary
     #[inline]
     #[must_use]
     pub const fn needs_redraw_loop(self) -> bool {

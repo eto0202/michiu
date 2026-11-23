@@ -180,7 +180,7 @@ impl FocusStore {
         SystemStore::reset_ime_default_state(cx.window.win_default_himc.as_ref());
 
         // キャレットの表示状態を初期化
-        ContentStore::clear_caret_visible(old_focus_e, &mut cx.contents.cont_input_contents);
+        ContentStore::clear_caret_state(old_focus_e, &mut cx.contents.cont_input_contents);
 
         handle_on_blur(cx, old_focus_e);
     }
