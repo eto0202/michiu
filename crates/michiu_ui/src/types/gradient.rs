@@ -15,6 +15,23 @@ pub struct LinearGradientInner {
     /// Rotation and blend center of the gradient (`[0.5, 0.5]` is the center of the rectangle)
     pub origin: [f32; 2],
 }
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct RawLinearGradient {
+    pub colors: [[f32; 4]; 4],
+    pub stops: [f32; 4],
+    pub angle: f32,
+    pub stop_count: u32,
+    pub origin: [f32; 2],
+}
+
+impl LinearGradientInner {
+    #[inline]
+    #[must_use]
+    pub fn byte_cast(self) -> RawLinearGradient {
+        bytemuck::cast(self)
+    }
+}
 
 impl Default for LinearGradientInner {
     fn default() -> Self {

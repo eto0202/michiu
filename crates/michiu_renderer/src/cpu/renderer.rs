@@ -9,8 +9,8 @@ use crate::{
 };
 use michiu_ui::{
     AtlasFormat, AtlasStorage, Atlases, BatchType, Context, CpuTextureFormat, Entity,
-    ExternalTextureAlphaMode, LayoutRect, LayoutSize, QuadInstance, RenderData, RenderQueue,
-    RendererView, TextureAtlas,
+    ExternalTextureAlphaMode, LayoutRect, LayoutSize, QuadInstance, RawLinearGradient, RenderData,
+    RenderQueue, RendererView, TextureAtlas,
 };
 use rustc_hash::FxHashMap;
 use tiny_skia::{
@@ -72,16 +72,6 @@ const ALIGN_START: u32 = 0;
 const ALIGN_END: u32 = 1;
 
 const INVALID_EDGE_DIST: f32 = 10000.0;
-
-#[repr(C)]
-#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
-struct RawLinearGradient {
-    colors: [[f32; 4]; 4],
-    stops: [f32; 4],
-    angle: f32,
-    stop_count: u32,
-    origin: [f32; 2],
-}
 
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum SdfPassKind {
@@ -441,23 +431,14 @@ fn prepare_scissor_mask(
     Some(clip_mask)
 }
 
-#[expect(clippy::float_cmp)]
 fn effective_mask_for_instance<'a>(
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     scissor_rect: LayoutRect,
     mask: Option<&'a Mask>,
 ) -> Option<&'a Mask> {
     let m = mask?;
-    let t = instance.transform;
-    // 回転・スキューなしの場合のみ簡単な包含チェック
-    if t[0][1] == 0.0
-        && t[1][0] == 0.0
-        && t[0][0] == 1.0
-        && t[1][1] == 1.0
-        && t[2][0] == 0.0
-        && t[2][1] == 0.0
-    {
-        let r = instance.rect;
+    if inst.is_identity_transform() {
+        let r = inst.rect;
         if r.x >= scissor_rect.x
             && r.y >= scissor_rect.y
             && (r.x + r.width) <= (scissor_rect.x + scissor_rect.width)
@@ -471,7 +452,7 @@ fn effective_mask_for_instance<'a>(
 
 fn draw_instance(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     entity: Entity,
     atlases: &Atlases,
     external_textures: &FxHashMap<Entity, (Option<u64>, Pixmap)>,
@@ -481,13 +462,13 @@ fn draw_instance(
     blend_mode: BlendMode,
     mask: Option<&Mask>,
 ) {
-    let mask = effective_mask_for_instance(instance, scissor_rect, mask);
-    let mode = instance.opacity_mode_sizing_border[1];
-    let shadow = has_shadow(instance);
-    let stroke = has_border_or_outline(instance);
+    let mask = effective_mask_for_instance(inst, scissor_rect, mask);
+    let mode = inst.mode();
+    let shadow = inst.has_shadow();
+    let stroke = inst.has_border() || inst.has_outline();
 
     let closure_draw_sdf_quad = |p: &mut Pixmap, kind: SdfPassKind| {
-        draw_sdf_quad(p, instance, scissor_rect, scale_factor, blend_mode, kind);
+        draw_sdf_quad(p, inst, scissor_rect, scale_factor, blend_mode, kind);
     };
 
     if (mode - MODE_ATLAS).abs() < 0.1 {
@@ -497,7 +478,7 @@ fn draw_instance(
 
         draw_atlas_quad(
             pixmap,
-            instance,
+            inst,
             atlases,
             scratch_buf,
             scale_factor,
@@ -516,14 +497,7 @@ fn draw_instance(
             closure_draw_sdf_quad(pixmap, SdfPassKind::ShadowOnly);
         }
         if let Some(tex_pixmap) = external_textures.get(&entity) {
-            draw_external_texture_quad(
-                pixmap,
-                instance,
-                &tex_pixmap.1,
-                scale_factor,
-                blend_mode,
-                mask,
-            );
+            draw_external_texture_quad(pixmap, inst, &tex_pixmap.1, scale_factor, blend_mode, mask);
         }
         if stroke {
             closure_draw_sdf_quad(pixmap, SdfPassKind::StrokeOnly);
@@ -536,9 +510,9 @@ fn draw_instance(
     if shadow || stroke || is_four_corner {
         closure_draw_sdf_quad(pixmap, SdfPassKind::Full);
     } else if (mode - MODE_LINEAR_GRADIENT).abs() < 0.1 {
-        draw_linear_gradient_fast(pixmap, instance, scale_factor, blend_mode, mask);
+        draw_linear_gradient_fast(pixmap, inst, scale_factor, blend_mode, mask);
     } else {
-        draw_solid_rect(pixmap, instance, scale_factor, blend_mode, mask);
+        draw_solid_rect(pixmap, inst, scale_factor, blend_mode, mask);
     }
 }
 
@@ -549,23 +523,21 @@ fn draw_instance(
 )]
 fn draw_atlas_quad(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     atlases: &Atlases,
     scratch_buf: &mut Vec<u8>,
     scale_factor: f32,
     blend_mode: BlendMode,
     mask: Option<&Mask>,
 ) {
-    let opacity = instance.opacity_mode_sizing_border[0].clamp(0.0, 1.0);
-    if opacity <= 0.0 {
+    let Some(opacity) = inst.visible_opacity() else {
         return;
-    }
-
-    let Some(shape_transform) = build_instance_transform(instance, scale_factor) else {
+    };
+    let Some(shape_transform) = build_instance_transform(inst, scale_factor) else {
         return;
     };
 
-    let atlas_type = instance.is_color_atlas_pad[0];
+    let atlas_type = inst.atlas_type();
     let atlas: &TextureAtlas = if atlas_type < ATLAS_COLOR_EMOJI {
         &atlases.color_atlas
     } else if atlas_type < ATLAS_TEXT_MASK {
@@ -581,16 +553,10 @@ fn draw_atlas_quad(
     let atlas_size = atlas.size as f32;
     let max_coord = atlas.size.cast_signed();
 
-    let uv_min_clamped = |i: usize| {
-        (instance.uv_min[i] * atlas_size)
-            .round()
-            .clamp(0.0, atlas_size) as i32
-    };
-    let uv_max_clamped = |i: usize| {
-        (instance.uv_max[i] * atlas_size)
-            .round()
-            .clamp(0.0, atlas_size) as i32
-    };
+    let uv_min_clamped =
+        |i: usize| (inst.uv_min[i] * atlas_size).round().clamp(0.0, atlas_size) as i32;
+    let uv_max_clamped =
+        |i: usize| (inst.uv_max[i] * atlas_size).round().clamp(0.0, atlas_size) as i32;
 
     let tex_x0 = uv_min_clamped(0);
     let tex_y0 = uv_min_clamped(1);
@@ -645,7 +611,7 @@ fn draw_atlas_quad(
         }
         AtlasFormat::R8 => {
             // mask_atlas / user_atlas: R8 マスク × instance.color (sRGB) -> Premultiplied RGBA8
-            let [r, g, b, a]: [f32; 4] = bytemuck::cast(instance.color);
+            let [r, g, b, a]: [f32; 4] = bytemuck::cast(inst.color);
             let final_a = (a * opacity).clamp(0.0, 1.0);
             if final_a <= 0.0 {
                 return;
@@ -685,8 +651,8 @@ fn draw_atlas_quad(
 
     // テクセル空間 [0..tex_w, 0..tex_h] -> ローカル論理空間 [0..rect.width, 0..rect.height]
     let pattern_transform = tiny_skia::Transform::from_scale(
-        instance.rect.width / tex_w as f32,
-        instance.rect.height / tex_h as f32,
+        inst.rect.width / tex_w as f32,
+        inst.rect.height / tex_h as f32,
     );
 
     let paint = Paint {
@@ -702,7 +668,7 @@ fn draw_atlas_quad(
         ..Default::default()
     };
 
-    fill_instance_shape(pixmap, instance, &paint, shape_transform, mask);
+    fill_instance_shape(pixmap, inst, &paint, shape_transform, mask);
 }
 
 fn draw_solid_rect(
@@ -747,43 +713,25 @@ fn draw_solid_rect(
 }
 
 fn build_instance_transform(
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     scale_factor: f32,
 ) -> Option<tiny_skia::Transform> {
-    let rect = instance.rect;
-    if rect.width <= 0.0 || rect.height <= 0.0 {
+    if inst.is_empty() {
         return None;
     }
-
-    let m = instance.transform;
-    let sx = m[0][0];
-    let ky = m[0][1];
-    let kx = m[1][0];
-    let sy = m[1][1];
-    let m_tx = m[2][0];
-    let m_ty = m[2][1];
 
     // 面積が 0 になる変換行列（未初期化ゼロ行列や scale(0,0)）は描画不可としてスキップ
-    let det = sx * sy - kx * ky;
-    if det.abs() <= f32::EPSILON {
-        return None;
-    }
+    inst.non_zero_determinant()?;
 
-    let ox = instance.transform_origin[0] * rect.width;
-    let oy = instance.transform_origin[1] * rect.height;
-
-    let local_tx = ox - (sx * ox + kx * oy) + m_tx;
-    let local_ty = oy - (ky * ox + sy * oy) + m_ty;
-
-    let scaled = |val: f32| val * scale_factor;
+    let scaled = |v: f32| v * scale_factor;
 
     Some(tiny_skia::Transform::from_row(
-        scaled(sx),
-        scaled(ky),
-        scaled(kx),
-        scaled(sy),
-        scaled(rect.x + local_tx),
-        scaled(rect.y + local_ty),
+        scaled(inst.transform_sx()),
+        scaled(inst.transform_ky()),
+        scaled(inst.transform_kx()),
+        scaled(inst.transform_sy()),
+        scaled(inst.tx()),
+        scaled(inst.ty()),
     ))
 }
 
@@ -860,18 +808,6 @@ fn fill_instance_shape(
     } else if let Some(local_rect) = tiny_skia::Rect::from_xywh(0.0, 0.0, w, h) {
         pixmap.fill_rect(local_rect, paint, transform, mask);
     }
-}
-
-fn has_border_or_outline(instance: &QuadInstance) -> bool {
-    let b_width: [f32; 4] = bytemuck::cast(instance.border_width);
-    let b_color: [f32; 4] = bytemuck::cast(instance.border_color);
-    let has_border = b_color[3] > 0.0 && (b_width[0] + b_width[1] + b_width[2] + b_width[3]) > 0.0;
-
-    let o_width: [f32; 4] = bytemuck::cast(instance.outline_width);
-    let o_color: [f32; 4] = bytemuck::cast(instance.outline_color);
-    let has_outline = o_color[3] > 0.0 && (o_width[0] + o_width[1] + o_width[2] + o_width[3]) > 0.0;
-
-    has_border || has_outline
 }
 
 #[inline]
@@ -1028,175 +964,6 @@ fn compute_stroke_pattern_alpha(
     length_alpha * style_alpha
 }
 
-#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn compute_border_alpha(
-    instance: &QuadInstance,
-    local_cx: f32,
-    local_cy: f32,
-    half_w: f32,
-    half_h: f32,
-    w_size: f32,
-    h_size: f32,
-    clamped_radius: [f32; 4],
-    dist_to_box: f32,
-    box_alpha: f32,
-) -> f32 {
-    let b_width: [f32; 4] = bytemuck::cast(instance.border_width);
-    let b_color: [f32; 4] = bytemuck::cast(instance.border_color);
-    let total_width = b_width[0] + b_width[1] + b_width[2] + b_width[3];
-    if b_color[3] <= 0.0 || total_width <= 0.0 {
-        return 0.0;
-    }
-
-    let shift_x = (b_width[EDGE_LEFT] - b_width[EDGE_RIGHT]) * 0.5;
-    let shift_y = (b_width[EDGE_TOP] - b_width[EDGE_BOTTOM]) * 0.5;
-    let inner_bw = half_w - f32::midpoint(b_width[EDGE_LEFT], b_width[EDGE_RIGHT]);
-    let inner_bh = half_h - f32::midpoint(b_width[EDGE_TOP], b_width[EDGE_BOTTOM]);
-
-    let calc = |i: usize| (clamped_radius[i] - b_width[i]).max(0.0);
-    let inner_radius = [calc(0), calc(1), calc(2), calc(3)];
-
-    let dist_to_inner = sd_rounded_box(
-        local_cx - shift_x,
-        local_cy - shift_y,
-        inner_bw,
-        inner_bh,
-        inner_radius,
-    );
-
-    let edge_idx = select_closest_edge(local_cx, local_cy, half_w, half_h, b_width, true);
-    let w = b_width[edge_idx];
-    let denom = -dist_to_box + dist_to_inner;
-    let thick_t = if denom.abs() > 1e-6 {
-        (-dist_to_box / denom).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-
-    let b_lengths: [f32; 4] = bytemuck::cast(instance.border_lengths);
-    let flags = instance.opacity_mode_sizing_border[3].max(0.0) as u32;
-
-    let pattern_alpha = compute_stroke_pattern_alpha(
-        local_cx,
-        local_cy,
-        half_w,
-        half_h,
-        w_size,
-        h_size,
-        edge_idx,
-        w,
-        flags,
-        b_lengths[edge_idx],
-        thick_t,
-    );
-
-    let dist_to_inner_clamped = dist_to_inner.min(dist_to_box + w);
-    let raw_alpha = box_alpha * smoothstep(-0.5, 0.5, dist_to_inner_clamped) * pattern_alpha;
-
-    raw_alpha * w.clamp(0.0, 1.0)
-}
-
-#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn compute_outline_alpha(
-    instance: &QuadInstance,
-    local_cx: f32,
-    local_cy: f32,
-    half_w: f32,
-    half_h: f32,
-    w_size: f32,
-    h_size: f32,
-    clamped_radius: [f32; 4],
-) -> f32 {
-    let o_width: [f32; 4] = bytemuck::cast(instance.outline_width);
-    let o_color: [f32; 4] = bytemuck::cast(instance.outline_color);
-    let total_width = o_width[0] + o_width[1] + o_width[2] + o_width[3];
-    if o_color[3] <= 0.0 || total_width <= 0.0 {
-        return 0.0;
-    }
-
-    let edge_idx = select_closest_edge(local_cx, local_cy, half_w, half_h, o_width, false);
-    let o_w = o_width[edge_idx];
-    let o_offset = instance.outline_offset_and_flags[0];
-
-    let calc_i = |i: usize| clamped_radius[i] + o_offset;
-    let r_inner = [calc_i(0), calc_i(1), calc_i(2), calc_i(3)];
-
-    let calc_o = |i: usize| clamped_radius[i] + o_offset + o_w;
-    let r_outer = [calc_o(0), calc_o(1), calc_o(2), calc_o(3)];
-
-    let dist_to_inner = sd_rounded_box(
-        local_cx,
-        local_cy,
-        half_w + o_offset,
-        half_h + o_offset,
-        r_inner,
-    );
-    let dist_to_outer = sd_rounded_box(
-        local_cx,
-        local_cy,
-        half_w + o_offset + o_w,
-        half_h + o_offset + o_w,
-        r_outer,
-    );
-
-    let base_alpha =
-        smoothstep(-0.5, 0.5, dist_to_inner) * (1.0 - smoothstep(-0.5, 0.5, dist_to_outer));
-    let denom = dist_to_inner - dist_to_outer;
-    let thick_t = if denom.abs() > 1e-6 {
-        (dist_to_inner / denom).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-
-    let o_lengths: [f32; 4] = bytemuck::cast(instance.outline_lengths);
-    let flags = instance.outline_offset_and_flags[1].max(0.0) as u32;
-
-    let pattern_alpha = compute_stroke_pattern_alpha(
-        local_cx,
-        local_cy,
-        half_w,
-        half_h,
-        w_size,
-        h_size,
-        edge_idx,
-        o_w,
-        flags,
-        o_lengths[edge_idx],
-        thick_t,
-    );
-
-    base_alpha * pattern_alpha * o_w.clamp(0.0, 1.0)
-}
-
-fn compute_sdf_margin(instance: &QuadInstance) -> f32 {
-    let mut margin = 0.0_f32;
-
-    let s_color: [f32; 4] = bytemuck::cast(instance.shadow_color);
-
-    if s_color[3] > 0.0 {
-        let off_x = instance.shadow_params[0].abs();
-        let off_y = instance.shadow_params[1].abs();
-        let blur = instance.shadow_params[2].max(0.0);
-        let spread = instance.shadow_params[3].max(0.0);
-        // smoothstep(-blur, blur, ...) は dist >= blur で厳密に 0 になるため blur + 1.5 で十分
-        margin = spread + blur + off_x.max(off_y) + 1.5;
-    }
-
-    let o_width: [f32; 4] = bytemuck::cast(instance.outline_width);
-    let o_color: [f32; 4] = bytemuck::cast(instance.outline_color);
-    let total_o_width = o_width[0] + o_width[1] + o_width[2] + o_width[3];
-
-    if o_color[3] > 0.0 && total_o_width > 0.0 {
-        let max_o_width = o_width[0].max(o_width[1]).max(o_width[2]).max(o_width[3]);
-        let o_offset = instance.outline_offset_and_flags[0];
-        let outline_margin = max_o_width + o_offset.max(0.0);
-
-        margin = margin.max(outline_margin + 1.5);
-    }
-
-    margin
-}
-
 #[inline]
 fn to_pma_srgb(rgba: [f32; 4], opacity: f32) -> [f32; 4] {
     let a = (rgba[3] * opacity).clamp(0.0, 1.0);
@@ -1204,19 +971,10 @@ fn to_pma_srgb(rgba: [f32; 4], opacity: f32) -> [f32; 4] {
     [clamped(0), clamped(1), clamped(2), a]
 }
 
-#[expect(clippy::struct_excessive_bools)]
 struct SdfRenderParams<'a> {
-    instance: &'a QuadInstance,
+    inst: &'a QuadInstance,
     opacity: f32,
     mode: f32,
-    w_size: f32,
-    h_size: f32,
-    half_w: f32,
-    half_h: f32,
-    clamped_radius: [f32; 4],
-    has_shadow: bool,
-    has_border: bool,
-    has_outline: bool,
     is_linear_grad: bool,
     is_four_corner: bool,
     grad: RawLinearGradient,
@@ -1227,6 +985,162 @@ struct SdfRenderParams<'a> {
     blend_mode: BlendMode,
     pass_kind: SdfPassKind,
     inv_transform: tiny_skia::Transform,
+}
+impl SdfRenderParams<'_> {
+    #[inline]
+    fn compute_shadow_pma(&self, local_cx: f32, local_cy: f32, dist_to_box: f32) -> [f32; 4] {
+        let inst: &QuadInstance = self.inst;
+        let shadow_srgb = self.shadow_srgb;
+        if shadow_srgb[3] <= 0.0 {
+            return [0.0; 4];
+        }
+        let blur = inst.shadow_blur();
+        let shadow_cx = inst.shadow_cx(local_cx);
+        let shadow_cy = inst.shadow_cy(local_cy);
+        let shadow_bw = inst.shadow_bw();
+        let shadow_bh = inst.shadow_bh();
+        let shadow_radius = inst.shadow_radius();
+        let dist_to_shadow =
+            sd_rounded_box(shadow_cx, shadow_cy, shadow_bw, shadow_bh, shadow_radius);
+        let shadow_alpha = if blur > 0.0 {
+            1.0 - smoothstep(-blur, blur, dist_to_shadow)
+        } else if dist_to_shadow <= 0.0 {
+            1.0
+        } else {
+            0.0
+        };
+        let shadow_gate = smoothstep(-1.0, 0.0, dist_to_box);
+        to_pma_srgb(shadow_srgb, shadow_alpha * shadow_gate * self.opacity)
+    }
+    #[inline]
+    fn compute_border_alpha(
+        &self,
+        local_cx: f32,
+        local_cy: f32,
+        dist_to_box: f32,
+        box_alpha: f32,
+    ) -> f32 {
+        if self.inst.has_border() && box_alpha > 0.0 {
+            let inst: &QuadInstance = self.inst;
+            let half_w = inst.half_w();
+            let half_h = inst.half_h();
+            let w_size = inst.width();
+            let h_size = inst.height();
+            let clamped_radius = inst.radius();
+            let b_width = inst.border_width.byte_cast();
+            let b_color = inst.border_color.byte_cast();
+            let total_width = inst.total_border_width();
+            if b_color[3] <= 0.0 || total_width <= 0.0 {
+                return 0.0;
+            }
+            let shift_x = (b_width[EDGE_LEFT] - b_width[EDGE_RIGHT]) * 0.5;
+            let shift_y = (b_width[EDGE_TOP] - b_width[EDGE_BOTTOM]) * 0.5;
+            let inner_bw = half_w - f32::midpoint(b_width[EDGE_LEFT], b_width[EDGE_RIGHT]);
+            let inner_bh = half_h - f32::midpoint(b_width[EDGE_TOP], b_width[EDGE_BOTTOM]);
+            let calc = |i: usize| (clamped_radius[i] - b_width[i]).max(0.0);
+            let inner_radius = [calc(0), calc(1), calc(2), calc(3)];
+            let dist_to_inner = sd_rounded_box(
+                local_cx - shift_x,
+                local_cy - shift_y,
+                inner_bw,
+                inner_bh,
+                inner_radius,
+            );
+            let edge_idx = select_closest_edge(local_cx, local_cy, half_w, half_h, b_width, true);
+            let w = b_width[edge_idx];
+            let denom = -dist_to_box + dist_to_inner;
+            let thick_t = if denom.abs() > 1e-6 {
+                (-dist_to_box / denom).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let b_lengths = inst.border_lengths.byte_cast();
+            let flags = inst.flags();
+            let pattern_alpha = compute_stroke_pattern_alpha(
+                local_cx,
+                local_cy,
+                half_w,
+                half_h,
+                w_size,
+                h_size,
+                edge_idx,
+                w,
+                flags,
+                b_lengths[edge_idx],
+                thick_t,
+            );
+            let dist_to_inner_clamped = dist_to_inner.min(dist_to_box + w);
+            let raw_alpha =
+                box_alpha * smoothstep(-0.5, 0.5, dist_to_inner_clamped) * pattern_alpha;
+            raw_alpha * w.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+    #[inline]
+    fn compute_outline_alpha(&self, local_cx: f32, local_cy: f32) -> f32 {
+        if self.inst.has_outline() {
+            let inst: &QuadInstance = self.inst;
+            let half_w = self.inst.half_w();
+            let half_h = self.inst.half_h();
+            let w_size = self.inst.width();
+            let h_size = self.inst.height();
+            let clamped_radius = self.inst.radius();
+            let o_width = inst.outline_width.byte_cast();
+            let o_color = inst.outline_color.byte_cast();
+            let total_width = inst.total_outline_width();
+            if o_color[3] <= 0.0 || total_width <= 0.0 {
+                return 0.0;
+            }
+            let edge_idx = select_closest_edge(local_cx, local_cy, half_w, half_h, o_width, false);
+            let o_w = o_width[edge_idx];
+            let o_offset = inst.outline_offset();
+            let calc_i = |i: usize| clamped_radius[i] + o_offset;
+            let r_inner = [calc_i(0), calc_i(1), calc_i(2), calc_i(3)];
+            let calc_o = |i: usize| clamped_radius[i] + o_offset + o_w;
+            let r_outer = [calc_o(0), calc_o(1), calc_o(2), calc_o(3)];
+            let dist_to_inner = sd_rounded_box(
+                local_cx,
+                local_cy,
+                half_w + o_offset,
+                half_h + o_offset,
+                r_inner,
+            );
+            let dist_to_outer = sd_rounded_box(
+                local_cx,
+                local_cy,
+                half_w + o_offset + o_w,
+                half_h + o_offset + o_w,
+                r_outer,
+            );
+            let base_alpha =
+                smoothstep(-0.5, 0.5, dist_to_inner) * (1.0 - smoothstep(-0.5, 0.5, dist_to_outer));
+            let denom = dist_to_inner - dist_to_outer;
+            let thick_t = if denom.abs() > 1e-6 {
+                (dist_to_inner / denom).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let o_lengths = inst.outline_lengths.byte_cast();
+            let flags = inst.flags();
+            let pattern_alpha = compute_stroke_pattern_alpha(
+                local_cx,
+                local_cy,
+                half_w,
+                half_h,
+                w_size,
+                h_size,
+                edge_idx,
+                o_w,
+                flags,
+                o_lengths[edge_idx],
+                thick_t,
+            );
+            base_alpha * pattern_alpha * o_w.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
 }
 
 #[expect(
@@ -1266,11 +1180,16 @@ fn render_sdf_rect_region(
         let mut ly = inv_ky * start_px + inv_sy * fy + inv_ty;
 
         for px in x0..x1 {
-            let local_cx = lx - p.half_w;
-            let local_cy = ly - p.half_h;
+            let local_cx = lx - p.inst.half_w();
+            let local_cy = ly - p.inst.half_h();
 
-            let dist_to_box =
-                sd_rounded_box(local_cx, local_cy, p.half_w, p.half_h, p.clamped_radius);
+            let dist_to_box = sd_rounded_box(
+                local_cx,
+                local_cy,
+                p.inst.half_w(),
+                p.inst.half_h(),
+                p.inst.radius(),
+            );
             let box_alpha = if p.mode < MODE_DECORATION_THRESHOLD {
                 1.0
             } else {
@@ -1278,49 +1197,12 @@ fn render_sdf_rect_region(
             };
 
             let out = match p.pass_kind {
-                SdfPassKind::ShadowOnly => compute_shadow_pma(
-                    p.instance,
-                    p.shadow_srgb,
-                    local_cx,
-                    local_cy,
-                    p.half_w,
-                    p.half_h,
-                    p.clamped_radius,
-                    dist_to_box,
-                    p.opacity,
-                ),
+                SdfPassKind::ShadowOnly => p.compute_shadow_pma(local_cx, local_cy, dist_to_box),
                 SdfPassKind::StrokeOnly => {
                     // box_alpha <= 0.0（ボックスの外側＝影やアウトラインのみの領域）では枠線計算は必ず 0.0 になる
-                    let border_alpha = if p.has_border && box_alpha > 0.0 {
-                        compute_border_alpha(
-                            p.instance,
-                            local_cx,
-                            local_cy,
-                            p.half_w,
-                            p.half_h,
-                            p.w_size,
-                            p.h_size,
-                            p.clamped_radius,
-                            dist_to_box,
-                            box_alpha,
-                        )
-                    } else {
-                        0.0
-                    };
-                    let outline_alpha = if p.has_outline {
-                        compute_outline_alpha(
-                            p.instance,
-                            local_cx,
-                            local_cy,
-                            p.half_w,
-                            p.half_h,
-                            p.w_size,
-                            p.h_size,
-                            p.clamped_radius,
-                        )
-                    } else {
-                        0.0
-                    };
+                    let border_alpha =
+                        p.compute_border_alpha(local_cx, local_cy, dist_to_box, box_alpha);
+                    let outline_alpha = p.compute_outline_alpha(local_cx, local_cy);
 
                     let calc = |i: usize| p.border_pma[i] * border_alpha * box_alpha;
                     let mut base = [calc(0), calc(1), calc(2), calc(3)];
@@ -1336,58 +1218,32 @@ fn render_sdf_rect_region(
                     base
                 }
                 SdfPassKind::Full => {
-                    let shadow_out = if p.has_shadow {
-                        compute_shadow_pma(
-                            p.instance,
-                            p.shadow_srgb,
-                            local_cx,
-                            local_cy,
-                            p.half_w,
-                            p.half_h,
-                            p.clamped_radius,
-                            dist_to_box,
-                            p.opacity,
-                        )
+                    let shadow_out = if p.inst.has_shadow() {
+                        p.compute_shadow_pma(local_cx, local_cy, dist_to_box)
                     } else {
                         [0.0; 4]
                     };
-                    let border_alpha = if p.has_border && box_alpha > 0.0 {
-                        compute_border_alpha(
-                            p.instance,
-                            local_cx,
-                            local_cy,
-                            p.half_w,
-                            p.half_h,
-                            p.w_size,
-                            p.h_size,
-                            p.clamped_radius,
-                            dist_to_box,
-                            box_alpha,
-                        )
-                    } else {
-                        0.0
-                    };
-                    let outline_alpha = if p.has_outline {
-                        compute_outline_alpha(
-                            p.instance,
-                            local_cx,
-                            local_cy,
-                            p.half_w,
-                            p.half_h,
-                            p.w_size,
-                            p.h_size,
-                            p.clamped_radius,
-                        )
-                    } else {
-                        0.0
-                    };
+                    let border_alpha =
+                        p.compute_border_alpha(local_cx, local_cy, dist_to_box, box_alpha);
+                    let outline_alpha = p.compute_outline_alpha(local_cx, local_cy);
 
                     let mut entity_pma = if p.is_linear_grad {
-                        let c = sample_linear_gradient_srgb(&p.grad, lx, ly, p.w_size, p.h_size);
+                        let c = sample_linear_gradient_srgb(
+                            &p.grad,
+                            lx,
+                            ly,
+                            p.inst.width(),
+                            p.inst.height(),
+                        );
                         to_pma_srgb(c, p.opacity)
                     } else if p.is_four_corner {
-                        let c =
-                            sample_four_corner_gradient_srgb(&p.grad, lx, ly, p.w_size, p.h_size);
+                        let c = sample_four_corner_gradient_srgb(
+                            &p.grad,
+                            lx,
+                            ly,
+                            p.inst.width(),
+                            p.inst.height(),
+                        );
                         to_pma_srgb(c, p.opacity)
                     } else {
                         p.solid_pma
@@ -1478,31 +1334,28 @@ fn render_sdf_rect_region(
 )]
 fn draw_sdf_quad(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     scissor_rect: LayoutRect,
     scale_factor: f32,
     blend_mode: BlendMode,
     pass_kind: SdfPassKind,
 ) {
-    let opacity = instance.opacity_mode_sizing_border[0].clamp(0.0, 1.0);
-    if opacity <= 0.0 {
+    let Some(opacity) = inst.visible_opacity() else {
         return;
-    }
+    };
 
-    let Some(shape_transform) = build_instance_transform(instance, scale_factor) else {
+    let Some(shape_transform) = build_instance_transform(inst, scale_factor) else {
         return;
     };
     let Some(inv_transform) = shape_transform.invert() else {
         return;
     };
 
-    let w_size = instance.rect.width;
-    let h_size = instance.rect.height;
-    let half_w = w_size * 0.5;
-    let half_h = h_size * 0.5;
-    let mode = instance.opacity_mode_sizing_border[1];
+    let w_size = inst.width();
+    let h_size = inst.height();
+    let mode = inst.mode();
 
-    let margin = compute_sdf_margin(instance) + (1.0 / scale_factor.max(0.01));
+    let margin = inst.sdf_margin() + (1.0 / scale_factor.max(0.01));
     let mut corners = [
         tiny_skia::Point::from_xy(-margin, -margin),
         tiny_skia::Point::from_xy(w_size + margin, -margin),
@@ -1552,43 +1405,26 @@ fn draw_sdf_quad(
         return;
     }
 
-    let raw_radii: [f32; 4] = bytemuck::cast(instance.corner_radius);
-    let max_radius = half_w.min(half_h);
-    let radius = |i: usize| raw_radii[i].min(max_radius).max(0.0);
-    let clamped_radius = [radius(0), radius(1), radius(2), radius(3)];
+    let clamped_radius = inst.radius();
 
-    let b_width: [f32; 4] = bytemuck::cast(instance.border_width);
-    let b_color: [f32; 4] = bytemuck::cast(instance.border_color);
-    let has_border = b_color[3] > 0.0 && (b_width[0] + b_width[1] + b_width[2] + b_width[3]) > 0.0;
+    let b_width = inst.border_width.byte_cast();
+    let has_border = inst.has_border();
 
-    let o_width: [f32; 4] = bytemuck::cast(instance.outline_width);
-    let o_color: [f32; 4] = bytemuck::cast(instance.outline_color);
-    let has_outline = o_color[3] > 0.0 && (o_width[0] + o_width[1] + o_width[2] + o_width[3]) > 0.0;
-
-    let shadow_srgb: [f32; 4] = bytemuck::cast(instance.shadow_color);
-    let has_shadow = shadow_srgb[3] > 0.0;
+    let shadow_srgb = inst.shadow_color.byte_cast();
 
     let is_linear_grad = (mode - MODE_LINEAR_GRADIENT).abs() < 0.1;
     let is_four_corner = (mode - MODE_FOUR_CORNER_GRADIENT).abs() < 0.1;
-    let grad: RawLinearGradient = bytemuck::cast(instance.gradient);
+    let grad = inst.gradient.byte_cast();
 
-    let solid_rgba: [f32; 4] = bytemuck::cast(instance.color);
-    let solid_pma = to_pma_srgb(solid_rgba, opacity);
-    let border_pma = to_pma_srgb(b_color, opacity);
-    let outline_pma = to_pma_srgb(o_color, opacity);
+    let solid_rgba = inst.color.byte_cast();
+    let solid_pma = inst.color.to_pma_srgb(opacity);
+    let border_pma = inst.border_color.to_pma_srgb(opacity);
+    let outline_pma = inst.outline_color.to_pma_srgb(opacity);
 
     let params = SdfRenderParams {
-        instance,
+        inst,
         opacity,
         mode,
-        w_size,
-        h_size,
-        half_w,
-        half_h,
-        clamped_radius,
-        has_shadow,
-        has_border,
-        has_outline,
         is_linear_grad,
         is_four_corner,
         grad,
@@ -1608,8 +1444,8 @@ fn draw_sdf_quad(
         && shape_transform.sy > 0.0;
 
     if is_axis_aligned && !is_four_corner {
-        let neg_outline = if has_outline && instance.outline_offset_and_flags[0] < 0.0 {
-            -instance.outline_offset_and_flags[0]
+        let neg_outline = if inst.has_outline() && inst.outline_offset() < 0.0 {
+            -inst.outline_offset()
         } else {
             0.0
         };
@@ -1656,12 +1492,9 @@ fn draw_sdf_quad(
                     )
                 {
                     if is_linear_grad {
-                        if let Some(mut paint) = build_linear_gradient_paint(
-                            instance,
-                            opacity,
-                            blend_mode,
-                            shape_transform,
-                        ) {
+                        if let Some(mut paint) =
+                            build_linear_gradient_paint(inst, opacity, blend_mode, shape_transform)
+                        {
                             paint.anti_alias = false;
                             pixmap.fill_rect(
                                 in_rect,
@@ -1697,11 +1530,6 @@ fn draw_sdf_quad(
     }
 
     render_sdf_rect_region(pixmap, &params, x0, y0, x1, y1);
-}
-
-fn has_shadow(instance: &QuadInstance) -> bool {
-    let s_color: [f32; 4] = bytemuck::cast(instance.shadow_color);
-    s_color[3] > 0.0
 }
 
 fn draw_linear_gradient_fast(
@@ -1810,48 +1638,6 @@ fn sample_four_corner_gradient_srgb(
     let top = lerp_rgba(grad.colors[0], grad.colors[1], u);
     let bottom = lerp_rgba(grad.colors[2], grad.colors[3], u);
     lerp_rgba(top, bottom, v)
-}
-
-#[expect(clippy::too_many_arguments)]
-fn compute_shadow_pma(
-    instance: &QuadInstance,
-    shadow_srgb: [f32; 4],
-    local_cx: f32,
-    local_cy: f32,
-    half_w: f32,
-    half_h: f32,
-    clamped_radius: [f32; 4],
-    dist_to_box: f32,
-    opacity: f32,
-) -> [f32; 4] {
-    if shadow_srgb[3] <= 0.0 {
-        return [0.0; 4];
-    }
-
-    let off_x = instance.shadow_params[0];
-    let off_y = instance.shadow_params[1];
-    let blur = instance.shadow_params[2];
-    let spread = instance.shadow_params[3];
-
-    let shadow_cx = local_cx - off_x;
-    let shadow_cy = local_cy - off_y;
-    let shadow_bw = half_w + spread;
-    let shadow_bh = half_h + spread;
-
-    let calc = |i: usize| clamped_radius[i] + spread;
-    let shadow_radius = [calc(0), calc(1), calc(2), calc(3)];
-
-    let dist_to_shadow = sd_rounded_box(shadow_cx, shadow_cy, shadow_bw, shadow_bh, shadow_radius);
-    let shadow_alpha = if blur > 0.0 {
-        1.0 - smoothstep(-blur, blur, dist_to_shadow)
-    } else if dist_to_shadow <= 0.0 {
-        1.0
-    } else {
-        0.0
-    };
-
-    let shadow_gate = smoothstep(-1.0, 0.0, dist_to_box);
-    to_pma_srgb(shadow_srgb, shadow_alpha * shadow_gate * opacity)
 }
 
 #[expect(clippy::cast_possible_truncation)]

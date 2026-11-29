@@ -329,6 +329,12 @@ impl EdgeInsets {
         left: 0.0,
     };
 
+    #[inline]
+    #[must_use]
+    pub fn byte_cast(self) -> [f32; 4] {
+        bytemuck::cast(self)
+    }
+
     /// Generate images by specifying each of the four directions individually in physical pixels.
     #[inline]
     #[must_use]
@@ -382,6 +388,12 @@ impl CornerRadius {
         bottom_right: 0.0,
         bottom_left: 0.0,
     };
+
+    #[inline]
+    #[must_use]
+    pub fn byte_cast(self) -> [f32; 4] {
+        bytemuck::cast(self)
+    }
 
     #[inline]
     #[must_use]

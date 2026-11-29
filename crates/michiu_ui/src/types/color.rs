@@ -104,6 +104,20 @@ impl Color {
         a: 1.0,
     };
 
+    #[inline]
+    #[must_use]
+    pub fn byte_cast(self) -> [f32; 4] {
+        bytemuck::cast(self)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_pma_srgb(self, opacity: f32) -> [f32; 4] {
+        let rgba = self.byte_cast();
+        let a = (rgba[3] * opacity).clamp(0.0, 1.0);
+        let clamped = |i: usize| rgba[i].clamp(0.0, 1.0) * a;
+        [clamped(0), clamped(1), clamped(2), a]
+    }
+
     /// Generates directly from 0.0–1.0 (f32) values for GPUs and shaders
     #[inline]
     #[must_use]
