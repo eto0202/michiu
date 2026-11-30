@@ -107,7 +107,13 @@ impl Color {
     #[inline]
     #[must_use]
     pub fn byte_cast(self) -> [f32; 4] {
-        bytemuck::cast(self)
+        let [r, g, b, a]: [f32; 4] = bytemuck::cast(self);
+        [
+            r.clamp(0.0, 1.0),
+            g.clamp(0.0, 1.0),
+            b.clamp(0.0, 1.0),
+            a.clamp(0.0, 1.0),
+        ]
     }
     #[inline]
     #[must_use]

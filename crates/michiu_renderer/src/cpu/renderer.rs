@@ -550,8 +550,8 @@ fn draw_atlas_quad(
         return;
     };
 
-    let atlas_size = atlas.size as f32;
-    let max_coord = atlas.size.cast_signed();
+    let atlas_size = atlas.size_f32();
+    let max_coord = atlas.max_coord();
 
     let uv_min_clamped =
         |i: usize| (inst.uv_min[i] * atlas_size).round().clamp(0.0, atlas_size) as i32;
@@ -579,7 +579,7 @@ fn draw_atlas_quad(
     let pattern_opacity = match atlas.atlas_types.to_format() {
         AtlasFormat::Rgba8 => {
             // color_atlas: Straight RGBA8 -> Premultiplied RGBA8
-            let src_stride = atlas.size as usize * 4;
+            let src_stride = atlas.stride_rgba8();
 
             for row in 0..tex_h as usize {
                 let src_row_start = (y0 + row) * src_stride + x0 * 4;
@@ -611,16 +611,13 @@ fn draw_atlas_quad(
         }
         AtlasFormat::R8 => {
             // mask_atlas / user_atlas: R8 マスク × instance.color (sRGB) -> Premultiplied RGBA8
-            let [r, g, b, a]: [f32; 4] = bytemuck::cast(inst.color);
+            let [r, g, b, a] = inst.color.byte_cast();
             let final_a = (a * opacity).clamp(0.0, 1.0);
             if final_a <= 0.0 {
                 return;
             }
-            let r_clamped = r.clamp(0.0, 1.0);
-            let g_clamped = g.clamp(0.0, 1.0);
-            let b_clamped = b.clamp(0.0, 1.0);
 
-            let src_stride = atlas.size as usize;
+            let src_stride = atlas.stride_r8();
 
             for row in 0..tex_h as usize {
                 let src_row_start = (y0 + row) * src_stride + x0;
@@ -634,9 +631,9 @@ fn draw_atlas_quad(
                     } else {
                         let cov = (f32::from(mask_val) / 255.0) * final_a;
                         let calc = |v: f32| (v * 255.0 + 0.5) as u8;
-                        scratch_buf[d] = calc(r_clamped * cov);
-                        scratch_buf[d + 1] = calc(g_clamped * cov);
-                        scratch_buf[d + 2] = calc(b_clamped * cov);
+                        scratch_buf[d] = calc(r * cov);
+                        scratch_buf[d + 1] = calc(g * cov);
+                        scratch_buf[d + 2] = calc(b * cov);
                         scratch_buf[d + 3] = calc(cov);
                     }
                 }
@@ -673,32 +670,22 @@ fn draw_atlas_quad(
 
 fn draw_solid_rect(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     scale_factor: f32,
     blend_mode: BlendMode,
     mask: Option<&Mask>,
 ) {
-    let opacity = instance.opacity_mode_sizing_border[0];
-    let mode = instance.opacity_mode_sizing_border[1];
-
-    let [r, g, b, a]: [f32; 4] = bytemuck::cast(instance.color);
-    let final_alpha = (a * opacity).clamp(0.0, 1.0);
+    let mode = inst.mode();
+    let [r, g, b, _] = inst.color.byte_cast();
 
     // Normal 時で完全透明ならスキップ（Punchout は alpha > 0 の領域をくり抜くため同じ判定）
-    if final_alpha <= 0.0 {
-        return;
-    }
-
-    let Some(transform) = build_instance_transform(instance, scale_factor) else {
+    let Some(final_alpha) = inst.visible_alpha() else {
         return;
     };
-
-    let Some(color) = tiny_skia::Color::from_rgba(
-        r.clamp(0.0, 1.0),
-        g.clamp(0.0, 1.0),
-        b.clamp(0.0, 1.0),
-        final_alpha,
-    ) else {
+    let Some(transform) = build_instance_transform(inst, scale_factor) else {
+        return;
+    };
+    let Some(color) = tiny_skia::Color::from_rgba(r, g, b, final_alpha) else {
         return;
     };
 
@@ -709,7 +696,7 @@ fn draw_solid_rect(
     };
     paint.set_color(color);
 
-    fill_instance_shape(pixmap, instance, &paint, transform, mask);
+    fill_instance_shape(pixmap, inst, &paint, transform, mask);
 }
 
 fn build_instance_transform(
@@ -789,15 +776,15 @@ fn build_rounded_rect_path(width: f32, height: f32, radii: [f32; 4]) -> Option<t
 
 fn fill_instance_shape(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     paint: &Paint<'_>,
     transform: tiny_skia::Transform,
     mask: Option<&Mask>,
 ) {
-    let w = instance.rect.width;
-    let h = instance.rect.height;
-    let mode = instance.opacity_mode_sizing_border[1];
-    let radii: [f32; 4] = bytemuck::cast(instance.corner_radius);
+    let w = inst.width();
+    let h = inst.height();
+    let mode = inst.mode();
+    let radii = inst.corner_radius.byte_cast();
 
     let has_radius = mode >= MODE_DECORATION_THRESHOLD && radii.iter().any(|&r| r > 0.0);
 
@@ -1343,7 +1330,6 @@ fn draw_sdf_quad(
     let Some(opacity) = inst.visible_opacity() else {
         return;
     };
-
     let Some(shape_transform) = build_instance_transform(inst, scale_factor) else {
         return;
     };
@@ -1505,10 +1491,10 @@ fn draw_sdf_quad(
                         }
                     } else if solid_pma[3] > 0.0
                         && let Some(color) = tiny_skia::Color::from_rgba(
-                            solid_rgba[0].clamp(0.0, 1.0),
-                            solid_rgba[1].clamp(0.0, 1.0),
-                            solid_rgba[2].clamp(0.0, 1.0),
-                            (solid_rgba[3] * opacity).clamp(0.0, 1.0),
+                            solid_rgba[0],
+                            solid_rgba[1],
+                            solid_rgba[2],
+                            solid_rgba[3] * opacity,
                         )
                     {
                         let mut paint = Paint::default();
@@ -1534,29 +1520,24 @@ fn draw_sdf_quad(
 
 fn draw_linear_gradient_fast(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     scale_factor: f32,
     blend_mode: BlendMode,
     mask: Option<&Mask>,
 ) {
-    let opacity = instance.opacity_mode_sizing_border[0].clamp(0.0, 1.0);
-    if opacity <= 0.0 {
-        return;
-    }
-
-    let Some(transform) = build_instance_transform(instance, scale_factor) else {
+    let Some(opacity) = inst.visible_opacity() else {
         return;
     };
-    let Some(paint) = build_linear_gradient_paint(
-        instance,
-        opacity,
-        blend_mode,
-        tiny_skia::Transform::identity(),
-    ) else {
+    let Some(transform) = build_instance_transform(inst, scale_factor) else {
+        return;
+    };
+    let Some(paint) =
+        build_linear_gradient_paint(inst, opacity, blend_mode, tiny_skia::Transform::identity())
+    else {
         return;
     };
 
-    fill_instance_shape(pixmap, instance, &paint, transform, mask);
+    fill_instance_shape(pixmap, inst, &paint, transform, mask);
 }
 
 #[inline]
@@ -1720,49 +1701,39 @@ fn write_cpu_texture_to_pixmap(
 #[expect(clippy::cast_precision_loss)]
 fn draw_external_texture_quad(
     pixmap: &mut Pixmap,
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     tex_pixmap: &Pixmap,
     scale_factor: f32,
     blend_mode: BlendMode,
     mask: Option<&Mask>,
 ) {
-    let raw_opacity = instance.opacity_mode_sizing_border[0].clamp(0.0, 1.0);
-    if raw_opacity <= 0.0 {
+    let Some(opacity) = inst.effective_opacity() else {
         return;
-    }
-
-    let opacity_gamma = instance.alpha_mode_y_flip_srgb_gamma[3];
-    let opacity = if opacity_gamma > 0.0 && (opacity_gamma - 1.0).abs() > 1e-4 {
-        raw_opacity.powf(opacity_gamma).clamp(0.0, 1.0)
-    } else {
-        raw_opacity
     };
-
-    let Some(shape_transform) = build_instance_transform(instance, scale_factor) else {
+    let Some(shape_transform) = build_instance_transform(inst, scale_factor) else {
         return;
     };
 
-    let w = instance.rect.width;
-    let h = instance.rect.height;
+    let w = inst.width();
+    let h = inst.height();
     let tex_w = tex_pixmap.width() as f32;
     let tex_h = tex_pixmap.height() as f32;
 
-    let u0 = instance.uv_min[0];
-    let v0 = instance.uv_min[1];
-    let du = instance.uv_max[0] - u0;
-    let dv = instance.uv_max[1] - v0;
-    if du.abs() <= 1e-6 || dv.abs() <= 1e-6 {
+    let ux = inst.uv_min_x();
+    let dx = inst.uv_delta_x();
+    let dy = inst.uv_delta_y();
+    if inst.has_empty_uv() {
         return;
     }
 
-    let sx = w / (du * tex_w);
-    let tx = -u0 * w / du;
+    let sx = w / (dx * tex_w);
+    let tx = -ux * w / dx;
 
-    let y_flip = instance.alpha_mode_y_flip_srgb_gamma[1];
+    let y_flip = inst.y_flip();
     let (sy, ty) = if y_flip < 0.0 {
-        (-h / (dv * tex_h), (1.0 - v0) * h / dv)
+        (-h / (dy * tex_h), (1.0 - dy) * h / dy)
     } else {
-        (h / (dv * tex_h), -v0 * h / dv)
+        (h / (dy * tex_h), -dy * h / dy)
     };
 
     let pattern_transform = tiny_skia::Transform::from_row(sx, 0.0, 0.0, sy, tx, ty);
@@ -1780,26 +1751,24 @@ fn draw_external_texture_quad(
         pattern_transform,
     );
 
-    fill_instance_shape(pixmap, instance, &paint, shape_transform, mask);
+    fill_instance_shape(pixmap, inst, &paint, shape_transform, mask);
 }
 
 fn build_linear_gradient_paint(
-    instance: &QuadInstance,
+    inst: &QuadInstance,
     opacity: f32,
     blend_mode: BlendMode,
     shader_transform: tiny_skia::Transform,
 ) -> Option<Paint<'static>> {
-    let grad: RawLinearGradient = bytemuck::cast(instance.gradient);
+    let grad = inst.gradient.byte_cast();
     let count = (grad.stop_count as usize).min(4);
     if count == 0 {
         return None;
     }
 
-    let w = instance.rect.width;
-    let h = instance.rect.height;
-    let dx = grad.angle.sin();
-    let dy = -grad.angle.cos();
-    let grad_length = (w * dx).abs() + (h * dy).abs();
+    let dx = inst.grad_dx();
+    let dy = inst.grad_dy();
+    let grad_length = inst.grad_length();
 
     let mut paint = Paint {
         blend_mode,
@@ -1819,8 +1788,8 @@ fn build_linear_gradient_paint(
         return Some(paint);
     }
 
-    let cx = grad.origin[0] * w;
-    let cy = grad.origin[1] * h;
+    let cx = inst.grad_origin_x();
+    let cy = inst.grad_origin_y();
     let half_len = grad_length * 0.5;
     let start = tiny_skia::Point::from_xy(cx - dx * half_len, cy - dy * half_len);
     let end = tiny_skia::Point::from_xy(cx + dx * half_len, cy + dy * half_len);

@@ -396,4 +396,31 @@ impl TextureAtlas {
             [(x + width) as f32 / s, (y + height) as f32 / s],
         )
     }
+
+    #[inline]
+    #[must_use]
+    pub fn size(&self) -> u32 {
+        self.size
+    }
+    #[inline]
+    #[must_use]
+    #[expect(clippy::cast_precision_loss)]
+    pub fn size_f32(&self) -> f32 {
+        self.size as f32
+    }
+    #[inline]
+    #[must_use]
+    pub fn max_coord(&self) -> i32 {
+        self.size.cast_signed()
+    }
+    #[inline]
+    #[must_use]
+    pub fn stride_rgba8(&self) -> usize {
+        self.size as usize * 4
+    }
+    #[inline]
+    #[must_use]
+    pub fn stride_r8(&self) -> usize {
+        self.size as usize
+    }
 }
