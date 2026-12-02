@@ -373,12 +373,17 @@ impl EdgeInsets {
 }
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct CornerRadius {
     pub top_left: f32,
     pub top_right: f32,
     pub bottom_right: f32,
     pub bottom_left: f32,
+}
+impl Default for CornerRadius {
+    fn default() -> Self {
+        Self::ZERO
+    }
 }
 
 impl CornerRadius {

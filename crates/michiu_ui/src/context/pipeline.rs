@@ -2977,7 +2977,7 @@ impl Pipeline {
             rect: params.geom.rect,
             transform: params.transform,
             transform_origin: params.transform_origin,
-            color: Color::TRANSPARENT,
+            color: Color::default(),
             corner_radius: params.corner_radius,
             border_width: params.border_width,
             border_color: params.border_color,

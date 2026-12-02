@@ -1,4 +1,7 @@
-use crate::{Atlases, Color, CornerRadius, EdgeInsets, Entity, LayoutRect, LinearGradientInner};
+use crate::{
+    Atlases, Color, CornerRadius, EdgeInsets, Entity, LayoutRect, LinearGradientInner,
+    RawLinearGradient, TextureAtlas,
+};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -31,6 +34,24 @@ pub struct QuadInstance {
     pub alpha_mode_y_flip_srgb_gamma: [f32; 4], // 16B ([alpha_mode, y_flip, srbg, gamma])
 }
 impl QuadInstance {
+    pub const IDENTITY_MATRIX: [[f32; 4]; 3] = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ];
+    pub const MODE_DECORATION_THRESHOLD: f32 = -0.5;
+    pub const MODE_LINEAR_GRADIENT: f32 = 1.0;
+    pub const MODE_ATLAS: f32 = 2.0;
+    pub const MODE_EXTERNAL_TEXTURE: f32 = 4.0;
+    pub const MODE_FOUR_CORNER_GRADIENT: f32 = 5.0;
+    pub const ATLAS_COLOR_EMOJI: f32 = 0.5;
+    pub const ATLAS_TEXT_MASK: f32 = 1.5;
+
+    #[inline]
+    #[must_use]
+    pub fn rect(&self) -> LayoutRect {
+        self.rect
+    }
     #[inline]
     #[must_use]
     pub fn width(&self) -> f32 {
@@ -40,6 +61,12 @@ impl QuadInstance {
     #[must_use]
     pub fn height(&self) -> f32 {
         self.rect.height
+    }
+    /// `(width, height)`
+    #[inline]
+    #[must_use]
+    pub fn wh(&self) -> (f32, f32) {
+        (self.width(), self.height())
     }
     #[inline]
     #[must_use]
@@ -56,6 +83,12 @@ impl QuadInstance {
     pub fn y(&self) -> f32 {
         self.rect.y
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn xy(&self) -> (f32, f32) {
+        (self.x(), self.y())
+    }
     #[inline]
     #[must_use]
     pub fn half_w(&self) -> f32 {
@@ -66,10 +99,21 @@ impl QuadInstance {
     pub fn half_h(&self) -> f32 {
         self.height() * 0.5
     }
+    /// `(width, height)`
+    #[inline]
+    #[must_use]
+    pub fn half_wh(&self) -> (f32, f32) {
+        (self.half_w(), self.half_h())
+    }
     #[inline]
     #[must_use]
     pub fn opacity(&self) -> f32 {
         self.opacity_mode_sizing_border[0].clamp(0.0, 1.0)
+    }
+    #[inline]
+    #[must_use]
+    pub fn box_sizing(&self) -> f32 {
+        self.opacity_mode_sizing_border[2].clamp(0.0, 1.0)
     }
     #[inline]
     #[must_use]
@@ -78,13 +122,75 @@ impl QuadInstance {
     }
     #[inline]
     #[must_use]
+    pub fn srgb(&self) -> f32 {
+        self.alpha_mode_y_flip_srgb_gamma[2]
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_srgb(&self) -> bool {
+        self.srgb() > 0.5
+    }
+    #[inline]
+    #[must_use]
     pub fn y_flip(&self) -> f32 {
         self.alpha_mode_y_flip_srgb_gamma[1]
     }
     #[inline]
     #[must_use]
+    pub fn is_y_flipped(&self) -> bool {
+        self.y_flip() > 0.5
+    }
+    #[inline]
+    #[must_use]
+    pub fn alpha_mode(&self) -> f32 {
+        self.alpha_mode_y_flip_srgb_gamma[0]
+    }
+    #[inline]
+    #[must_use]
     pub fn mode(&self) -> f32 {
         self.opacity_mode_sizing_border[1]
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_atlas(&self) -> bool {
+        (self.mode() - Self::MODE_ATLAS).abs() < 0.1
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_external_texture(&self) -> bool {
+        (self.mode() - Self::MODE_EXTERNAL_TEXTURE).abs() < 0.1
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_four_corner_grad(&self) -> bool {
+        (self.mode() - Self::MODE_FOUR_CORNER_GRADIENT).abs() < 0.1
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_liner_grad(&self) -> bool {
+        (self.mode() - Self::MODE_LINEAR_GRADIENT).abs() < 0.1
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_color_emoji(&self) -> bool {
+        self.atlas_type() < QuadInstance::ATLAS_COLOR_EMOJI
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_text_mask(&self) -> bool {
+        self.atlas_type() < QuadInstance::ATLAS_TEXT_MASK
+    }
+    #[inline]
+    #[must_use]
+    pub fn has_radius(&self) -> bool {
+        let radius = self.radius_byte();
+        self.mode() >= Self::MODE_DECORATION_THRESHOLD && radius.iter().any(|&r| r > 0.0)
+    }
+    #[inline]
+    #[must_use]
+    pub fn has_rounded_corners(&self) -> bool {
+        let r = self.radius_byte();
+        r[0] > 0.0 || r[1] > 0.0 || r[2] > 0.0 || r[3] > 0.0
     }
     #[inline]
     #[must_use]
@@ -94,13 +200,25 @@ impl QuadInstance {
     #[inline]
     #[must_use]
     #[expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
-    pub fn flags(&self) -> u32 {
+    pub fn border_flags(&self) -> u32 {
         self.opacity_mode_sizing_border[3].max(0.0) as u32
     }
     #[inline]
     #[must_use]
+    #[expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+    pub fn outline_flags(&self) -> u32 {
+        self.outline_offset_and_flags[1].max(0.0) as u32
+    }
+
+    #[inline]
+    #[must_use]
     pub fn is_transparent(&self) -> bool {
         self.opacity().clamp(0.0, 1.0) <= 0.0
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_culled(&self) -> bool {
+        self.is_empty() || self.is_transparent()
     }
     #[inline]
     #[must_use]
@@ -128,6 +246,17 @@ impl QuadInstance {
     pub fn atlas_type(&self) -> f32 {
         self.is_color_atlas_pad[0]
     }
+    #[inline]
+    #[must_use]
+    pub fn atlas<'a>(&'a self, atlases: &'a Atlases) -> &'a TextureAtlas {
+        if self.is_color_emoji() {
+            &atlases.color_atlas
+        } else if self.is_text_mask() {
+            &atlases.mask_atlas
+        } else {
+            &atlases.user_atlas
+        }
+    }
 
     #[inline]
     #[must_use]
@@ -139,6 +268,12 @@ impl QuadInstance {
     pub fn uv_min_y(&self) -> f32 {
         self.uv_min[1]
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn uv_min_xy(&self) -> (f32, f32) {
+        (self.uv_min_x(), self.uv_min_y())
+    }
     #[inline]
     #[must_use]
     pub fn uv_max_x(&self) -> f32 {
@@ -148,6 +283,12 @@ impl QuadInstance {
     #[must_use]
     pub fn uv_max_y(&self) -> f32 {
         self.uv_max[1]
+    }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn uv_max_xy(&self) -> (f32, f32) {
+        (self.uv_max_x(), self.uv_max_y())
     }
     #[inline]
     #[must_use]
@@ -161,11 +302,16 @@ impl QuadInstance {
         let uv_min_y = self.uv_min_y();
         self.uv_max_y() - uv_min_y
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn uv_delta_xy(&self) -> (f32, f32) {
+        (self.uv_delta_x(), self.uv_delta_y())
+    }
     #[inline]
     #[must_use]
     pub fn has_empty_uv(&self) -> bool {
-        let dx = self.uv_delta_x();
-        let dy = self.uv_delta_y();
+        let (dx, dy) = self.uv_delta_xy();
         dx.abs() <= 1e-6 || dy.abs() <= 1e-6
     }
 
@@ -173,7 +319,7 @@ impl QuadInstance {
     #[must_use]
     pub fn effective_alpha(&self) -> f32 {
         let opacity = self.opacity();
-        let [_, _, _, a] = self.color.byte_cast();
+        let [_, _, _, a] = self.rgba();
         (a * opacity).clamp(0.0, 1.0)
     }
     #[inline]
@@ -193,13 +339,17 @@ impl QuadInstance {
     pub fn grad_dy(&self) -> f32 {
         -self.gradient.angle.cos()
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn grad_dxy(&self) -> (f32, f32) {
+        (self.grad_dx(), self.grad_dy())
+    }
     #[inline]
     #[must_use]
     pub fn grad_length(&self) -> f32 {
-        let w = self.width();
-        let h = self.height();
-        let dx = self.grad_dx();
-        let dy = self.grad_dy();
+        let (w, h) = self.wh();
+        let (dx, dy) = self.grad_dxy();
         (w * dx).abs() + (h * dy).abs()
     }
     #[inline]
@@ -212,6 +362,12 @@ impl QuadInstance {
     pub fn grad_origin_y(&self) -> f32 {
         self.gradient.origin[1] * self.height()
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn grad_origin_xy(&self) -> (f32, f32) {
+        (self.grad_origin_x(), self.grad_origin_y())
+    }
 
     #[inline]
     #[must_use]
@@ -221,7 +377,7 @@ impl QuadInstance {
     #[inline]
     #[must_use]
     pub fn radius(&self) -> [f32; 4] {
-        let raw_radii = self.corner_radius.byte_cast();
+        let raw_radii = self.radius_byte();
         let max_radius = self.max_radius();
         let r = |i: usize| raw_radii[i].min(max_radius).max(0.0);
         [r(0), r(1), r(2), r(3)]
@@ -229,22 +385,87 @@ impl QuadInstance {
 
     #[inline]
     #[must_use]
+    pub fn radius_byte(&self) -> [f32; 4] {
+        self.corner_radius.byte_cast()
+    }
+    #[inline]
+    #[must_use]
+    pub fn border_lengths_byte(&self) -> [f32; 4] {
+        self.border_lengths.byte_cast()
+    }
+    #[inline]
+    #[must_use]
+    pub fn outline_lengths_byte(&self) -> [f32; 4] {
+        self.outline_lengths.byte_cast()
+    }
+    #[inline]
+    #[must_use]
+    pub fn border_width_byte(&self) -> [f32; 4] {
+        self.border_width.byte_cast()
+    }
+    #[inline]
+    #[must_use]
+    pub fn outline_width_byte(&self) -> [f32; 4] {
+        self.outline_width.byte_cast()
+    }
+    /// `[r, g, b]`
+    #[inline]
+    #[must_use]
+    pub fn rgb(&self) -> [f32; 3] {
+        let [r, g, b, _] = self.rgba();
+        [r, g, b]
+    }
+    /// `[r, g, b, a]`
+    #[inline]
+    #[must_use]
+    pub fn rgba(&self) -> [f32; 4] {
+        self.color.byte_cast()
+    }
+    /// `[r, g, b, a]`
+    #[inline]
+    #[must_use]
+    pub fn border_rgba(&self) -> [f32; 4] {
+        self.border_color.byte_cast()
+    }
+    /// `[r, g, b, a]`
+    #[inline]
+    #[must_use]
+    pub fn outline_rgba(&self) -> [f32; 4] {
+        self.outline_color.byte_cast()
+    }
+    /// `[r, g, b, a]`
+    #[inline]
+    #[must_use]
+    pub fn shadow_rgba(&self) -> [f32; 4] {
+        self.shadow_color.byte_cast()
+    }
+    #[inline]
+    #[must_use]
+    pub fn raw_gradient(&self) -> RawLinearGradient {
+        self.gradient.byte_cast()
+    }
+
+    #[inline]
+    #[must_use]
     pub fn has_border(&self) -> bool {
-        let b_width = self.border_width.byte_cast();
-        let b_color = self.border_color.byte_cast();
-        b_color[3] > 0.0 && (b_width[0] + b_width[1] + b_width[2] + b_width[3]) > 0.0
+        let b_color = self.border_rgba();
+        b_color[3] > 0.0 && self.total_border_width() > 0.0
     }
     #[inline]
     #[must_use]
     pub fn has_outline(&self) -> bool {
-        let o_width = self.outline_width.byte_cast();
-        let o_color = self.outline_color.byte_cast();
-        o_color[3] > 0.0 && (o_width[0] + o_width[1] + o_width[2] + o_width[3]) > 0.0
+        let o_color = self.outline_rgba();
+        o_color[3] > 0.0 && self.total_outline_width() > 0.0
+    }
+    #[inline]
+    #[must_use]
+    pub fn has_stroke(&self) -> bool {
+        self.has_border() || self.has_outline()
     }
     #[inline]
     #[must_use]
     pub fn has_shadow(&self) -> bool {
-        let shadow_srgb = self.shadow_color.byte_cast();
+        let shadow_srgb = self.shadow_rgba();
         shadow_srgb[3] > 0.0
     }
 
@@ -258,6 +479,12 @@ impl QuadInstance {
     pub fn transform_sy(&self) -> f32 {
         self.transform[1][1]
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn transform_sxy(&self) -> (f32, f32) {
+        (self.transform_sx(), self.transform_sy())
+    }
     #[inline]
     #[must_use]
     pub fn transform_kx(&self) -> f32 {
@@ -267,6 +494,12 @@ impl QuadInstance {
     #[must_use]
     pub fn transform_ky(&self) -> f32 {
         self.transform[0][1]
+    }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn transform_kxy(&self) -> (f32, f32) {
+        (self.transform_kx(), self.transform_ky())
     }
     #[inline]
     #[must_use]
@@ -278,14 +511,19 @@ impl QuadInstance {
     pub fn transform_ty(&self) -> f32 {
         self.transform[2][1]
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn transform_txy(&self) -> (f32, f32) {
+        (self.transform_tx(), self.transform_ty())
+    }
     #[inline]
     #[must_use]
     pub fn local_tx(&self) -> f32 {
         let sx = self.transform_sx();
         let kx = self.transform_kx();
         let m_tx = self.transform_tx();
-        let ox = self.origin_x();
-        let oy = self.origin_y();
+        let (ox, oy) = self.origin_xy();
         ox - (sx * ox + kx * oy) + m_tx
     }
     #[inline]
@@ -294,9 +532,14 @@ impl QuadInstance {
         let ky = self.transform_ky();
         let sy = self.transform_sy();
         let m_ty = self.transform_ty();
-        let ox = self.origin_x();
-        let oy = self.origin_y();
+        let (ox, oy) = self.origin_xy();
         oy - (ky * ox + sy * oy) + m_ty
+    }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn local_txy(&self) -> (f32, f32) {
+        (self.local_tx(), self.local_ty())
     }
     #[inline]
     #[must_use]
@@ -307,6 +550,12 @@ impl QuadInstance {
     #[must_use]
     pub fn ty(&self) -> f32 {
         self.y() + self.local_ty()
+    }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn txy(&self) -> (f32, f32) {
+        (self.tx(), self.ty())
     }
     #[inline]
     #[must_use]
@@ -341,6 +590,12 @@ impl QuadInstance {
     pub fn origin_y(&self) -> f32 {
         self.transform_origin[1] * self.height()
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn origin_xy(&self) -> (f32, f32) {
+        (self.origin_x(), self.origin_y())
+    }
 
     #[inline]
     #[must_use]
@@ -351,6 +606,12 @@ impl QuadInstance {
     #[must_use]
     pub fn shadow_offset_y(&self) -> f32 {
         self.shadow_params[1]
+    }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn shadow_offset_xy(&self) -> (f32, f32) {
+        (self.shadow_offset_x(), self.shadow_offset_y())
     }
     #[inline]
     #[must_use]
@@ -372,6 +633,12 @@ impl QuadInstance {
     pub fn shadow_cy(&self, local_cy: f32) -> f32 {
         local_cy - self.shadow_offset_y()
     }
+    /// `(x, y)`
+    #[inline]
+    #[must_use]
+    pub fn shadow_cxy(&self, local_cx: f32, local_cy: f32) -> (f32, f32) {
+        (self.shadow_cx(local_cx), self.shadow_cy(local_cy))
+    }
     #[inline]
     #[must_use]
     pub fn shadow_bw(&self) -> f32 {
@@ -382,11 +649,18 @@ impl QuadInstance {
     pub fn shadow_bh(&self) -> f32 {
         self.half_h() + self.shadow_spread()
     }
+    /// `(widht, height)`
+    #[inline]
+    #[must_use]
+    pub fn shadow_bwh(&self) -> (f32, f32) {
+        (self.shadow_bw(), self.shadow_bh())
+    }
     #[inline]
     #[must_use]
     pub fn shadow_radius(&self) -> [f32; 4] {
-        let calc = |i: usize| self.radius()[i] + self.shadow_spread();
-        [calc(0), calc(1), calc(2), calc(3)]
+        let s = self.shadow_spread();
+        let r = self.radius();
+        [r[0] + s, r[1] + s, r[2] + s, r[3] + s]
     }
     #[inline]
     #[must_use]
@@ -402,19 +676,19 @@ impl QuadInstance {
     #[inline]
     #[must_use]
     pub fn total_border_width(&self) -> f32 {
-        let b_width = self.border_width.byte_cast();
+        let b_width = self.border_width_byte();
         b_width[0] + b_width[1] + b_width[2] + b_width[3]
     }
     #[inline]
     #[must_use]
     pub fn total_outline_width(&self) -> f32 {
-        let o_width = self.outline_width.byte_cast();
+        let o_width = self.outline_width_byte();
         o_width[0] + o_width[1] + o_width[2] + o_width[3]
     }
     #[inline]
     #[must_use]
     pub fn max_outline_width(&self) -> f32 {
-        let o_width = self.outline_width.byte_cast();
+        let o_width = self.outline_width_byte();
         o_width[0].max(o_width[1]).max(o_width[2]).max(o_width[3])
     }
     #[inline]
@@ -429,18 +703,12 @@ impl QuadInstance {
     #[must_use]
     pub fn sdf_margin(&self) -> f32 {
         let mut margin = 0.0_f32;
-
-        let s_color = self.shadow_color.byte_cast();
-        if s_color[3] > 0.0 {
-            margin = self.shadow_margin();
+        if self.has_shadow() {
+            margin = margin.max(self.shadow_margin());
         }
-
-        let o_color = self.outline_color.byte_cast();
-        let total_o_width = self.total_outline_width();
-        if o_color[3] > 0.0 && total_o_width > 0.0 {
-            margin = self.outline_margin();
+        if self.has_outline() {
+            margin = margin.max(self.outline_margin());
         }
-
         margin
     }
 }
@@ -448,24 +716,24 @@ impl QuadInstance {
 impl Default for QuadInstance {
     fn default() -> Self {
         Self {
-            rect: LayoutRect::ZERO,
-            transform: [[0.0; 4]; 3],
+            rect: LayoutRect::default(),
+            transform: QuadInstance::IDENTITY_MATRIX,
             transform_origin: [0.5, 0.5],
-            color: Color::TRANSPARENT,
-            corner_radius: CornerRadius::ZERO,
-            border_width: EdgeInsets::ZERO,
-            border_color: Color::TRANSPARENT,
+            color: Color::default(),
+            corner_radius: CornerRadius::default(),
+            border_width: EdgeInsets::default(),
+            border_color: Color::default(),
             opacity_mode_sizing_border: [1.0, 0.0, 0.0, 0.0],
             uv_min: [0.0; 2],
             uv_max: [0.0; 2],
             gradient: LinearGradientInner::default(),
             is_color_atlas_pad: [0.0; 2],
-            shadow_color: Color::TRANSPARENT,
+            shadow_color: Color::default(),
             shadow_params: [0.0; 4],
-            border_lengths: EdgeInsets::ZERO,
-            outline_width: EdgeInsets::ZERO,
-            outline_color: Color::TRANSPARENT,
-            outline_lengths: EdgeInsets::ZERO,
+            border_lengths: EdgeInsets::default(),
+            outline_width: EdgeInsets::default(),
+            outline_color: Color::default(),
+            outline_lengths: EdgeInsets::default(),
             outline_offset_and_flags: [0.0; 4],
             alpha_mode_y_flip_srgb_gamma: [0.0; 4],
         }
@@ -478,7 +746,7 @@ pub enum BatchType {
     Punchout,
 }
 
-/// 同じクリップ範囲で描画できるインスタンスの塊
+/// A group of instances that can be drawn within the same clip range
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawBatch {
     pub scissor_rect: LayoutRect,

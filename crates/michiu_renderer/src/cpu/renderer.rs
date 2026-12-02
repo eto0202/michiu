@@ -10,7 +10,7 @@ use crate::{
 use michiu_ui::{
     AtlasFormat, AtlasStorage, Atlases, BatchType, Context, CpuTextureFormat, Entity,
     ExternalTextureAlphaMode, LayoutRect, LayoutSize, QuadInstance, RawLinearGradient, RenderData,
-    RenderQueue, RendererView, TextureAtlas,
+    RenderQueue, RendererView,
 };
 use rustc_hash::FxHashMap;
 use tiny_skia::{
@@ -47,15 +47,6 @@ pub struct CpuRenderer {
 }
 
 // shader.wgsl の定数に対応
-const MODE_DECORATION_THRESHOLD: f32 = -0.5;
-const MODE_LINEAR_GRADIENT: f32 = 1.0;
-const MODE_ATLAS: f32 = 2.0;
-const MODE_EXTERNAL_TEXTURE: f32 = 4.0;
-const MODE_FOUR_CORNER_GRADIENT: f32 = 5.0;
-
-const ATLAS_COLOR_EMOJI: f32 = 0.5;
-const ATLAS_TEXT_MASK: f32 = 1.5;
-
 const KAPPA: f32 = 0.552_284_8;
 
 const EDGE_TOP: usize = 0;
@@ -463,15 +454,14 @@ fn draw_instance(
     mask: Option<&Mask>,
 ) {
     let mask = effective_mask_for_instance(inst, scissor_rect, mask);
-    let mode = inst.mode();
     let shadow = inst.has_shadow();
-    let stroke = inst.has_border() || inst.has_outline();
+    let stroke = inst.has_stroke();
 
     let closure_draw_sdf_quad = |p: &mut Pixmap, kind: SdfPassKind| {
         draw_sdf_quad(p, inst, scissor_rect, scale_factor, blend_mode, kind);
     };
 
-    if (mode - MODE_ATLAS).abs() < 0.1 {
+    if inst.is_atlas() {
         if shadow {
             closure_draw_sdf_quad(pixmap, SdfPassKind::ShadowOnly);
         }
@@ -492,7 +482,7 @@ fn draw_instance(
         return;
     }
 
-    if (mode - MODE_EXTERNAL_TEXTURE).abs() < 0.1 {
+    if inst.is_external_texture() {
         if shadow {
             closure_draw_sdf_quad(pixmap, SdfPassKind::ShadowOnly);
         }
@@ -505,11 +495,9 @@ fn draw_instance(
         return;
     }
 
-    let is_four_corner = (mode - MODE_FOUR_CORNER_GRADIENT).abs() < 0.1;
-
-    if shadow || stroke || is_four_corner {
+    if shadow || stroke || inst.is_four_corner_grad() {
         closure_draw_sdf_quad(pixmap, SdfPassKind::Full);
-    } else if (mode - MODE_LINEAR_GRADIENT).abs() < 0.1 {
+    } else if inst.is_liner_grad() {
         draw_linear_gradient_fast(pixmap, inst, scale_factor, blend_mode, mask);
     } else {
         draw_solid_rect(pixmap, inst, scale_factor, blend_mode, mask);
@@ -537,14 +525,7 @@ fn draw_atlas_quad(
         return;
     };
 
-    let atlas_type = inst.atlas_type();
-    let atlas: &TextureAtlas = if atlas_type < ATLAS_COLOR_EMOJI {
-        &atlases.color_atlas
-    } else if atlas_type < ATLAS_TEXT_MASK {
-        &atlases.mask_atlas
-    } else {
-        &atlases.user_atlas
-    };
+    let atlas = inst.atlas(atlases);
 
     let AtlasStorage::Cpu { data } = &atlas.storage else {
         return;
@@ -676,7 +657,7 @@ fn draw_solid_rect(
     mask: Option<&Mask>,
 ) {
     let mode = inst.mode();
-    let [r, g, b, _] = inst.color.byte_cast();
+    let [r, g, b] = inst.rgb();
 
     // Normal 時で完全透明ならスキップ（Punchout は alpha > 0 の領域をくり抜くため同じ判定）
     let Some(final_alpha) = inst.visible_alpha() else {
@@ -691,7 +672,7 @@ fn draw_solid_rect(
 
     let mut paint = Paint {
         blend_mode,
-        anti_alias: mode >= MODE_DECORATION_THRESHOLD,
+        anti_alias: mode >= QuadInstance::MODE_DECORATION_THRESHOLD,
         ..Default::default()
     };
     paint.set_color(color);
@@ -733,7 +714,7 @@ fn build_rounded_rect_path(width: f32, height: f32, radii: [f32; 4]) -> Option<t
     let mut pb = PathBuilder::new();
     pb.move_to(tl, 0.0);
 
-    let kappa = |val: f32| val * KAPPA;
+    let kappa = |v: f32| v * KAPPA;
 
     // Top edge -> Top-Right
     pb.line_to(width - tr, 0.0);
@@ -781,15 +762,11 @@ fn fill_instance_shape(
     transform: tiny_skia::Transform,
     mask: Option<&Mask>,
 ) {
-    let w = inst.width();
-    let h = inst.height();
-    let mode = inst.mode();
-    let radii = inst.corner_radius.byte_cast();
+    let (w, h) = inst.wh();
+    let radius = inst.radius_byte();
 
-    let has_radius = mode >= MODE_DECORATION_THRESHOLD && radii.iter().any(|&r| r > 0.0);
-
-    if has_radius {
-        if let Some(path) = build_rounded_rect_path(w, h, radii) {
+    if inst.has_radius() {
+        if let Some(path) = build_rounded_rect_path(w, h, radius) {
             pixmap.fill_path(&path, paint, FillRule::Winding, transform, mask);
         }
     } else if let Some(local_rect) = tiny_skia::Rect::from_xywh(0.0, 0.0, w, h) {
@@ -961,14 +938,9 @@ fn to_pma_srgb(rgba: [f32; 4], opacity: f32) -> [f32; 4] {
 struct SdfRenderParams<'a> {
     inst: &'a QuadInstance,
     opacity: f32,
-    mode: f32,
-    is_linear_grad: bool,
-    is_four_corner: bool,
-    grad: RawLinearGradient,
     solid_pma: [f32; 4],
     border_pma: [f32; 4],
     outline_pma: [f32; 4],
-    shadow_srgb: [f32; 4],
     blend_mode: BlendMode,
     pass_kind: SdfPassKind,
     inv_transform: tiny_skia::Transform,
@@ -976,16 +948,14 @@ struct SdfRenderParams<'a> {
 impl SdfRenderParams<'_> {
     #[inline]
     fn compute_shadow_pma(&self, local_cx: f32, local_cy: f32, dist_to_box: f32) -> [f32; 4] {
-        let inst: &QuadInstance = self.inst;
-        let shadow_srgb = self.shadow_srgb;
-        if shadow_srgb[3] <= 0.0 {
+        let inst = self.inst;
+        let shadow_color = inst.shadow_rgba();
+        if shadow_color[3] <= 0.0 {
             return [0.0; 4];
         }
         let blur = inst.shadow_blur();
-        let shadow_cx = inst.shadow_cx(local_cx);
-        let shadow_cy = inst.shadow_cy(local_cy);
-        let shadow_bw = inst.shadow_bw();
-        let shadow_bh = inst.shadow_bh();
+        let (shadow_cx, shadow_cy) = inst.shadow_cxy(local_cx, local_cy);
+        let (shadow_bw, shadow_bh) = inst.shadow_bwh();
         let shadow_radius = inst.shadow_radius();
         let dist_to_shadow =
             sd_rounded_box(shadow_cx, shadow_cy, shadow_bw, shadow_bh, shadow_radius);
@@ -997,7 +967,7 @@ impl SdfRenderParams<'_> {
             0.0
         };
         let shadow_gate = smoothstep(-1.0, 0.0, dist_to_box);
-        to_pma_srgb(shadow_srgb, shadow_alpha * shadow_gate * self.opacity)
+        to_pma_srgb(shadow_color, shadow_alpha * shadow_gate * self.opacity)
     }
     #[inline]
     fn compute_border_alpha(
@@ -1007,15 +977,13 @@ impl SdfRenderParams<'_> {
         dist_to_box: f32,
         box_alpha: f32,
     ) -> f32 {
-        if self.inst.has_border() && box_alpha > 0.0 {
-            let inst: &QuadInstance = self.inst;
-            let half_w = inst.half_w();
-            let half_h = inst.half_h();
-            let w_size = inst.width();
-            let h_size = inst.height();
+        let inst = self.inst;
+        if inst.has_border() && box_alpha > 0.0 {
+            let (w_size, h_size) = inst.wh();
+            let (half_w, half_h) = inst.half_wh();
             let clamped_radius = inst.radius();
-            let b_width = inst.border_width.byte_cast();
-            let b_color = inst.border_color.byte_cast();
+            let b_width = inst.border_width_byte();
+            let b_color = inst.border_rgba();
             let total_width = inst.total_border_width();
             if b_color[3] <= 0.0 || total_width <= 0.0 {
                 return 0.0;
@@ -1041,8 +1009,8 @@ impl SdfRenderParams<'_> {
             } else {
                 0.0
             };
-            let b_lengths = inst.border_lengths.byte_cast();
-            let flags = inst.flags();
+            let b_lengths = inst.border_lengths_byte();
+            let flags = inst.border_flags();
             let pattern_alpha = compute_stroke_pattern_alpha(
                 local_cx,
                 local_cy,
@@ -1066,15 +1034,13 @@ impl SdfRenderParams<'_> {
     }
     #[inline]
     fn compute_outline_alpha(&self, local_cx: f32, local_cy: f32) -> f32 {
-        if self.inst.has_outline() {
-            let inst: &QuadInstance = self.inst;
-            let half_w = self.inst.half_w();
-            let half_h = self.inst.half_h();
-            let w_size = self.inst.width();
-            let h_size = self.inst.height();
-            let clamped_radius = self.inst.radius();
-            let o_width = inst.outline_width.byte_cast();
-            let o_color = inst.outline_color.byte_cast();
+        let inst = self.inst;
+        if inst.has_outline() {
+            let (w_size, h_size) = inst.wh();
+            let (half_w, half_h) = inst.half_wh();
+            let clamped_radius = inst.radius();
+            let o_width = inst.outline_width_byte();
+            let o_color = inst.outline_rgba();
             let total_width = inst.total_outline_width();
             if o_color[3] <= 0.0 || total_width <= 0.0 {
                 return 0.0;
@@ -1108,8 +1074,8 @@ impl SdfRenderParams<'_> {
             } else {
                 0.0
             };
-            let o_lengths = inst.outline_lengths.byte_cast();
-            let flags = inst.flags();
+            let o_lengths = inst.outline_lengths_byte();
+            let flags = inst.border_flags();
             let pattern_alpha = compute_stroke_pattern_alpha(
                 local_cx,
                 local_cy,
@@ -1177,7 +1143,7 @@ fn render_sdf_rect_region(
                 p.inst.half_h(),
                 p.inst.radius(),
             );
-            let box_alpha = if p.mode < MODE_DECORATION_THRESHOLD {
+            let box_alpha = if p.inst.mode() < QuadInstance::MODE_DECORATION_THRESHOLD {
                 1.0
             } else {
                 1.0 - smoothstep(-0.5, 0.5, dist_to_box)
@@ -1214,18 +1180,18 @@ fn render_sdf_rect_region(
                         p.compute_border_alpha(local_cx, local_cy, dist_to_box, box_alpha);
                     let outline_alpha = p.compute_outline_alpha(local_cx, local_cy);
 
-                    let mut entity_pma = if p.is_linear_grad {
+                    let mut entity_pma = if p.inst.is_liner_grad() {
                         let c = sample_linear_gradient_srgb(
-                            &p.grad,
+                            &p.inst.raw_gradient(),
                             lx,
                             ly,
                             p.inst.width(),
                             p.inst.height(),
                         );
                         to_pma_srgb(c, p.opacity)
-                    } else if p.is_four_corner {
+                    } else if p.inst.is_four_corner_grad() {
                         let c = sample_four_corner_gradient_srgb(
-                            &p.grad,
+                            &p.inst.raw_gradient(),
                             lx,
                             ly,
                             p.inst.width(),
@@ -1337,9 +1303,7 @@ fn draw_sdf_quad(
         return;
     };
 
-    let w_size = inst.width();
-    let h_size = inst.height();
-    let mode = inst.mode();
+    let (w_size, h_size) = inst.wh();
 
     let margin = inst.sdf_margin() + (1.0 / scale_factor.max(0.01));
     let mut corners = [
@@ -1393,16 +1357,13 @@ fn draw_sdf_quad(
 
     let clamped_radius = inst.radius();
 
-    let b_width = inst.border_width.byte_cast();
+    let b_width = inst.border_width_byte();
     let has_border = inst.has_border();
 
-    let shadow_srgb = inst.shadow_color.byte_cast();
+    let is_linear_grad = inst.is_liner_grad();
+    let is_four_corner = inst.is_four_corner_grad();
 
-    let is_linear_grad = (mode - MODE_LINEAR_GRADIENT).abs() < 0.1;
-    let is_four_corner = (mode - MODE_FOUR_CORNER_GRADIENT).abs() < 0.1;
-    let grad = inst.gradient.byte_cast();
-
-    let solid_rgba = inst.color.byte_cast();
+    let solid_rgba = inst.rgba();
     let solid_pma = inst.color.to_pma_srgb(opacity);
     let border_pma = inst.border_color.to_pma_srgb(opacity);
     let outline_pma = inst.outline_color.to_pma_srgb(opacity);
@@ -1410,14 +1371,9 @@ fn draw_sdf_quad(
     let params = SdfRenderParams {
         inst,
         opacity,
-        mode,
-        is_linear_grad,
-        is_four_corner,
-        grad,
         solid_pma,
         border_pma,
         outline_pma,
-        shadow_srgb,
         blend_mode,
         pass_kind,
         inv_transform,
@@ -1714,14 +1670,12 @@ fn draw_external_texture_quad(
         return;
     };
 
-    let w = inst.width();
-    let h = inst.height();
+    let (w, h) = inst.wh();
     let tex_w = tex_pixmap.width() as f32;
     let tex_h = tex_pixmap.height() as f32;
 
-    let ux = inst.uv_min_x();
-    let dx = inst.uv_delta_x();
-    let dy = inst.uv_delta_y();
+    let (ux, uy) = inst.uv_min_xy();
+    let (dx, dy) = inst.uv_delta_xy();
     if inst.has_empty_uv() {
         return;
     }
@@ -1731,9 +1685,10 @@ fn draw_external_texture_quad(
 
     let y_flip = inst.y_flip();
     let (sy, ty) = if y_flip < 0.0 {
-        (-h / (dy * tex_h), (1.0 - dy) * h / dy)
+        // 反転時は uv_max_y (= uy + dy) が y = 0 に来るようにする
+        (-h / (dy * tex_h), (uy + dy) * h / dy)
     } else {
-        (h / (dy * tex_h), -dy * h / dy)
+        (h / (dy * tex_h), -uy * h / dy)
     };
 
     let pattern_transform = tiny_skia::Transform::from_row(sx, 0.0, 0.0, sy, tx, ty);
@@ -1760,14 +1715,13 @@ fn build_linear_gradient_paint(
     blend_mode: BlendMode,
     shader_transform: tiny_skia::Transform,
 ) -> Option<Paint<'static>> {
-    let grad = inst.gradient.byte_cast();
+    let grad = inst.raw_gradient();
     let count = (grad.stop_count as usize).min(4);
     if count == 0 {
         return None;
     }
 
-    let dx = inst.grad_dx();
-    let dy = inst.grad_dy();
+    let (dx, dy) = inst.grad_dxy();
     let grad_length = inst.grad_length();
 
     let mut paint = Paint {
@@ -1788,8 +1742,7 @@ fn build_linear_gradient_paint(
         return Some(paint);
     }
 
-    let cx = inst.grad_origin_x();
-    let cy = inst.grad_origin_y();
+    let (cx, cy) = inst.grad_origin_xy();
     let half_len = grad_length * 0.5;
     let start = tiny_skia::Point::from_xy(cx - dx * half_len, cy - dy * half_len);
     let end = tiny_skia::Point::from_xy(cx + dx * half_len, cy + dy * half_len);
