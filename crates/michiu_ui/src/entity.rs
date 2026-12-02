@@ -220,7 +220,7 @@ use crate::{
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, trace_lifecycle};
 use accesskit::{Node, Role};
-use slotmap::new_key_type;
+use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
 
@@ -387,6 +387,12 @@ impl From<accesskit::NodeId> for Entity {
 }
 
 impl Entity {
+    #[inline]
+    #[must_use]
+    pub fn dummy() -> Self {
+        Self(KeyData::default())
+    }
+
     /// Start building the new entities.
     ///
     /// Prefer using [`crate::div`], [`crate::div_n`], [`crate::v_flex`], [`crate::h_flex`] etc.

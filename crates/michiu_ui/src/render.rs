@@ -167,7 +167,7 @@ impl QuadInstance {
     }
     #[inline]
     #[must_use]
-    pub fn is_liner_grad(&self) -> bool {
+    pub fn is_linear_grad(&self) -> bool {
         (self.mode() - Self::MODE_LINEAR_GRADIENT).abs() < 0.1
     }
     #[inline]
@@ -178,7 +178,8 @@ impl QuadInstance {
     #[inline]
     #[must_use]
     pub fn is_text_mask(&self) -> bool {
-        self.atlas_type() < QuadInstance::ATLAS_TEXT_MASK
+        let t = self.atlas_type();
+        (Self::ATLAS_COLOR_EMOJI..Self::ATLAS_TEXT_MASK).contains(&t)
     }
     #[inline]
     #[must_use]
@@ -649,7 +650,7 @@ impl QuadInstance {
     pub fn shadow_bh(&self) -> f32 {
         self.half_h() + self.shadow_spread()
     }
-    /// `(widht, height)`
+    /// `(width, height)`
     #[inline]
     #[must_use]
     pub fn shadow_bwh(&self) -> (f32, f32) {
@@ -797,5 +798,335 @@ impl RenderData {
     pub fn push(&mut self, id: Entity, instance: QuadInstance) {
         self.instances.push(instance);
         self.entity_ids.push(id);
+    }
+}
+
+#[expect(clippy::field_reassign_with_default, clippy::unwrap_used)]
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f32::consts::FRAC_PI_2;
+
+    const EPS: f32 = 1e-5;
+
+    fn assert_approx(actual: f32, expected: f32) {
+        assert!(
+            (actual - expected).abs() <= EPS,
+            "expected {expected}, got {actual}"
+        );
+    }
+
+    fn assert_approx_4(actual: [f32; 4], expected: [f32; 4]) {
+        for i in 0..4 {
+            assert!(
+                (actual[i] - expected[i]).abs() <= EPS,
+                "index {i}: expected {}, got {}",
+                expected[i],
+                actual[i]
+            );
+        }
+    }
+
+    #[test]
+    fn default_values_and_identity_transform() {
+        let inst = QuadInstance::default();
+
+        assert!(inst.is_identity_transform());
+        assert_approx(inst.opacity(), 1.0);
+        assert!(!inst.is_transparent());
+        assert!(inst.is_empty());
+        assert!(inst.is_culled());
+        assert_approx(inst.sdf_margin(), 0.0);
+
+        let mut modified = inst;
+        modified.transform[2][0] = 10.0;
+        assert!(!modified.is_identity_transform());
+    }
+
+    #[test]
+    fn rect_and_dimensions() {
+        let mut inst = QuadInstance::default();
+        inst.rect = LayoutRect::new(10.0, 20.0, 100.0, 50.0);
+
+        assert_approx(inst.x(), 10.0);
+        assert_approx(inst.y(), 20.0);
+        assert_eq!(inst.xy(), (10.0, 20.0));
+        assert_approx(inst.width(), 100.0);
+        assert_approx(inst.height(), 50.0);
+        assert_eq!(inst.wh(), (100.0, 50.0));
+        assert_approx(inst.half_w(), 50.0);
+        assert_approx(inst.half_h(), 25.0);
+        assert_eq!(inst.half_wh(), (50.0, 25.0));
+        assert!(!inst.is_empty());
+
+        inst.rect = LayoutRect::new(0.0, 0.0, 0.0, 50.0);
+        assert!(inst.is_empty());
+
+        inst.rect = LayoutRect::new(0.0, 0.0, 50.0, -1.0);
+        assert!(inst.is_empty());
+    }
+
+    #[test]
+    fn opacity_alpha_and_gamma() {
+        let mut inst = QuadInstance::default();
+        inst.rect = LayoutRect::new(0.0, 0.0, 10.0, 10.0);
+        inst.color = Color::rgba_f32(0.2, 0.4, 0.6, 0.5);
+
+        // クランプ確認
+        inst.opacity_mode_sizing_border[0] = 1.5;
+        assert_approx(inst.opacity(), 1.0);
+        assert_approx(inst.effective_alpha(), 0.5);
+        assert!(inst.visible_alpha().is_some());
+
+        inst.opacity_mode_sizing_border[0] = -0.2;
+        assert_approx(inst.opacity(), 0.0);
+        assert!(inst.is_transparent());
+        assert!(inst.is_culled());
+        assert!(inst.visible_opacity().is_none());
+        assert!(inst.effective_opacity().is_none());
+        assert!(inst.visible_alpha().is_none());
+
+        // gamma 補正 (gamma = 2.0 -> 0.5^2 = 0.25)
+        inst.opacity_mode_sizing_border[0] = 0.5;
+        inst.alpha_mode_y_flip_srgb_gamma[3] = 2.0;
+        assert_approx(inst.effective_opacity().unwrap(), 0.25);
+
+        // gamma == 1.0 や <= 0.0 では生値をそのまま返す
+        inst.alpha_mode_y_flip_srgb_gamma[3] = 1.0;
+        assert_approx(inst.effective_opacity().unwrap(), 0.5);
+
+        inst.alpha_mode_y_flip_srgb_gamma[3] = 0.0;
+        assert_approx(inst.effective_opacity().unwrap(), 0.5);
+
+        // color の alpha が 0 なら effective_alpha も 0 になり visible_alpha は None
+        inst.color = Color::rgba_f32(1.0, 1.0, 1.0, 0.0);
+        assert_approx(inst.effective_alpha(), 0.0);
+        assert!(inst.visible_alpha().is_none());
+    }
+
+    #[test]
+    fn modes_and_flags() {
+        let mut inst = QuadInstance::default();
+
+        // srgb / y_flip
+        inst.alpha_mode_y_flip_srgb_gamma[1] = 1.0;
+        inst.alpha_mode_y_flip_srgb_gamma[2] = 1.0;
+        assert!(inst.is_y_flipped());
+        assert!(inst.is_srgb());
+
+        inst.alpha_mode_y_flip_srgb_gamma[1] = 0.4;
+        inst.alpha_mode_y_flip_srgb_gamma[2] = 0.5;
+        assert!(!inst.is_y_flipped());
+        assert!(!inst.is_srgb());
+
+        // mode 判定
+        inst.opacity_mode_sizing_border[1] = QuadInstance::MODE_LINEAR_GRADIENT;
+        assert!(inst.is_linear_grad());
+        assert!(!inst.is_atlas());
+
+        inst.opacity_mode_sizing_border[1] = QuadInstance::MODE_ATLAS;
+        assert!(inst.is_atlas());
+
+        inst.opacity_mode_sizing_border[1] = QuadInstance::MODE_EXTERNAL_TEXTURE;
+        assert!(inst.is_external_texture());
+
+        inst.opacity_mode_sizing_border[1] = QuadInstance::MODE_FOUR_CORNER_GRADIENT;
+        assert!(inst.is_four_corner_grad());
+
+        // atlas_type 境界値 (0.5, 1.5)
+        inst.is_color_atlas_pad[0] = 0.0;
+        assert!(inst.is_color_emoji());
+        assert!(!inst.is_text_mask());
+
+        inst.is_color_atlas_pad[0] = 0.5;
+        assert!(!inst.is_color_emoji());
+        assert!(inst.is_text_mask());
+
+        inst.is_color_atlas_pad[0] = 1.5;
+        assert!(!inst.is_color_emoji());
+        assert!(!inst.is_text_mask());
+
+        // border_flags / outline_flags
+        inst.opacity_mode_sizing_border[3] = 5.9;
+        inst.outline_offset_and_flags[1] = -3.0;
+        assert_eq!(inst.border_flags(), 5);
+        assert_eq!(inst.outline_flags(), 0);
+    }
+
+    #[test]
+    fn uv_coordinates_and_empty_check() {
+        let mut inst = QuadInstance::default();
+        inst.uv_min = [0.25, 0.5];
+        inst.uv_max = [0.75, 0.25]; // V方向が反転
+
+        assert_eq!(inst.uv_min_xy(), (0.25, 0.5));
+        assert_eq!(inst.uv_max_xy(), (0.75, 0.25));
+        assert_approx(inst.uv_delta_x(), 0.5);
+        assert_approx(inst.uv_delta_y(), -0.25);
+        assert!(!inst.has_empty_uv());
+
+        // 極小値・ゼロは空とみなす
+        inst.uv_max = [0.25 + 1e-7, 0.25];
+        assert!(inst.has_empty_uv());
+    }
+
+    #[test]
+    fn corner_radius_clamping_and_flags() {
+        let mut inst = QuadInstance::default();
+        inst.rect = LayoutRect::new(0.0, 0.0, 100.0, 40.0); // max_radius = 20.0
+        inst.corner_radius = CornerRadius::radius(10.0, 30.0, -5.0, 20.0);
+
+        assert_approx(inst.max_radius(), 20.0);
+        assert_approx_4(inst.radius(), [10.0, 20.0, 0.0, 20.0]);
+        assert!(inst.has_rounded_corners());
+        assert!(inst.has_radius());
+
+        // mode が MODE_DECORATION_THRESHOLD 未満なら has_radius は false
+        inst.opacity_mode_sizing_border[1] = -1.0;
+        assert!(!inst.has_radius());
+        assert!(inst.has_rounded_corners());
+
+        // 負のサイズでは max_radius が 0 になる
+        inst.rect = LayoutRect::new(0.0, 0.0, -10.0, 40.0);
+        assert_approx(inst.max_radius(), 0.0);
+    }
+
+    #[test]
+    fn gradient_calculations() {
+        let mut inst = QuadInstance::default();
+        inst.rect = LayoutRect::new(0.0, 0.0, 100.0, 200.0);
+        inst.gradient.angle = FRAC_PI_2; // 90度 -> dx=1, dy=0
+        inst.gradient.origin = [0.5, 0.25];
+
+        assert_approx(inst.grad_dx(), 1.0);
+        assert_approx(inst.grad_dy(), 0.0);
+        assert_approx(inst.grad_length(), 100.0);
+        assert_approx(inst.grad_origin_x(), 50.0);
+        assert_approx(inst.grad_origin_y(), 50.0);
+    }
+
+    #[test]
+    fn border_outline_shadow_and_sdf_margin() {
+        let mut inst = QuadInstance::default();
+        inst.rect = LayoutRect::new(0.0, 0.0, 100.0, 60.0);
+        inst.corner_radius = CornerRadius::radius(4.0, 8.0, 12.0, 16.0);
+
+        // 初期状態は何もなし
+        assert!(!inst.has_border());
+        assert!(!inst.has_outline());
+        assert!(!inst.has_stroke());
+        assert!(!inst.has_shadow());
+        assert_approx(inst.sdf_margin(), 0.0);
+
+        // Border (alpha > 0 かつ width > 0)
+        inst.border_color = Color::rgba_f32(1.0, 0.0, 0.0, 1.0);
+        inst.border_width = EdgeInsets::px(1.0, 2.0, 3.0, 4.0);
+        assert!(inst.has_border());
+        assert!(inst.has_stroke());
+        assert_approx(inst.total_border_width(), 10.0);
+
+        // Outline
+        inst.outline_color = Color::rgba_f32(0.0, 1.0, 0.0, 0.5);
+        inst.outline_width = EdgeInsets::px(2.0, 6.0, 2.0, 4.0);
+        inst.outline_offset_and_flags[0] = 3.0;
+        assert!(inst.has_outline());
+        assert_approx(inst.total_outline_width(), 14.0);
+        assert_approx(inst.max_outline_width(), 6.0);
+        assert_approx(inst.outline_margin(), 9.0); // 6.0 + 3.0
+        assert_approx(inst.sdf_margin(), 9.0);
+
+        // 負の outline_offset は 0 として扱われる
+        inst.outline_offset_and_flags[0] = -4.0;
+        assert_approx(inst.outline_margin(), 6.0);
+
+        // Shadow (outline より大きい場合、大きい方が選ばれる)
+        inst.shadow_color = Color::rgba_f32(0.0, 0.0, 0.0, 0.5);
+        inst.shadow_params = [3.0, -5.0, 10.0, 2.0]; // off_x=3, off_y=-5, blur=10, spread=2
+        assert!(inst.has_shadow());
+        assert_approx(inst.shadow_cx(50.0), 47.0);
+        assert_approx(inst.shadow_cy(30.0), 35.0);
+        assert_approx(inst.shadow_bw(), 52.0); // 50 + 2
+        assert_approx(inst.shadow_bh(), 32.0); // 30 + 2
+        assert_approx_4(inst.shadow_radius(), [6.0, 10.0, 14.0, 18.0]);
+        // spread(2) + blur(10) + max(|3|, |-5|)(5) + 1.5 = 18.5
+        assert_approx(inst.shadow_margin(), 18.5);
+        assert_approx(inst.sdf_margin(), 18.5);
+
+        // Outline の方が大きい場合は Outline 側が選ばれる
+        inst.outline_offset_and_flags[0] = 20.0; // outline_margin = 26.0
+        assert_approx(inst.sdf_margin(), 26.0);
+    }
+
+    #[test]
+    fn transform_origin_and_determinant() {
+        let mut inst = QuadInstance::default();
+        inst.rect = LayoutRect::new(10.0, 20.0, 100.0, 50.0);
+        // transform_origin = [0.5, 0.5] -> origin = (50.0, 25.0)
+        // 中心基準で2倍拡大 + (5, -5) 平行移動
+        inst.transform = [
+            [2.0, 0.0, 0.0, 0.0],
+            [0.0, 2.0, 0.0, 0.0],
+            [5.0, -5.0, 1.0, 0.0],
+        ];
+
+        assert_approx(inst.origin_x(), 50.0);
+        assert_approx(inst.origin_y(), 25.0);
+        // local_tx = 50 - 2 * 50 + 5 = -45
+        // local_ty = 25 - 2 * 25 - 5 = -30
+        assert_approx(inst.local_tx(), -45.0);
+        assert_approx(inst.local_ty(), -30.0);
+        assert_approx(inst.tx(), -35.0); // 10 + (-45)
+        assert_approx(inst.ty(), -10.0); // 20 + (-30)
+
+        assert_approx(inst.transform_determinant(), 4.0);
+        assert_approx(inst.non_zero_determinant().unwrap(), 4.0);
+
+        // 縮退行列 (det == 0)
+        inst.transform = [
+            [1.0, 2.0, 0.0, 0.0],
+            [2.0, 4.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+        ];
+        assert_approx(inst.transform_determinant(), 0.0);
+        assert!(inst.non_zero_determinant().is_none());
+    }
+
+    #[test]
+    fn render_data_operations() {
+        let mut data = RenderData::new();
+        assert_eq!(data.batches, [] as [DrawBatch; 0]);
+        assert_eq!(data.instances, [] as [QuadInstance; 0]);
+        assert_eq!(data.entity_ids, [] as [Entity; 0]);
+
+        let e1 = Entity::dummy();
+        let e2 = Entity::dummy();
+
+        let mut inst1 = QuadInstance::default();
+        inst1.rect = LayoutRect::new(0.0, 0.0, 50.0, 50.0);
+
+        let mut inst2 = QuadInstance::default();
+        inst2.rect = LayoutRect::new(10.0, 20.0, 100.0, 80.0);
+
+        data.push(e1, inst1);
+        data.push(e2, inst2);
+
+        assert_eq!(data.instances.len(), 2);
+        assert_eq!(data.entity_ids.len(), 2);
+        assert_eq!(data.instances[0], inst1);
+        assert_eq!(data.instances[1], inst2);
+        assert_eq!(data.entity_ids[0], e1);
+        assert_eq!(data.entity_ids[1], e2);
+
+        data.batches.push(DrawBatch {
+            scissor_rect: LayoutRect::new(0.0, 0.0, 100.0, 100.0),
+            instance_offset: 0,
+            instance_count: 2,
+            batch_type: BatchType::Normal,
+        });
+
+        data.clear();
+        assert_eq!(data.batches, [] as [DrawBatch; 0]);
+        assert_eq!(data.instances, [] as [QuadInstance; 0]);
+        assert_eq!(data.entity_ids, [] as [Entity; 0]);
     }
 }

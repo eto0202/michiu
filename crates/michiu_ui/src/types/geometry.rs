@@ -402,17 +402,12 @@ impl CornerRadius {
 
     #[inline]
     #[must_use]
-    pub const fn radius(
-        top_left: f32,
-        top_right: f32,
-        bottom_right: f32,
-        bottom_left: f32,
-    ) -> Self {
+    pub const fn radius(tl: f32, tr: f32, br: f32, bl: f32) -> Self {
         Self {
-            top_left,
-            top_right,
-            bottom_right,
-            bottom_left,
+            top_left: tl,
+            top_right: tr,
+            bottom_right: br,
+            bottom_left: bl,
         }
     }
 

@@ -497,7 +497,7 @@ fn draw_instance(
 
     if shadow || stroke || inst.is_four_corner_grad() {
         closure_draw_sdf_quad(pixmap, SdfPassKind::Full);
-    } else if inst.is_liner_grad() {
+    } else if inst.is_linear_grad() {
         draw_linear_gradient_fast(pixmap, inst, scale_factor, blend_mode, mask);
     } else {
         draw_solid_rect(pixmap, inst, scale_factor, blend_mode, mask);
@@ -1180,7 +1180,7 @@ fn render_sdf_rect_region(
                         p.compute_border_alpha(local_cx, local_cy, dist_to_box, box_alpha);
                     let outline_alpha = p.compute_outline_alpha(local_cx, local_cy);
 
-                    let mut entity_pma = if p.inst.is_liner_grad() {
+                    let mut entity_pma = if p.inst.is_linear_grad() {
                         let c = sample_linear_gradient_srgb(
                             &p.inst.raw_gradient(),
                             lx,
@@ -1360,7 +1360,7 @@ fn draw_sdf_quad(
     let b_width = inst.border_width_byte();
     let has_border = inst.has_border();
 
-    let is_linear_grad = inst.is_liner_grad();
+    let is_linear_grad = inst.is_linear_grad();
     let is_four_corner = inst.is_four_corner_grad();
 
     let solid_rgba = inst.rgba();
