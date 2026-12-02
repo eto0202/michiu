@@ -1,15 +1,15 @@
 use crate::{
     AlignContent, AlignItems, AlignSelf, AnimationCurve, Backdrop, BasicLayout, BorderAlignment,
     BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, Context, Convert,
-    CornerRadius, CursorIcon, Direction, Display, DndDragMode, DndDragPlaceholderParent,
-    DndDragProperty, DndDropProperty, DndDropTarget, EdgeInsets, Entity, FlexDirection, FlexLayout,
-    FlexWrap, FocusTrigger, Focusable, FontStyle, GlobalCursorIcon, InteractionName,
-    InteractionStyles, IntoModConvert, IntoModCornerRadius, IntoModFamily, IntoModPoint,
-    IntoModRect, IntoModResizable, IntoModSize, IntoModSpacing, IntoModValue, IntoModWeight,
-    JustifyContent, KeyframeAnimation, LayoutOverflow, LayoutPoint, Length, LineHeight,
-    LinearGradient, MichiuSoA, Overflow, PointerEvents, Position, PropertyList, Rect,
-    ScrollbarDisplay, ScrollbarMode, ScrollbarStyle, TargetStyle, TextAlign, Transform, Transition,
-    UserSelect, Val, VisualProperty, auto, content_, fill, fit, max_content, min_content, pct,
+    CursorIcon, Direction, Display, DndDragMode, DndDragPlaceholderParent, DndDragProperty,
+    DndDropProperty, DndDropTarget, EdgeInsets, Entity, FlexDirection, FlexLayout, FlexWrap,
+    FocusTrigger, Focusable, FontStyle, GlobalCursorIcon, InteractionName, InteractionStyles,
+    IntoModConvert, IntoModCornerRadius, IntoModFamily, IntoModPoint, IntoModRect,
+    IntoModResizable, IntoModSize, IntoModSpacing, IntoModValue, IntoModWeight, JustifyContent,
+    KeyframeAnimation, LayoutOverflow, LayoutPoint, Length, LineHeight, LinearGradient, MichiuSoA,
+    Overflow, PointerEvents, Position, PropertyList, Rect, ScrollbarDisplay, ScrollbarMode,
+    ScrollbarStyle, TargetStyle, TextAlign, Transform, Transition, UserSelect, Val, VisualProperty,
+    auto, content_, fill, fit, max_content, min_content, pct,
 };
 use std::{sync::Arc, time::Duration};
 
@@ -4140,11 +4140,7 @@ impl Modifier {
     #[must_use]
     pub fn r_top(self, value: impl Convert<f32>) -> Self {
         let val = value.convert();
-        let current = self
-            .inner
-            .visual_property
-            .corner_radius
-            .unwrap_or(CornerRadius::ZERO);
+        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
         self.corner_radius((val, val, current.bottom_right, current.bottom_left))
     }
 
@@ -4153,11 +4149,7 @@ impl Modifier {
     #[must_use]
     pub fn r_bottom(self, value: impl Convert<f32>) -> Self {
         let val = value.convert();
-        let current = self
-            .inner
-            .visual_property
-            .corner_radius
-            .unwrap_or(CornerRadius::ZERO);
+        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
         self.corner_radius((current.top_left, current.top_right, val, val))
     }
 
@@ -4166,11 +4158,7 @@ impl Modifier {
     #[must_use]
     pub fn r_left(self, value: impl Convert<f32>) -> Self {
         let val = value.convert();
-        let current = self
-            .inner
-            .visual_property
-            .corner_radius
-            .unwrap_or(CornerRadius::ZERO);
+        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
         self.corner_radius((val, current.top_right, current.bottom_right, val))
     }
 
@@ -4179,11 +4167,7 @@ impl Modifier {
     #[must_use]
     pub fn r_right(self, value: impl Convert<f32>) -> Self {
         let val = value.convert();
-        let current = self
-            .inner
-            .visual_property
-            .corner_radius
-            .unwrap_or(CornerRadius::ZERO);
+        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
         self.corner_radius((current.top_left, val, val, current.bottom_left))
     }
 

@@ -212,7 +212,7 @@ pub mod input_func;
 
 use crate::{
     BasicLayout, ComponentMask, Context, DebugStore, EffectCategory, ExternalMask, ExternalTexture,
-    ExternalVisual, FlexLayout, IntoOptionProp, LayoutSize, MichiuError, MichiuSoA, MichiuTrace,
+    ExternalVisual, FlexLayout, IntoOptionProp, LayoutSize, MichiuSoA, MichiuTrace, MichiuUiError,
     ModTarget, Modifier, OptionTraceExt, ReadSignal, ResultTraceExt, ScrollBarState,
     ScrollbarDisplay, ScrollbarStyle, SystemStore, Val, VisualProperty, a11y::A11yInferenceTag,
     div_n, trace_error,
@@ -220,7 +220,7 @@ use crate::{
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, trace_lifecycle};
 use accesskit::{Node, Role};
-use slotmap::new_key_type;
+use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
 
@@ -303,7 +303,7 @@ pub(crate) fn with_context<R>(f: impl FnOnce(&mut Context) -> R) -> R {
 
 // コンテキストを復元するための一時的なガード構造体
 #[allow(unused)]
-pub(crate) struct ContextGuard {
+pub struct ContextGuard {
     // drop 時にログを出すために自身がバインドしたポインタを保持
     current: *mut Context,
     // drop 時に復元するために過去のポインタを保持
@@ -387,6 +387,12 @@ impl From<accesskit::NodeId> for Entity {
 }
 
 impl Entity {
+    #[inline]
+    #[must_use]
+    pub fn dummy() -> Self {
+        Self(KeyData::default())
+    }
+
     /// Start building the new entities.
     ///
     /// Prefer using [`crate::div`], [`crate::div_n`], [`crate::v_flex`], [`crate::h_flex`] etc.
@@ -469,7 +475,7 @@ impl Entity {
     {
         with_context(|cx| {
             cx.load_font_file(path)
-                .map_err(move |e| MichiuError::LoadFontFileFailed {
+                .map_err(move |e| MichiuUiError::LoadFontFileFailed {
                     source: Arc::new(e),
                 })
                 .unwrap_or_trace(None, &mut cx.debug);
@@ -896,7 +902,7 @@ impl Entity {
                     } else {
                         #[cfg(feature = "trace-error")]
                         trace_error!(Some(self), &mut cx.debug, || MichiuTrace::Error {
-                            detail: MichiuError::UnsupportedDynamicNesting {
+                            detail: MichiuUiError::UnsupportedDynamicNesting {
                                 caller: "children_d"
                             },
                             add: None,

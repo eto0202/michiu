@@ -329,6 +329,12 @@ impl EdgeInsets {
         left: 0.0,
     };
 
+    #[inline]
+    #[must_use]
+    pub fn byte_cast(self) -> [f32; 4] {
+        bytemuck::cast(self)
+    }
+
     /// Generate images by specifying each of the four directions individually in physical pixels.
     #[inline]
     #[must_use]
@@ -367,12 +373,17 @@ impl EdgeInsets {
 }
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct CornerRadius {
     pub top_left: f32,
     pub top_right: f32,
     pub bottom_right: f32,
     pub bottom_left: f32,
+}
+impl Default for CornerRadius {
+    fn default() -> Self {
+        Self::ZERO
+    }
 }
 
 impl CornerRadius {
@@ -385,17 +396,18 @@ impl CornerRadius {
 
     #[inline]
     #[must_use]
-    pub const fn radius(
-        top_left: f32,
-        top_right: f32,
-        bottom_right: f32,
-        bottom_left: f32,
-    ) -> Self {
+    pub fn byte_cast(self) -> [f32; 4] {
+        bytemuck::cast(self)
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn radius(tl: f32, tr: f32, br: f32, bl: f32) -> Self {
         Self {
-            top_left,
-            top_right,
-            bottom_right,
-            bottom_left,
+            top_left: tl,
+            top_right: tr,
+            bottom_right: br,
+            bottom_left: bl,
         }
     }
 

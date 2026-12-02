@@ -21,8 +21,7 @@
 //!
 //! The pipeline in this crate consists primarily of four core entities:
 //!
-//! 1. **Preparing the Renderer**:
-//!    [`MichiuRenderer`] is a backend integrating DirectComposition and wgpu (DirectX 12). It is initialized asynchronously by passing a `HWND` created by any windowing backend.
+//! 1. **Preparing the Renderer**
 //! 2. **Initializing [`Context`]**:
 //!    The central struct managing UI state, style definitions, input queues, and layout caches. Accessibility (AccessKit/UIA) bindings are also configured here.
 //! 3. **Building the UI**:
@@ -381,7 +380,6 @@
 //!
 //! For detailed specifications and internal architecture of each subsystem, refer to the sections below.
 //!
-//! * [**Renderer Implementation**](crate::renderer) - DirectComposition surface management and rendering command generation via wgpu
 //! * [**`Context` Structure**](crate::context) - Global state maintenance, storage management, and lifecycle control
 //! * [**`pipeline` module**](crate::pipeline) - Frame progression orchestrator
 //! * [**UI Construction and Styling**](crate::entity) - Widget tree construction via [`build_ui`] and the list of properties for `ii()` (style builder)
@@ -396,9 +394,10 @@ pub mod context;
 pub mod entity;
 pub mod external;
 mod modifier;
-pub mod renderer;
+mod render;
 pub mod signal;
 pub mod tag;
+pub mod texture;
 mod types;
 mod utils;
 
@@ -413,7 +412,7 @@ pub use external::*;
 #[doc(inline)]
 pub use modifier::*;
 #[doc(inline)]
-pub use renderer::*;
+pub use render::*;
 #[doc(inline)]
 pub use signal::*;
 #[doc(inline)]
@@ -421,9 +420,14 @@ pub use soa::MichiuSoA;
 #[doc(inline)]
 pub use tag::*;
 #[doc(inline)]
+pub use texture::*;
+#[doc(inline)]
 pub use types::*;
 #[doc(inline)]
 pub use utils::*;
+
+pub use accesskit;
+pub use wgpu;
 
 pub mod accessibility {
     pub const NO_A11Y_NODE: crate::Prop<Option<accesskit::Node>> = crate::Prop::None;
@@ -432,8 +436,6 @@ pub mod accessibility {
 }
 pub mod config {
     pub use crate::CapacityConfig;
-    pub use crate::{CompositionTargetLayer, RendererUserConfig};
-    pub use wgpu::{MemoryHints, PresentMode};
 }
 pub mod prelude {
     pub use crate::{
@@ -446,7 +448,6 @@ pub mod prelude {
         m,
         modifier::Modifier,
         pipeline::{EventAction, TickType},
-        renderer::MichiuRenderer,
         scrollbar::{ScrollbarDisplay, ScrollbarMode, ScrollbarStyle},
         signal::{ReadSignal, SignalId, WriteSignal},
         types::{
