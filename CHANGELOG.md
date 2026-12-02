@@ -1,18 +1,49 @@
-## [unreleased]
+## [0.3.0] - 2026-12-03
+
+### BREAKING_CHANGE:
+
+- _(michiu_ui)_ Move `TextureAtlas` to `atlas.rs`.
+- _(michiu_ui)_ Add CPU/GPU initialization and write operations to `TextureAtlas`.
+- _(michiu_renderer)_ Move the atlas-related code from `WgpuRenderer` to `Atlases`.
+- _(michiu_renderer)_ Implement `michiu_renderer` and move the rendering logic that is not related to atlases to it.
+- Rename `MichiuError` for each crate.
+  - michiu_window: `MichiuWindowError`, `MichiuWindowResult`
+  - michiu_ui: `MichiuUiError`, `MichiuUiResult`
+  - michiu_renderer: `MichiuRendererError`, `MichiuRendererResult`
+- _(michiu_ui)_ Move `dispatch_raw_input_to_external_visual` to michiu_renderer.
+- _(michiu_ui)_ Rename `cx.interaction_id` to `cx.interacted_entity`.
+- _(michiu_ui)_ Change the signature of `interaction_states` from `Option<Entity>` to `Entity`.
+- _(michiu_ui)_ Remove webview2 feature flags.
+  - Move implementation to sample_collection.
+- _(michiu_ui)_ Remove lightningcss from dependencies.
+  - Remove CSS feature flags.
+  - Move implementation to sample_collection.
+- _(michiu_ui)_ Add intrinsic sizing and fit-content variants to `Val`.
+- _(michiu_ui)_ Remove `gap_auto`.
+- _(michiu_ui)_ Remove `gap_fill`.
+- _(michiu_ui)_ Remove `m_fill`.
+- _(michiu_window)_ Remove the `Other` variant from `MichiuAnyEvent`.
 
 ### 🚀 Features
 
-- [**breaking**] Add intrinsic sizing and fit-content variants to `Val`
-- _(iu_ui)_ Add and update Components
-- _(iu_ui)_ Update Components
-- _(michiu_window)_ Add lifecycle and wake-up events to `MichiuEvent`
-- Add `accessible_name` to `SimpleButton`
-- _(iu_ui)_ Update `SimpleButtonGroup`
-- _(iu_ui)_ Update components
-- _(michiu_window)_ Add `Raw` to `MichiuAnyEvent`
-- _(iu_ui)_ Update components
-- _(michiu_ui)_ Add `create_r_signal` and `create_w_signal`
-- _(iu_ui)_ Update `SimpleText`
+- _(michiu_renderer)_ Add tiny-skia and implement CPU fallback.
+- _(michiu_renderer)_ optimization of the redraw process involving the blinking cursor.
+- _(michiu_renderer)_ Rename `MichiuRenderer::draw` to `draw_frame`.
+  - Modify the original `draw` method so that it no longer clears flags or sends logs.
+- _(michiu_ui)_ Add a method to `QuadInstance`.
+- _(michiu_ui)_ Add a test to `QuadInstance`.
+- _(michiu_renderer)_ Refactor `shader.wgsl`.
+- [**breaking**] Add intrinsic sizing and fit-content variants to `Val`.
+- _(iu_ui)_ Add and update Components.
+- _(iu_ui)_ Update Components.
+- _(michiu_window)_ Add lifecycle and wake-up events to `MichiuEvent`.
+- Add `accessible_name` to `SimpleButton`.
+- _(iu_ui)_ Update `SimpleButtonGroup`.
+- _(iu_ui)_ Update components.
+- _(michiu_window)_ Add `Raw` to `MichiuAnyEvent`.
+- _(iu_ui)_ Update components.
+- _(michiu_ui)_ Add `create_r_signal` and `create_w_signal`.
+- _(iu_ui)_ Add `SimpleText`.
 
 ### 🐛 Bug Fixes
 
@@ -25,31 +56,22 @@
 
 ### 🚜 Refactor
 
-- [**breaking**] Remove the `Other` variant from `MichiuAnyEvent`
-- _(iu_ui)_ Remove the `Button` variant from `IconCategory`
-- _(iu_ui)_ Change the file structure of `examples/catalog`
-- [**breaking**] Remove `css.rs` from michiu_ui
-- [**breaking**] Remove `webview2.rs` from michiu_ui
+- [**breaking**] Remove the `Other` variant from `MichiuAnyEvent`.
+- _(iu_ui)_ Remove the `Button` variant from `IconCategory`.
+- _(iu_ui)_ Change the file structure of `examples/catalog`.
+- [**breaking**] Remove `css.rs` from michiu_ui.
+- [**breaking**] Remove `webview2.rs` from michiu_ui.
 - Organize the dependencies across the entire workspace.
 
 ### 🧪 Testing
 
-- _(cargo-iu_ui)_ Add unit test
-- _(cargo-iu_ui)_ Add test
+- _(cargo-iu_ui)_ Add unit test.
+- _(cargo-iu_ui)_ Add test.
 
 ### ⚙️ Miscellaneous Tasks
 
-- _(cargo-iu_ui)_ Update `README.md`
-- Update `CHANGELOG.md`
-- Update `CHANGELOG.md`
 - _(iu_ui)_ Update `registry.json` and `CHANGELOG.md`
-- Update `registry.json`
-- _(iu_ui)_ Update `registry.json`
-- Update `registry.json` and `CHANGELOG.md`
-- Update `registry.json`
-- Add `rust-toolchain.toml`
-- Update `registry.json`
-- [**breaking**] Rustup update and update dependency crate
+- [**breaking**] Rustup update and update dependency crate.
 
 ## [0.2.3] - 2026-11-09
 
@@ -419,7 +441,8 @@
 
 - Initial release
 
-[unreleased]: https://github.com/eto0202/michiu/compare/v0.2.3...HEAD
+[unreleased]: https://github.com/eto0202/michiu/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/eto0202/michiu/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/eto0202/michiu/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/eto0202/michiu/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/eto0202/michiu/compare/v0.2.0...v0.2.1

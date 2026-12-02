@@ -3,7 +3,7 @@
 //! **Michiu** is a modular, reactive GUI toolkit for Windows built on `DirectComposition`, `wgpu`, and AccessKit.
 //!
 //! This crate serves as the **facade crate**, seamlessly unifying windowing ([`michiu_window`]),
-//! UI core logic and rendering ([`michiu_ui`]), and validation guards ([`michiu_guard`]) into a cohesive API.
+//! UI core logic ([`michiu_ui`]), Rendering logic ([`michiu_renderer`]) and validation guards ([`michiu_guard`]) into a cohesive API.
 //!
 //! ## Core Philosophy
 //! - **User-Driven Lifecycle**: You retain full ownership of the message loop and application lifecycle.

@@ -1,6 +1,6 @@
 # michiu_renderer
 
-This crate is for `michiu`.
+This crate is for `michiu_ui`.
 
 ### Crates.io
 
