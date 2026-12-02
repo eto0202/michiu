@@ -5,8 +5,8 @@
 
 use michiu_guard::Validated;
 use michiu_window::{
-    CURRENT_HANDLER, FileDropTarget, HandlerGuard, HandlerPtr, ImeContext, LogicalSize,
-    MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuRawEvent, MichiuWindow,
+    CURRENT_HANDLER, FileDropTarget, HandlerGuard, HandlerPtr, ImeContext, MichiuAnyEvent,
+    MichiuComContext, MichiuEvent, MichiuEventPump, MichiuRawEvent, MichiuWindow,
     MichiuWindowBuilder, WindowId,
 };
 use std::{
@@ -65,7 +65,7 @@ fn test_integration_com_sta_and_ime_relay_lifecycle() {
             .with_com_context(&com_ctx)
             .with_drag_and_drop(true) // OLE D&D 有効
             .with_ime_expose_port(test_port) // IME 中継サーバー有効化
-            .with_inner_size(LogicalSize::new(400.0, 300.0));
+            .with_inner_size(400.0, 300.0);
 
         let validated = builder
             .into_unvalidated()
@@ -246,7 +246,7 @@ fn test_integration_ime_relay_multi_client_robustness() {
             .with_title("IME Robustness Window")
             .with_com_context(&com_ctx)
             .with_ime_expose_port(test_port)
-            .with_inner_size(LogicalSize::new(400.0, 300.0));
+            .with_inner_size(400.0, 300.0);
 
         let window =
             michiu_window::MichiuWindow::build(builder.into_unvalidated().try_into().unwrap())

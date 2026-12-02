@@ -2,7 +2,7 @@
 #![expect(clippy::expect_used)]
 
 use michiu_window::{
-    LogicalSize, MichiuAnyEvent, MichiuEventBus, MichiuEventPump, MichiuWindow, MichiuWindowBuilder,
+    MichiuAnyEvent, MichiuEventBus, MichiuEventPump, MichiuWindow, MichiuWindowBuilder,
 };
 use std::time::{Duration, Instant};
 
@@ -40,7 +40,7 @@ fn test_integration_event_bus_and_sender_cooperation() {
         let window_a = MichiuWindowBuilder::new()
             .with_title("Window A")
             .with_visible(false)
-            .with_inner_size(LogicalSize::new(200.0, 150.0))
+            .with_inner_size(200.0, 150.0)
             .into_unvalidated()
             .try_into()
             .and_then(michiu_window::MichiuWindow::build)
@@ -49,7 +49,7 @@ fn test_integration_event_bus_and_sender_cooperation() {
         let window_b = MichiuWindowBuilder::new()
             .with_title("Window B")
             .with_visible(false)
-            .with_inner_size(LogicalSize::new(200.0, 150.0))
+            .with_inner_size(200.0, 150.0)
             .into_unvalidated()
             .try_into()
             .and_then(michiu_window::MichiuWindow::build)
@@ -58,7 +58,7 @@ fn test_integration_event_bus_and_sender_cooperation() {
         let window_c = MichiuWindowBuilder::new()
             .with_title("Window C")
             .with_visible(false)
-            .with_inner_size(LogicalSize::new(200.0, 150.0))
+            .with_inner_size(200.0, 150.0)
             .into_unvalidated()
             .try_into()
             .and_then(michiu_window::MichiuWindow::build)

@@ -4,9 +4,9 @@
 
 use michiu_guard::Validated;
 use michiu_window::{
-    LogicalSize, MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuIcon,
-    MichiuTray, MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder,
-    PhysicalPoint, WindowHandle,
+    MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuIcon, MichiuTray,
+    MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder, PhysicalPoint,
+    WindowHandle,
 };
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use windows::Win32::Foundation::{CloseHandle, HWND};
@@ -179,7 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_title("RawInput Invisible Window")
         .with_visible(false)
         .with_hittest(false)
-        .with_inner_size(LogicalSize::new(0.0, 0.0))
+        .with_inner_size(0.0, 0.0)
         .with_com_context(&com_ctx)
         .with_tray(tray)
         .with_message_filter(move |hwnd, msg, _wparam, _lparam| {

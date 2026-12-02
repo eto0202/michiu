@@ -1,6 +1,6 @@
 #![expect(clippy::expect_used)]
 
-use michiu_window::{LogicalSize, MichiuEventPump, MichiuWindow, MichiuWindowBuilder};
+use michiu_window::{MichiuEventPump, MichiuWindow, MichiuWindowBuilder};
 use std::{
     sync::mpsc,
     time::{Duration, Instant},
@@ -29,7 +29,7 @@ fn test_integration_event_driven_channel_lifecycle() {
         // UIスレッドで初期ウィンドウを生成
         let builder = MichiuWindowBuilder::new()
             .with_title("Original Title")
-            .with_inner_size(LogicalSize::new(400.0, 300.0));
+            .with_inner_size(400.0, 300.0);
 
         let validated = builder
             .into_unvalidated()

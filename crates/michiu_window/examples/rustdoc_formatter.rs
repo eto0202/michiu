@@ -2,8 +2,8 @@
 #![expect(clippy::print_stderr)]
 
 use michiu_window::{
-    LogicalSize, MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuIcon,
-    MichiuTray, MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder,
+    MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuIcon, MichiuTray,
+    MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder,
 };
 use std::{
     io::Write,
@@ -123,7 +123,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_taskbar_button(false)
         .with_com_context(&com_ctx)
         .with_tray(tray)
-        .with_inner_size(LogicalSize::new(200.0, 150.0));
+        .with_inner_size(200.0, 150.0);
 
     let window = MichiuWindow::build(builder.into_unvalidated().try_into()?)?;
     let handle = window.handle().assume_valid();

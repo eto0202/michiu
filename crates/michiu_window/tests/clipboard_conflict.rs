@@ -2,9 +2,7 @@
 #![expect(clippy::expect_used)]
 #![expect(clippy::panic)]
 
-use michiu_window::{
-    LogicalSize, MichiuComContext, MichiuWindow, MichiuWindowBuilder, MichiuWindowError,
-};
+use michiu_window::{MichiuComContext, MichiuWindow, MichiuWindowBuilder, MichiuWindowError};
 use windows::Win32::System::DataExchange::{CloseClipboard, OpenClipboard};
 
 // cargo test --test clipboard_conflict
@@ -29,7 +27,7 @@ fn test_integration_clipboard_lock_conflict_and_recovery() {
             .with_title("Clipboard Conflict Test")
             .with_com_context(&com_ctx)
             .with_visible(false)
-            .with_inner_size(LogicalSize::new(200.0, 150.0));
+            .with_inner_size(200.0, 150.0);
 
         let window =
             michiu_window::MichiuWindow::build(builder.into_unvalidated().try_into().unwrap())

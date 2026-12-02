@@ -3,7 +3,7 @@
 #![expect(clippy::panic)]
 
 use michiu_window::{
-    LogicalSize, MichiuAnyEvent, MichiuCustomTrayMenu, MichiuEvent, MichiuEventPump, MichiuIcon,
+    MichiuAnyEvent, MichiuCustomTrayMenu, MichiuEvent, MichiuEventPump, MichiuIcon,
     MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder,
 };
 use std::time::{Duration, Instant};
@@ -39,7 +39,7 @@ fn test_integration_tray_and_multi_window_routing() {
             .with_decorations(false)
             .with_taskbar_button(false)
             .with_visible(false) // 初期状態は非表示
-            .with_inner_size(LogicalSize::new(200.0, 150.0));
+            .with_inner_size(200.0, 150.0);
 
         let validated_menu_builder = menu_builder
             .into_unvalidated()
@@ -71,7 +71,7 @@ fn test_integration_tray_and_multi_window_routing() {
         let main_builder = MichiuWindowBuilder::new()
             .with_title("Main Tray Window")
             .with_icon(icon.clone())
-            .with_inner_size(LogicalSize::new(500.0, 400.0))
+            .with_inner_size(500.0, 400.0)
             .with_tray(tray);
 
         let window =

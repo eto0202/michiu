@@ -1,9 +1,7 @@
 #![expect(clippy::unwrap_used)]
 #![expect(clippy::expect_used)]
 
-use michiu_window::{
-    LogicalSize, MichiuEventPump, MichiuWindow, MichiuWindowBuilder, SubclassResult,
-};
+use michiu_window::{MichiuEventPump, MichiuWindow, MichiuWindowBuilder, SubclassResult};
 use std::{
     sync::{
         Arc, Mutex,
@@ -63,7 +61,7 @@ fn test_integration_escape_hatches_coexistence_and_precedence() {
         let builder = MichiuWindowBuilder::new()
             .with_title("Escape Hatches Test Window")
             .with_visible(false)
-            .with_inner_size(LogicalSize::new(400.0, 300.0))
+            .with_inner_size(400.0, 300.0)
             .with_message_filter(move |_hwnd, msg, _wparam, _lparam| {
                 if msg == WM_USER + 500 {
                     let mut guard = tracker_for_filter.lock().unwrap();

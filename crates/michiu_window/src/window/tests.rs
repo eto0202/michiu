@@ -93,7 +93,7 @@ fn test_build_raw_ex_style_normal() {
 #[test]
 fn test_calc_window_rect_normal() {
     // 800x600 のインナークライアントサイズを指定
-    let builder = MichiuWindowBuilder::new().with_inner_size(LogicalSize::new(800.0, 600.0));
+    let builder = MichiuWindowBuilder::new().with_inner_size(800.0, 600.0);
     let style = WS_OVERLAPPEDWINDOW;
     let ex_style = WINDOW_EX_STYLE(0);
 
@@ -246,7 +246,7 @@ fn test_window_build_and_basic_properties_and_rwh_normal() {
         // 有効な Window を構築
         let builder = MichiuWindowBuilder::new()
             .with_title("Michiu Core Window")
-            .with_inner_size(LogicalSize::new(800.0, 600.0));
+            .with_inner_size(800.0, 600.0);
 
         let validated = builder
             .into_unvalidated()

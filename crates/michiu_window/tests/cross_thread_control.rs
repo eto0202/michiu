@@ -1,6 +1,6 @@
 #![expect(clippy::expect_used)]
 
-use michiu_window::{LogicalSize, MichiuEventPump, MichiuWindow, MichiuWindowBuilder};
+use michiu_window::{MichiuEventPump, MichiuWindow, MichiuWindowBuilder};
 use std::{
     sync::{
         Arc,
@@ -31,7 +31,7 @@ fn test_integration_cross_thread_control_lifecycle() {
         // UIスレッドで初期ウィンドウを生成
         let builder = MichiuWindowBuilder::new()
             .with_title("Initial Title")
-            .with_inner_size(LogicalSize::new(400.0, 300.0));
+            .with_inner_size(400.0, 300.0);
 
         let validated = builder
             .into_unvalidated()

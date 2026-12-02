@@ -117,8 +117,8 @@ impl<'a> MichiuWindowBuilder<'a> {
     /// Sets the initial client area size of the window (in logical pixels).
     #[must_use]
     #[inline]
-    pub fn with_inner_size(mut self, size: LogicalSize) -> Self {
-        self.inner_size = Some(size);
+    pub fn with_inner_size(mut self, width: f64, height: f64) -> Self {
+        self.inner_size = Some(LogicalSize::new(width, height));
         self
     }
 

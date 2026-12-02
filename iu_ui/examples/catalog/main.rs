@@ -17,7 +17,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .with_visible(false)
         .with_decorations(false)
         .with_no_redirection_bitmap(true)
-        .with_inner_size(LogicalSize::new(1000.0, 800.0))
+        .with_inner_size(1000.0, 800.0)
         .with_com_context(&com)
         .with_default_ime_window(false)
         .with_message_filter(filter)

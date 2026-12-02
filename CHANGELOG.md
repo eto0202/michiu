@@ -23,6 +23,8 @@
 - _(michiu_ui)_ Remove `gap_fill`.
 - _(michiu_ui)_ Remove `m_fill`.
 - _(michiu_window)_ Remove the `Other` variant from `MichiuAnyEvent`.
+- _(michiu_window)_ Refactor `MichiuWindowBuilder::with_inner_size`.
+  - `with_inner_size(LogicalSize::new(width, height))` -> `with_inner_size(width, height)`.
 
 ### 🚀 Features
 

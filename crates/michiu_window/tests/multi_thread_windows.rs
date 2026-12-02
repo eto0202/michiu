@@ -1,7 +1,7 @@
 #![expect(clippy::unwrap_used)]
 
 use michiu_window::{
-    LogicalSize, MichiuComContext, MichiuEventPump, MichiuWindow, MichiuWindowBuilder, WindowHandle,
+    MichiuComContext, MichiuEventPump, MichiuWindow, MichiuWindowBuilder, WindowHandle,
 };
 use std::{
     sync::mpsc::{self, Receiver, Sender},
@@ -42,7 +42,7 @@ fn spawn_isolated_ui_thread(
             .with_title(title)
             .with_com_context(&com_ctx)
             .with_visible(false) // 画面がウィンドウで埋まるのを防ぐため非表示
-            .with_inner_size(LogicalSize::new(200.0, 150.0));
+            .with_inner_size(200.0, 150.0);
 
         let window =
             michiu_window::MichiuWindow::build(builder.into_unvalidated().try_into().unwrap())

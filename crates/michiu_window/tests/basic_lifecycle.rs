@@ -1,6 +1,6 @@
 #![expect(clippy::expect_used)]
 
-use michiu_window::{LogicalSize, MichiuEventPump, MichiuWindow, MichiuWindowBuilder};
+use michiu_window::{MichiuEventPump, MichiuWindow, MichiuWindowBuilder};
 
 // cargo test --test basic_lifecycle
 
@@ -22,7 +22,7 @@ fn test_integration_minimal_lifecycle() {
         // ビルダーの組み立てと検証
         let builder = MichiuWindowBuilder::new()
             .with_title("Michiu Integration Test")
-            .with_inner_size(LogicalSize::new(400.0, 300.0));
+            .with_inner_size(400.0, 300.0);
 
         let validated = builder
             .into_unvalidated()

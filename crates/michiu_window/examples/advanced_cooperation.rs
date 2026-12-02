@@ -3,8 +3,8 @@
 #![expect(clippy::unwrap_used)]
 
 use michiu_window::{
-    LogicalSize, MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuIcon,
-    MichiuTray, MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder,
+    MichiuAnyEvent, MichiuComContext, MichiuEvent, MichiuEventPump, MichiuIcon, MichiuTray,
+    MichiuTrayBuilder, MichiuTrayMenuItem, MichiuWindow, MichiuWindowBuilder,
 };
 use std::sync::mpsc;
 use windows::Win32::UI::WindowsAndMessaging::{IDI_APPLICATION, LoadIconW};
@@ -53,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_com_context(&com_ctx)
         .with_drag_and_drop(true) // Enable OLE file dropping
         .with_tray(tray) // Bind the system tray icon to the window
-        .with_inner_size(LogicalSize::new(640.0, 480.0));
+        .with_inner_size(640.0, 480.0);
 
     let validated = builder.into_unvalidated().try_into()?;
     let window = MichiuWindow::build(validated)?;

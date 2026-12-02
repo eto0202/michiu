@@ -2,8 +2,7 @@
 #![expect(clippy::expect_used)]
 
 use michiu_window::{
-    LogicalSize, MichiuAnyEvent, MichiuEvent, MichiuEventPump, MichiuWindow, MichiuWindowBuilder,
-    PhysicalSize,
+    MichiuAnyEvent, MichiuEvent, MichiuEventPump, MichiuWindow, MichiuWindowBuilder, PhysicalSize,
 };
 use std::time::{Duration, Instant};
 use windows::Win32::{
@@ -35,7 +34,7 @@ fn test_integration_event_posting_and_translation_lifecycle() {
     run_on_clean_thread(|| {
         let builder = MichiuWindowBuilder::new()
             .with_title("Event Posting Test")
-            .with_inner_size(LogicalSize::new(400.0, 300.0));
+            .with_inner_size(400.0, 300.0);
 
         let validated = builder
             .into_unvalidated()
