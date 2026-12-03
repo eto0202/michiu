@@ -171,19 +171,9 @@ fn redraw(app: &mut MichiuApp) {
     app.context.tick_system_frame(&TickType::All);
     let update_elapsed = update_start.elapsed();
 
-    let active_entities = app.context.active_entities();
-    let lay_dirty_entities = app
-        .context
-        .raw_context_mut()
-        .layouts
-        .dirty_entities_mut()
-        .len();
-    let rnd_dirty_entities = app
-        .context
-        .raw_context_mut()
-        .renders
-        .dirty_entities_mut()
-        .len();
+    let active_entities = app.context.active_entities_len();
+    let lay_dirty_entities = app.context.layout_dirty_entities_len();
+    let rnd_dirty_entities = app.context.render_dirty_entities_len();
 
     let layout_start = std::time::Instant::now();
     // レイアウトの再計算。必須。

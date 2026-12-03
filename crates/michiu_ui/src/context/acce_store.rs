@@ -110,7 +110,7 @@ impl ActivationHandler for MichiuActivationHandler {
 
 define_sparse_secondary!(pub struct AccessibilitySparse(Option<Node>));
 
-pub(crate) struct AccessibilityStore {
+pub struct AccessibilityStore {
     pub(crate) acce_worker_sender: Option<Sender<AccessibilitySnapshot>>,
     pub(crate) acce_buffer: Option<Vec<NodeSnapshot>>,
     pub(crate) acce_adapter: Option<SubclassingAdapter>,
@@ -574,6 +574,27 @@ impl AccessibilityStore {
             blur,
             actived,
         });
+    }
+
+    #[inline]
+    pub fn acce_accessibility_mut(&mut self) -> &mut AccessibilitySparse {
+        &mut self.acce_accessibility
+    }
+    #[inline]
+    pub fn acce_adapter_mut(&mut self) -> &mut Option<SubclassingAdapter> {
+        &mut self.acce_adapter
+    }
+    #[inline]
+    pub fn acce_buffer_mut(&mut self) -> &mut Option<Vec<NodeSnapshot>> {
+        &mut self.acce_buffer
+    }
+    #[inline]
+    pub fn acce_is_active_mut(&mut self) -> &mut Arc<AtomicBool> {
+        &mut self.acce_is_active
+    }
+    #[inline]
+    pub fn acce_worker_sender_mut(&mut self) -> &mut Option<Sender<AccessibilitySnapshot>> {
+        &mut self.acce_worker_sender
     }
 }
 

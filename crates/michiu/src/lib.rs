@@ -55,7 +55,7 @@
 //!         .with_title("Sample App")
 //!         .with_com_context(&com)
 //!         .with_no_redirection_bitmap(true) // Required when using DirectComposition
-//!         .with_inner_size(LogicalSize::new(600.0, 500.0))
+//!         .with_inner_size(600.0, 500.0)
 //!         .into_unvalidated(); // ↓
 //!                              // Type-Safe Verification by michiu_guard
 //!     let window = MichiuWindow::build(builder.try_into()?)?;

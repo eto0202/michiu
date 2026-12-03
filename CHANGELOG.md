@@ -25,6 +25,7 @@
 - _(michiu_window)_ Remove the `Other` variant from `MichiuAnyEvent`.
 - _(michiu_window)_ Refactor `MichiuWindowBuilder::with_inner_size`.
   - `with_inner_size(LogicalSize::new(width, height))` -> `with_inner_size(width, height)`.
+- _(michiu_ui)_ Rename `active_entities` to `active_entities_len`
 
 ### 🚀 Features
 
@@ -46,6 +47,10 @@
 - _(iu_ui)_ Update components.
 - _(michiu_ui)_ Add `create_r_signal` and `create_w_signal`.
 - _(iu_ui)_ Add `SimpleText`.
+- _(michiu_ui)_ Add `layout_dirty_entities`.
+- _(michiu_ui)_ Add `render_dirty_entities`.
+- _(michiu_ui)_ Add `layout_dirty_entities_len`.
+- _(michiu_ui)_ Add `render_dirty_entities_len`.
 
 ### 🐛 Bug Fixes
 

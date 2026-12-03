@@ -422,7 +422,7 @@ impl Validate for MichiuWindowBuilder<'_> {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let builder = MichiuWindowBuilder::new()
     ///     .with_title("Main Frame")
-    ///     .with_inner_size(LogicalSize::new(800.0, 600.0));
+    ///     .with_inner_size(800.0, 600.0);
     ///
     /// // Safe validation step
     /// let validated: Validated<MichiuWindowBuilder> = builder.into_unvalidated().try_into()?;

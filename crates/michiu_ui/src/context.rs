@@ -413,10 +413,31 @@ impl Context {
         list.into_iter().flatten().copied()
     }
 
+    #[inline]
+    pub fn active_entities(&self) -> &ActiveEntitiesVec {
+        &self.topology.topo_active_entities
+    }
+    #[inline]
+    pub fn layout_dirty_entities(&self) -> &DirtyLayoutEntitiesVec {
+        &self.layouts.lay_dirty_entities
+    }
+    #[inline]
+    pub fn render_dirty_entities(&self) -> &DirtyRenderEntitiesVec {
+        &self.renders.rnd_dirty_entities
+    }
+
     /// Retrieves the total number of active entities on the screen.
     #[inline]
-    pub fn active_entities(&self) -> usize {
+    pub fn active_entities_len(&self) -> usize {
         self.topology.topo_active_entities.len()
+    }
+    #[inline]
+    pub fn layout_dirty_entities_len(&self) -> usize {
+        self.layouts.lay_dirty_entities.len()
+    }
+    #[inline]
+    pub fn render_dirty_entities_len(&self) -> usize {
+        self.renders.rnd_dirty_entities.len()
     }
 
     /// Get the [`BasicLayout`] currently set for the specified entity.
@@ -1425,6 +1446,7 @@ impl Context {
             layouts: &mut self.layouts,
             renders: &mut self.renders,
             outputs: &mut self.outputs,
+            acce: &mut self.acce,
             debug: &mut self.debug,
         }
     }
@@ -1441,6 +1463,7 @@ pub struct RawContext<'a> {
     pub layouts: &'a mut LayoutStore,
     pub renders: &'a mut RenderStore,
     pub outputs: &'a mut OutputStore,
+    pub acce: &'a mut AccessibilityStore,
     pub debug: &'a mut DebugStore,
 }
 
