@@ -321,7 +321,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn with_accessibility(mut self, hwnd: HWND) -> Self {
-        self.acce = AccessibilityStore::init(hwnd);
+        self.acce = AccessibilityStore::init(hwnd, self.system.sys_task_sender.clone());
         self
     }
 
@@ -543,6 +543,11 @@ impl Context {
         !self.renders.rnd_dirty_entities.is_empty()
             || !self.layouts.lay_dirty_entities.is_empty()
             || self.topology.topo_is_structure_dirty
+    }
+
+    #[inline]
+    pub fn has_pending_events(&self) -> bool {
+        !self.events.evt_pending_actions.is_empty()
     }
 
     /// Gets the entity currently executing the event handler.
@@ -1297,7 +1302,7 @@ impl Context {
     /// Called at the start of a frame to execute the user action registered in the queue.
     #[inline]
     pub fn begin_frame(&mut self) {
-        Pipeline::begin_frame(self);
+        Pipeline::process_events(self);
     }
 
     /// Moves the keyboard focus to the next entity.

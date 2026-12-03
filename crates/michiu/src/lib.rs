@@ -671,11 +671,11 @@ impl MichiuApp {
         if let MichiuAnyEvent::Window { event, .. } = event {
             match event {
                 MichiuEvent::WakeUp => {
-                    // バックグラウンドから届いた CSS 更新タスクなどを安全に消化
+                    // バックグラウンドから届いたタスクなどを安全に消化
                     self.context.process_main_thread_tasks();
 
                     // 消化によってレイアウトや描画に変更があった場合のみ再描画を実行
-                    if self.context.has_dirty() {
+                    if self.context.has_dirty() || self.context.has_pending_events() {
                         needs_redraw = true;
                     }
                     consumed = true;

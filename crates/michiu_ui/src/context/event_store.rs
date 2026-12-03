@@ -483,9 +483,35 @@ impl EventStore {
         DndStore::callback_drag_prop(cx, src_id, found_drop_target, &drag_prop);
     }
 
+    #[inline]
+    pub(crate) fn resolve_focus(cx: &mut Context, current: Entity, trigger: ActiveFocusTrigger) {
+        if FocusStore::should_prevent_focus_steal(cx, current) {
+            return;
+        }
+        let is_focusable = FocusStore::restrict_focusable_entity(
+            current,
+            &cx.topology.topo_active_masks,
+            &cx.renders.rnd_visual,
+        );
+        if is_focusable {
+            FocusStore::auto_focus_switch_by_trigger(cx, current, trigger);
+        } else {
+            FocusStore::handle_remove_focus(cx, trigger);
+        }
+    }
+
     #[track_caller]
-    fn handle_pointer_pressed(cx: &mut Context, button: MouseButton, modifiers: Modifiers) {
-        let current_hovered = cx.events.evt_interaction_states.hovered;
+    fn handle_pointer_pressed(
+        cx: &mut Context,
+        target: Option<Entity>,
+        button: MouseButton,
+        modifiers: Modifiers,
+    ) {
+        let current = if target.is_some() {
+            target
+        } else {
+            cx.events.evt_interaction_states.hovered
+        };
 
         // リサイズドラッグの開始判定（左クリック時のみ）
         if button == MouseButton::Left
@@ -513,10 +539,10 @@ impl EventStore {
 
         // スクロールバーのクリック判定
         if let Some(pointer_pos) = cx.events.evt_current_pointer_position
-            && let Some(target_id) = current_hovered
+            && let Some(cur) = current
         {
             let clicked_scrollbar = ScrollbarStore::hit_decision_entity_scrollbar(
-                target_id,
+                cur,
                 pointer_pos,
                 cx.window.win_last_size,
                 &mut cx.events.evt_interaction_states,
@@ -540,27 +566,23 @@ impl EventStore {
         }
 
         // 一般要素のプレス
-        let Some(target_id) = current_hovered else {
+        let Some(cur) = current else {
             return;
         };
 
-        cx.events.evt_interaction_states.pressed = Some(target_id);
-        Pipeline::update_state(cx, target_id, ComponentMask::STATE_PRESSED, true);
+        cx.events.evt_interaction_states.pressed = Some(cur);
+        Pipeline::update_state(cx, cur, ComponentMask::STATE_PRESSED, true);
 
         // テキスト選択処理
-        let user_select = cx.renders.rnd_visual.user_select(target_id);
-        let is_input = cx
-            .topology
-            .topo_active_masks
-            .at(target_id)
-            .has_input_content();
+        let user_select = cx.renders.rnd_visual.user_select(cur);
+        let is_input = cx.topology.topo_active_masks.at(cur).has_input_content();
 
         if user_select == UserSelect::Text
             && !is_input
             && let Some(pointer_pos) = cx.events.evt_current_pointer_position
         {
             TextEditStore::handle_user_select_text(
-                target_id,
+                cur,
                 pointer_pos,
                 modifiers.shift,
                 &mut cx.system.sys_text_engine,
@@ -583,25 +605,19 @@ impl EventStore {
         }
 
         // フォーカスの解決
-        if !FocusStore::should_prevent_focus_steal(cx, target_id) {
-            let is_focusable = FocusStore::restrict_focusable_entity(
-                target_id,
-                &cx.topology.topo_active_masks,
-                &cx.renders.rnd_visual,
-            );
-            if is_focusable {
-                FocusStore::auto_focus_switch_by_trigger(cx, target_id, ActiveFocusTrigger::Mouse);
-            } else {
-                FocusStore::handle_remove_focus(cx);
-            }
-        }
+        EventStore::resolve_focus(cx, cur, ActiveFocusTrigger::Mouse);
 
         // ユーザーイベントの発火
-        handle_on_mouse_input(cx, target_id, button, modifiers, ElementState::Pressed);
+        handle_on_mouse_input(cx, cur, button, modifiers, ElementState::Pressed);
     }
 
     #[inline]
-    fn handle_pointer_released(cx: &mut Context, button: MouseButton, modifiers: Modifiers) {
+    fn handle_pointer_released(
+        cx: &mut Context,
+        target: Option<Entity>,
+        button: MouseButton,
+        modifiers: Modifiers,
+    ) {
         // リサイズドラッグの終了処理
         if let Some(state) = cx.states.resize.res_resizing_state.take() {
             let id = state.entity_id;
@@ -649,7 +665,12 @@ impl EventStore {
             handle_on_mouse_input(cx, pressed_id, button, modifiers, ElementState::Released);
 
             // 同一要素上で離された場合のクリックイベント解決
-            if cx.events.evt_interaction_states.hovered == Some(pressed_id) {
+            let current = if target.is_some() {
+                target
+            } else {
+                cx.events.evt_interaction_states.hovered
+            };
+            if current == Some(pressed_id) {
                 match button {
                     MouseButton::Left => handle_on_click(cx, pressed_id),
                     MouseButton::Right => handle_on_right_click(cx, pressed_id),
@@ -664,13 +685,18 @@ impl EventStore {
     #[inline]
     pub(crate) fn inject_pointer_button(
         cx: &mut Context,
+        target: Option<Entity>,
         button: MouseButton,
         state: ElementState,
         modifiers: Modifiers,
     ) {
         match state {
-            ElementState::Pressed => EventStore::handle_pointer_pressed(cx, button, modifiers),
-            ElementState::Released => EventStore::handle_pointer_released(cx, button, modifiers),
+            ElementState::Pressed => {
+                EventStore::handle_pointer_pressed(cx, target, button, modifiers);
+            }
+            ElementState::Released => {
+                EventStore::handle_pointer_released(cx, target, button, modifiers);
+            }
         }
     }
 

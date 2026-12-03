@@ -220,8 +220,15 @@ use std::{borrow::Cow, collections::HashSet, path::PathBuf};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum EventAction {
+    A11y(accesskit::ActionRequest),
     PointerMove(LayoutPoint),
     PointerButton {
+        button: MouseButton,
+        state: ElementState,
+        modifiers: Modifiers,
+    },
+    InvokePointerButton {
+        target: Entity,
         button: MouseButton,
         state: ElementState,
         modifiers: Modifiers,
@@ -312,7 +319,7 @@ impl Pipeline {
 
     #[track_caller]
     #[allow(unused)]
-    pub(crate) fn begin_frame(cx: &mut Context) {
+    pub(crate) fn process_events(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
         let mut actions = std::mem::take(&mut cx.events.evt_pending_actions.0);
@@ -322,6 +329,42 @@ impl Pipeline {
             let mut event_trace = TraceEventList::None;
 
             match action {
+                EventAction::A11y(req) => {
+                    let target: Entity = req.target_node.into();
+                    match req.action {
+                        accesskit::Action::Click => {
+                            EventStore::inject_pointer_button(
+                                cx,
+                                Some(target),
+                                MouseButton::Left,
+                                ElementState::Pressed,
+                                Modifiers::default(),
+                            );
+                            EventStore::inject_pointer_button(
+                                cx,
+                                Some(target),
+                                MouseButton::Left,
+                                ElementState::Released,
+                                Modifiers::default(),
+                            );
+                        }
+                        accesskit::Action::Focus => {
+                            EventStore::resolve_focus(cx, target, ActiveFocusTrigger::Keyboard);
+                        }
+                        accesskit::Action::Blur => {
+                            FocusStore::handle_remove_focus(cx, ActiveFocusTrigger::Keyboard);
+                        }
+                        _ => {}
+                    }
+                }
+                EventAction::InvokePointerButton {
+                    target,
+                    button,
+                    state,
+                    modifiers,
+                } => {
+                    EventStore::inject_pointer_button(cx, Some(target), button, state, modifiers);
+                }
                 EventAction::PointerMove(layout_point) => {
                     #[cfg(feature = "trace-lifecycle")]
                     {
@@ -347,7 +390,7 @@ impl Pipeline {
                         };
                     }
 
-                    EventStore::inject_pointer_button(cx, button, state, modifiers);
+                    EventStore::inject_pointer_button(cx, None, button, state, modifiers);
                 }
                 EventAction::PointerDoubleClick { modifiers } => {
                     #[cfg(feature = "trace-lifecycle")]

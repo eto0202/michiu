@@ -1,8 +1,8 @@
 use crate::{
     ActiveMasksSecondary, BasicLayoutsSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
-    ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventListenersSparse,
-    InputContentsSparse, MichiuSoA, MichiuTaskSender, Overflow, RectsSecondary,
-    ResolvedBasicSecondary, TextContentsSparse, define_sparse_secondary,
+    ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventAction,
+    EventListenersSparse, InputContentsSparse, MichiuSoA, MichiuTaskSender, Overflow,
+    RectsSecondary, ResolvedBasicSecondary, TextContentsSparse, define_sparse_secondary,
 };
 use accesskit::{
     Action, ActionHandler, ActionRequest, ActivationHandler, Node, NodeId, Role, Toggled, TreeId,
@@ -69,22 +69,22 @@ pub struct AccessibilitySnapshot {
 }
 
 struct MichiuActionHandler {
-    // UIのイベントキューへ流す送信側
-    sender: Option<Sender<ActionRequest>>,
+    task_sender: MichiuTaskSender,
 }
 
 impl ActionHandler for MichiuActionHandler {
     fn do_action(&mut self, request: ActionRequest) {
-        if let Some(ref sender) = self.sender {
-            let _ = sender.send(request);
-        }
+        // これは `bind_context(self)` の内側で実行される
+        let _ = self.task_sender.send(move |cx| {
+            cx.inject_action(EventAction::A11y(request));
+        });
     }
 }
 
 impl MichiuActionHandler {
     #[inline]
-    pub(crate) fn new() -> Self {
-        Self { sender: None }
+    pub(crate) fn new(task_sender: MichiuTaskSender) -> Self {
+        Self { task_sender }
     }
 }
 
@@ -154,7 +154,7 @@ impl AccessibilityStore {
 
     #[inline]
     #[must_use]
-    pub(crate) fn init(hwnd: HWND) -> Self {
+    pub(crate) fn init(hwnd: HWND, sys_task_sender: MichiuTaskSender) -> Self {
         let is_active = Arc::new(AtomicBool::new(false));
         let activation_handler = MichiuActivationHandler(Arc::clone(&is_active));
 
@@ -164,7 +164,7 @@ impl AccessibilityStore {
             acce_adapter: Some(SubclassingAdapter::new(
                 hwnd,
                 activation_handler,
-                MichiuActionHandler::new(),
+                MichiuActionHandler::new(sys_task_sender),
             )),
             acce_is_active: is_active,
             acce_accessibility: AccessibilitySparse(SparseSecondaryMap::new()),

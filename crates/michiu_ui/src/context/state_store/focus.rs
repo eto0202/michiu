@@ -153,7 +153,7 @@ impl FocusStore {
     }
 
     #[inline]
-    pub(crate) fn handle_remove_focus(cx: &mut Context) {
+    pub(crate) fn handle_remove_focus(cx: &mut Context, trigger: ActiveFocusTrigger) {
         let Some(old_focus_e) = cx.events.evt_interaction_states.focused else {
             return;
         };
@@ -162,7 +162,7 @@ impl FocusStore {
         // コールバック内で再フォーカスされても上書きしないため
         cx.events.evt_interaction_states.focused = None;
 
-        FocusStore::set_focused_by_trigger(cx, old_focus_e, false, ActiveFocusTrigger::Mouse);
+        FocusStore::set_focused_by_trigger(cx, old_focus_e, false, trigger);
 
         // 古いフォーカス要素の選択範囲とハイライト矩形をクリア
         TextEditStore::clear_selection_highlight_rect(
