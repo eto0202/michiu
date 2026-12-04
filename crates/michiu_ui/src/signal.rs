@@ -4,7 +4,7 @@ use crate::{
     Context, DebugStore, Effects, Entity, MichiuTaskSender, MichiuTrace, MichiuUiError,
     OptionTraceExt, with_context,
 };
-use slotmap::new_key_type;
+use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{cell::Cell, marker::PhantomData};
 
@@ -13,6 +13,20 @@ new_key_type! {
     pub struct SignalId;
     /// A unique ID that identifies a registered effect
     pub struct EffectId;
+}
+impl SignalId {
+    #[inline]
+    #[must_use]
+    pub fn dummy() -> Self {
+        Self(KeyData::default())
+    }
+}
+impl EffectId {
+    #[inline]
+    #[must_use]
+    pub fn dummy() -> Self {
+        Self(KeyData::default())
+    }
 }
 
 thread_local! {

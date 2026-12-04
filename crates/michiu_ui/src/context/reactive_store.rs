@@ -10,13 +10,10 @@ use smallvec::SmallVec;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectCategory {
     None,
+    Custom(Option<u64>),
     Style,
     Text,
     Input,
-    Image,
-    Movie,
-    ExternalTexture,
-    WebView2,
     Contents,
     Accessibility,
     ActiveState,
@@ -180,8 +177,21 @@ impl ReactiveStore {
         })
     }
 
+    #[inline]
+    pub(crate) fn remove_entity_effect_by_category(
+        old_id: EffectId,
+        react_effects: &mut EffectsSlot,
+        react_effect_to_entity: &mut EffectToEntitySecondary,
+        react_pending_entity_effects: &mut PendingEntityEffectsVec,
+    ) {
+        react_effects.remove(old_id); // エフェクト実体を削除
+        react_effect_to_entity.remove(old_id); // 要素との紐付けを解除
+        react_pending_entity_effects.retain(|&x| x != old_id); // 実行待ちキューから排除
+    }
+
     /// 要素にエフェクトをカテゴリ指定付きで紐づけて登録。
     /// 同一カテゴリのエフェクトが既に存在する場合、自動的に古いエフェクトを破棄してから上書き。
+    /// EffectCategory::Custom の場合は、key が `None` なら古いエフェクトは破棄しない。`Some` かつ key が同じ場合にのみ古いエフェクトを破棄する。
     #[inline]
     pub(crate) fn register_entity_effect(
         entity: Entity,
@@ -194,11 +204,16 @@ impl ReactiveStore {
     ) {
         // 既に登録済みの場合は、更新処理を行って早期リターン
         if let Some(e) = react_entity_effects.find_mut(entity) {
-            if let Some(pos) = e.iter().position(|(cat, _)| *cat == category) {
+            if !matches!(category, EffectCategory::Custom(None))
+                && let Some(pos) = e.iter().position(|(cat, _)| *cat == category)
+            {
                 let (_, old_id) = e.remove(pos);
-                react_effects.remove(old_id); // エフェクト実体を削除
-                react_effect_to_entity.remove(old_id); // 要素との紐付けを解除
-                react_pending_entity_effects.retain(|&x| x != old_id); // 実行待ちキューから排除
+                ReactiveStore::remove_entity_effect_by_category(
+                    old_id,
+                    react_effects,
+                    react_effect_to_entity,
+                    react_pending_entity_effects,
+                );
             }
             e.push((category, effect_id));
             return;
@@ -361,6 +376,16 @@ impl Context {
             &mut self.reactive.react_pending_entity_effects,
             f,
         )
+    }
+
+    #[inline]
+    pub(crate) fn remove_entity_effect_by_category(&mut self, old_id: EffectId) {
+        ReactiveStore::remove_entity_effect_by_category(
+            old_id,
+            &mut self.reactive.react_effects,
+            &mut self.reactive.react_effect_to_entity,
+            &mut self.reactive.react_pending_entity_effects,
+        );
     }
 
     #[inline]

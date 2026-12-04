@@ -9,6 +9,7 @@ use crate::{
     handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel,
     handle_on_right_click, soa::MichiuSoA,
 };
+use accesskit::ActionRequest;
 use slotmap::SparseSecondaryMap;
 use std::ops::Range;
 
@@ -1428,6 +1429,36 @@ impl EventStore {
         }
         // Input・非Inputに関わらず切り出されたテキストを返す
         Some(cut_text.into())
+    }
+
+    #[inline]
+    pub(crate) fn inject_a11y(cx: &mut Context, req: &ActionRequest) {
+        let target: Entity = req.target_node.into();
+        match req.action {
+            accesskit::Action::Click => {
+                EventStore::inject_pointer_button(
+                    cx,
+                    Some(target),
+                    MouseButton::Left,
+                    ElementState::Pressed,
+                    Modifiers::default(),
+                );
+                EventStore::inject_pointer_button(
+                    cx,
+                    Some(target),
+                    MouseButton::Left,
+                    ElementState::Released,
+                    Modifiers::default(),
+                );
+            }
+            accesskit::Action::Focus => {
+                EventStore::resolve_focus(cx, target, ActiveFocusTrigger::Keyboard);
+            }
+            accesskit::Action::Blur => {
+                FocusStore::handle_remove_focus(cx, ActiveFocusTrigger::Keyboard);
+            }
+            _ => {}
+        }
     }
 }
 

@@ -330,32 +330,7 @@ impl Pipeline {
 
             match action {
                 EventAction::A11y(req) => {
-                    let target: Entity = req.target_node.into();
-                    match req.action {
-                        accesskit::Action::Click => {
-                            EventStore::inject_pointer_button(
-                                cx,
-                                Some(target),
-                                MouseButton::Left,
-                                ElementState::Pressed,
-                                Modifiers::default(),
-                            );
-                            EventStore::inject_pointer_button(
-                                cx,
-                                Some(target),
-                                MouseButton::Left,
-                                ElementState::Released,
-                                Modifiers::default(),
-                            );
-                        }
-                        accesskit::Action::Focus => {
-                            EventStore::resolve_focus(cx, target, ActiveFocusTrigger::Keyboard);
-                        }
-                        accesskit::Action::Blur => {
-                            FocusStore::handle_remove_focus(cx, ActiveFocusTrigger::Keyboard);
-                        }
-                        _ => {}
-                    }
+                    EventStore::inject_a11y(cx, &req);
                 }
                 EventAction::InvokePointerButton {
                     target,
@@ -648,7 +623,6 @@ impl Pipeline {
                 ComponentMask::STATE_DISABLED => handle_on_disable(cx, id),
                 ComponentMask::STATE_ACTIVED => handle_on_active(cx, id),
                 ComponentMask::STATE_SELECTED => handle_on_select(cx, id),
-
                 _ => {}
             }
         }

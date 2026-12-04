@@ -1,6 +1,6 @@
 use crate::{
     Context, EffectCategory, ElementState, Entity, EventListeners, ImeState, LayoutPoint,
-    MichiuSoA, Modifiers, MouseButton, Prop, StateFlag, VirtualKey, with_context,
+    MichiuSoA, Modifiers, MouseButton, Pipeline, Prop, StateFlag, VirtualKey, with_context,
 };
 use std::path::PathBuf;
 
@@ -898,12 +898,35 @@ impl Entity {
         self
     }
 
+    /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, `Custom` allows duplicates.
+    #[inline]
+    #[must_use]
+    pub fn effect<T: 'static>(
+        self,
+        prop: impl Into<Prop<T>>,
+        apply_fn: impl FnMut(&mut Context, Entity, T) + 'static,
+    ) -> Self {
+        self.bind_prop(prop, EffectCategory::Custom(None), apply_fn)
+    }
+
+    /// It is added as `EffectCategory::Custom(None)`. If the key is the same, the old effect is deleted.
+    #[inline]
+    #[must_use]
+    pub fn effect_keyed<T: 'static>(
+        self,
+        key: u64,
+        prop: impl Into<Prop<T>>,
+        apply_fn: impl FnMut(&mut Context, Entity, T) + 'static,
+    ) -> Self {
+        self.bind_prop(prop, EffectCategory::Custom(Some(key)), apply_fn)
+    }
+
     /// Automatically maps an entity's `StateFlag::Actived` based on signals and closures.
     #[inline]
     #[must_use]
     pub fn active(self, active: impl Into<Prop<bool>>) -> Self {
         self.bind_prop(active, EffectCategory::ActiveState, |cx, id, val| {
-            cx.set_states(id, &StateFlag::Actived, val);
+            Pipeline::set_states(cx, id, &StateFlag::Actived, val);
         })
     }
 
@@ -912,7 +935,7 @@ impl Entity {
     #[must_use]
     pub fn select(self, selected: impl Into<Prop<bool>>) -> Self {
         self.bind_prop(selected, EffectCategory::SelectState, |cx, id, val| {
-            cx.set_states(id, &StateFlag::Selected, val);
+            Pipeline::set_states(cx, id, &StateFlag::Selected, val);
         })
     }
 
@@ -921,7 +944,7 @@ impl Entity {
     #[must_use]
     pub fn disable(self, disabled: impl Into<Prop<bool>>) -> Self {
         self.bind_prop(disabled, EffectCategory::DisableState, |cx, id, val| {
-            cx.set_states(id, &StateFlag::Disabled, val);
+            Pipeline::set_states(cx, id, &StateFlag::Disabled, val);
         })
     }
 
@@ -930,7 +953,7 @@ impl Entity {
     #[must_use]
     pub fn focus(self, focused: impl Into<Prop<bool>>) -> Self {
         self.bind_prop(focused, EffectCategory::FocusState, |cx, id, val| {
-            cx.set_states(id, &StateFlag::Focused, val);
+            Pipeline::set_states(cx, id, &StateFlag::Focused, val);
         })
     }
 }

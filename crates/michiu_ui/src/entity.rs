@@ -586,6 +586,7 @@ impl Entity {
     }
 
     /// 静的な値、または動的に変化する Prop を該当する `EffectCategory` を通じて自動バインド
+    /// EffectCategory::Custom の場合は、key が `None` なら古いエフェクトは破棄しない。`Some` かつ key が同じ場合にのみ古いエフェクトを破棄する。
     fn bind_prop<T: 'static>(
         self,
         prop: impl Into<Prop<T>>,
@@ -595,7 +596,16 @@ impl Entity {
         match prop.into() {
             Prop::None => {}
             Prop::Static(val) => {
-                with_context(|cx| apply_fn(cx, self, val));
+                with_context(|cx| {
+                    if let Some(e) = cx.reactive.react_entity_effects.find_mut(self)
+                        && !matches!(category, EffectCategory::Custom(None))
+                        && let Some(pos) = e.iter().position(|(cat, _)| *cat == category)
+                    {
+                        let (_, old_id) = e.remove(pos);
+                        cx.remove_entity_effect_by_category(old_id);
+                    }
+                    apply_fn(cx, self, val);
+                });
             }
             Prop::Dynamic(f) => {
                 with_context(|cx| {

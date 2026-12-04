@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used)]
+
 use super::*;
 use crate::{ActiveEntityGuard, Context, bind_context, with_context};
 use std::sync::Arc;
@@ -396,4 +398,133 @@ fn test_reactive_despawn() {
     assert!(!store.react_pending_entity_effects.contains(&eff1));
     assert!(!store.react_entity_effects.contains(entity));
     assert!(!store.react_providers.contains(entity));
+}
+
+#[test]
+fn custom_none_allows_multiple_effects() {
+    let (_, entities) = setup_entities(1);
+    let entity = entities[0];
+    let mut effects = EffectsSlot::default();
+    let mut entity_effects = EntityEffectsSecondary::default();
+    let mut effect_to_entity = EffectToEntitySecondary::default();
+    let mut pending = PendingEntityEffectsVec::default();
+
+    let id1 = ReactiveStore::create_entity_effect(
+        entity,
+        EffectCategory::Custom(None),
+        &mut effects,
+        &mut entity_effects,
+        &mut effect_to_entity,
+        &mut pending,
+        |_| {},
+    );
+
+    let id2 = ReactiveStore::create_entity_effect(
+        entity,
+        EffectCategory::Custom(None),
+        &mut effects,
+        &mut entity_effects,
+        &mut effect_to_entity,
+        &mut pending,
+        |_| {},
+    );
+
+    assert_ne!(id1, id2);
+
+    // どちらも破棄されず生存していること
+    assert!(effects.contains_key(id1));
+    assert!(effects.contains_key(id2));
+    assert!(effect_to_entity.contains_key(id1));
+    assert!(effect_to_entity.contains_key(id2));
+
+    // entity のリストにも実行待ちキューにも両方入っていること
+    let list = entity_effects.find_mut(entity).unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(pending.0, vec![id1, id2]);
+}
+
+#[test]
+fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
+    let (_, entities) = setup_entities(1);
+    let entity = entities[0];
+    let mut effects = EffectsSlot::default();
+    let mut entity_effects = EntityEffectsSecondary::default();
+    let mut effect_to_entity = EffectToEntitySecondary::default();
+    let mut pending = PendingEntityEffectsVec::default();
+
+    let key = 42;
+
+    // 1回目の登録
+    let old_id = ReactiveStore::create_entity_effect(
+        entity,
+        EffectCategory::Custom(Some(key)),
+        &mut effects,
+        &mut entity_effects,
+        &mut effect_to_entity,
+        &mut pending,
+        |_| {},
+    );
+
+    // 同じキーで2回目の登録（上書き）
+    let new_id = ReactiveStore::create_entity_effect(
+        entity,
+        EffectCategory::Custom(Some(key)),
+        &mut effects,
+        &mut entity_effects,
+        &mut effect_to_entity,
+        &mut pending,
+        |_| {},
+    );
+
+    assert_ne!(old_id, new_id);
+
+    // 古いエフェクトがすべてのストア・キューから完全に削除されていること
+    assert!(!effects.contains_key(old_id));
+    assert!(!effect_to_entity.contains_key(old_id));
+    assert!(!pending.contains(&old_id));
+
+    // 新しいエフェクトだけが残っていること
+    assert!(effects.contains_key(new_id));
+    assert!(effect_to_entity.contains_key(new_id));
+    assert_eq!(pending.0, vec![new_id]);
+
+    let list = entity_effects.find_mut(entity).unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0], (EffectCategory::Custom(Some(key)), new_id));
+}
+
+#[test]
+fn custom_some_different_keys_coexist() {
+    let (_, entities) = setup_entities(1);
+    let entity = entities[0];
+    let mut effects = EffectsSlot::default();
+    let mut entity_effects = EntityEffectsSecondary::default();
+    let mut effect_to_entity = EffectToEntitySecondary::default();
+    let mut pending = PendingEntityEffectsVec::default();
+
+    let id1 = ReactiveStore::create_entity_effect(
+        entity,
+        EffectCategory::Custom(Some(1)),
+        &mut effects,
+        &mut entity_effects,
+        &mut effect_to_entity,
+        &mut pending,
+        |_| {},
+    );
+
+    let id2 = ReactiveStore::create_entity_effect(
+        entity,
+        EffectCategory::Custom(Some(2)),
+        &mut effects,
+        &mut entity_effects,
+        &mut effect_to_entity,
+        &mut pending,
+        |_| {},
+    );
+
+    // 異なるキーなので両方残ること
+    assert!(effects.contains_key(id1));
+    assert!(effects.contains_key(id2));
+    assert_eq!(entity_effects.find_mut(entity).unwrap().len(), 2);
+    assert_eq!(pending.0, vec![id1, id2]);
 }
