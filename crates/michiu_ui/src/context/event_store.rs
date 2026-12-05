@@ -5,9 +5,9 @@ use crate::{
     OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeStore, ResolvedGeometry, ScrollStore,
     ScrollbarStore, SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEditStore,
     TextEngine, TextLayoutSize, TextSelectionsSparse, TopologyStore, UserSelect, VirtualKey,
-    define_vec, handle_on_click, handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input,
-    handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel,
-    handle_on_right_click, soa::MichiuSoA,
+    define_vec, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved, handle_on_hover,
+    handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave,
+    handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
 use slotmap::SparseSecondaryMap;
@@ -1436,18 +1436,16 @@ impl EventStore {
         let target: Entity = req.target_node.into();
         match req.action {
             accesskit::Action::Click => {
-                EventStore::inject_pointer_button(
+                EventStore::handle_pointer_pressed(
                     cx,
                     Some(target),
                     MouseButton::Left,
-                    ElementState::Pressed,
                     Modifiers::default(),
                 );
-                EventStore::inject_pointer_button(
+                EventStore::handle_pointer_released(
                     cx,
                     Some(target),
                     MouseButton::Left,
-                    ElementState::Released,
                     Modifiers::default(),
                 );
             }
@@ -1457,7 +1455,7 @@ impl EventStore {
             accesskit::Action::Blur => {
                 FocusStore::handle_remove_focus(cx, ActiveFocusTrigger::Keyboard);
             }
-            _ => {}
+            _ => handle_on_a11y_action(cx, target, req),
         }
     }
 }

@@ -14,23 +14,23 @@ macro_rules! define_event_dispatchers {
             #[allow(dead_code)]
             pub(crate) fn $fn_name(
                 cx: &mut Context,
-                id: Entity,
+                e: Entity,
                 $($arg_name : $arg_type),*
             ) {
                 // events.evt_listeners から該当のハンドラを一時的に take する
                 if let Some(mut handler) = cx
                     .events
                     .evt_listeners
-                    .get_mut(id)
+                    .get_mut(e)
                     .and_then(|l| l.$field_name.take())
                 {
-                    let _guard = crate::ActiveEntityGuard::new(id);
+                    let _guard = crate::ActiveEntityGuard::new(e);
 
                     // コールバックを安全に実行
                     handler(cx, $($arg_name),*);
 
                     // 実行後コールバックを書き戻す
-                    if let Some(l) = cx.events.evt_listeners.get_mut(id) {
+                    if let Some(l) = cx.events.evt_listeners.get_mut(e) {
                         l.$field_name = Some(handler);
                     }
                 }
@@ -62,6 +62,8 @@ pub type PassiveDropCallback = Box<dyn FnMut(&mut Context, Entity, Option<Entity
 // 引数: (context, ドラッグ元のオリジナル要素, 生成されたプレースホルダー要素)
 pub type DragStartCallback = Box<dyn FnMut(&mut Context, Entity, Entity) + 'static>;
 
+pub type A11yActionCallback = Box<dyn FnMut(&mut Context, &accesskit::ActionRequest) + 'static>;
+
 /// Events bound to individual entities.
 #[derive(Default)]
 pub struct EventListeners {
@@ -90,6 +92,7 @@ pub struct EventListeners {
     pub on_dnd_drop_interactive: Option<InteractiveDropCallback>,
     pub on_dnd_drop_passive: Option<PassiveDropCallback>,
     pub on_dnd_drag_start: Option<DragStartCallback>,
+    pub on_a11y_action: Option<A11yActionCallback>,
 }
 
 define_event_dispatchers! {
@@ -123,10 +126,12 @@ define_event_dispatchers! {
 
     // ドラッグ＆ドロップ
     handle_on_dnd_drag_interactive, on_dnd_drag_interactive, origin: Entity, target: Option<Entity>;
-    handle_on_dnd_drag_passive, on_dnd_drag_passive, origin_id: Entity, target_id: Option<Entity>;
+    handle_on_dnd_drag_passive, on_dnd_drag_passive, origin: Entity, target: Option<Entity>;
     handle_on_dnd_drop_interactive, on_dnd_drop_interactive, origin: Entity, target: Option<Entity>;
-    handle_on_dnd_drop_passive, on_dnd_drop_passive, origin_id: Entity, target_id: Option<Entity>;
+    handle_on_dnd_drop_passive, on_dnd_drop_passive, origin: Entity, target: Option<Entity>;
     handle_on_dnd_drag_start, on_dnd_drag_start, origin: Entity, placeholder: Entity;
+
+    handle_on_a11y_action, on_a11y_action, req: &accesskit::ActionRequest;
 }
 
 impl std::fmt::Debug for EventListeners {
@@ -139,7 +144,10 @@ impl std::fmt::Debug for EventListeners {
             )
             .field(
                 "on_mouse_input",
-                &self.on_mouse_input.as_ref().map(|_| "MouseCallback"),
+                &self
+                    .on_mouse_input
+                    .as_ref()
+                    .map(|_| "FnMut(MouseButton, Modifiers, ElementState)"),
             )
             .field(
                 "on_mouse_enter",
@@ -151,16 +159,22 @@ impl std::fmt::Debug for EventListeners {
             )
             .field(
                 "on_cursor_moved",
-                &self.on_cursor_moved.as_ref().map(|_| "FnMut(Point)"),
+                &self.on_cursor_moved.as_ref().map(|_| "FnMut(LayoutPoint)"),
             )
             .field(
                 "on_mouse_wheel",
-                &self.on_mouse_wheel.as_ref().map(|_| "FnMut(f32)"),
+                &self.on_mouse_wheel.as_ref().map(|_| "FnMut(f32, f32)"),
             )
-            .field("on_drag", &self.on_drag.as_ref().map(|_| "FnMut(Point)"))
+            .field(
+                "on_drag",
+                &self.on_drag.as_ref().map(|_| "FnMut(LayoutPoint)"),
+            )
             .field(
                 "on_keyboard_input",
-                &self.on_keyboard_input.as_ref().map(|_| "KeyCallback"),
+                &self
+                    .on_keyboard_input
+                    .as_ref()
+                    .map(|_| "FnMut(VirtualKey, Modifiers, ElementState)"),
             )
             .field(
                 "on_char_input",
@@ -219,6 +233,13 @@ impl std::fmt::Debug for EventListeners {
                     .on_dnd_drag_start
                     .as_ref()
                     .map(|_| "FnMut(Entity, Entity)"),
+            )
+            .field(
+                "on_a11y_action",
+                &self
+                    .on_a11y_action
+                    .as_ref()
+                    .map(|_| "FnMut(&ActionRequest)"),
             )
             .finish()
     }

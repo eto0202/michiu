@@ -898,6 +898,37 @@ impl Entity {
         self
     }
 
+    /// Only clicks and focus/blur are automatically processed by the library.
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_action_with<F>(self, f: F) -> Self
+    where
+        F: FnMut(&mut Context, &accesskit::ActionRequest) + 'static,
+    {
+        self.get_or_create_listeners(|l| {
+            if let Some(mut existing) = l.on_a11y_action.take() {
+                let mut f = f;
+                l.on_a11y_action = Some(Box::new(move |cx, req| {
+                    existing(cx, req);
+                    f(cx, req);
+                }));
+            } else {
+                l.on_a11y_action = Some(Box::new(f));
+            }
+        });
+        self
+    }
+
+    /// Only clicks and focus/blur are automatically processed by the library.
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_action<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&accesskit::ActionRequest) + 'static,
+    {
+        self.on_a11y_action_with(move |_cx, req| f(req))
+    }
+
     /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, `Custom` allows duplicates.
     #[inline]
     #[must_use]
