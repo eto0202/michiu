@@ -577,6 +577,32 @@ impl AccessibilityStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn acce_accessibility(&self) -> &AccessibilitySparse {
+        &self.acce_accessibility
+    }
+    #[inline]
+    #[must_use]
+    pub fn acce_adapter(&self) -> Option<&SubclassingAdapter> {
+        self.acce_adapter.as_ref()
+    }
+    #[inline]
+    #[must_use]
+    pub fn acce_buffer(&self) -> Option<&Vec<NodeSnapshot>> {
+        self.acce_buffer.as_ref()
+    }
+    #[inline]
+    #[must_use]
+    pub fn acce_is_active(&self) -> &Arc<AtomicBool> {
+        &self.acce_is_active
+    }
+    #[inline]
+    #[must_use]
+    pub fn acce_worker_sender(&self) -> Option<&Sender<AccessibilitySnapshot>> {
+        self.acce_worker_sender.as_ref()
+    }
+
+    #[inline]
     pub fn acce_accessibility_mut(&mut self) -> &mut AccessibilitySparse {
         &mut self.acce_accessibility
     }

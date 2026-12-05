@@ -138,25 +138,47 @@ impl DebugStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn boot_time(&self) -> Instant {
+        self.boot_time
+    }
+    #[inline]
+    #[must_use]
+    pub fn dbg_root(&self) -> Option<Entity> {
+        self.dbg_root
+    }
+    #[inline]
+    #[must_use]
+    pub fn trace_queue(&self) -> &MichiuTraceVec {
+        &self.dbg_trace_queue
+    }
+    #[inline]
+    #[must_use]
+    pub fn tx(&self) -> Option<&InspectorSender> {
+        self.dbg_tx.as_ref()
+    }
+    #[inline]
+    #[must_use]
+    pub fn frame(&self) -> u64 {
+        self.frame
+    }
+
+    #[inline]
     pub fn boot_time_mut(&mut self) -> &mut Instant {
         &mut self.boot_time
     }
-
     #[inline]
     pub fn dbg_root_mut(&mut self) -> &mut Option<Entity> {
         &mut self.dbg_root
     }
-
     #[inline]
     pub fn trace_queue_mut(&mut self) -> &mut MichiuTraceVec {
         &mut self.dbg_trace_queue
     }
-
     #[inline]
     pub fn tx_mut(&mut self) -> &mut Option<InspectorSender> {
         &mut self.dbg_tx
     }
-
     #[inline]
     pub fn frame_mut(&mut self) -> &mut u64 {
         &mut self.frame

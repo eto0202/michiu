@@ -1659,40 +1659,74 @@ impl RenderStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn active_animations(&self) -> &ActiveAnimationsSparse {
+        &self.rnd_active_animations
+    }
+    #[inline]
+    #[must_use]
+    pub fn active_transitions(&self) -> &ActiveTransitionsSparse {
+        &self.rnd_active_transitions
+    }
+    #[inline]
+    #[must_use]
+    pub fn active_external_visual(&self) -> &FxHashSet<Entity> {
+        &self.rnd_active_external_visual
+    }
+    #[inline]
+    #[must_use]
+    pub fn base_visual(&self) -> &BaseVisualPropertiesSecondary {
+        &self.rnd_base_visual
+    }
+    #[inline]
+    #[must_use]
+    pub fn dirty_entities(&self) -> &DirtyRenderEntitiesVec {
+        &self.rnd_dirty_entities
+    }
+    #[inline]
+    #[must_use]
+    pub fn interaction(&self) -> &InteractionPropertiesSecondary {
+        &self.rnd_interaction
+    }
+    #[inline]
+    #[must_use]
+    pub fn last_tick_time(&self) -> Option<Instant> {
+        self.rnd_last_tick_time
+    }
+    #[inline]
+    #[must_use]
+    pub fn visual(&self) -> &VisualPropertiesSecondary {
+        &self.rnd_visual
+    }
+
+    #[inline]
     pub fn active_animations_mut(&mut self) -> &mut ActiveAnimationsSparse {
         &mut self.rnd_active_animations
     }
-
     #[inline]
     pub fn active_transitions_mut(&mut self) -> &mut ActiveTransitionsSparse {
         &mut self.rnd_active_transitions
     }
-
     #[inline]
-    pub fn active_webviews_mut(&mut self) -> &mut FxHashSet<Entity> {
+    pub fn active_external_visual_mut(&mut self) -> &mut FxHashSet<Entity> {
         &mut self.rnd_active_external_visual
     }
-
     #[inline]
     pub fn base_visual_mut(&mut self) -> &mut BaseVisualPropertiesSecondary {
         &mut self.rnd_base_visual
     }
-
     #[inline]
     pub fn dirty_entities_mut(&mut self) -> &mut DirtyRenderEntitiesVec {
         &mut self.rnd_dirty_entities
     }
-
     #[inline]
     pub fn interaction_mut(&mut self) -> &mut InteractionPropertiesSecondary {
         &mut self.rnd_interaction
     }
-
     #[inline]
     pub fn last_tick_time_mut(&mut self) -> &mut Option<Instant> {
         &mut self.rnd_last_tick_time
     }
-
     #[inline]
     pub fn visual_mut(&mut self) -> &mut VisualPropertiesSecondary {
         &mut self.rnd_visual

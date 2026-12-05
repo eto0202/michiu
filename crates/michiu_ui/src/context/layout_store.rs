@@ -533,50 +533,92 @@ impl LayoutStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn base_basic(&self) -> &BaseBasicLayoutsSecondary {
+        &self.lay_base_basic
+    }
+    #[inline]
+    #[must_use]
+    pub fn base_flex(&self) -> &BaseFlexLayoutsSecondary {
+        &self.lay_base_flex
+    }
+    #[inline]
+    #[must_use]
+    pub fn basic(&self) -> &BasicLayoutsSecondary {
+        &self.lay_basic
+    }
+    #[inline]
+    #[must_use]
+    pub fn dirty_entities(&self) -> &DirtyLayoutEntitiesVec {
+        &self.lay_dirty_entities
+    }
+    #[inline]
+    #[must_use]
+    pub fn flex(&self) -> &FlexLayoutsSecondary {
+        &self.lay_flex
+    }
+    #[inline]
+    #[must_use]
+    pub fn resolved_basic(&self) -> &ResolvedBasicSecondary {
+        &self.lay_resolved_basic
+    }
+    #[inline]
+    #[must_use]
+    pub fn resolved_flex(&self) -> &ResolvedFlexSecondary {
+        &self.lay_resolved_flex
+    }
+    #[inline]
+    #[must_use]
+    pub fn taffy_nodes(&self) -> &TaffyNodesSecondary {
+        &self.lay_taffy_nodes
+    }
+    #[inline]
+    #[must_use]
+    pub fn taffy_tree(&self) -> &TaffyTree<Entity> {
+        &self.lay_taffy_tree
+    }
+    #[inline]
+    #[must_use]
+    pub fn bar_styles(&self) -> &ScrollbarStylesSparse {
+        &self.scrollbar.bar_styles
+    }
+
+    #[inline]
     pub fn base_basic_mut(&mut self) -> &mut BaseBasicLayoutsSecondary {
         &mut self.lay_base_basic
     }
-
     #[inline]
     pub fn base_flex_mut(&mut self) -> &mut BaseFlexLayoutsSecondary {
         &mut self.lay_base_flex
     }
-
     #[inline]
     pub fn basic_mut(&mut self) -> &mut BasicLayoutsSecondary {
         &mut self.lay_basic
     }
-
     #[inline]
     pub fn dirty_entities_mut(&mut self) -> &mut DirtyLayoutEntitiesVec {
         &mut self.lay_dirty_entities
     }
-
     #[inline]
     pub fn flex_mut(&mut self) -> &mut FlexLayoutsSecondary {
         &mut self.lay_flex
     }
-
     #[inline]
     pub fn resolved_basic_mut(&mut self) -> &mut ResolvedBasicSecondary {
         &mut self.lay_resolved_basic
     }
-
     #[inline]
     pub fn resolved_flex_mut(&mut self) -> &mut ResolvedFlexSecondary {
         &mut self.lay_resolved_flex
     }
-
     #[inline]
     pub fn taffy_nodes_mut(&mut self) -> &mut TaffyNodesSecondary {
         &mut self.lay_taffy_nodes
     }
-
     #[inline]
     pub fn taffy_tree_mut(&mut self) -> &mut TaffyTree<Entity> {
         &mut self.lay_taffy_tree
     }
-
     #[inline]
     pub fn bar_styles_mut(&mut self) -> &mut ScrollbarStylesSparse {
         &mut self.scrollbar.bar_styles

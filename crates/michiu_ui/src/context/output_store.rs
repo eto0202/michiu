@@ -392,20 +392,38 @@ impl OutputStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn clip_rects(&self) -> &ClipRectsSecondary {
+        &self.out_clip_rects
+    }
+    #[inline]
+    #[must_use]
+    pub fn prev_clip_rects(&self) -> &PrevClipRectsSecondary {
+        &self.out_prev_clip_rects
+    }
+    #[inline]
+    #[must_use]
+    pub fn prev_rects(&self) -> &PrevRectsSecondary {
+        &self.out_prev_rects
+    }
+    #[inline]
+    #[must_use]
+    pub fn rects(&self) -> &RectsSecondary {
+        &self.out_rects
+    }
+
+    #[inline]
     pub fn clip_rects_mut(&mut self) -> &mut ClipRectsSecondary {
         &mut self.out_clip_rects
     }
-
     #[inline]
     pub fn prev_clip_rects_mut(&mut self) -> &mut PrevClipRectsSecondary {
         &mut self.out_prev_clip_rects
     }
-
     #[inline]
     pub fn prev_rects_mut(&mut self) -> &mut PrevRectsSecondary {
         &mut self.out_prev_rects
     }
-
     #[inline]
     pub fn rects_mut(&mut self) -> &mut RectsSecondary {
         &mut self.out_rects

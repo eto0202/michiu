@@ -1248,75 +1248,137 @@ impl TopologyStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn active_entities(&self) -> &ActiveEntitiesVec {
+        &self.topo_active_entities
+    }
+    #[inline]
+    #[must_use]
+    pub fn active_masks(&self) -> &ActiveMasksSecondary {
+        &self.topo_active_masks
+    }
+    #[inline]
+    #[must_use]
+    pub fn children(&self) -> &ChildrenSecondary {
+        &self.topo_children
+    }
+    #[inline]
+    #[must_use]
+    pub fn despawned_queue(&self) -> &DespawnedQueueVec {
+        &self.topo_despawned_queue
+    }
+    #[inline]
+    #[must_use]
+    pub fn effective_z_indices(&self) -> &EffectiveZindicesSecondary {
+        &self.topo_effective_z_indices
+    }
+    #[inline]
+    #[must_use]
+    pub fn entities(&self) -> &EntitiesSlot {
+        &self.topo_entities
+    }
+    #[inline]
+    #[must_use]
+    pub fn flat_dfs_sequence(&self) -> &FlatDfsSequence {
+        &self.topo_flat_dfs_sequence
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_sort_dirty(&self) -> bool {
+        self.topo_is_sort_dirty
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_structure_dirty(&self) -> bool {
+        self.topo_is_structure_dirty
+    }
+    #[inline]
+    #[must_use]
+    pub fn parents(&self) -> &ParentsSecondary {
+        &self.topo_parents
+    }
+    #[inline]
+    #[must_use]
+    pub fn session_roots(&self) -> &SessionRootsVec {
+        &self.topo_session_roots
+    }
+    #[inline]
+    #[must_use]
+    pub fn session_spawned(&self) -> &SessionSpawnedVec {
+        &self.topo_session_spawned
+    }
+    #[inline]
+    #[must_use]
+    pub fn sort_cache(&self) -> &SortCacheVec {
+        &self.topo_sort_cache
+    }
+    #[inline]
+    #[must_use]
+    pub fn sorted_entities(&self) -> &SortedEntitiesVec {
+        &self.topo_sorted_entities
+    }
+    #[inline]
+    #[must_use]
+    pub fn tag_registry(&self) -> &MichiuTagRegistry {
+        &self.topo_tag_registry
+    }
+
+    #[inline]
     pub fn active_entities_mut(&mut self) -> &mut ActiveEntitiesVec {
         &mut self.topo_active_entities
     }
-
     #[inline]
     pub fn active_masks_mut(&mut self) -> &mut ActiveMasksSecondary {
         &mut self.topo_active_masks
     }
-
     #[inline]
     pub fn children_mut(&mut self) -> &mut ChildrenSecondary {
         &mut self.topo_children
     }
-
     #[inline]
     pub fn despawned_queue_mut(&mut self) -> &mut DespawnedQueueVec {
         &mut self.topo_despawned_queue
     }
-
     #[inline]
     pub fn effective_z_indices_mut(&mut self) -> &mut EffectiveZindicesSecondary {
         &mut self.topo_effective_z_indices
     }
-
     #[inline]
     pub fn entities_mut(&mut self) -> &mut EntitiesSlot {
         &mut self.topo_entities
     }
-
     #[inline]
-    pub fn flat_dfs_sequence(&mut self) -> &mut FlatDfsSequence {
+    pub fn flat_dfs_sequence_mut(&mut self) -> &mut FlatDfsSequence {
         &mut self.topo_flat_dfs_sequence
     }
-
     #[inline]
     pub fn is_sort_dirty_mut(&mut self) -> &mut bool {
         &mut self.topo_is_sort_dirty
     }
-
     #[inline]
     pub fn is_structure_dirty_mut(&mut self) -> &mut bool {
         &mut self.topo_is_structure_dirty
     }
-
     #[inline]
     pub fn parents_mut(&mut self) -> &mut ParentsSecondary {
         &mut self.topo_parents
     }
-
     #[inline]
     pub fn session_roots_mut(&mut self) -> &mut SessionRootsVec {
         &mut self.topo_session_roots
     }
-
     #[inline]
     pub fn session_spawned_mut(&mut self) -> &mut SessionSpawnedVec {
         &mut self.topo_session_spawned
     }
-
     #[inline]
     pub fn sort_cache_mut(&mut self) -> &mut SortCacheVec {
         &mut self.topo_sort_cache
     }
-
     #[inline]
     pub fn sorted_entities_mut(&mut self) -> &mut SortedEntitiesVec {
         &mut self.topo_sorted_entities
     }
-
     #[inline]
     pub fn tag_registry_mut(&mut self) -> &mut MichiuTagRegistry {
         &mut self.topo_tag_registry

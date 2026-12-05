@@ -363,13 +363,62 @@ impl Context {
     }
 
     #[inline]
+    pub fn window_store(&self) -> &WindowStore {
+        &self.window
+    }
+    #[inline]
+    pub fn system_store(&self) -> &SystemStore {
+        &self.system
+    }
+    #[inline]
+    pub fn reactive_store(&self) -> &ReactiveStore {
+        &self.reactive
+    }
+    #[inline]
+    pub fn events_store(&self) -> &EventStore {
+        &self.events
+    }
+    #[inline]
+    pub fn contents_store(&self) -> &ContentStore {
+        &self.contents
+    }
+    #[inline]
+    pub fn topology_store(&self) -> &TopologyStore {
+        &self.topology
+    }
+    #[inline]
+    pub fn states_store(&self) -> &StateStore {
+        &self.states
+    }
+    #[inline]
+    pub fn layouts_store(&self) -> &LayoutStore {
+        &self.layouts
+    }
+    #[inline]
+    pub fn renders_store(&self) -> &RenderStore {
+        &self.renders
+    }
+    #[inline]
+    pub fn outputs_store(&self) -> &OutputStore {
+        &self.outputs
+    }
+    #[inline]
+    pub fn acce_store(&self) -> &AccessibilityStore {
+        &self.acce
+    }
+    #[inline]
+    pub fn debug_store(&self) -> &DebugStore {
+        &self.debug
+    }
+
+    #[inline]
     pub fn bind_context(&mut self) -> ContextGuard {
         bind_context(self)
     }
 
     #[inline]
-    pub fn debug(&mut self) -> &mut DebugStore {
-        &mut self.debug
+    pub fn debug_mut(&mut self) -> &mut DebugStore {
+        self.raw_context_mut().debug
     }
 
     #[inline]

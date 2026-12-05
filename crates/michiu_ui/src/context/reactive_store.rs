@@ -320,35 +320,65 @@ impl ReactiveStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn effect_to_entity(&self) -> &EffectToEntitySecondary {
+        &self.react_effect_to_entity
+    }
+    #[inline]
+    #[must_use]
+    pub fn effects(&self) -> &EffectsSlot {
+        &self.react_effects
+    }
+    #[inline]
+    #[must_use]
+    pub fn entity_effects(&self) -> &EntityEffectsSecondary {
+        &self.react_entity_effects
+    }
+    #[inline]
+    #[must_use]
+    pub fn pending_entity_effects(&self) -> &PendingEntityEffectsVec {
+        &self.react_pending_entity_effects
+    }
+    #[inline]
+    #[must_use]
+    pub fn providers(&self) -> &ProvidersSparseSecondary {
+        &self.react_providers
+    }
+    #[inline]
+    #[must_use]
+    pub fn signals(&self) -> &SignalsSlot {
+        &self.react_signals
+    }
+    #[inline]
+    #[must_use]
+    pub fn subscribers(&self) -> &SubscribersSecondary {
+        &self.react_subscribers
+    }
+
+    #[inline]
     pub fn effect_to_entity_mut(&mut self) -> &mut EffectToEntitySecondary {
         &mut self.react_effect_to_entity
     }
-
     #[inline]
     pub fn effects_mut(&mut self) -> &mut EffectsSlot {
         &mut self.react_effects
     }
-
     #[inline]
     pub fn entity_effects_mut(&mut self) -> &mut EntityEffectsSecondary {
         &mut self.react_entity_effects
     }
-
     #[inline]
     pub fn pending_entity_effects_mut(&mut self) -> &mut PendingEntityEffectsVec {
         &mut self.react_pending_entity_effects
     }
-
     #[inline]
     pub fn providers_mut(&mut self) -> &mut ProvidersSparseSecondary {
         &mut self.react_providers
     }
-
     #[inline]
     pub fn signals_mut(&mut self) -> &mut SignalsSlot {
         &mut self.react_signals
     }
-
     #[inline]
     pub fn subscribers_mut(&mut self) -> &mut SubscribersSecondary {
         &mut self.react_subscribers

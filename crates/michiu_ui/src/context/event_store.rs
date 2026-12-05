@@ -112,20 +112,38 @@ impl EventStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn current_pointer_position(&self) -> Option<LayoutPoint> {
+        self.evt_current_pointer_position
+    }
+    #[inline]
+    #[must_use]
+    pub fn interaction_states(&self) -> &ActiveInteractionStates {
+        &self.evt_interaction_states
+    }
+    #[inline]
+    #[must_use]
+    pub fn listeners(&self) -> &EventListenersSparse {
+        &self.evt_listeners
+    }
+    #[inline]
+    #[must_use]
+    pub fn pending_actions(&self) -> &PendingActions {
+        &self.evt_pending_actions
+    }
+
+    #[inline]
     pub fn current_pointer_position_mut(&mut self) -> &mut Option<LayoutPoint> {
         &mut self.evt_current_pointer_position
     }
-
     #[inline]
     pub fn interaction_states_mut(&mut self) -> &mut ActiveInteractionStates {
         &mut self.evt_interaction_states
     }
-
     #[inline]
     pub fn listeners_mut(&mut self) -> &mut EventListenersSparse {
         &mut self.evt_listeners
     }
-
     #[inline]
     pub fn pending_actions_mut(&mut self) -> &mut PendingActions {
         &mut self.evt_pending_actions

@@ -286,20 +286,34 @@ impl SystemStore {
     }
 
     #[inline]
+    pub fn task_receiver(&self) -> &Receiver<TaskRecv> {
+        &self.sys_task_receiver
+    }
+    #[inline]
+    pub fn task_sender(&self) -> &MichiuTaskSender {
+        &self.sys_task_sender
+    }
+    #[inline]
+    pub fn text_buffers(&self) -> &RefCell<TextBufferSparseInner> {
+        &self.sys_text_buffers
+    }
+    #[inline]
+    pub fn text_engine(&self) -> &TextEngine {
+        &self.sys_text_engine
+    }
+
+    #[inline]
     pub fn task_receiver_mut(&mut self) -> &mut Receiver<TaskRecv> {
         &mut self.sys_task_receiver
     }
-
     #[inline]
     pub fn task_sender_mut(&mut self) -> &mut MichiuTaskSender {
         &mut self.sys_task_sender
     }
-
     #[inline]
     pub fn text_buffers_mut(&mut self) -> &mut RefCell<TextBufferSparseInner> {
         &mut self.sys_text_buffers
     }
-
     #[inline]
     pub fn text_engine_mut(&mut self) -> &mut TextEngine {
         &mut self.sys_text_engine

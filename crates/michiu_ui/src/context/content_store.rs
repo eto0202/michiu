@@ -330,35 +330,65 @@ impl ContentStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn cut_text(&self) -> Option<&MichiuString> {
+        self.cont_cut_text.as_ref()
+    }
+    #[inline]
+    #[must_use]
+    pub fn external_textures(&self) -> &ExternalTextureSparse {
+        &self.cont_external_textures
+    }
+    #[inline]
+    #[must_use]
+    pub fn input_contents(&self) -> &InputContentsSparse {
+        &self.cont_input_contents
+    }
+    #[inline]
+    #[must_use]
+    pub fn text_contents(&self) -> &TextContentsSparse {
+        &self.cont_text_contents
+    }
+    #[inline]
+    #[must_use]
+    pub fn text_spans(&self) -> &TextSpansSparse {
+        &self.cont_text_spans
+    }
+    #[inline]
+    #[must_use]
+    pub fn external_visual(&self) -> &ExternalVisualSparse {
+        &self.cont_external_visual
+    }
+    #[inline]
+    #[must_use]
+    pub fn external_masks(&self) -> &ExternalMaskSparse {
+        &self.cont_external_masks
+    }
+
+    #[inline]
     pub fn cut_text_mut(&mut self) -> &mut Option<MichiuString> {
         &mut self.cont_cut_text
     }
-
     #[inline]
     pub fn external_textures_mut(&mut self) -> &mut ExternalTextureSparse {
         &mut self.cont_external_textures
     }
-
     #[inline]
     pub fn input_contents_mut(&mut self) -> &mut InputContentsSparse {
         &mut self.cont_input_contents
     }
-
     #[inline]
     pub fn text_contents_mut(&mut self) -> &mut TextContentsSparse {
         &mut self.cont_text_contents
     }
-
     #[inline]
     pub fn text_spans_mut(&mut self) -> &mut TextSpansSparse {
         &mut self.cont_text_spans
     }
-
     #[inline]
     pub fn external_visual_mut(&mut self) -> &mut ExternalVisualSparse {
         &mut self.cont_external_visual
     }
-
     #[inline]
     pub fn external_masks_mut(&mut self) -> &mut ExternalMaskSparse {
         &mut self.cont_external_masks

@@ -69,20 +69,38 @@ impl WindowStore {
     }
 
     #[inline]
+    #[must_use]
+    pub fn scale_factor(&self) -> f32 {
+        self.win_scale_factor
+    }
+    #[inline]
+    #[must_use]
+    pub fn default_himc(&self) -> Option<HIMC> {
+        self.win_default_himc
+    }
+    #[inline]
+    #[must_use]
+    pub fn is_resized(&self) -> bool {
+        self.win_is_resized
+    }
+    #[inline]
+    #[must_use]
+    pub fn last_size(&self) -> Option<LayoutSize> {
+        self.win_last_size
+    }
+
+    #[inline]
     pub fn scale_factor_mut(&mut self) -> &mut f32 {
         &mut self.win_scale_factor
     }
-
     #[inline]
     pub fn default_himc_mut(&mut self) -> &mut Option<HIMC> {
         &mut self.win_default_himc
     }
-
     #[inline]
     pub fn is_resized_mut(&mut self) -> &mut bool {
         &mut self.win_is_resized
     }
-
     #[inline]
     pub fn last_size_mut(&mut self) -> &mut Option<LayoutSize> {
         &mut self.win_last_size
