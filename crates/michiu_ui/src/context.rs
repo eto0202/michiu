@@ -980,7 +980,7 @@ impl Context {
     /// and resolve the [`ReadSignal`] of type `T` by traversing the parent tree.
     #[track_caller]
     #[inline]
-    pub fn use_provided<T: Clone + 'static>(&mut self) -> ReadSignal<T> {
+    pub fn use_provided<T: 'static>(&mut self) -> ReadSignal<T> {
         let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)
             .unwrap_or_trace(None, &mut self.debug, || MichiuUiError::ScopeViolation {
                 caller: "use_provided",
@@ -999,7 +999,7 @@ impl Context {
     /// Identify the target entity from the current thread-local `Context`
     /// and resolve the [`ReadSignal`] of type `T` by traversing the parent tree.
     #[inline]
-    pub fn try_use_provided<T: Clone + 'static>(&self) -> Option<ReadSignal<T>> {
+    pub fn try_use_provided<T: 'static>(&self) -> Option<ReadSignal<T>> {
         let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)?;
         ReactiveStore::use_provided_from::<T>(
             entity,

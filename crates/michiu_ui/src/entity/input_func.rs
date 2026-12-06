@@ -34,13 +34,12 @@ impl Entity {
     #[inline]
     pub fn input_d<P, F>(self, f: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> InputContents + Send + Sync + 'static,
     {
         let dynamic_prop = Prop::Dynamic(Box::new(move || {
             let signal = with_context(|cx| cx.use_provided::<P>());
-            let val = signal.get();
-            f(&val)
+            signal.with(|v| f(v))
         }));
         self.input(dynamic_prop)
     }
@@ -72,13 +71,12 @@ impl Entity {
     #[inline]
     pub fn input_area_d<P, F>(self, f: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> InputContents + Send + Sync + 'static,
     {
         let dynamic_prop = Prop::Dynamic(Box::new(move || {
             let signal = with_context(|cx| cx.use_provided::<P>());
-            let val = signal.get();
-            f(&val)
+            signal.with(|v| f(v))
         }));
         self.input_area(dynamic_prop)
     }

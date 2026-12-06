@@ -702,15 +702,14 @@ impl Entity {
     #[inline]
     pub fn modify_d<P, F>(self, f: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> Modifier + Send + Sync + 'static,
     {
-        // 1引数のクロージャを、プロバイダー探索とシグナル購読（.get()）を内包した
+        // 1引数のクロージャを、プロバイダー探索とシグナル購読（.with）を内包した
         // 引数なしの Prop::Dynamic クロージャへラップして既存の style メソッドへ委譲
         let dynamic_prop = Prop::Dynamic(Box::new(move || {
             let signal = with_context(|cx| cx.use_provided::<P>());
-            let val = signal.get();
-            f(&val)
+            signal.with(|v| f(v))
         }));
 
         self.modify(dynamic_prop)
@@ -853,13 +852,12 @@ impl Entity {
     #[inline]
     pub fn child_d<P, F>(self, f: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> Entity + Send + Sync + 'static,
     {
         let dynamic_prop = Prop::Dynamic(Box::new(move || {
             let signal = with_context(|cx| cx.use_provided::<P>());
-            let val = signal.get();
-            f(&val)
+            signal.with(|v| f(v))
         }));
         self.child(dynamic_prop)
     }
@@ -887,7 +885,7 @@ impl Entity {
     #[must_use]
     pub fn children_d<P, F, I, E>(self, f: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> I + Send + Sync + 'static,
         I: IntoIterator<Item = E> + 'static,
         E: Into<Prop<Entity>>,
@@ -901,31 +899,34 @@ impl Entity {
             cx.create_entity_effect(self, EffectCategory::Contents, move |cx| {
                 // プロバイダーの値を動的解決
                 let signal = with_context(|cx| cx.use_provided::<P>());
-                let val = signal.get();
 
                 // 新しい子要素群の生成
                 let mut new_entities: SmallVec<[Entity; 8]> = SmallVec::new();
 
-                for e in f(&val) {
-                    if let Prop::Static(entity) = e.into() {
-                        new_entities.push(entity);
-                    } else {
-                        #[cfg(feature = "trace-error")]
-                        trace_error!(Some(self), &mut cx.debug, || MichiuTrace::Error {
-                            detail: MichiuUiError::UnsupportedDynamicNesting {
-                                caller: "children_d"
-                            },
-                            add: None,
-                        });
+                signal.with(|v| {
+                    for e in f(v) {
+                        if let Prop::Static(entity) = e.into() {
+                            new_entities.push(entity);
+                        } else {
+                            #[cfg(feature = "trace-error")]
+                            trace_error!(Some(self), &mut cx.debug, || MichiuTrace::Error {
+                                detail: MichiuUiError::UnsupportedDynamicNesting {
+                                    caller: "children_d"
+                                },
+                                add: None,
+                            });
 
-                        #[cfg(debug_assertions)]
-                        panic!(
-                            "children_d: Not supported dynamic nested entities inside children_d"
-                        );
+                            #[cfg(debug_assertions)]
+                            panic!(
+                                "children_d: Not supported dynamic nested entities inside children_d"
+                            );
 
-                        // リリースビルド時は None を返す代わりにこの要素を無視して次のループへ
+                            // リリースビルド時は None を返す代わりにこの要素を無視して次のループへ
+                        }
                     }
-                }
+                });
+
+
 
                 // 前回マウントした古い子要素群を安全に一括破棄（Taffyツリーからのデタッチ含む）
                 let mut old_children = current_children_clone.borrow_mut();
@@ -969,14 +970,13 @@ impl Entity {
     #[inline]
     pub fn label_d<P, F>(self, content: impl Into<Prop<Cow<'static, str>>>, modify: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> Modifier + Send + Sync + 'static,
     {
         // スタイル側のみ、1引数のクロージャをプロバイダー解決を伴う Prop::Dynamic へラップ
         let style_prop = Prop::Dynamic(Box::new(move || {
             let signal = with_context(|cx| cx.use_provided::<P>());
-            let val = signal.get();
-            modify(&val)
+            signal.with(|v| modify(v))
         }));
 
         self.label(content, style_prop)
@@ -1074,14 +1074,13 @@ impl Entity {
     #[inline]
     pub fn text_d<P, F, S>(self, f: F) -> Self
     where
-        P: Clone + 'static,
+        P: 'static,
         F: Fn(&P) -> S + Send + Sync + 'static,
         S: Into<Cow<'static, str>>,
     {
         let dynamic_prop = Prop::Dynamic(Box::new(move || {
             let signal = with_context(|cx| cx.use_provided::<P>());
-            let val = signal.get();
-            f(&val).into()
+            signal.with(|v| f(v).into())
         }));
         self.text(dynamic_prop)
     }

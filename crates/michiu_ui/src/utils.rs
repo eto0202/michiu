@@ -135,7 +135,7 @@ pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
 #[must_use]
 #[track_caller]
 #[expect(clippy::panic)]
-pub fn use_provided<T: Clone + 'static>() -> ReadSignal<T> {
+pub fn use_provided<T: 'static>() -> ReadSignal<T> {
     let signal = with_context(|cx| cx.try_use_provided::<T>());
 
     let Some(signal) = signal else {
@@ -268,7 +268,7 @@ pub fn use_provided_setter<T: Send + 'static>() -> WriteSignal<T> {
 /// ```
 pub fn dynamic<P, V, F>(selector: F) -> ModValue<V>
 where
-    P: Clone + 'static,
+    P: 'static,
     V: 'static,
     F: Fn(&P) -> V + Send + Sync + 'static,
 {
@@ -276,8 +276,7 @@ where
         // ここでプロバイダーの ReadSignal に対する `.get()` を実行することで、
         // 呼び出し元のスタイルエフェクトに自動的に依存関係が購読される
         let signal = with_context(|cx| cx.use_provided::<P>());
-        let val = signal.get();
-        selector(&val)
+        signal.with(|v| selector(v))
     }))
 }
 
@@ -594,7 +593,7 @@ pub fn external_mask(mask: impl ExternalMask + 'static) -> Entity {
 #[inline]
 pub fn flex_d<P, F>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> Modifier + Send + Sync + 'static,
 {
     Entity::new().modify_d(f)
@@ -621,7 +620,7 @@ where
 #[inline]
 pub fn div_d<P, F>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> Modifier + Send + Sync + 'static,
 {
     Entity::new().modify(ii().block()).modify_d(f)
@@ -648,7 +647,7 @@ where
 #[inline]
 pub fn h_flex_d<P, F>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> Modifier + Send + Sync + 'static,
 {
     // レイアウトの基本形式（フレックス）は静的に適用し、
@@ -679,7 +678,7 @@ where
 #[inline]
 pub fn v_flex_d<P, F>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> Modifier + Send + Sync + 'static,
 {
     Entity::new()
@@ -712,7 +711,7 @@ where
 #[inline]
 pub fn text_d<P, F, S>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> S + Send + Sync + 'static,
     S: Into<Cow<'static, str>>,
 {
@@ -745,7 +744,7 @@ where
 #[inline]
 pub fn input_d<P, F>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> InputContents + Send + Sync + 'static,
 {
     div_n().input_d(f)
@@ -755,7 +754,7 @@ where
 #[inline]
 pub fn input_area_d<P, F>(f: F) -> Entity
 where
-    P: Clone + 'static,
+    P: 'static,
     F: Fn(&P) -> InputContents + Send + Sync + 'static,
 {
     div_n().input_area_d(f)

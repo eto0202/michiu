@@ -125,7 +125,7 @@ impl ReactiveStore {
     /// 要素の階層トポロジーを親に向かって遡り、最初に見つかった型 T の `ReadSignal` を解決して返す
     #[track_caller]
     #[inline]
-    pub(crate) fn use_provided_from<T: Clone + 'static>(
+    pub(crate) fn use_provided_from<T: 'static>(
         id: Entity,
         react_providers: &ProvidersSparseSecondary,
         topo_parents: &ParentsSecondary,
