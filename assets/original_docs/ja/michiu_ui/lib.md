@@ -100,7 +100,7 @@ fn win32_message(cx: &mut AppState, hwnd: HWND, event: MyWindowEvent) {
         // --- 描画要求時 (WM_PAINT、リサイズなど) ---
         MyWindowEvent::RedrawRequested => {
             // 1. イベントキューを消化し、ホバー・クリック等のインタラクション状態を更新
-            app.context.begin_frame();
+            app.context.process_events();
 
             // 2. アニメーションおよび自動ドラッグの内部タイマーを1ステップ進行。
             app.context.tick_system_frame(&TickType::All);
@@ -139,7 +139,7 @@ fn win32_message(cx: &mut AppState, hwnd: HWND, event: MyWindowEvent) {
 
 | フェーズ                | 実行メソッド              | 主な役割                                                             |
 | :---------------------- | :------------------------ | :------------------------------------------------------------------- |
-| **1. 入力評価**         | `begin_frame`             | キュー内の `EventAction` をツリーへ伝播し、シグナルやハンドラを実行  |
+| **1. 入力評価**         | `process_events`             | キュー内の `EventAction` をツリーへ伝播し、シグナルやハンドラを実行  |
 | **2. システム更新**     | `tick_system_frame`       | アニメーション補間値などの時間依存状態を更新                         |
 | **3. レイアウト確定**   | `sync_layout`             | Flexboxの2パス評価により、スクロール領域を含む全要素の絶対座標を算出 |
 | **4. ハードウェア合成** | `update_composition_tree` | DirectComposition に外部Visualの配置・変形を更新                     |

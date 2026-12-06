@@ -85,7 +85,7 @@ fn win32_message(app: &mut AppState, hwnd: HWND, event: YourWindowEvent) {
         // --- 2. Redraw Requested (WM_PAINT, Resize, VSync, etc.) ---
         YourWindowEvent::RedrawRequested => {
             // 1. Flush event queue and update interaction states (hover, focus, click)
-            app.context.begin_frame();
+            app.context.process_events();
 
             // 2. Advance timers for animations and automated dragging
             app.context.tick_system_frame(&TickType::All);

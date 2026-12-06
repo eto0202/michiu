@@ -166,7 +166,7 @@ fn redraw(app: &mut MichiuApp) {
     let frame_start = std::time::Instant::now();
 
     let update_start = std::time::Instant::now();
-    app.context.begin_frame();
+    app.context.process_events();
     app.standard_update_cursor_icon();
     app.context.tick_system_frame(&TickType::All);
     let update_elapsed = update_start.elapsed();

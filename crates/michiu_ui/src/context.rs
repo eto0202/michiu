@@ -31,7 +31,7 @@
 //! When driving your own window procedure or event loop, you explicitly invoke each phase of the pipeline:
 //!
 //! * [`inject_action`](Context::inject_action): Enqueues OS input events
-//! * [`begin_frame`](Context::begin_frame): Flushes the event queue and updates interaction states
+//! * [`process_events`](Context::process_events): Flushes the event queue and updates interaction states
 //! * [`tick_system_frame`](Context::tick_system_frame): Advances animations and internal timers
 //! * [`sync_layout`](Context::sync_layout): Executes two-pass Flexbox layout resolution
 //! * [`update_accessibility`](Context::update_accessibility): Synchronizes the AccessKit tree
@@ -1350,7 +1350,7 @@ impl Context {
 
     /// Called at the start of a frame to execute the user action registered in the queue.
     #[inline]
-    pub fn begin_frame(&mut self) {
+    pub fn process_events(&mut self) {
         Pipeline::process_events(self);
     }
 

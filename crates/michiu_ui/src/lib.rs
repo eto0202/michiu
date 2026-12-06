@@ -107,7 +107,7 @@
 //!         // --- 2. Redraw Requested (WM_PAINT, Resize, VSync, etc.) ---
 //!         YourWindowEvent::RedrawRequested => {
 //!             // 1. Flush event queue and update interaction states (hover, focus, click)
-//!             app.context.begin_frame();
+//!             app.context.process_events();
 //!
 //!             // 2. Advance timers for animations and automated dragging
 //!             app.context.tick_system_frame(&TickType::All);
@@ -145,7 +145,7 @@
 //!
 //! | Phase | Method | Primary Responsibility |
 //! | :--- | :--- | :--- |
-//! | **1. Input Evaluation** | `begin_frame` | Dispatches queued `EventAction`s, firing signals and handlers |
+//! | **1. Input Evaluation** | `process_events` | Dispatches queued `EventAction`s, firing signals and handlers |
 //! | **2. System Update** | `tick_system_frame` | Updates time-based state such as animations and momentum |
 //! | **3. Layout Finalization** | `sync_layout` | Resolves absolute coordinates via two-pass Flexbox evaluation |
 //! | **4. Hardware Composition** | `update_composition_tree` | Syncs transformations and placement of external Visuals |

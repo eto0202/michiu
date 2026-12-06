@@ -11,7 +11,7 @@ GPUバッチ生成とアクセシビリティ送信まで、すべての内部�
 ## パイプライン関数の内部仕様
 
 1.  `inject_action`: 入力イベントのキューイングと正規化
-2.  `begin_frame`: イベントキューの消化とインタラクション・編集解決
+2.  `process_events`: イベントキューの消化とインタラクション・編集解決
 3.  `update_state`: ビットマスクによる要素状態の局所更新とスタイル波及
 4.  `set_states`: `StateFlag` からのコンポーネントマスク変換
 5.  `sync_layout`: Taffy連携・スクロールバーなどを同期する2パスレイアウト計算
@@ -30,7 +30,7 @@ OSやウィンドウメッセージから届いた生のアクションを `cx.e
 
 ---
 
-### 2. `begin_frame(cx: &mut Context)`
+### 2. `process_events(cx: &mut Context)`
 
 蓄積された `evt_pending_actions` を `std::mem::take` して古い順にイテレート・ディスパッチします。
 

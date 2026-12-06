@@ -949,7 +949,7 @@ impl MichiuApp {
     /// and continuous frame requests during active animations.
     ///
     /// # Rendering Pipeline Executed
-    /// 1. **Frame Start (`begin_frame`)**: Drains the event queue and updates interaction states (e.g., hover).
+    /// 1. **Frame Start (`process_events`)**: Drains the event queue and updates interaction states (e.g., hover).
     /// 2. **Cursor Shape Update**: Synchronizes the mouse cursor icon based on the latest hover entity.
     /// 3. **System Frame Update (`tick_system_frame`)**: Advances animations and auto-drag states.
     /// 4. **Layout Synchronization (`sync_layout`)**: Recalculates layout in two passes to resolve scrollbars.
@@ -981,7 +981,7 @@ impl MichiuApp {
             return;
         };
 
-        self.context.begin_frame();
+        self.context.process_events();
 
         self.standard_update_cursor_icon();
 
@@ -1023,8 +1023,8 @@ impl MichiuApp {
     /// 4. **OS Synchronization**: Converts the resolved icon into a native Win32 `HCURSOR` and updates the window's cursor via the underlying `SetCursor` API.
     ///
     /// # When to Call
-    /// If calling manually, always invoke this after draining the event queue (i.e., immediately after [`Context::begin_frame`]).
-    /// Calling it before `begin_frame` will read outdated hover information from the previous frame.
+    /// If calling manually, always invoke this after draining the event queue (i.e., immediately after [`Context::process_events`]).
+    /// Calling it before `process_events` will read outdated hover information from the previous frame.
     pub fn standard_update_cursor_icon(&mut self) {
         if !self.config.auto_resolve_cursor {
             return;

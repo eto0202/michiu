@@ -32,7 +32,7 @@ UIアプリケーションの全状態を保持する中央データベースで
 自前のウィンドウプロシージャやイベントループを回す際、パイプラインの各フェーズを明示的に呼び出します。
 
 - [`inject_action`](Context::inject_action): OSの入力イベントをキューイング
-- [`begin_frame`](Context::begin_frame): キューの消化とインタラクション状態の更新
+- [`process_events`](Context::process_events): キューの消化とインタラクション状態の更新
 - [`tick_system_frame`](Context::tick_system_frame): アニメーションやタイマーの進行
 - [`sync_layout`](Context::sync_layout): 2パスレイアウト計算
 - [`update_accessibility`](Context::update_accessibility): AccessKit ツリーの同期

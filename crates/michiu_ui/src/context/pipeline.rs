@@ -11,7 +11,7 @@
 //! ## Internal Specifications of Pipeline Functions
 //!
 //! 1. `inject_action`: Enqueuing and normalizing input events
-//! 2. `begin_frame`: Draining the event queue and resolving interactions and edits
+//! 2. `process_events`: Draining the event queue and resolving interactions and edits
 //! 3. `update_state`: Local entity state mutation via bitmasks and style propagation
 //! 4. `set_states`: Translating `StateFlag` into component masks
 //! 5. `sync_layout`: Two-pass layout computation coordinating Taffy, scrollbars, and IME
@@ -30,7 +30,7 @@
 //!
 //! ---
 //!
-//! ### 2. `begin_frame(cx: &mut Context)`
+//! ### 2. `process_events(cx: &mut Context)`
 //!
 //! Frame inception. Uses `std::mem::take` on `evt_pending_actions` to iterate and dispatch events from oldest to newest.
 //!
