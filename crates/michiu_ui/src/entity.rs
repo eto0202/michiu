@@ -37,7 +37,7 @@
 //! ## Standardized Suffixes (Naming Conventions)
 //!
 //! * **`_d` suffix**:
-//!   Accepts a dynamic closure that implicitly retrieves types (e.g., `Theme`) provided by ancestor entities via `.provide()` (automatically resolves `use_provided` internally).
+//!   Accepts a dynamic closure that implicitly retrieves types (e.g., `Theme`) provided by ancestor entities via `.provide()` (automatically resolves `use_r_provided` internally).
 //! * **`_with` suffix**:
 //!   Supplies the context (`cx: &mut Context`) as the first argument to the event handler callback.
 //!
@@ -450,7 +450,7 @@ impl Entity {
 
     /// Provides a context (signal) of type `T`.
     ///
-    /// Obtainable in this entity and all its descendant entities via `use_provided::<T>()`.
+    /// Obtainable in this entity and all its descendant entities via `use_r_provided::<T>()`.
     #[inline]
     #[must_use]
     pub fn provide<T: Send + 'static>(self, read_signal: ReadSignal<T>) -> Self {

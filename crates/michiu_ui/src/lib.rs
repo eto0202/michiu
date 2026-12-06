@@ -304,7 +304,7 @@
 //! ```rust,ignore
 //! // Pattern A: Passing a closure directly to `modify`
 //! .modify(move || {
-//!     let t = use_provided::<Theme>().get();
+//!     let t = use_r_provided::<Theme>().get();
 //!     ii().bg_color(t.background)
 //! })
 //!
@@ -324,7 +324,7 @@
 //! | Metric | Block-Level (`modify_d`) | Per-Property (`dynamic`) |
 //! | :--- | :--- | :--- |
 //! | **Evaluation Unit** | Entire `Modifier` object | Individual properties (color, size, etc.) |
-//! | **Tree Traversals (`use_provided`)** | **Once** (resolved at start of closure) | **Once per property** (resolved individually) |
+//! | **Tree Traversals (`use_r_provided`)** | **Once** (resolved at start of closure) | **Once per property** (resolved individually) |
 //! | **Re-evaluation Behavior** | Regenerates `Modifier` and bulk-merges (`override_with`) the SoA | Executes individual dynamic setters directly into SoA fields |
 //! | **Memory & CPU Characteristics** | Optimized for bulk memory assignment and cache efficiency | Zero struct allocations; minimal overhead |
 //!
@@ -347,7 +347,7 @@
 //! ### Rule B: Many dynamic values (borders, backgrounds, text colors, etc.)
 //! * **Recommended**: **`modify_d()` block-level**
 //! * **Reason**:
-//!   - **Ancestral lookup reduction**: Resolves `use_provided` only once, saving CPU cycles on deep trees.
+//!   - **Ancestral lookup reduction**: Resolves `use_r_provided` only once, saving CPU cycles on deep trees.
 //!   - **Cache locality**: Direct bulk assignment beats sequential call-stack evaluation of multiple closures.
 //!   - **Readability**: Keeps static layout and dynamic styling cleanly separated.
 //!
@@ -462,7 +462,7 @@ pub mod prelude {
             flex_d, get_win32_clipboard, grid_box, h_flex, h_flex_d, hex, hidden_box, hsl, hsla,
             ii, input, input_area, input_area_d, input_d, max_content, min_content, offset, oklab,
             oklaba, oklch, oklcha, pct, px, rgb, rgba, set_win32_clipboard, shadow, spread, text,
-            text_d, use_provided, use_provided_setter, v_flex, v_flex_d,
+            text_d, use_r_provided, use_w_provided, v_flex, v_flex_d,
         },
     };
 }

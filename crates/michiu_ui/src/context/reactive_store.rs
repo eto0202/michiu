@@ -125,7 +125,7 @@ impl ReactiveStore {
     /// 要素の階層トポロジーを親に向かって遡り、最初に見つかった型 T の `ReadSignal` を解決して返す
     #[track_caller]
     #[inline]
-    pub(crate) fn use_provided_from<T: 'static>(
+    pub(crate) fn use_r_provided_from<T: 'static>(
         id: Entity,
         react_providers: &ProvidersSparseSecondary,
         topo_parents: &ParentsSecondary,
@@ -161,7 +161,7 @@ impl ReactiveStore {
     /// 親ツリーを遡り、最初に見つかった型 T の `WriteSignal` を解決して返す
     #[track_caller]
     #[inline]
-    pub(crate) fn use_provided_setter_from<T: Send + 'static>(
+    pub(crate) fn use_w_provided_from<T: Send + 'static>(
         e: Entity,
         react_providers: &ProvidersSparseSecondary,
         topo_parents: &ParentsSecondary,

@@ -11,7 +11,7 @@ pub fn container() -> Entity {
 // flex_1 と flex_2 は同じ Modifier を持つ
 pub fn css_flex() -> Entity {
     div_n().child(move || {
-        let css = use_provided::<CssMapSet>().sheet("global");
+        let css = use_r_provided::<CssMapSet>().sheet("global");
         let flex_1 = css.class("flex-1");
         let flex_2 = css.class("flex-2");
 
@@ -24,7 +24,7 @@ pub fn css_flex() -> Entity {
 
 pub fn merge_border() -> Entity {
     div_n().child(move || {
-        let css = use_provided::<CssMapSet>();
+        let css = use_r_provided::<CssMapSet>();
         let border = css.class("global", "merge-border");
         let cursor = css.class("global", "merge-cursor");
 

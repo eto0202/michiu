@@ -104,7 +104,7 @@ pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
 /// Panics if type `T` is not provided via `.provide()` anywhere in the ancestor tree.
 ///
 /// # Related Features
-/// - [`use_provided_setter`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
 /// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
 /// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
@@ -121,11 +121,11 @@ pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
 ///     div_n().provide(theme)
 ///            .child(
 ///                 div(|| {
-///                     let theme = use_provided::<Theme>().get();
+///                     let theme = use_r_provided::<Theme>().get();
 ///                     ii().bg_color(theme.color)
 ///                 })
 ///                 .on_click(|| {
-///                     let set_theme = use_provided_setter::<Theme>();
+///                     let set_theme = use_w_provided::<Theme>();
 ///                     set_theme.set(Theme { color: Color::RED });
 ///                 })
 ///             )
@@ -135,8 +135,8 @@ pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
 #[must_use]
 #[track_caller]
 #[expect(clippy::panic)]
-pub fn use_provided<T: 'static>() -> ReadSignal<T> {
-    let signal = with_context(|cx| cx.try_use_provided::<T>());
+pub fn use_r_provided<T: 'static>() -> ReadSignal<T> {
+    let signal = with_context(|cx| cx.try_use_r_provided::<T>());
 
     let Some(signal) = signal else {
         panic!(
@@ -152,8 +152,8 @@ pub fn use_provided<T: 'static>() -> ReadSignal<T> {
                - Make sure an ancestor calls\n\
                  {GREEN}`div_n().provide::<{type_name}>()`{RESET}.\n\
             2. Called outside of an entity builder or reactive context:\n\
-               - `use_provided` must be called inside an Entity's closure, such as\n\
-                 {GREEN}`div(|| {{ let _ = use_provided::<{type_name}>(); ... }})`{RESET},\n\
+               - `use_r_provided` must be called inside an Entity's closure, such as\n\
+                 {GREEN}`div(|| {{ let _ = use_r_provided::<{type_name}>(); ... }})`{RESET},\n\
                  or inside an active event handler.\n\
                - If using inside a `Modifier` method, use\n\
                  {GREEN}`bg_color(dynamic(|t: &{type_name}| t.color))`{RESET}.\n\
@@ -173,7 +173,7 @@ pub fn use_provided<T: 'static>() -> ReadSignal<T> {
 /// Panics if type `T` is not provided via `.provide()` anywhere in the ancestor tree.
 ///
 /// # Related Features
-/// - [`use_provided_setter`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
 /// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
 /// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
@@ -190,11 +190,11 @@ pub fn use_provided<T: 'static>() -> ReadSignal<T> {
 ///     div_n().provide(theme)
 ///            .child(
 ///                 div(|| {
-///                     let theme = use_provided::<Theme>().get();
+///                     let theme = use_r_provided::<Theme>().get();
 ///                     ii().bg_color(theme.color)
 ///                 })
 ///                 .on_click(|| {
-///                     let set_theme = use_provided_setter::<Theme>();
+///                     let set_theme = use_w_provided::<Theme>();
 ///                     set_theme.set(Theme { color: Color::RED });
 ///                 })
 ///             )
@@ -204,8 +204,8 @@ pub fn use_provided<T: 'static>() -> ReadSignal<T> {
 #[must_use]
 #[track_caller]
 #[expect(clippy::panic)]
-pub fn use_provided_setter<T: Send + 'static>() -> WriteSignal<T> {
-    let signal = with_context(|cx| cx.try_use_provided_setter::<T>());
+pub fn use_w_provided<T: Send + 'static>() -> WriteSignal<T> {
+    let signal = with_context(|cx| cx.try_use_w_provided::<T>());
 
     let Some(signal) = signal else {
         panic!(
@@ -221,8 +221,8 @@ pub fn use_provided_setter<T: Send + 'static>() -> WriteSignal<T> {
                - Make sure an ancestor calls\n\
                  {GREEN}`div_n().provide::<{type_name}>()`{RESET}.\n\
             2. Called outside of an entity builder or reactive context:\n\
-               - `use_provided_setter` must be called inside an Entity's closure, such as\n\
-                 {GREEN}`div(|| {{ let _ = use_provided_setter::<{type_name}>(); ... }})`{RESET},\n\
+               - `use_w_provided` must be called inside an Entity's closure, such as\n\
+                 {GREEN}`div(|| {{ let _ = use_w_provided::<{type_name}>(); ... }})`{RESET},\n\
                  or inside an active event handler.\n\
             =======================================================",
             caller = std::panic::Location::caller(),
@@ -233,7 +233,7 @@ pub fn use_provided_setter<T: Send + 'static>() -> WriteSignal<T> {
     signal
 }
 
-/// Generates dynamic style values that reactively change based on the value of a provider ([`use_provided`](crate::use_provided)).
+/// Generates dynamic style values that reactively change based on the value of a provider ([`use_r_provided`](crate::use_r_provided)).
 ///
 /// Because automatic subscription to signals occurs internally,
 /// only this style property is updated when the provider’s value is updated.
@@ -246,7 +246,7 @@ pub fn use_provided_setter<T: Send + 'static>() -> WriteSignal<T> {
 /// Panics if type `T` is not provided via `.provide()` anywhere in the ancestor tree.
 ///
 /// # Related Features
-/// - [`use_provided_setter`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
 /// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
 /// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///

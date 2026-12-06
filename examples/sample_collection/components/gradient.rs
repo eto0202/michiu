@@ -32,8 +32,8 @@ fn input_btn(label: Label) -> Entity {
                     .text_color(dynamic(|t: &Theme| t.text)),
             )
             .on_char_input_with(move |cx, _| {
-                let read_grad = cx.use_provided::<Grad>().get();
-                let write_grad = cx.use_provided_setter::<Grad>();
+                let read_grad = cx.use_r_provided::<Grad>().get();
+                let write_grad = cx.use_w_provided::<Grad>();
 
                 let read_string = s.0.get();
                 let read_f32 = read_string.parse::<f32>().unwrap_or(default_val);

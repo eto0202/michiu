@@ -2795,7 +2795,7 @@ macro_rules! impl_provided_fn {
             fn call(&self, cx: &mut Context) -> Out {
                 let f = self;
                 // 先にすべてのシグナルを取り出して cx の可変借用を終わらせる
-                $(let $p = cx.use_provided::<$P>();)+
+                $(let $p = cx.use_r_provided::<$P>();)+
                 impl_provided_fn!(@nest f, []; $($p),+)
             }
         }

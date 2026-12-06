@@ -111,9 +111,9 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .watch(&mut app.context)?;
 
     app.build_ui(move || {
-        let (read_github, _) = create_signal(GitHubVisual(github_visual));
-        let (read_youtube, _) = create_signal(CratesVisual(crates_visual));
-        let (read_handle, _) = create_signal(handle.into_inner());
+        let read_github = create_r_signal(GitHubVisual(github_visual));
+        let read_youtube = create_r_signal(CratesVisual(crates_visual));
+        let read_handle = create_r_signal(handle.into_inner());
         app::create_root()
             .provide(styles_sig)
             .provide(read_github)

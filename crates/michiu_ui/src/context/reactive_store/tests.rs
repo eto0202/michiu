@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 //  - `react_signals` に値が格納され、`react_subscribers` に空のサブスクライバが初期化されること。
 //  - 返された `ReadSignal` / `WriteSignal` が同一の `SignalId` を持つこと。
 //
-// `test_provide_and_use_provided_hierarchical`
+// `test_provide_and_use_r_provided_hierarchical`
 //  - 親 $\to$ 子 $\to$ 孫 のツリー構造を構築。
 //  - 親に `provide` で型 `T` のシグナルを登録。
-//  - 孫および子の位置から `use_provided_from::<T>` および `use_provided_setter_from::<T>` を呼び出し、親のシグナルが取得できること。
+//  - 孫および子の位置から `use_r_provided_from::<T>` および `use_w_provided_from::<T>` を呼び出し、親のシグナルが取得できること。
 //  - 未登録の型に対しては `None` が返ること。
 //
 // `test_provide_shadowing`
@@ -72,7 +72,7 @@ fn test_reactive_create_signal() {
 }
 
 #[test]
-fn test_provide_and_use_provided_hierarchical() {
+fn test_provide_and_use_r_provided_hierarchical() {
     let (_es, e) = setup_entities(3);
     let parent = e[0];
     let child = e[1];
@@ -105,16 +105,16 @@ fn test_provide_and_use_provided_hierarchical() {
 
     // 孫および子から解決できること
     let resolved_read =
-        ReactiveStore::use_provided_from::<String>(grandchild, &store.react_providers, &parents);
+        ReactiveStore::use_r_provided_from::<String>(grandchild, &store.react_providers, &parents);
     assert_eq!(resolved_read.map(|r| r.id()), Some(read_sig.id()));
 
     let resolved_write =
-        ReactiveStore::use_provided_setter_from::<String>(child, &store.react_providers, &parents);
+        ReactiveStore::use_w_provided_from::<String>(child, &store.react_providers, &parents);
     assert_eq!(resolved_write.map(|w| w.id()), Some(read_sig.id()));
 
     // 未登録の型は None
     assert!(
-        ReactiveStore::use_provided_from::<i32>(grandchild, &store.react_providers, &parents)
+        ReactiveStore::use_r_provided_from::<i32>(grandchild, &store.react_providers, &parents)
             .is_none()
     );
 }
@@ -165,7 +165,7 @@ fn test_provide_shadowing() {
 
     // 孫から解決した際、近い祖先（子）のシグナルが優先される
     let resolved =
-        ReactiveStore::use_provided_from::<i32>(grandchild, &store.react_providers, &parents);
+        ReactiveStore::use_r_provided_from::<i32>(grandchild, &store.react_providers, &parents);
     assert_eq!(resolved.map(|r| r.id()), Some(sig_child.id()));
 }
 
@@ -199,7 +199,8 @@ fn test_provide_to_root_fallback() {
         &dfs_seq,
     );
 
-    let resolved = ReactiveStore::use_provided_from::<i32>(child, &store.react_providers, &parents);
+    let resolved =
+        ReactiveStore::use_r_provided_from::<i32>(child, &store.react_providers, &parents);
     assert_eq!(resolved.map(|r| r.id()), Some(read_sig.id()));
 }
 

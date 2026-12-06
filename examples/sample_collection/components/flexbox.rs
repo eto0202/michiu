@@ -77,13 +77,13 @@ fn main_aria() -> Entity {
         )
         .child(|| {
             flex(
-                ii().gap(use_provided::<Gap>().get().0)
-                    .flex_direction(use_provided::<FlexDirection>().get())
-                    .flex_wrap_internal(use_provided::<FlexWrap>().get())
-                    .align_self(use_provided::<AlignSelf>().get())
-                    .align_items(use_provided::<AlignItems>().get())
-                    .align_content(use_provided::<AlignContent>().get())
-                    .justify_content(use_provided::<JustifyContent>().get()),
+                ii().gap(use_r_provided::<Gap>().get().0)
+                    .flex_direction(use_r_provided::<FlexDirection>().get())
+                    .flex_wrap_internal(use_r_provided::<FlexWrap>().get())
+                    .align_self(use_r_provided::<AlignSelf>().get())
+                    .align_items(use_r_provided::<AlignItems>().get())
+                    .align_content(use_r_provided::<AlignContent>().get())
+                    .justify_content(use_r_provided::<JustifyContent>().get()),
             )
             .modify_d(|t: &Theme| {
                 ii().p(8.0)
@@ -186,14 +186,14 @@ fn table() -> Entity {
                 .hovered(ii().bg_color(dynamic(|t: &Theme| t.border)));
             [
                 flex(default).label("Default", &label).on_click(move || {
-                    use_provided_setter::<Gap>().set(Gap::default());
+                    use_w_provided::<Gap>().set(Gap::default());
                     set_gap.set("8".to_string());
-                    use_provided_setter::<FlexDirection>().set(FlexDirection::default());
-                    use_provided_setter::<FlexWrap>().set(FlexWrap::default());
-                    use_provided_setter::<AlignSelf>().set(AlignSelf::default());
-                    use_provided_setter::<AlignItems>().set(AlignItems::default());
-                    use_provided_setter::<AlignContent>().set(AlignContent::default());
-                    use_provided_setter::<JustifyContent>().set(JustifyContent::default());
+                    use_w_provided::<FlexDirection>().set(FlexDirection::default());
+                    use_w_provided::<FlexWrap>().set(FlexWrap::default());
+                    use_w_provided::<AlignSelf>().set(AlignSelf::default());
+                    use_w_provided::<AlignItems>().set(AlignItems::default());
+                    use_w_provided::<AlignContent>().set(AlignContent::default());
+                    use_w_provided::<JustifyContent>().set(JustifyContent::default());
                 }),
                 flex(&col_2)
                     .input(move || {
@@ -208,43 +208,43 @@ fn table() -> Entity {
                         i = i.clamp(0, 30);
                         let gap = if i <= 0 { String::new() } else { i.to_string() };
                         set_gap.set(gap);
-                        use_provided_setter().set(Gap(i));
+                        use_w_provided().set(Gap(i));
                     }),
                 flex(&col_1)
                     .label("Row", &label)
-                    .select(|| use_provided::<FlexDirection>().get() == FlexDirection::Row)
+                    .select(|| use_r_provided::<FlexDirection>().get() == FlexDirection::Row)
                     .on_click(|| {
-                        use_provided_setter::<FlexDirection>().set(FlexDirection::Row);
+                        use_w_provided::<FlexDirection>().set(FlexDirection::Row);
                     }),
                 flex(&col_2)
                     .label("NoWrap", &label)
-                    .select(|| use_provided::<FlexWrap>().get() == FlexWrap::NoWrap)
+                    .select(|| use_r_provided::<FlexWrap>().get() == FlexWrap::NoWrap)
                     .on_click(|| {
-                        use_provided_setter::<FlexWrap>().set(FlexWrap::NoWrap);
+                        use_w_provided::<FlexWrap>().set(FlexWrap::NoWrap);
                     }),
                 flex(&col_1)
                     .label("Stretch", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::Stretch)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::Stretch)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::Stretch);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::Stretch);
                     }),
                 flex(&col_2)
                     .label("Stretch", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::Stretch)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::Stretch)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::Stretch);
+                        use_w_provided::<AlignItems>().set(AlignItems::Stretch);
                     }),
                 flex(&col_1)
                     .label("Stretch", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::Stretch)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::Stretch)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::Stretch);
+                        use_w_provided::<AlignContent>().set(AlignContent::Stretch);
                     }),
                 flex(&col_2)
                     .label("Stretch", &label)
-                    .select(|| use_provided::<JustifyContent>().get() == JustifyContent::Stretch)
+                    .select(|| use_r_provided::<JustifyContent>().get() == JustifyContent::Stretch)
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::Stretch);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::Stretch);
                     }),
             ]
         }),
@@ -254,39 +254,39 @@ fn table() -> Entity {
                 flex(&col_2),
                 flex(&col_1)
                     .label("Column", &label)
-                    .select(|| use_provided::<FlexDirection>().get() == FlexDirection::Column)
+                    .select(|| use_r_provided::<FlexDirection>().get() == FlexDirection::Column)
                     .on_click(|| {
-                        use_provided_setter::<FlexDirection>().set(FlexDirection::Column);
+                        use_w_provided::<FlexDirection>().set(FlexDirection::Column);
                     }),
                 flex(&col_2)
                     .label("Wrap", &label)
-                    .select(|| use_provided::<FlexWrap>().get() == FlexWrap::Wrap)
+                    .select(|| use_r_provided::<FlexWrap>().get() == FlexWrap::Wrap)
                     .on_click(|| {
-                        use_provided_setter::<FlexWrap>().set(FlexWrap::Wrap);
+                        use_w_provided::<FlexWrap>().set(FlexWrap::Wrap);
                     }),
                 flex(&col_1)
                     .label("Start", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::Start)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::Start)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::Start);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::Start);
                     }),
                 flex(&col_2)
                     .label("Start", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::Start)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::Start)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::Start);
+                        use_w_provided::<AlignItems>().set(AlignItems::Start);
                     }),
                 flex(&col_1)
                     .label("Start", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::Start)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::Start)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::Start);
+                        use_w_provided::<AlignContent>().set(AlignContent::Start);
                     }),
                 flex(&col_2)
                     .label("Start", &label)
-                    .select(|| use_provided::<JustifyContent>().get() == JustifyContent::Start)
+                    .select(|| use_r_provided::<JustifyContent>().get() == JustifyContent::Start)
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::Start);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::Start);
                     }),
             ]
         }),
@@ -296,39 +296,39 @@ fn table() -> Entity {
                 flex(&col_2),
                 flex(&col_1)
                     .label("RowReverse", &label)
-                    .select(|| use_provided::<FlexDirection>().get() == FlexDirection::RowReverse)
+                    .select(|| use_r_provided::<FlexDirection>().get() == FlexDirection::RowReverse)
                     .on_click(|| {
-                        use_provided_setter::<FlexDirection>().set(FlexDirection::RowReverse);
+                        use_w_provided::<FlexDirection>().set(FlexDirection::RowReverse);
                     }),
                 flex(&col_2)
                     .label("WrapReverse", &label)
-                    .select(|| use_provided::<FlexWrap>().get() == FlexWrap::WrapReverse)
+                    .select(|| use_r_provided::<FlexWrap>().get() == FlexWrap::WrapReverse)
                     .on_click(|| {
-                        use_provided_setter::<FlexWrap>().set(FlexWrap::WrapReverse);
+                        use_w_provided::<FlexWrap>().set(FlexWrap::WrapReverse);
                     }),
                 flex(&col_1)
                     .label("End", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::End)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::End)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::End);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::End);
                     }),
                 flex(&col_2)
                     .label("End", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::End)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::End)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::End);
+                        use_w_provided::<AlignItems>().set(AlignItems::End);
                     }),
                 flex(&col_1)
                     .label("End", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::End)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::End)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::End);
+                        use_w_provided::<AlignContent>().set(AlignContent::End);
                     }),
                 flex(&col_2)
                     .label("End", &label)
-                    .select(|| use_provided::<JustifyContent>().get() == JustifyContent::End)
+                    .select(|| use_r_provided::<JustifyContent>().get() == JustifyContent::End)
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::End);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::End);
                     }),
             ]
         }),
@@ -339,40 +339,42 @@ fn table() -> Entity {
                 flex(&col_1)
                     .label("ColumnReverse", &label)
                     .select(|| {
-                        use_provided::<FlexDirection>().get() == FlexDirection::ColumnReverse
+                        use_r_provided::<FlexDirection>().get() == FlexDirection::ColumnReverse
                     })
                     .on_click(|| {
-                        use_provided_setter::<FlexDirection>().set(FlexDirection::ColumnReverse);
+                        use_w_provided::<FlexDirection>().set(FlexDirection::ColumnReverse);
                     }),
                 flex(&col_2)
                     .label("Balance", &label)
-                    .select(|| use_provided::<FlexWrap>().get() == FlexWrap::Balance)
+                    .select(|| use_r_provided::<FlexWrap>().get() == FlexWrap::Balance)
                     .on_click(|| {
-                        use_provided_setter::<FlexWrap>().set(FlexWrap::Balance);
+                        use_w_provided::<FlexWrap>().set(FlexWrap::Balance);
                     }),
                 flex(&col_1)
                     .label("FlexStart", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::FlexStart)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::FlexStart)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::FlexStart);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::FlexStart);
                     }),
                 flex(&col_2)
                     .label("FlexStart", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::FlexStart)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::FlexStart)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::FlexStart);
+                        use_w_provided::<AlignItems>().set(AlignItems::FlexStart);
                     }),
                 flex(&col_1)
                     .label("FlexStart", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::FlexStart)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::FlexStart)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::FlexStart);
+                        use_w_provided::<AlignContent>().set(AlignContent::FlexStart);
                     }),
                 flex(&col_2)
                     .label("FlexStart", &label)
-                    .select(|| use_provided::<JustifyContent>().get() == JustifyContent::FlexStart)
+                    .select(|| {
+                        use_r_provided::<JustifyContent>().get() == JustifyContent::FlexStart
+                    })
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::FlexStart);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::FlexStart);
                     }),
             ]
         }),
@@ -383,33 +385,33 @@ fn table() -> Entity {
                 flex(&col_1),
                 flex(&col_2)
                     .label("BalanceReverse", &label)
-                    .select(|| use_provided::<FlexWrap>().get() == FlexWrap::BalanceReverse)
+                    .select(|| use_r_provided::<FlexWrap>().get() == FlexWrap::BalanceReverse)
                     .on_click(|| {
-                        use_provided_setter::<FlexWrap>().set(FlexWrap::BalanceReverse);
+                        use_w_provided::<FlexWrap>().set(FlexWrap::BalanceReverse);
                     }),
                 flex(&col_1)
                     .label("FlexEnd", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::FlexEnd)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::FlexEnd)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::FlexEnd);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::FlexEnd);
                     }),
                 flex(&col_2)
                     .label("FlexEnd", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::FlexEnd)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::FlexEnd)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::FlexEnd);
+                        use_w_provided::<AlignItems>().set(AlignItems::FlexEnd);
                     }),
                 flex(&col_1)
                     .label("FlexEnd", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::FlexEnd)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::FlexEnd)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::FlexEnd);
+                        use_w_provided::<AlignContent>().set(AlignContent::FlexEnd);
                     }),
                 flex(&col_2)
                     .label("FlexEnd", &label)
-                    .select(|| use_provided::<JustifyContent>().get() == JustifyContent::FlexEnd)
+                    .select(|| use_r_provided::<JustifyContent>().get() == JustifyContent::FlexEnd)
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::FlexEnd);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::FlexEnd);
                     }),
             ]
         }),
@@ -421,27 +423,27 @@ fn table() -> Entity {
                 flex(&col_2),
                 flex(&col_1)
                     .label("Center", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::Center)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::Center)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::Center);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::Center);
                     }),
                 flex(&col_2)
                     .label("Center", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::Center)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::Center)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::Center);
+                        use_w_provided::<AlignItems>().set(AlignItems::Center);
                     }),
                 flex(&col_1)
                     .label("Center", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::Center)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::Center)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::Center);
+                        use_w_provided::<AlignContent>().set(AlignContent::Center);
                     }),
                 flex(&col_2)
                     .label("Center", &label)
-                    .select(|| use_provided::<JustifyContent>().get() == JustifyContent::Center)
+                    .select(|| use_r_provided::<JustifyContent>().get() == JustifyContent::Center)
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::Center);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::Center);
                     }),
             ]
         }),
@@ -453,29 +455,29 @@ fn table() -> Entity {
                 flex(&col_2),
                 flex(&col_1)
                     .label("Baseline", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::Baseline)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::Baseline)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::Baseline);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::Baseline);
                     }),
                 flex(&col_2)
                     .label("Baseline", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::Baseline)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::Baseline)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::Baseline);
+                        use_w_provided::<AlignItems>().set(AlignItems::Baseline);
                     }),
                 flex(&col_1)
                     .label("Between", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::SpaceBetween)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::SpaceBetween)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::SpaceBetween);
+                        use_w_provided::<AlignContent>().set(AlignContent::SpaceBetween);
                     }),
                 flex(&col_2)
                     .label("Between", &label)
                     .select(|| {
-                        use_provided::<JustifyContent>().get() == JustifyContent::SpaceBetween
+                        use_r_provided::<JustifyContent>().get() == JustifyContent::SpaceBetween
                     })
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::SpaceBetween);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::SpaceBetween);
                     }),
             ]
         }),
@@ -487,29 +489,29 @@ fn table() -> Entity {
                 flex(&col_2),
                 flex(&col_1)
                     .label("SelfStart", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::SelfStart)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::SelfStart)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::SelfStart);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::SelfStart);
                     }),
                 flex(&col_2)
                     .label("SelfStart", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::SelfStart)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::SelfStart)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::SelfStart);
+                        use_w_provided::<AlignItems>().set(AlignItems::SelfStart);
                     }),
                 flex(&col_1)
                     .label("Around", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::SpaceAround)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::SpaceAround)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::SpaceAround);
+                        use_w_provided::<AlignContent>().set(AlignContent::SpaceAround);
                     }),
                 flex(&col_2)
                     .label("Around", &label)
                     .select(|| {
-                        use_provided::<JustifyContent>().get() == JustifyContent::SpaceAround
+                        use_r_provided::<JustifyContent>().get() == JustifyContent::SpaceAround
                     })
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::SpaceAround);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::SpaceAround);
                     }),
             ]
         }),
@@ -521,29 +523,29 @@ fn table() -> Entity {
                 flex(&col_2),
                 flex(&col_1)
                     .label("SelfEnd", &label)
-                    .select(|| use_provided::<AlignSelf>().get() == AlignSelf::SelfEnd)
+                    .select(|| use_r_provided::<AlignSelf>().get() == AlignSelf::SelfEnd)
                     .on_click(|| {
-                        use_provided_setter::<AlignSelf>().set(AlignSelf::SelfEnd);
+                        use_w_provided::<AlignSelf>().set(AlignSelf::SelfEnd);
                     }),
                 flex(&col_2)
                     .label("SelfEnd", &label)
-                    .select(|| use_provided::<AlignItems>().get() == AlignItems::SelfEnd)
+                    .select(|| use_r_provided::<AlignItems>().get() == AlignItems::SelfEnd)
                     .on_click(|| {
-                        use_provided_setter::<AlignItems>().set(AlignItems::SelfEnd);
+                        use_w_provided::<AlignItems>().set(AlignItems::SelfEnd);
                     }),
                 flex(&col_1)
                     .label("Evenly", &label)
-                    .select(|| use_provided::<AlignContent>().get() == AlignContent::SpaceEvenly)
+                    .select(|| use_r_provided::<AlignContent>().get() == AlignContent::SpaceEvenly)
                     .on_click(|| {
-                        use_provided_setter::<AlignContent>().set(AlignContent::SpaceEvenly);
+                        use_w_provided::<AlignContent>().set(AlignContent::SpaceEvenly);
                     }),
                 flex(&col_2)
                     .label("Evenly", &label)
                     .select(|| {
-                        use_provided::<JustifyContent>().get() == JustifyContent::SpaceEvenly
+                        use_r_provided::<JustifyContent>().get() == JustifyContent::SpaceEvenly
                     })
                     .on_click(|| {
-                        use_provided_setter::<JustifyContent>().set(JustifyContent::SpaceEvenly);
+                        use_w_provided::<JustifyContent>().set(JustifyContent::SpaceEvenly);
                     }),
             ]
         }),

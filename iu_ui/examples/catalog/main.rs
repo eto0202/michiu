@@ -56,7 +56,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .build(renderer)?;
 
     app.build_ui(move || {
-        let (read_handle, _) = create_signal(handle.into_inner());
+        let read_handle = create_r_signal(handle.into_inner());
         app::create_root().provide(read_handle)
     });
 

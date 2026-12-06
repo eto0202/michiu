@@ -7,11 +7,11 @@ use crate::{app::theme::Theme, components::ComponentType};
 use michiu::prelude::*;
 
 pub fn create_root() -> Entity {
-    let (theme, _) = create_signal(Theme::dark());
-    let (comp_type, _) = create_signal(ComponentType::default());
+    let theme = create_r_signal(Theme::dark());
+    let comp_type = create_r_signal(ComponentType::default());
 
-    let (search_text, _) = create_signal(SearchText(String::new()));
-    let (sort_order, _) = create_signal(SidebarSortOrder::Ascending);
+    let search_text = create_r_signal(SearchText(String::new()));
+    let sort_order = create_r_signal(SidebarSortOrder::Ascending);
 
     v_flex(move || {
         ii().size_full()

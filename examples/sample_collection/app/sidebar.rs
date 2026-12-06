@@ -51,8 +51,8 @@ fn sort_toggle() -> Entity {
             .hovered(ii().bg_color(t.header_hover))
     })
     .on_click(move || {
-        let order = use_provided::<SidebarSortOrder>();
-        let set_order = use_provided_setter::<SidebarSortOrder>();
+        let order = use_r_provided::<SidebarSortOrder>();
+        let set_order = use_w_provided::<SidebarSortOrder>();
         let next = match order.get() {
             SidebarSortOrder::Ascending => SidebarSortOrder::Descending,
             SidebarSortOrder::Descending => SidebarSortOrder::Ascending,
@@ -143,7 +143,7 @@ fn sidebar_item(name: String, item_type: ComponentType) -> Entity {
         ii().text_color(dynamic(|t: &Theme| t.text)).font_size(14.0),
     )
     .on_click_with(move |cx| {
-        let setter = cx.use_provided_setter::<ComponentType>();
+        let setter = cx.use_w_provided::<ComponentType>();
         setter.set(item_type);
     })
 }

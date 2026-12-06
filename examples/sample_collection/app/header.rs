@@ -28,9 +28,9 @@ fn search_box() -> Entity {
 
     let text_input = div_n()
         .input_d(|t: &Theme| {
-            let writer = use_provided_setter::<SearchText>();
+            let writer = use_w_provided::<SearchText>();
             let (input_text, set_input_text) =
-                use_provided::<SearchText>().bi_map(writer, |t| t.0.clone(), SearchText);
+                use_r_provided::<SearchText>().bi_map(writer, |t| t.0.clone(), SearchText);
 
             InputContents::new((input_text, set_input_text))
                 .placeholder("Search for components...")
@@ -67,7 +67,7 @@ fn search_box() -> Entity {
             }
         })
         .on_click(move || {
-            let set_input_text = use_provided_setter::<SearchText>();
+            let set_input_text = use_w_provided::<SearchText>();
             set_input_text.set(SearchText(String::new()));
         })
         .a11y_with(Node::new(Role::Button), |n| n.set_label("Clean Button"));
@@ -77,8 +77,8 @@ fn search_box() -> Entity {
 
 fn toggle_btn() -> Entity {
     let mode_change = || {
-        let t = use_provided::<Theme>().get();
-        let set_t = use_provided_setter::<Theme>();
+        let t = use_r_provided::<Theme>().get();
+        let set_t = use_w_provided::<Theme>();
 
         if t.is_dark {
             set_t.set(Theme::light());
@@ -133,7 +133,7 @@ fn window_controll() -> Entity {
             .a11y_label(Role::Button, "Window Minimize Button")
             .modify(&style)
             .on_click_with(|cx| {
-                let handle = cx.use_provided::<WindowHandle>().get();
+                let handle = cx.use_r_provided::<WindowHandle>().get();
                 handle.set_minimize();
             }),
         // スナップレイアウトを有効化するため、最大化のみメッセージフィルターで処理
@@ -142,14 +142,14 @@ fn window_controll() -> Entity {
             .a11y_label(Role::Button, "Window Maximize Button")
             .modify(&style)
             .on_click_with(|cx| {
-                let handle = cx.use_provided::<WindowHandle>().get();
+                let handle = cx.use_r_provided::<WindowHandle>().get();
                 handle.set_maximize();
             }),
         base_btn("✕")
             .a11y_label(Role::Button, "Window Close Button")
             .modify(ii().hovered(ii().bg_color(rgb(232, 17, 35))))
             .on_click_with(|cx| {
-                let handle = cx.use_provided::<WindowHandle>().get();
+                let handle = cx.use_r_provided::<WindowHandle>().get();
                 handle.destroy();
             }),
     ])
