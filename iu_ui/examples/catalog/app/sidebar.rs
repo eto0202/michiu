@@ -59,8 +59,7 @@ fn sort_toggle() -> Entity {
             )
     })
     .on_click(move || {
-        let order = use_r_provided::<SidebarSortOrder>();
-        let set_order = use_w_provided::<SidebarSortOrder>();
+        let (order, set_order) = use_provided::<SidebarSortOrder>();
         let next = match order.get() {
             SidebarSortOrder::Ascending => SidebarSortOrder::Descending,
             SidebarSortOrder::Descending => SidebarSortOrder::Ascending,

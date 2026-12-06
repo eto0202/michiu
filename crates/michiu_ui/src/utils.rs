@@ -91,6 +91,97 @@ pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
     with_context(|cx| cx.create_w_signal(initial_value))
 }
 
+/// Retrieves context signals ([`ReadSignal<T>`] and [`WriteSignal<T>`]) provided by ancestor entities, including itself.
+///
+/// Travers the UI tree upward and searches for and returns signals of type `T` provided via `.provide()`.
+///
+/// Allows state to be shared among descendant components at deep levels without passing arguments through a bucket relay.
+///
+/// # Panics
+/// Panics if type `T` is not provided via `.provide()` anywhere in the ancestor tree.
+///
+/// # Related Features
+/// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
+/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
+///
+/// # Examples
+/// ```no_run
+/// # use michiu_ui::prelude::*;
+/// #[derive(Debug, Clone)]
+/// struct Theme {
+///     color: Color,
+/// }
+///
+/// fn root() -> Entity {
+///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
+///     div_n().provide(theme)
+///            .child(
+///                 div(|| {
+///                     let (read, _) = use_provided::<Theme>();
+///                     ii().bg_color(read.get().color)
+///                 })
+///                 .on_click(|| {
+///                     let (_, write) = use_provided::<Theme>();
+///                     write.set(Theme { color: Color::RED });
+///                 })
+///             )
+/// }
+/// ```
+#[inline]
+#[must_use]
+#[track_caller]
+#[expect(clippy::panic)]
+pub fn use_provided<T: Send + 'static>() -> (ReadSignal<T>, WriteSignal<T>) {
+    let signal = with_context(|cx| cx.try_use_provided::<T>());
+
+    let Some(signal) = signal else {
+        panic!(
+            "\n=======================================================\n\
+            {RED_BOLD}[Michiu UI Error: Context Not Found]{RESET}\n\
+            Called at: {UNDERLINE}{caller}{RESET}\n\
+            \n\
+            Failed to find context of type:\n\
+              {CYAN}{BOLD}`{type_name}`{RESET}\n\
+            \n\
+            {YELLOW}Possible causes & Solutions:{RESET}\n\
+            1. The context was not provided by any ancestor entity:\n\
+               - Make sure an ancestor calls\n\
+                 {GREEN}`div_n().provide::<{type_name}>()`{RESET}.\n\
+            2. Called outside of an entity builder or reactive context:\n\
+               - `use_provided` must be called inside an Entity's closure, such as\n\
+                 {GREEN}`div(|| {{ let _ = use_provided::<{type_name}>(); ... }})`{RESET},\n\
+                 or inside an active event handler.\n\
+               - If using inside a `Modifier` method, use\n\
+                 {GREEN}`bg_color(dynamic(|t: &{type_name}| t.color))`{RESET}.\n\
+            =======================================================",
+            caller = std::panic::Location::caller(),
+            type_name = std::any::type_name::<T>()
+        );
+    };
+
+    signal
+}
+
+/// Retrieves context signals ([`ReadSignal<T>`] and [`WriteSignal<T>`]) provided by ancestor entities, including itself.
+///
+/// Travers the UI tree upward and searches for and returns signals of type `T` provided via `.provide()`.
+///
+/// Allows state to be shared among descendant components at deep levels without passing arguments through a bucket relay.
+///
+/// # Related Features
+/// - [`use_provided`]: Retrieves a [`ReadSignal<T>`] and [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
+/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
+#[inline]
+#[must_use]
+pub fn try_use_provided<T: Send + 'static>() -> Option<(ReadSignal<T>, WriteSignal<T>)> {
+    with_context(|cx| cx.try_use_provided::<T>())
+}
+
 /// Retrieves context signals ([`ReadSignal<T>`]) provided by ancestor entities, including itself.
 ///
 /// Travers the UI tree upward and searches for and returns signals of type `T` provided via `.provide()`.
@@ -166,6 +257,24 @@ pub fn use_r_provided<T: 'static>() -> ReadSignal<T> {
     signal
 }
 
+/// Retrieves context signals ([`ReadSignal<T>`]) provided by ancestor entities, including itself.
+///
+/// Travers the UI tree upward and searches for and returns signals of type `T` provided via `.provide()`.
+///
+/// Allows state to be shared among descendant components at deep levels without passing arguments through a bucket relay.
+///
+/// # Related Features
+/// - [`use_provided`]: Retrieves a [`ReadSignal<T>`] and [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
+/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
+#[inline]
+#[must_use]
+pub fn try_use_r_provided<T: Send + 'static>() -> Option<ReadSignal<T>> {
+    with_context(|cx| cx.try_use_r_provided::<T>())
+}
+
 /// From the current thread-local `Context`, we obtain a [`WriteSignal`] for a signal of type `T`,
 /// automatically resolving it by traversing the parent tree.
 ///
@@ -173,7 +282,7 @@ pub fn use_r_provided<T: 'static>() -> ReadSignal<T> {
 /// Panics if type `T` is not provided via `.provide()` anywhere in the ancestor tree.
 ///
 /// # Related Features
-/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
 /// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
 /// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
@@ -233,6 +342,24 @@ pub fn use_w_provided<T: Send + 'static>() -> WriteSignal<T> {
     signal
 }
 
+/// Retrieves context signals ([`WriteSignal<T>`]) provided by ancestor entities, including itself.
+///
+/// Travers the UI tree upward and searches for and returns signals of type `T` provided via `.provide()`.
+///
+/// Allows state to be shared among descendant components at deep levels without passing arguments through a bucket relay.
+///
+/// # Related Features
+/// - [`use_provided`]: Retrieves a [`ReadSignal<T>`] and [`WriteSignal<T>`] to update the context’s value.
+/// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
+/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
+/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
+/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
+#[inline]
+#[must_use]
+pub fn try_use_w_provided<T: Send + 'static>() -> Option<WriteSignal<T>> {
+    with_context(|cx| cx.try_use_w_provided::<T>())
+}
+
 /// Generates dynamic style values that reactively change based on the value of a provider ([`use_r_provided`](crate::use_r_provided)).
 ///
 /// Because automatic subscription to signals occurs internally,
@@ -254,15 +381,24 @@ pub fn use_w_provided<T: Send + 'static>() -> WriteSignal<T> {
 /// ```no_run
 /// # use michiu_ui::prelude::*;
 /// #[derive(Debug, Clone)]
-/// struct Theme {
+/// struct Theme1 {
+///     color: Color,
+/// }
+/// #[derive(Debug, Clone)]
+/// struct Theme2 {
 ///     color: Color,
 /// }
 ///
 /// fn root() -> Entity {
-///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
-///     div_n().provide(theme)
+///     let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
+///     let theme_2 = create_r_signal(Theme1 { color: Color::BLUE });
+///     div_n().provide(theme_1)
+///            .provide(theme_2)
 ///            .child(
-///                 div(ii().bg_color(dynamic(|t: &Theme| t.color)))
+///                 div(
+///                     ii().bg_color(dynamic(|t: &Theme1| t.color))
+///                         .border_color(dynamic(|t1: &Theme1, _t2: &Theme2| t1.color))
+///                 )
 ///             )
 /// }
 /// ```
@@ -572,17 +708,35 @@ pub fn external_mask(mask: impl ExternalMask + 'static) -> Entity {
 /// ```no_run
 /// # use michiu_ui::prelude::*;
 /// #[derive(Debug, Clone)]
-/// struct Theme {
+/// struct Theme1 {
+///     color: Color,
+/// }
+/// #[derive(Debug, Clone)]
+/// struct Theme2 {
 ///     color: Color,
 /// }
 ///
-/// fn root() -> Entity {
-///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
-///     div_n().provide(theme)
-///            .child(
-///                 flex_d(|t: &Theme| ii().bg_color(t.color))
-///             )
-/// }
+/// # fn arg_1() -> Entity {
+///     # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
+///     # div_n().provide(theme_1).child(
+/// flex_d(|t: &Theme1| ii().bg_color(t.color))
+///             # )
+/// # }
+/// 
+/// # fn arg_0() -> Entity {
+///     # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
+///     # div_n().provide(theme_1).child(
+/// flex_d(|| ii().bg_color(Color::BLUE))
+///            # )
+/// # }
+/// 
+/// # fn arg_2() -> Entity {
+///    # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
+///    # let theme_2 = create_r_signal(Theme2 { color: Color::BLUE });
+///    # div_n().provide(theme_1).provide(theme_2).child(
+/// flex_d(|t1: &Theme1, _t2: &Theme2| ii().bg_color(Color::BLUE))
+///            # )
+/// # }
 /// ```
 #[inline]
 pub fn flex_d<Args, F>(f: F) -> Entity

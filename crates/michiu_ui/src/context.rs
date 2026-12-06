@@ -944,6 +944,28 @@ impl Context {
     }
 
     /// From the current thread-local `Context`,
+    /// we obtain a [`WriteSignal`] and [`ReadSignal`] for a signal of type `T`, automatically resolving it by traversing the parent tree.
+    #[track_caller]
+    #[inline]
+    pub fn use_provided<T: Send + 'static>(&mut self) -> (ReadSignal<T>, WriteSignal<T>) {
+        let r = self.use_r_provided::<T>();
+        let w = self.use_w_provided::<T>();
+        (r, w)
+    }
+
+    /// From the current thread-local `Context`,
+    /// we obtain a [`WriteSignal`] and [`ReadSignal`] for a signal of type `T`, automatically resolving it by traversing the parent tree.
+    #[track_caller]
+    #[inline]
+    pub fn try_use_provided<T: Send + 'static>(
+        &mut self,
+    ) -> Option<(ReadSignal<T>, WriteSignal<T>)> {
+        let r = self.try_use_r_provided::<T>();
+        let w = self.try_use_w_provided::<T>();
+        r.zip(w)
+    }
+
+    /// From the current thread-local `Context`,
     /// we obtain a [`WriteSignal`] for a signal of type `T`, automatically resolving it by traversing the parent tree.
     #[track_caller]
     #[inline]

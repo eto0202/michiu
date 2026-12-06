@@ -462,7 +462,8 @@ pub mod prelude {
             flex_d, get_win32_clipboard, grid_box, h_flex, h_flex_d, hex, hidden_box, hsl, hsla,
             ii, input, input_area, input_area_d, input_d, max_content, min_content, offset, oklab,
             oklaba, oklch, oklcha, pct, px, rgb, rgba, set_win32_clipboard, shadow, spread, text,
-            text_d, use_r_provided, use_w_provided, v_flex, v_flex_d,
+            text_d, try_use_provided, try_use_r_provided, try_use_w_provided, use_provided,
+            use_r_provided, use_w_provided, v_flex, v_flex_d,
         },
     };
 }

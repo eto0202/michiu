@@ -28,9 +28,8 @@ fn search_box() -> Entity {
 
     let text_input = div_n()
         .input_d(|t: &Theme| {
-            let writer = use_w_provided::<SearchText>();
-            let (input_text, set_input_text) =
-                use_r_provided::<SearchText>().bi_map(writer, |t| t.0.clone(), SearchText);
+            let (reader, writer) = use_provided::<SearchText>();
+            let (input_text, set_input_text) = reader.bi_map(writer, |t| t.0.clone(), SearchText);
 
             InputContents::new((input_text, set_input_text))
                 .placeholder("Search for components...")
