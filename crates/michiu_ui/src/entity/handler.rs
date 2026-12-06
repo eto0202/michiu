@@ -901,7 +901,7 @@ impl Entity {
     /// Only clicks and focus/blur are automatically processed by the library.
     #[must_use]
     #[inline]
-    pub fn on_a11y_action_with<F>(self, f: F) -> Self
+    pub fn on_a11y_action_request_with<F>(self, f: F) -> Self
     where
         F: FnMut(&mut Context, &accesskit::ActionRequest) + 'static,
     {
@@ -922,11 +922,101 @@ impl Entity {
     /// Only clicks and focus/blur are automatically processed by the library.
     #[must_use]
     #[inline]
-    pub fn on_a11y_action<F>(self, mut f: F) -> Self
+    pub fn on_a11y_action_request<F>(self, mut f: F) -> Self
     where
         F: FnMut(&accesskit::ActionRequest) + 'static,
     {
-        self.on_a11y_action_with(move |_cx, req| f(req))
+        self.on_a11y_action_request_with(move |_cx, req| f(req))
+    }
+
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_action_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, &accesskit::Action) + 'static,
+    {
+        self.on_a11y_action_request_with(move |cx, req| {
+            f(cx, &req.action);
+        })
+    }
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_action<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&accesskit::Action) + 'static,
+    {
+        self.on_a11y_action_request_with(move |_cx, req| {
+            f(&req.action);
+        })
+    }
+
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_action_data_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, accesskit::Action, Option<&accesskit::ActionData>) + 'static,
+    {
+        self.on_a11y_action_request_with(move |cx, req| {
+            f(cx, req.action, req.data.as_ref());
+        })
+    }
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_action_data<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(accesskit::Action, Option<&accesskit::ActionData>) + 'static,
+    {
+        self.on_a11y_action_request_with(move |_cx, req| {
+            f(req.action, req.data.as_ref());
+        })
+    }
+
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_set_value_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, &Box<str>) + 'static,
+    {
+        self.on_a11y_action_data_with(move |cx, a, d| {
+            if a == accesskit::Action::SetValue
+                && let Some(data) = d
+                && let accesskit::ActionData::Value(v) = data
+            {
+                f(cx, v);
+            }
+        })
+    }
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_set_value<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&Box<str>) + 'static,
+    {
+        self.on_a11y_set_value_with(move |_cx, v| f(v))
+    }
+
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_set_num_value_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, f64) + 'static,
+    {
+        self.on_a11y_action_data_with(move |cx, a, d| {
+            if a == accesskit::Action::SetValue
+                && let Some(data) = d
+                && let accesskit::ActionData::NumericValue(v) = data
+            {
+                f(cx, *v);
+            }
+        })
+    }
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_set_num_value<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(f64) + 'static,
+    {
+        self.on_a11y_set_num_value_with(move |_cx, v| f(v))
     }
 
     /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, `Custom` allows duplicates.

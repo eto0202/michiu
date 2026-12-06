@@ -1,5 +1,5 @@
 use crate::app::{SearchText, theme::Theme};
-use michiu::{accessibility::*, prelude::*, ui::accesskit};
+use michiu::{accessibility::*, prelude::*};
 use std::time::Duration;
 
 pub fn header() -> Entity {
@@ -56,14 +56,9 @@ fn search_box() -> Entity {
                 .focusable_self_both()
         })
         .a11y_role(Role::SearchInput)
-        .on_a11y_action(move |req| {
-            if req.action == accesskit::Action::SetValue
-                && let Some(data) = &req.data
-                && let accesskit::ActionData::Value(v) = data
-            {
-                let set_input_text = use_provided_setter::<SearchText>();
-                set_input_text.set(SearchText(v.to_string()));
-            }
+        .on_a11y_set_value(|v| {
+            let set_input_text = use_provided_setter::<SearchText>();
+            set_input_text.set(SearchText(v.to_string()));
         });
 
     let suffix_entity = text("✕")
