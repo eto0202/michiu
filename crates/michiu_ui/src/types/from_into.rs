@@ -1,12 +1,12 @@
 #![expect(clippy::cast_precision_loss)]
 
 use crate::{
-    AlignContent, AlignItems, AlignSelf, Auto, BoxSizing, Content, CornerRadius, Direction,
-    Display, Entity, FitContent, FitContentPercent, FitContentPx, FlexDirection, FlexWrap,
-    FocusTrigger, Focusable, FontFamily, FontWeight, InputContents, JustifyContent, LayoutOverflow,
-    LayoutPoint, Length, LetterSpacing, LinearGradient, MaxContent, MinContent, ModValue, Modifier,
-    Overflow, Percent, Pixel, Point, Position, Prop, ReadSignal, Rect, Size, Stretch, TextAlign,
-    Transform, Val,
+    AlignContent, AlignItems, AlignSelf, Auto, BoxSizing, Content, Context, CornerRadius,
+    Direction, Display, Entity, FitContent, FitContentPercent, FitContentPx, FlexDirection,
+    FlexWrap, FocusTrigger, Focusable, FontFamily, FontWeight, InputContents, JustifyContent,
+    LayoutOverflow, LayoutPoint, Length, LetterSpacing, LinearGradient, MaxContent, MinContent,
+    ModValue, Modifier, Overflow, Percent, Pixel, Point, Position, Prop, ReadSignal, Rect, Size,
+    Stretch, TextAlign, Transform, Val,
 };
 use std::borrow::Cow;
 use taffy::{ExpandedDimension, ExpandedLengthPercentage, ExpandedLengthPercentageAuto};
@@ -2769,3 +2769,60 @@ impl<T: 'static> IntoOptionProp<T, NoneMarker> for () {
         Prop::Static(None)
     }
 }
+
+// =============================================================
+// =============================================================
+pub trait ProvidedFn<Args, Out>: Send + Sync + 'static {
+    fn call(&self, cx: &mut Context) -> Out;
+}
+
+impl<Out, F> ProvidedFn<(), Out> for F
+where
+    F: Fn() -> Out + Send + Sync + 'static,
+{
+    fn call(&self, _cx: &mut Context) -> Out {
+        self()
+    }
+}
+
+macro_rules! impl_provided_fn {
+    ($($P:ident : $p:ident),+ $(,)?) => {
+        impl<$($P,)+ Out, F> ProvidedFn<($($P,)+), Out> for F
+        where
+            $($P: 'static,)+
+            F: Fn($(&$P),+) -> Out + Send + Sync + 'static,
+        {
+            fn call(&self, cx: &mut Context) -> Out {
+                let f = self;
+                // 先にすべてのシグナルを取り出して cx の可変借用を終わらせる
+                $(let $p = cx.use_provided::<$P>();)+
+                impl_provided_fn!(@nest f, []; $($p),+)
+            }
+        }
+    };
+
+    // 先頭から順に .with() で開いて変数を蓄積
+    (@nest $f:ident, [$($acc:ident),*]; $head_p:ident, $($tail_p:ident),+) => {
+        $head_p.with(|$head_p| {
+            impl_provided_fn!(@nest $f, [$($acc,)* $head_p]; $($tail_p),+)
+        })
+    };
+
+    // 最後の1個を開いたらクロージャを実行
+    (@nest $f:ident, [$($acc:ident),*]; $last_p:ident) => {
+        $last_p.with(|$last_p| {
+            $f($($acc,)* $last_p)
+        })
+    };
+}
+
+impl_provided_fn!(P1: p1);
+impl_provided_fn!(P1: p1, P2: p2);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4, P5: p5);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4, P5: p5, P6: p6);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4, P5: p5, P6: p6, P7: p7);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4, P5: p5, P6: p6, P7: p7, P8: p8);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4, P5: p5, P6: p6, P7: p7, P8: p8, P9: p9);
+impl_provided_fn!(P1: p1, P2: p2, P3: p3, P4: p4, P5: p5, P6: p6, P7: p7, P8: p8, P9: p9, P10: p10);

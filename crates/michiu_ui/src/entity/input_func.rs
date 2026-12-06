@@ -1,9 +1,9 @@
 use crate::{
     ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EffectCategory,
     ElementState, Entity, ImeState, InputContents, InputOp, LayoutPoint, LayoutSize, LayoutStore,
-    MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry, SelectedRectsSparse,
-    SelectionStartIndexSparse, SystemStore, TextEngine, TextLayoutSize, TextSelectionsSparse,
-    TextSpan, UnderlineStyle, VirtualKey, with_context,
+    MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ProvidedFn, ResolvedGeometry,
+    SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEngine, TextLayoutSize,
+    TextSelectionsSparse, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
 use std::{ops::Range, time::Instant};
@@ -32,15 +32,11 @@ impl Entity {
     /// Dynamically resolve `InputContents` from provider `P` and convert it into an input field.
     #[must_use]
     #[inline]
-    pub fn input_d<P, F>(self, f: F) -> Self
+    pub fn input_d<Args, F>(self, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> InputContents + Send + Sync + 'static,
+        F: ProvidedFn<Args, InputContents>,
     {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || {
-            let signal = with_context(|cx| cx.use_provided::<P>());
-            signal.with(|v| f(v))
-        }));
+        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
         self.input(dynamic_prop)
     }
 
@@ -69,15 +65,11 @@ impl Entity {
     /// Dynamically resolve `InputContents` from provider `P` to create a multiline input area.
     #[must_use]
     #[inline]
-    pub fn input_area_d<P, F>(self, f: F) -> Self
+    pub fn input_area_d<Args, F>(self, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> InputContents + Send + Sync + 'static,
+        F: ProvidedFn<Args, InputContents>,
     {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || {
-            let signal = with_context(|cx| cx.use_provided::<P>());
-            signal.with(|v| f(v))
-        }));
+        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
         self.input_area(dynamic_prop)
     }
 

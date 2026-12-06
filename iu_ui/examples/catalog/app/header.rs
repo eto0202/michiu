@@ -62,10 +62,8 @@ fn search_box() -> Entity {
         });
 
     let suffix_entity = text("✕")
-        .modify_d(move |t: &Theme| {
-            let input_text = use_provided::<SearchText>().get();
-
-            let has_text = !input_text.0.is_empty();
+        .modify_d(|t: &Theme, input: &SearchText| {
+            let has_text = !input.0.is_empty();
             let base_style = ii()
                 .text_color(t.text_muted)
                 .font_size(t.font_size_base)

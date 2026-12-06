@@ -213,7 +213,7 @@ pub mod input_func;
 use crate::{
     BasicLayout, ComponentMask, Context, DebugStore, EffectCategory, ExternalMask, ExternalTexture,
     ExternalVisual, FlexLayout, IntoOptionProp, LayoutSize, MichiuSoA, MichiuTrace, MichiuUiError,
-    ModTarget, Modifier, OptionTraceExt, ReadSignal, ResultTraceExt, ScrollBarState,
+    ModTarget, Modifier, OptionTraceExt, ProvidedFn, ReadSignal, ResultTraceExt, ScrollBarState,
     ScrollbarDisplay, ScrollbarStyle, SystemStore, Val, VisualProperty, a11y::A11yInferenceTag,
     div_n, trace_error,
 };
@@ -628,7 +628,7 @@ impl Entity {
                 with_context(|cx| {
                     // 静的なスタイルプロパティを通常通りマウント
                     // 静的チェーンはマージ（merge = true）
-                    with_context(|cx| Entity::modify_internal(cx, self, &m, true));
+                    Entity::modify_internal(cx, self, &m, true);
 
                     // 動的なセッターが存在する場合、それらを単一のエフェクトとして登録
                     if !m.inner.dynamic_setters.is_empty() {
@@ -700,18 +700,11 @@ impl Entity {
     /// ```
     #[must_use]
     #[inline]
-    pub fn modify_d<P, F>(self, f: F) -> Self
+    pub fn modify_d<Args, F>(self, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> Modifier + Send + Sync + 'static,
+        F: ProvidedFn<Args, Modifier>,
     {
-        // 1引数のクロージャを、プロバイダー探索とシグナル購読（.with）を内包した
-        // 引数なしの Prop::Dynamic クロージャへラップして既存の style メソッドへ委譲
-        let dynamic_prop = Prop::Dynamic(Box::new(move || {
-            let signal = with_context(|cx| cx.use_provided::<P>());
-            signal.with(|v| f(v))
-        }));
-
+        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
         self.modify(dynamic_prop)
     }
 
@@ -850,15 +843,11 @@ impl Entity {
     /// Dynamically resolve and add [`Entity`] from provider `P`.
     #[must_use]
     #[inline]
-    pub fn child_d<P, F>(self, f: F) -> Self
+    pub fn child_d<Args, F>(self, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> Entity + Send + Sync + 'static,
+        F: ProvidedFn<Args, Entity>,
     {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || {
-            let signal = with_context(|cx| cx.use_provided::<P>());
-            signal.with(|v| f(v))
-        }));
+        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
         self.child(dynamic_prop)
     }
 
@@ -883,10 +872,9 @@ impl Entity {
     #[expect(clippy::panic)]
     #[track_caller]
     #[must_use]
-    pub fn children_d<P, F, I, E>(self, f: F) -> Self
+    pub fn children_d<Args, F, I, E>(self, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> I + Send + Sync + 'static,
+        F: ProvidedFn<Args, I>,
         I: IntoIterator<Item = E> + 'static,
         E: Into<Prop<Entity>>,
     {
@@ -897,14 +885,12 @@ impl Entity {
             let current_children_clone = current_children.clone();
 
             cx.create_entity_effect(self, EffectCategory::Contents, move |cx| {
-                // プロバイダーの値を動的解決
-                let signal = with_context(|cx| cx.use_provided::<P>());
-
                 // 新しい子要素群の生成
                 let mut new_entities: SmallVec<[Entity; 8]> = SmallVec::new();
 
-                signal.with(|v| {
-                    for e in f(v) {
+                // プロバイダーの値を動的解決
+                with_context(|cx| {
+                    for e in f.call(cx) {
                         if let Prop::Static(entity) = e.into() {
                             new_entities.push(entity);
                         } else {
@@ -925,8 +911,6 @@ impl Entity {
                         }
                     }
                 });
-
-
 
                 // 前回マウントした古い子要素群を安全に一括破棄（Taffyツリーからのデタッチ含む）
                 let mut old_children = current_children_clone.borrow_mut();
@@ -954,9 +938,9 @@ impl Entity {
     pub fn label(
         self,
         content: impl Into<Prop<Cow<'static, str>>>,
-        modify: impl Into<Prop<Modifier>>,
+        m: impl Into<Prop<Modifier>>,
     ) -> Self {
-        let style = match modify.into() {
+        let style = match m.into() {
             Prop::None => Prop::Static(Modifier::new().pointer_events_none()),
             Prop::Static(s) => Prop::Static(s.pointer_events_none()),
             Prop::Dynamic(f) => Prop::Dynamic(Box::new(move || f().pointer_events_none())),
@@ -968,16 +952,12 @@ impl Entity {
     /// Dynamically resolve styles from provider `P` and add text labels.
     #[must_use]
     #[inline]
-    pub fn label_d<P, F>(self, content: impl Into<Prop<Cow<'static, str>>>, modify: F) -> Self
+    pub fn label_d<Args, F>(self, content: impl Into<Prop<Cow<'static, str>>>, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> Modifier + Send + Sync + 'static,
+        F: ProvidedFn<Args, Modifier>,
     {
         // スタイル側のみ、1引数のクロージャをプロバイダー解決を伴う Prop::Dynamic へラップ
-        let style_prop = Prop::Dynamic(Box::new(move || {
-            let signal = with_context(|cx| cx.use_provided::<P>());
-            signal.with(|v| modify(v))
-        }));
+        let style_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
 
         self.label(content, style_prop)
     }
@@ -1072,16 +1052,12 @@ impl Entity {
     /// The text is dynamically set from provider `P`.
     #[must_use]
     #[inline]
-    pub fn text_d<P, F, S>(self, f: F) -> Self
+    pub fn text_d<Args, F, S>(self, f: F) -> Self
     where
-        P: 'static,
-        F: Fn(&P) -> S + Send + Sync + 'static,
+        F: ProvidedFn<Args, S>,
         S: Into<Cow<'static, str>>,
     {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || {
-            let signal = with_context(|cx| cx.use_provided::<P>());
-            signal.with(|v| f(v).into())
-        }));
+        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx).into())));
         self.text(dynamic_prop)
     }
 

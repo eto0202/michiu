@@ -87,9 +87,8 @@ fn toggle_label() -> Entity {
 fn list_container() -> Entity {
     v_flex_d(|t: &Theme| scrollbar(t).grow().overflow_y_scroll())
         .tag::<a11y::AList>()
-        .child(move || {
-            let order = use_provided::<SidebarSortOrder>().get();
-            let query = use_provided::<SearchText>().get().0.to_lowercase();
+        .child_d(move |order: &SidebarSortOrder, query: &SearchText| {
+            let query = query.0.to_lowercase();
 
             let mut comp_types: Vec<ComponentType> = ComponentType::iter().collect();
 
@@ -116,12 +115,11 @@ fn list_container() -> Entity {
 }
 
 fn sidebar_item(name: String, item_type: ComponentType) -> Entity {
-    h_flex_d(move |t: &Theme| {
+    h_flex_d(move |t: &Theme, current: &ComponentType| {
         let active_bg = t.background_hover;
         let hover_bg = t.sidebar_hover.with_alpha(0.5);
 
-        let current = use_provided::<ComponentType>().get();
-        let is_active = current == item_type;
+        let is_active = *current == item_type;
 
         let bg = if is_active {
             active_bg

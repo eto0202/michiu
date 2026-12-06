@@ -2,7 +2,7 @@ use crate::{
     Auto, BoxShadow, Color, Content, Convert, Entity, ExternalMask, ExternalTexture,
     ExternalVisual, FitContent, FitContentPercent, FitContentPx, FlexDirection, InputContents,
     IntoHexColor, IntoLayoutPoint, MaxContent, MinContent, ModValue, Modifier, Percent, Pixel,
-    Prop, ReadSignal, Stretch, WriteSignal, with_context,
+    Prop, ProvidedFn, ReadSignal, Stretch, WriteSignal, with_context,
 };
 use std::borrow::Cow;
 
@@ -266,18 +266,12 @@ pub fn use_provided_setter<T: Send + 'static>() -> WriteSignal<T> {
 ///             )
 /// }
 /// ```
-pub fn dynamic<P, V, F>(selector: F) -> ModValue<V>
+pub fn dynamic<Args, V, F>(f: F) -> ModValue<V>
 where
-    P: 'static,
     V: 'static,
-    F: Fn(&P) -> V + Send + Sync + 'static,
+    F: ProvidedFn<Args, V>,
 {
-    ModValue::Dynamic(Box::new(move || {
-        // ここでプロバイダーの ReadSignal に対する `.get()` を実行することで、
-        // 呼び出し元のスタイルエフェクトに自動的に依存関係が購読される
-        let signal = with_context(|cx| cx.use_provided::<P>());
-        signal.with(|v| selector(v))
-    }))
+    ModValue::Dynamic(Box::new(move || with_context(|cx| f.call(cx))))
 }
 
 /// Generates an opaque RGB color using an integer value (`u8`) between 0 and 255.
@@ -591,10 +585,9 @@ pub fn external_mask(mask: impl ExternalMask + 'static) -> Entity {
 /// }
 /// ```
 #[inline]
-pub fn flex_d<P, F>(f: F) -> Entity
+pub fn flex_d<Args, F>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> Modifier + Send + Sync + 'static,
+    F: ProvidedFn<Args, Modifier>,
 {
     Entity::new().modify_d(f)
 }
@@ -618,10 +611,9 @@ where
 /// }
 /// ```
 #[inline]
-pub fn div_d<P, F>(f: F) -> Entity
+pub fn div_d<Args, F>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> Modifier + Send + Sync + 'static,
+    F: ProvidedFn<Args, Modifier>,
 {
     Entity::new().modify(ii().block()).modify_d(f)
 }
@@ -645,10 +637,9 @@ where
 /// }
 /// ```
 #[inline]
-pub fn h_flex_d<P, F>(f: F) -> Entity
+pub fn h_flex_d<Args, F>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> Modifier + Send + Sync + 'static,
+    F: ProvidedFn<Args, Modifier>,
 {
     // レイアウトの基本形式（フレックス）は静的に適用し、
     // プロバイダー依存の残りのスタイルは style_c で一括解決します
@@ -676,10 +667,9 @@ where
 /// }
 /// ```
 #[inline]
-pub fn v_flex_d<P, F>(f: F) -> Entity
+pub fn v_flex_d<Args, F>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> Modifier + Send + Sync + 'static,
+    F: ProvidedFn<Args, Modifier>,
 {
     Entity::new()
         .modify(ii().flex().flex_direction(FlexDirection::Column))
@@ -709,10 +699,9 @@ where
 /// }
 /// ```
 #[inline]
-pub fn text_d<P, F, S>(f: F) -> Entity
+pub fn text_d<Args, F, S>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> S + Send + Sync + 'static,
+    F: ProvidedFn<Args, S>,
     S: Into<Cow<'static, str>>,
 {
     div_n().text_d(f)
@@ -742,20 +731,18 @@ where
 /// }
 /// ```
 #[inline]
-pub fn input_d<P, F>(f: F) -> Entity
+pub fn input_d<Args, F>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> InputContents + Send + Sync + 'static,
+    F: ProvidedFn<Args, InputContents>,
 {
     div_n().input_d(f)
 }
 
 /// A container that dynamically resolves, generates, and applies input area entities from provider `P`.
 #[inline]
-pub fn input_area_d<P, F>(f: F) -> Entity
+pub fn input_area_d<Args, F>(f: F) -> Entity
 where
-    P: 'static,
-    F: Fn(&P) -> InputContents + Send + Sync + 'static,
+    F: ProvidedFn<Args, InputContents>,
 {
     div_n().input_area_d(f)
 }
