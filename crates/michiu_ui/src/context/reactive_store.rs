@@ -1,6 +1,6 @@
 use crate::{
     CapacityConfig, Context, EffectId, EntitiesSlot, Entity, FlatDfsSequence, MichiuSoA,
-    ParentsSecondary, ReadSignal, SignalId, TopologyStore, WriteSignal, define_secondary,
+    ParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal, define_secondary,
     define_slotmap, define_sparse_secondary, define_vec, execute_effect,
 };
 use rustc_hash::FxHashMap;
@@ -416,6 +416,35 @@ impl Context {
             &mut self.reactive.react_effect_to_entity,
             &mut self.reactive.react_pending_entity_effects,
         );
+    }
+
+    #[inline]
+    pub(crate) fn bind_prop_with<T: 'static>(
+        &mut self,
+        e: Entity,
+        prop: impl Into<Prop<T>>,
+        category: EffectCategory,
+        mut f: impl FnMut(&mut Context, T) + 'static,
+    ) {
+        match prop.into() {
+            Prop::None => {}
+            Prop::Static(val) => {
+                if let Some(effects) = self.reactive.react_entity_effects.find_mut(e)
+                    && !matches!(category, EffectCategory::Custom(None))
+                    && let Some(pos) = effects.iter().position(|(cat, _)| *cat == category)
+                {
+                    let (_, old_id) = effects.remove(pos);
+                    self.remove_entity_effect_by_category(old_id);
+                }
+                f(self, val);
+            }
+            Prop::Dynamic(df) => {
+                self.create_entity_effect(e, category, move |cx| {
+                    let val = df();
+                    f(cx, val);
+                });
+            }
+        }
     }
 
     #[inline]

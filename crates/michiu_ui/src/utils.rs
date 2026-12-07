@@ -1,5 +1,5 @@
 use crate::{
-    Auto, BoxShadow, Color, Content, Convert, Entity, ExternalMask, ExternalTexture,
+    Auto, BoxShadow, Color, Content, Context, Convert, Entity, ExternalMask, ExternalTexture,
     ExternalVisual, FitContent, FitContentPercent, FitContentPx, FlexDirection, InputContents,
     IntoHexColor, IntoLayoutPoint, MaxContent, MinContent, ModValue, Modifier, Percent, Pixel,
     Prop, ProvidedFn, ReadSignal, Stretch, WriteSignal, with_context,
@@ -73,6 +73,7 @@ macro_rules! m {
 ///     .label(move || format!("Count: {}", count.get()), ii())
 /// # }
 /// ```
+#[inline]
 pub fn create_signal<T: Send + 'static>(initial_value: T) -> (ReadSignal<T>, WriteSignal<T>) {
     with_context(|cx| cx.create_signal(initial_value))
 }
@@ -80,6 +81,7 @@ pub fn create_signal<T: Send + 'static>(initial_value: T) -> (ReadSignal<T>, Wri
 /// Generates read signal directly from the `Context`.
 ///
 /// This function must be called within the scope of `build_ui`.
+#[inline]
 pub fn create_r_signal<T: Send + 'static>(initial_value: T) -> ReadSignal<T> {
     with_context(|cx| cx.create_r_signal(initial_value))
 }
@@ -87,8 +89,63 @@ pub fn create_r_signal<T: Send + 'static>(initial_value: T) -> ReadSignal<T> {
 /// Generates write signal directly from the `Context`.
 ///
 /// This function must be called within the scope of `build_ui`.
+#[inline]
 pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
     with_context(|cx| cx.create_w_signal(initial_value))
+}
+
+/// Generates effect from the `Context`.
+///
+/// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
+///
+/// This function must be called within the scope of `build_ui`.
+#[inline]
+pub fn create_effect<T: 'static>(e: Entity, prop: impl Into<Prop<T>>, f: impl FnMut(T) + 'static) {
+    with_context(|cx| cx.create_effect(e, prop, f));
+}
+
+/// Generates effect from the `Context`.
+///
+/// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
+///
+/// This function must be called within the scope of `build_ui`.
+#[inline]
+pub fn create_effect_keyed<T: 'static>(
+    key: u64,
+    e: Entity,
+    prop: impl Into<Prop<T>>,
+    f: impl FnMut(T) + 'static,
+) {
+    with_context(|cx| cx.create_effect_keyed(key, e, prop, f));
+}
+
+/// Generates effect from the `Context`.
+///
+/// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
+///
+/// This function must be called within the scope of `build_ui`.
+#[inline]
+pub fn create_effect_with<T: 'static>(
+    e: Entity,
+    prop: impl Into<Prop<T>>,
+    f: impl FnMut(&mut Context, T) + 'static,
+) {
+    with_context(|cx| cx.create_effect_with(e, prop, f));
+}
+
+/// Generates effect from the `Context`.
+///
+/// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
+///
+/// This function must be called within the scope of `build_ui`.
+#[inline]
+pub fn create_effect_keyed_with<T: 'static>(
+    key: u64,
+    e: Entity,
+    prop: impl Into<Prop<T>>,
+    f: impl FnMut(&mut Context, T) + 'static,
+) {
+    with_context(|cx| cx.create_effect_keyed_with(key, e, prop, f));
 }
 
 /// Retrieves context signals ([`ReadSignal<T>`] and [`WriteSignal<T>`]) provided by ancestor entities, including itself.
@@ -722,14 +779,14 @@ pub fn external_mask(mask: impl ExternalMask + 'static) -> Entity {
 /// flex_d(|t: &Theme1| ii().bg_color(t.color))
 ///             # )
 /// # }
-/// 
+///
 /// # fn arg_0() -> Entity {
 ///     # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
 ///     # div_n().provide(theme_1).child(
 /// flex_d(|| ii().bg_color(Color::BLUE))
 ///            # )
 /// # }
-/// 
+///
 /// # fn arg_2() -> Entity {
 ///    # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
 ///    # let theme_2 = create_r_signal(Theme2 { color: Color::BLUE });

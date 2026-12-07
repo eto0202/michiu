@@ -158,7 +158,7 @@ use crate::trace_lifecycle;
 use crate::{
     Backdrop, BasicLayout, CaretBlinkState, ComponentMask, ContextGuard, CursorIcon, Entity,
     ExternalTexture, ExternalVisual, FlexLayout, InteractionState, LayoutPoint, LayoutRect,
-    LayoutSize, MichiuSoA, PropertyList, QuadInstance, ReadSignal, RendererView, TextEngine,
+    LayoutSize, MichiuSoA, Prop, PropertyList, QuadInstance, ReadSignal, RendererView, TextEngine,
     VisualProperty, WriteSignal, a11y::A11yInferenceTag, bind_context, flush_trace,
     handle_on_click,
 };
@@ -1028,6 +1028,56 @@ impl Context {
             &self.reactive.react_providers,
             &self.topology.topo_parents,
         )
+    }
+
+    /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
+    #[inline]
+    pub fn create_effect_with<T: 'static>(
+        &mut self,
+        e: Entity,
+        prop: impl Into<Prop<T>>,
+        f: impl FnMut(&mut Context, T) + 'static,
+    ) {
+        self.bind_prop_with(e, prop, EffectCategory::Custom(None), f);
+    }
+
+    /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
+    #[inline]
+    pub fn create_effect<T: 'static>(
+        &mut self,
+        e: Entity,
+        prop: impl Into<Prop<T>>,
+        mut f: impl FnMut(T) + 'static,
+    ) {
+        self.bind_prop_with(e, prop, EffectCategory::Custom(None), move |_cx, val| {
+            f(val);
+        });
+    }
+
+    /// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
+    #[inline]
+    pub fn create_effect_keyed_with<T: 'static>(
+        &mut self,
+        key: u64,
+        e: Entity,
+        prop: impl Into<Prop<T>>,
+        f: impl FnMut(&mut Context, T) + 'static,
+    ) {
+        self.bind_prop_with(e, prop, EffectCategory::Custom(Some(key)), f);
+    }
+
+    /// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
+    #[inline]
+    pub fn create_effect_keyed<T: 'static>(
+        &mut self,
+        key: u64,
+        e: Entity,
+        prop: impl Into<Prop<T>>,
+        mut f: impl FnMut(T) + 'static,
+    ) {
+        self.bind_prop_with(e, prop, EffectCategory::Custom(Some(key)), move |_cx, v| {
+            f(v);
+        });
     }
 
     /// This entity will be tagged `T`.

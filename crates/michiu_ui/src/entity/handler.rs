@@ -1136,34 +1136,65 @@ impl Entity {
         self.on_a11y_show_context_menu_with(move |_cx| f())
     }
 
-    /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, `Custom` allows duplicates.
+    /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
+    #[inline]
+    #[must_use]
+    pub fn effect_with<T: 'static>(
+        self,
+        prop: impl Into<Prop<T>>,
+        f: impl FnMut(&mut Context, Entity, T) + 'static,
+    ) -> Self {
+        self.bind_prop_with(prop, EffectCategory::Custom(None), f)
+    }
+
+    /// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
+    #[inline]
+    #[must_use]
+    pub fn effect_keyed_with<T: 'static>(
+        self,
+        key: u64,
+        prop: impl Into<Prop<T>>,
+        f: impl FnMut(&mut Context, Entity, T) + 'static,
+    ) -> Self {
+        self.bind_prop_with(prop, EffectCategory::Custom(Some(key)), f)
+    }
+
+    /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
     #[inline]
     #[must_use]
     pub fn effect<T: 'static>(
         self,
         prop: impl Into<Prop<T>>,
-        f: impl FnMut(&mut Context, Entity, T) + 'static,
+        mut f: impl FnMut(Entity, T) + 'static,
     ) -> Self {
-        self.bind_prop(prop, EffectCategory::Custom(None), f)
+        self.bind_prop_with(prop, EffectCategory::Custom(None), move |_cx, e, val| {
+            f(e, val);
+        })
     }
 
-    /// It is added as `EffectCategory::Custom(None)`. If the key is the same, the old effect is deleted.
+    /// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
     #[inline]
     #[must_use]
     pub fn effect_keyed<T: 'static>(
         self,
         key: u64,
         prop: impl Into<Prop<T>>,
-        f: impl FnMut(&mut Context, Entity, T) + 'static,
+        mut f: impl FnMut(Entity, T) + 'static,
     ) -> Self {
-        self.bind_prop(prop, EffectCategory::Custom(Some(key)), f)
+        self.bind_prop_with(
+            prop,
+            EffectCategory::Custom(Some(key)),
+            move |_cx, e, val| {
+                f(e, val);
+            },
+        )
     }
 
     /// Automatically maps an entity's `StateFlag::Actived` based on signals and closures.
     #[inline]
     #[must_use]
     pub fn active(self, active: impl Into<Prop<bool>>) -> Self {
-        self.bind_prop(active, EffectCategory::ActiveState, |cx, id, val| {
+        self.bind_prop_with(active, EffectCategory::ActiveState, |cx, id, val| {
             Pipeline::set_states(cx, id, &StateFlag::Actived, val);
         })
     }
@@ -1172,7 +1203,7 @@ impl Entity {
     #[inline]
     #[must_use]
     pub fn select(self, selected: impl Into<Prop<bool>>) -> Self {
-        self.bind_prop(selected, EffectCategory::SelectState, |cx, id, val| {
+        self.bind_prop_with(selected, EffectCategory::SelectState, |cx, id, val| {
             Pipeline::set_states(cx, id, &StateFlag::Selected, val);
         })
     }
@@ -1181,7 +1212,7 @@ impl Entity {
     #[inline]
     #[must_use]
     pub fn disable(self, disabled: impl Into<Prop<bool>>) -> Self {
-        self.bind_prop(disabled, EffectCategory::DisableState, |cx, id, val| {
+        self.bind_prop_with(disabled, EffectCategory::DisableState, |cx, id, val| {
             Pipeline::set_states(cx, id, &StateFlag::Disabled, val);
         })
     }
@@ -1190,7 +1221,7 @@ impl Entity {
     #[inline]
     #[must_use]
     pub fn focus(self, focused: impl Into<Prop<bool>>) -> Self {
-        self.bind_prop(focused, EffectCategory::FocusState, |cx, id, val| {
+        self.bind_prop_with(focused, EffectCategory::FocusState, |cx, id, val| {
             Pipeline::set_states(cx, id, &StateFlag::Focused, val);
         })
     }

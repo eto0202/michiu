@@ -241,17 +241,26 @@ fn selected_btn() -> Entity {
 fn effect_btn() -> Entity {
     let (is_active, set_is_active) = create_signal(false);
 
-    h_flex(item_style())
+    let e = h_flex(item_style())
         .modify_d(|t: &Theme| {
             ii().border_color(t.border)
                 .border_solid(2.0)
                 .bg_color(t.surface)
         })
         .label("Custom", label_style())
-        .effect(is_active, |_, _, b: bool| println!("Custom: {b}"))
+        .effect(is_active, |_, b: bool| println!("effect: {b}"))
+        .effect_with(is_active, |_, _, b: bool| println!("effect_with: {b}"))
+        .effect_keyed(1, is_active, |_, b: bool| {
+            println!("This will be overwritten")
+        })
+        .effect_keyed(1, is_active, |_, b: bool| println!("effect_keyed: {b}"))
         .on_click(move || {
             set_is_active.set(!is_active.get());
-        })
+        });
+
+    create_effect(e, is_active, |b: bool| println!("create_effect: {b}"));
+
+    e
 }
 
 fn transition_btn(ms: u64, label_text: &'static str) -> Entity {

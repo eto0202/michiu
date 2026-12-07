@@ -587,35 +587,17 @@ impl Entity {
 
     /// 静的な値、または動的に変化する Prop を該当する `EffectCategory` を通じて自動バインド
     /// EffectCategory::Custom の場合は、key が `None` なら古いエフェクトは破棄しない。`Some` かつ key が同じ場合にのみ古いエフェクトを破棄する。
-    fn bind_prop<T: 'static>(
+    fn bind_prop_with<T: 'static>(
         self,
         prop: impl Into<Prop<T>>,
         category: EffectCategory,
         mut apply_fn: impl FnMut(&mut Context, Entity, T) + 'static,
     ) -> Self {
-        match prop.into() {
-            Prop::None => {}
-            Prop::Static(val) => {
-                with_context(|cx| {
-                    if let Some(e) = cx.reactive.react_entity_effects.find_mut(self)
-                        && !matches!(category, EffectCategory::Custom(None))
-                        && let Some(pos) = e.iter().position(|(cat, _)| *cat == category)
-                    {
-                        let (_, old_id) = e.remove(pos);
-                        cx.remove_entity_effect_by_category(old_id);
-                    }
-                    apply_fn(cx, self, val);
-                });
-            }
-            Prop::Dynamic(f) => {
-                with_context(|cx| {
-                    cx.create_entity_effect(self, category, move |cx| {
-                        let val = f();
-                        apply_fn(cx, self, val);
-                    });
-                });
-            }
-        }
+        with_context(|cx| {
+            cx.bind_prop_with(self, prop, category, move |cx, val| {
+                apply_fn(cx, self, val);
+            });
+        });
         self
     }
 
@@ -1038,7 +1020,7 @@ impl Entity {
     #[must_use]
     #[inline]
     pub fn text(self, content: impl Into<Prop<Cow<'static, str>>>) -> Self {
-        self.bind_prop(content, EffectCategory::Text, |cx, id, val| {
+        self.bind_prop_with(content, EffectCategory::Text, |cx, id, val| {
             cx.contents.cont_text_contents.insert(id, val.into());
             cx.topology
                 .topo_active_masks
@@ -1178,7 +1160,7 @@ impl Entity {
     #[must_use]
     pub fn a11y<M>(self, node: impl IntoOptionProp<Node, M>) -> Self {
         let prop = node.into_option_prop();
-        self.bind_prop(prop, EffectCategory::Accessibility, move |cx, id, val| {
+        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
             cx.acce.acce_accessibility.insert(id, val);
             cx.topology
                 .topo_active_masks
@@ -1225,7 +1207,7 @@ impl Entity {
     #[must_use]
     pub fn a11y_role<M>(self, role: impl IntoOptionProp<Role, M>) -> Self {
         let prop = role.into_option_prop();
-        self.bind_prop(prop, EffectCategory::Accessibility, move |cx, id, val| {
+        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
             cx.acce.acce_accessibility.insert(id, val.map(Node::new));
             cx.topology
                 .topo_active_masks
@@ -1246,7 +1228,7 @@ impl Entity {
     ) -> Self {
         let label = label.into();
         let prop = role.into_option_prop();
-        self.bind_prop(prop, EffectCategory::Accessibility, move |cx, id, val| {
+        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
             let mut node = val.map(Node::new);
             if let Some(n) = &mut node {
                 n.set_label(label.clone());
