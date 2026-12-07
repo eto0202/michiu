@@ -1019,15 +1019,132 @@ impl Entity {
         self.on_a11y_set_num_value_with(move |_cx, v| f(v))
     }
 
+    /// `Action::Expand` -> `true`
+    ///
+    /// `Action::Collapse` -> `false`
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_expand_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, bool) + 'static,
+    {
+        self.on_a11y_action_with(move |cx, a| {
+            let expanded = match a {
+                accesskit::Action::Expand => Some(true),
+                accesskit::Action::Collapse => Some(false),
+                _ => None,
+            };
+            if let Some(e) = expanded {
+                f(cx, e);
+            }
+        })
+    }
+    /// `Action::Expand` -> `true`
+    ///
+    /// `Action::Collapse` -> `false`
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_set_expand<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(bool) + 'static,
+    {
+        self.on_a11y_expand_with(move |_cx, v| f(v))
+    }
+
+    /// `Action::Increment` -> `true`
+    ///
+    /// `Action::Decrement` -> `false`
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_step_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, bool) + 'static,
+    {
+        self.on_a11y_action_with(move |cx, a| {
+            let step = match a {
+                accesskit::Action::Increment => Some(true),
+                accesskit::Action::Decrement => Some(false),
+                _ => None,
+            };
+            if let Some(s) = step {
+                f(cx, s);
+            }
+        })
+    }
+    /// `Action::Increment` -> `true`
+    ///
+    /// `Action::Decrement` -> `false`
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_step<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(bool) + 'static,
+    {
+        self.on_a11y_step_with(move |_cx, v| f(v))
+    }
+
+    /// `Action::ShowTooltip` -> `true`
+    ///
+    /// `Action::HideTooltip` -> `false`
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_tooltip_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context, bool) + 'static,
+    {
+        self.on_a11y_action_with(move |cx, a| {
+            let show = match a {
+                accesskit::Action::ShowTooltip => Some(true),
+                accesskit::Action::HideTooltip => Some(false),
+                _ => None,
+            };
+            if let Some(s) = show {
+                f(cx, s);
+            }
+        })
+    }
+    /// `Action::Increment` -> `true`
+    ///
+    /// `Action::Decrement` -> `false`
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_tooltip<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(bool) + 'static,
+    {
+        self.on_a11y_step_with(move |_cx, v| f(v))
+    }
+
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_show_context_menu_with<F>(self, mut f: F) -> Self
+    where
+        F: FnMut(&mut Context) + 'static,
+    {
+        self.on_a11y_action_with(move |cx, a| {
+            if a == &accesskit::Action::ShowContextMenu {
+                f(cx);
+            }
+        })
+    }
+    #[must_use]
+    #[inline]
+    pub fn on_a11y_show_context_menu<F>(self, mut f: F) -> Self
+    where
+        F: FnMut() + 'static,
+    {
+        self.on_a11y_show_context_menu_with(move |_cx| f())
+    }
+
     /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, `Custom` allows duplicates.
     #[inline]
     #[must_use]
     pub fn effect<T: 'static>(
         self,
         prop: impl Into<Prop<T>>,
-        apply_fn: impl FnMut(&mut Context, Entity, T) + 'static,
+        f: impl FnMut(&mut Context, Entity, T) + 'static,
     ) -> Self {
-        self.bind_prop(prop, EffectCategory::Custom(None), apply_fn)
+        self.bind_prop(prop, EffectCategory::Custom(None), f)
     }
 
     /// It is added as `EffectCategory::Custom(None)`. If the key is the same, the old effect is deleted.
@@ -1037,9 +1154,9 @@ impl Entity {
         self,
         key: u64,
         prop: impl Into<Prop<T>>,
-        apply_fn: impl FnMut(&mut Context, Entity, T) + 'static,
+        f: impl FnMut(&mut Context, Entity, T) + 'static,
     ) -> Self {
-        self.bind_prop(prop, EffectCategory::Custom(Some(key)), apply_fn)
+        self.bind_prop(prop, EffectCategory::Custom(Some(key)), f)
     }
 
     /// Automatically maps an entity's `StateFlag::Actived` based on signals and closures.

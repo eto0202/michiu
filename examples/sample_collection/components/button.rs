@@ -135,6 +135,7 @@ fn section_pseudo() -> Entity {
         dragged_btn(),
         actived_btn(),
         selected_btn(),
+        effect_btn(),
     ]);
 
     v_flex(section_style()).children([section_title("Button Pseudo Class"), wrapper])
@@ -204,7 +205,7 @@ fn actived_btn() -> Entity {
         })
 }
 
-pub fn selected_btn() -> Entity {
+fn selected_btn() -> Entity {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Option {
         A,
@@ -235,6 +236,22 @@ pub fn selected_btn() -> Entity {
         item(Option::B, "ec"),
         item(Option::C, "ted"),
     ])
+}
+
+fn effect_btn() -> Entity {
+    let (is_active, set_is_active) = create_signal(false);
+
+    h_flex(item_style())
+        .modify_d(|t: &Theme| {
+            ii().border_color(t.border)
+                .border_solid(2.0)
+                .bg_color(t.surface)
+        })
+        .label("Custom", label_style())
+        .effect(is_active, |_, _, b: bool| println!("Custom: {b}"))
+        .on_click(move || {
+            set_is_active.set(!is_active.get());
+        })
 }
 
 fn transition_btn(ms: u64, label_text: &'static str) -> Entity {
