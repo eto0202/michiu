@@ -2,7 +2,7 @@ use crate::component_list::{section, wrapper};
 use iu_ui::*;
 use michiu::prelude::*;
 
-pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
+pub(crate) fn container() -> Entity {
     wrapper([
         section(
             "Size",
@@ -11,19 +11,19 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                     .a11y_name("Extra Small Gropu")
                     .desc("This is Extra Small Gropu")
                     .xs()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["Small", "|", "Small"]
                     .a11y_name("Small Gropu")
                     .sm()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["Medium", "|", "Medium"]
                     .a11y_name("Medium Gropu")
                     .md()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["Large", "|", "Large"]
                     .a11y_name("Large Gropu")
                     .lg()
-                    .build(theme),
+                    .build(),
             ],
         ),
         section(
@@ -32,19 +32,19 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group!["Extra", "|", "Small"]
                     .xs()
                     .column()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["Small", "|", "Small"]
                     .sm()
                     .column()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["Medium", "|", "Medium"]
                     .md()
                     .column()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["Large", "|", "Large"]
                     .lg()
                     .column()
-                    .build(theme),
+                    .build(),
             ],
         ),
         section(
@@ -53,19 +53,19 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group!["1", "|", "2", "3"]
                     .primary()
                     .solid()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["1", "|", "2", "3"]
                     .primary()
                     .soft()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["1", "|", "2", "3"]
                     .primary()
                     .outline()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["1", "|", "2", "3"]
                     .primary()
                     .ghost()
-                    .build(theme),
+                    .build(),
             ],
         ),
         section(
@@ -74,19 +74,19 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group!["1", "|", "2", "3"]
                     .secondary()
                     .solid()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["1", "|", "2", "3"]
                     .secondary()
                     .soft()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["1", "|", "2", "3"]
                     .secondary()
                     .outline()
-                    .build(theme),
+                    .build(),
                 simple_button_group!["1", "|", "2", "3"]
                     .secondary()
                     .ghost()
-                    .build(theme),
+                    .build(),
             ],
         ),
         section(
@@ -95,33 +95,29 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group![
                     "Solid",
                     "|",
-                    SimpleButton::new("Btn").build(theme),
+                    SimpleButton::new("Btn").build(),
                     "|",
                     SimpleButton::empty()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .solid()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Solid",
                     "|",
-                    SimpleButton::new("Btn").secondary().build(theme),
+                    SimpleButton::new("Btn").secondary().build(),
                     "|",
                     SimpleButton::empty()
                         .secondary()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .secondary()
                 .solid()
-                .build(theme),
+                .build(),
             ],
         ),
         section(
@@ -130,35 +126,31 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group![
                     "Soft",
                     "|",
-                    SimpleButton::new("Btn").soft().build(theme),
+                    SimpleButton::new("Btn").soft().build(),
                     "|",
                     SimpleButton::empty()
                         .soft()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .soft()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Soft",
                     "|",
-                    SimpleButton::new("Btn").secondary().soft().build(theme),
+                    SimpleButton::new("Btn").secondary().soft().build(),
                     "|",
                     SimpleButton::empty()
                         .secondary()
                         .soft()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .secondary()
                 .soft()
-                .build(theme),
+                .build(),
             ],
         ),
         section(
@@ -167,35 +159,31 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group![
                     "Outline",
                     "|",
-                    SimpleButton::new("Btn").outline().build(theme),
+                    SimpleButton::new("Btn").outline().build(),
                     "|",
                     SimpleButton::empty()
                         .outline()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .outline()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Outline",
                     "|",
-                    SimpleButton::new("Btn").secondary().outline().build(theme),
+                    SimpleButton::new("Btn").secondary().outline().build(),
                     "|",
                     SimpleButton::empty()
                         .secondary()
                         .outline()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .secondary()
                 .outline()
-                .build(theme),
+                .build(),
             ],
         ),
         section(
@@ -204,35 +192,31 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group![
                     "Ghost",
                     "|",
-                    SimpleButton::new("Btn").ghost().build(theme),
+                    SimpleButton::new("Btn").ghost().build(),
                     "|",
                     SimpleButton::empty()
                         .ghost()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .ghost()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Ghost",
                     "|",
-                    SimpleButton::new("Btn").secondary().ghost().build(theme),
+                    SimpleButton::new("Btn").secondary().ghost().build(),
                     "|",
                     SimpleButton::empty()
                         .secondary()
                         .ghost()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                 ]
                 .secondary()
                 .ghost()
-                .build(theme),
+                .build(),
             ],
         ),
         section(
@@ -241,35 +225,35 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 simple_button_group![
                     "Solid",
                     "|",
-                    SimpleButton::new("Btn").solid().disabled().build(theme)
+                    SimpleButton::new("Btn").solid().disabled().build()
                 ]
                 .solid()
                 .disabled()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Soft",
                     "|",
-                    SimpleButton::new("Btn").disabled().soft().build(theme)
+                    SimpleButton::new("Btn").disabled().soft().build()
                 ]
                 .soft()
                 .disabled()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Outline",
                     "|",
-                    SimpleButton::new("Btn").disabled().outline().build(theme)
+                    SimpleButton::new("Btn").disabled().outline().build()
                 ]
                 .outline()
                 .disabled()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     "Ghost",
                     "|",
-                    SimpleButton::new("Btn").disabled().ghost().build(theme)
+                    SimpleButton::new("Btn").disabled().ghost().build()
                 ]
                 .ghost()
                 .disabled()
-                .build(theme),
+                .build(),
             ],
         ),
         section(
@@ -279,36 +263,32 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                     SimpleButton::empty()
                         .outline()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                     "|",
-                    SimpleButton::new("Solid").outline().build(theme),
+                    SimpleButton::new("Solid").outline().build(),
                     "|",
-                    SimpleButton::new("1").outline().build(theme)
+                    SimpleButton::new("1").outline().build()
                 ]
                 .outline()
                 .r_full()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     SimpleButton::empty()
                         .outline()
                         .secondary()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                     "|",
-                    SimpleButton::new("Soft").outline().secondary().build(theme),
+                    SimpleButton::new("Soft").outline().secondary().build(),
                     "|",
-                    SimpleButton::new("1").outline().secondary().build(theme)
+                    SimpleButton::new("1").outline().secondary().build()
                 ]
                 .outline()
                 .secondary()
                 .r_full()
-                .build(theme),
+                .build(),
             ],
         ),
         section(
@@ -318,38 +298,34 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                     SimpleButton::empty()
                         .outline()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                     "|",
-                    SimpleButton::new("Solid").outline().build(theme),
+                    SimpleButton::new("Solid").outline().build(),
                     "|",
-                    SimpleButton::new("1").outline().build(theme)
+                    SimpleButton::new("1").outline().build()
                 ]
                 .column()
                 .outline()
                 .r_full()
-                .build(theme),
+                .build(),
                 simple_button_group![
                     SimpleButton::empty()
                         .outline()
                         .secondary()
                         .a11y_name("Information")
-                        .with_start(
-                            include_simple_icon!("../../../src/assets/info.svg").build(theme)
-                        )
-                        .build(theme),
+                        .with_start(include_simple_icon!("../../../src/assets/info.svg").build())
+                        .build(),
                     "|",
-                    SimpleButton::new("Soft").outline().secondary().build(theme),
+                    SimpleButton::new("Soft").outline().secondary().build(),
                     "|",
-                    SimpleButton::new("1").outline().secondary().build(theme)
+                    SimpleButton::new("1").outline().secondary().build()
                 ]
                 .column()
                 .outline()
                 .secondary()
                 .r_full()
-                .build(theme),
+                .build(),
             ],
         ),
     ])

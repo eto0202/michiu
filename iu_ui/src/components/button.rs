@@ -1,6 +1,6 @@
-use super::core::{MichiuTheme, MichiuWidget};
+use super::core::{ActiveTheme, MichiuTheme, MichiuWidget};
 use michiu::{accessibility::*, prelude::*};
-use std::borrow::Cow;
+use std::{borrow::Cow, time::Duration};
 
 /// Visual appearance variants for [`SimpleButton`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -124,6 +124,8 @@ pub struct SimpleButton {
     pub tint_child: bool,
     /// Supplementary information and detailed descriptions intended for assistive technologies such as screen readers.
     pub description: Option<Cow<'static, str>>,
+
+    pub motion: bool,
 }
 impl Default for SimpleButton {
     fn default() -> Self {
@@ -157,6 +159,7 @@ impl SimpleButton {
             intent: ButtonIntent::default(),
             tint_child: true,
             description: None,
+            motion: false,
         }
     }
 
@@ -355,15 +358,32 @@ impl SimpleButton {
         self.tint_child(false)
     }
 
+    /// Set motion.
     #[inline]
-    fn metrics(&self) -> (f32, f32, f32) {
+    pub fn motion(mut self, enabled: bool) -> Self {
+        self.motion = enabled;
+        self
+    }
+    /// Set motion `true`
+    #[inline]
+    pub fn motion_allow(self) -> Self {
+        self.motion(true)
+    }
+    /// Set motion `false`
+    #[inline]
+    pub fn motion_deny(self) -> Self {
+        self.motion(false)
+    }
+
+    #[inline]
+    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32, f32) {
         let (font_size, padding) = match self.size {
-            ButtonSize::Xs => (14.0, 4.0),
-            ButtonSize::Sm => (14.0, 6.0),
-            ButtonSize::Md => (16.0, 8.0),
-            ButtonSize::Lg => (16.0, 10.0),
+            ButtonSize::Xs => (theme.body().size, 4.0),
+            ButtonSize::Sm => (theme.body().size, 6.0),
+            ButtonSize::Md => (theme.body_large().size, 8.0),
+            ButtonSize::Lg => (theme.body_large().size, 10.0),
         };
-        let r = if self.rounded { 9999.0 } else { 5.0 };
+        let r = if self.rounded { 9999.0 } else { theme.r_sm() };
         (font_size, padding, r)
     }
 }
@@ -383,8 +403,10 @@ impl MichiuWidget for SimpleButton {
     ///
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
-    fn build(&self, theme: impl MichiuTheme) -> Entity {
-        let (font_size, padding, r) = self.metrics();
+    fn build(&self) -> Entity {
+        let theme = || use_r_provided::<ActiveTheme>().get();
+        let theme = theme();
+        let (font_size, padding, r) = self.metrics(&theme);
 
         let (s3, s4, s5, s7, _s8, s9, s10, s11) = match self.intent {
             ButtonIntent::Primary => (
@@ -458,8 +480,9 @@ impl MichiuWidget for SimpleButton {
         };
 
         let offset = theme.focus_ring_offset(self.variant == ButtonVariant::Solid);
+        let width = theme.focus_ring_width();
 
-        let modifier = ii()
+        let mut modifier = ii()
             .justify_center()
             .items_center()
             .r(r)
@@ -482,10 +505,17 @@ impl MichiuWidget for SimpleButton {
             .focusable_self_both()
             .focused_visible(
                 ii().border_color(Color::TRANSPARENT)
-                    .outline_solid(2.0)
+                    .outline_solid(width)
                     .outline_offset(offset)
                     .outline_color(theme.focus_ring()),
             );
+
+        if self.motion {
+            modifier = modifier.trans_bg_color(
+                Duration::from_millis(theme.motion_shortish() as u64),
+                AnimationCurve::EaseInOutQuad,
+            )
+        }
 
         let mut entity = flex(modifier).tag::<a11y::AButton>().disable(self.disable);
         let mut label_style = ii().font_size(font_size).text_color(text_color);

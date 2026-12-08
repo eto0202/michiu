@@ -2,7 +2,7 @@ use crate::component_list::{section, wrapper};
 use iu_ui::*;
 use michiu::prelude::*;
 
-pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
+pub(crate) fn container() -> Entity {
     wrapper([
         section(
             "Size",
@@ -10,19 +10,48 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                 include_simple_icon!("../../../src/assets/search.svg")
                     .desc("This is Search icon Smaple")
                     .xs()
-                    .build(theme),
+                    .build(),
                 include_simple_icon!("../../../src/assets/search.svg")
                     .sm()
-                    .build(theme),
+                    .build(),
                 include_simple_icon!("../../../src/assets/search.svg")
                     .md()
-                    .build(theme),
+                    .build(),
                 include_simple_icon!("../../../src/assets/search.svg")
                     .lg()
-                    .build(theme),
+                    .build(),
+                include_simple_icon!("../../../src/assets/search.svg")
+                    .xl()
+                    .build(),
                 include_simple_icon!("../../../src/assets/search.svg")
                     .size_custom(60.0)
-                    .build(theme),
+                    .build(),
+            ],
+        ),
+        section(
+            "Comply Font Size",
+            [
+                include_simple_icon!("../../../src/assets/search.svg")
+                    .desc("This is Search icon Smaple")
+                    .comply_font_size_enabled()
+                    .xs()
+                    .build(),
+                include_simple_icon!("../../../src/assets/search.svg")
+                    .sm()
+                    .comply_font_size_enabled()
+                    .build(),
+                include_simple_icon!("../../../src/assets/search.svg")
+                    .md()
+                    .comply_font_size_enabled()
+                    .build(),
+                include_simple_icon!("../../../src/assets/search.svg")
+                    .lg()
+                    .comply_font_size_enabled()
+                    .build(),
+                include_simple_icon!("../../../src/assets/search.svg")
+                    .xl()
+                    .comply_font_size_enabled()
+                    .build(),
             ],
         ),
         section(
@@ -37,58 +66,58 @@ pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
                         .warning()
                         .sm()
                         .follow_allow()
-                        .build(theme),
+                        .build(),
                 )
-                .build(theme)],
+                .build()],
         ),
         section(
             "Primary",
             [include_simple_icon!("../../../src/assets/info.svg")
                 .primary()
                 .md()
-                .build(theme)],
+                .build()],
         ),
         section(
             "Secondary",
             [include_simple_icon!("../../../src/assets/info.svg")
                 .secondary()
                 .md()
-                .build(theme)],
+                .build()],
         ),
         section(
             "Destructive",
             [include_simple_icon!("../../../src/assets/info.svg")
                 .destructive()
                 .md()
-                .build(theme)],
+                .build()],
         ),
         section(
             "Success",
             [include_simple_icon!("../../../src/assets/delete.svg")
                 .success()
                 .md()
-                .build(theme)],
+                .build()],
         ),
         section(
             "Warning",
             [include_simple_icon!("../../../src/assets/sort.svg")
                 .warning()
                 .md()
-                .build(theme)],
+                .build()],
         ),
         section(
             "Decoration",
             [include_simple_icon!("../../../src/assets/download.svg")
                 .decoration()
                 .md()
-                .build(theme)],
+                .build()],
         ),
         section(
             "Image",
             [include_simple_icon!("../../../src/assets/folder.svg")
                 .image("Folder")
                 .md()
-                .build(theme)],
+                .build()],
         ),
     ])
 }

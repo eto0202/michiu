@@ -111,7 +111,7 @@ fn toggle_btn() -> Entity {
             .actived(ii().transform_translate(22.0, 0.0))
             .trans_transform(Duration::from_millis(150), AnimationCurve::EaseInOutQuad)
     })
-    .active(dynamic(|t: &Theme| t.is_dark))
+    .active(|| use_r_provided::<Theme>().get().is_dark)
     .on_click(mode_change);
 
     btn_wrapper.child(btn_inner)

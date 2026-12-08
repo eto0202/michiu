@@ -1,4 +1,4 @@
-use super::core::{MichiuTheme, Oklch};
+use super::core::{ActiveTheme, MichiuTheme, Oklch};
 use michiu::prelude::*;
 
 /// An accessible blue-accented theme compliant with WCAG 2.2 AA standards.
@@ -25,6 +25,11 @@ pub struct SimpleBlueTheme {
     pub anchor: Oklch,
     /// The primary accent color in OKLCH.
     pub accent: Oklch,
+    pub font_size: f32,
+    pub spacing: f32,
+    pub rounded: f32,
+    pub border_width: f32,
+    pub motion: f32,
 }
 
 impl SimpleBlueTheme {
@@ -36,6 +41,16 @@ impl SimpleBlueTheme {
 
     /// Vivid, accessible primary blue accent color (`oklch(0.5433, 0.1913, 266.76)`).
     pub const ACCENT: Oklch = Oklch(0.5433, 0.1913, 266.76);
+
+    pub const DEFAULT_FONT_SIZE: f32 = 16.0;
+
+    pub const BASE_SPACING: f32 = 2.0;
+
+    pub const BASE_ROUNDED: f32 = 3.0;
+
+    pub const BASE_BORDER_WIDTH: f32 = 1.0;
+
+    pub const BASE_MOTION: f32 = 100.0;
 
     /// Converts 8-bit RGB components (0–255) into an sRGB [`Color`].
     pub const fn rgb(r: u8, g: u8, b: u8) -> Color {
@@ -58,6 +73,11 @@ impl SimpleBlueTheme {
             is_dark: false,
             anchor: Self::ANCHOR_LIGHT,
             accent: Self::ACCENT,
+            font_size: Self::DEFAULT_FONT_SIZE,
+            spacing: Self::BASE_SPACING,
+            rounded: Self::BASE_ROUNDED,
+            border_width: Self::BASE_BORDER_WIDTH,
+            motion: Self::BASE_MOTION,
         }
     }
 
@@ -67,14 +87,19 @@ impl SimpleBlueTheme {
             is_dark: true,
             anchor: Self::ANCHOR_DARK,
             accent: Self::ACCENT,
+            font_size: Self::DEFAULT_FONT_SIZE,
+            spacing: Self::BASE_SPACING,
+            rounded: Self::BASE_ROUNDED,
+            border_width: Self::BASE_BORDER_WIDTH,
+            motion: Self::BASE_MOTION,
         }
     }
 }
 
 impl Default for SimpleBlueTheme {
-    /// Returns the default Light theme variant.
+    /// Returns the default Dark theme variant.
     fn default() -> Self {
-        Self::light()
+        Self::dark()
     }
 }
 
@@ -104,14 +129,22 @@ impl MichiuTheme for SimpleBlueTheme {
     }
 
     fn base_font_size(&self) -> f32 {
-        16.0
+        self.font_size
     }
 
     fn base_spacing(&self) -> f32 {
-        4.0
+        self.spacing
     }
 
     fn base_rounded(&self) -> f32 {
-        4.0
+        self.rounded
+    }
+
+    fn base_border_width(&self) -> f32 {
+        self.border_width
+    }
+
+    fn base_motion(&self) -> f32 {
+        self.motion
     }
 }

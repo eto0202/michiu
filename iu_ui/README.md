@@ -49,12 +49,21 @@ cargo iu_ui add simple_button simple_input
 cargo iu_ui check
 ```
 
-Then simply add `mod iu_ui;` to your `src/main.rs` or `src/lib.rs`:
+Next, add `mod iu_ui;` to your `src/main.rs` or `src/lib.rs` file, and then `provide()` `ActiveTheme` on the root element or any parent element:
 
 ```rust
 mod iu_ui;
 
 use iu_ui::prelude::*; // Brings in MichiuWidget, MichiuTheme, and installed components
+```
+
+```rust
+let theme = SimpleBlueTheme::dark().read(); // ReadSignal<ActiveTheme>
+
+div_n().provide(theme)
+
+// Switch
+SimpleBlueTheme::light().set(); // use_w_provided::<ActiveTheme>().set(self.active())
 ```
 
 ---
@@ -132,18 +141,18 @@ iu_ui/
 
 ## Customizing Styles & Events
 
-When you need to adjust styles, dimensions, or attach click/pointer events, simply chain modifiers **after calling `.build(&theme)`**.
+When you need to adjust styles, dimensions, or attach click/pointer events, simply chain modifiers **after calling `.build()`**.
 
 Any methods chained after `build()` will **take precedence and overwrite defaults (Last-Write-Wins)**.
 
 ```rust
 // Basic rendering with defaults
-let button = SimpleButton::new("Save").build(&theme);
+let button = SimpleButton::new("Save").build();
 
 // Customizing style & events (overwriting after build)
 let customized_button = SimpleButton::new("Delete")
     .variant(ButtonVariant::Outline)
-    .build(&theme)
+    .build()
     // Overwrite styles after build
     .modify(ii().bg_color(Color::WHITE))
     // Attach event handlers
@@ -306,12 +315,21 @@ cargo iu_ui add simple_button simple_input
 cargo iu_ui check
 ```
 
-あとはご自身の `src/main.rs` または `src/lib.rs` に `mod iu_ui;` を追加するだけで使えます：
+あとはご自身の `src/main.rs` または `src/lib.rs` に `mod iu_ui;` を追加後、ルートもしくは任意の親要素で `ActiveTheme` を `provide()` します：
 
 ```rust
 mod iu_ui;
 
 use iu_ui::prelude::*; // MichiuWidget, MichiuTheme や追加したコンポーネントが一括インポートされます
+```
+
+```rust
+let theme = SimpleBlueTheme::dark().read(); // ReadSignal<ActiveTheme>
+
+div_n().provide(theme)
+
+// 切り替え
+SimpleBlueTheme::light().set(); // use_w_provided::<ActiveTheme>().set(self.active())
 ```
 
 ---
@@ -389,18 +407,18 @@ iu_ui/
 
 ## スタイル・イベントのカスタマイズ
 
-見た目やパディング、クリックイベント（`on_click`）などを変更したい場合は、**`.build(&theme)` の後にメソッドチェーンを繋げます**。
+見た目やパディング、クリックイベント（`on_click`）などを変更したい場合は、**`.build()` の後にメソッドチェーンを繋げます**。
 
-`build(&theme)` の後に繋げたメソッドが **後勝ちでデフォルトのスタイルやハンドラを上書き** します。
+`build()` の後に繋げたメソッドが **後勝ちでデフォルトのスタイルやハンドラを上書き** します。
 
 ```rust
 // デフォルトのまま描画する場合
-let button = SimpleButton::new("保存").build(&theme);
+let button = SimpleButton::new("保存").build();
 
 // スタイルやイベントをカスタマイズする場合（build の後に続けて上書き）
 let custom_button = SimpleButton::new("削除")
     .variant(ButtonVariant::Outline)
-    .build(&theme)
+    .build()
     // build 後のメソッドチェーンでスタイルを上書き（後勝ち）
     .modify(ii().bg_color(Color::WHITE))
     // イベントハンドラを接続

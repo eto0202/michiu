@@ -1,5 +1,4 @@
 use crate::app::theme::Theme;
-use iu_ui::blue_theme::SimpleBlueTheme;
 use michiu::{prelude::*, ui::a11y};
 
 pub mod button;
@@ -22,17 +21,12 @@ pub enum ComponentList {
     Text,
 }
 
-pub(crate) fn create_component_entity(c_list: ComponentList, is_dark: bool) -> Entity {
-    let theme = if is_dark {
-        SimpleBlueTheme::dark()
-    } else {
-        SimpleBlueTheme::light()
-    };
+pub(crate) fn create_component_entity(c_list: ComponentList) -> Entity {
     match c_list {
-        ComponentList::Button => button::container(&theme),
-        ComponentList::ButtonGroup => button_group::container(&theme),
-        ComponentList::Icon => icon::container(&theme),
-        ComponentList::Text => text::container(&theme),
+        ComponentList::Button => button::container(),
+        ComponentList::ButtonGroup => button_group::container(),
+        ComponentList::Icon => icon::container(),
+        ComponentList::Text => text::container(),
         ComponentList::Input => wrapper([section("SimpleInput", [text("SimpleInput")])]),
         ComponentList::List => wrapper([section("SimpleList", [text("SimpleList")])]),
         ComponentList::Modal => wrapper([section("SimpleModal", [text("SimpleModal")])]),

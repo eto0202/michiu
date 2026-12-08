@@ -1,4 +1,4 @@
-use super::core::{MichiuTheme, MichiuWidget, Oklch};
+use super::core::{ActiveTheme, FontSizeScale, MichiuTheme, MichiuWidget, Oklch};
 use michiu::{
     accessibility::*,
     prelude::*,
@@ -24,34 +24,6 @@ pub enum TextIntent {
     Destructive,
     Success,
     Warning,
-}
-
-/// Font size and line-height (`font_size * multiplier`) variants scaled relative to `default_size` (default: `16px`).
-///
-/// # Accessibility
-/// - `Body`, `BodyLarge`, and `Caption` are exposed as the accessibility node `value`;
-///   `Header1`–`Header5` are exposed as the node `label`.
-/// - `Caption`, `Header4`, and `Header5` may not meet accessibility guidelines depending on
-///   layout or contrast. Consider applying bold weight, higher contrast, or extra padding.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TextSize {
-    /// Standard body text: `14px` at 16px base (min: `12px`, max: `16px`, line: `1.5x`).
-    #[default]
-    Body,
-    /// Emphasized body text: `18px` at 16px base (min: `14px`, max: `22px`, line: `1.5x`).
-    BodyLarge,
-    /// Secondary/caption text: `12px` at 16px base (min: `12px`, max: `14px`, line: `1.5x`).
-    Caption,
-    /// Level 1 heading: `36px` at 16px base (min: `26px`, max: `48px`, line: `1.25x`).
-    Header1,
-    /// Level 2 heading: `26px` at 16px base (min: `22px`, max: `36px`, line: `1.3x`).
-    Header2,
-    /// Level 3 heading: `22px` at 16px base (min: `18px`, max: `26px`, line: `1.35x`).
-    Header3,
-    /// Level 4 heading: `18px` at 16px base (min: `16px`, max: `22px`, line: `1.4x`).
-    Header4,
-    /// Level 5 heading: `16px` at 16px base (min: `14px`, max: `18px`, line: `1.4x`).
-    Header5,
 }
 
 /// Accessible text and heading widget compliant with WAI-ARIA semantics and WCAG 2.2 AA.
@@ -113,10 +85,8 @@ pub struct SimpleText {
     pub variant: TextVariant,
     /// Semantic color palette applied to the text.
     pub intent: Option<TextIntent>,
-    /// Base font size used to calculate [`TextSize`].
-    pub default_size: f32,
     /// Text size variant.
-    pub size: TextSize,
+    pub size: FontSizeScale,
     /// Font weight.
     pub weight: FontWeight,
     /// Whether the text is disabled.
@@ -145,8 +115,7 @@ impl SimpleText {
             text: text.into(),
             variant: TextVariant::default(),
             intent: None,
-            default_size: FontDate::FONT_SIZE,
-            size: TextSize::default(),
+            size: FontSizeScale::default(),
             weight: FontWeight::default(),
             disable: false,
             wrap: false,
@@ -225,78 +194,69 @@ impl SimpleText {
         self.intent(TextIntent::Warning)
     }
 
-    /// Set base font size.
-    ///
-    /// Default: `16px`
-    #[inline]
-    pub fn default_size(mut self, s: f32) -> Self {
-        self.default_size = s;
-        self
-    }
-
     /// Set text size.
     ///
-    /// Default: [`TextSize::Body`]
+    /// Default: [`FontSizeScale::Body`]
     #[inline]
-    pub fn size(mut self, s: TextSize) -> Self {
+    pub fn size(mut self, s: FontSizeScale) -> Self {
         self.size = s;
         self
     }
-    /// Set text size [`TextSize::Body`].
+    /// Set text size [`FontSizeScale::Body`].
     ///
     /// Standard body text: `14px` at 16px base (min: `12px`, max: `16px`, line: `1.5x`).
     #[inline]
     pub fn body(self) -> Self {
-        self.size(TextSize::Body)
+        self.size(FontSizeScale::Body)
     }
-    /// Set text size [`TextSize::BodyLarge`].
+    /// Set text size [`FontSizeScale::BodyLarge`].
     ///
     /// Emphasized body text: `18px` at 16px base (min: `14px`, max: `22px`, line: `1.5x`).
     #[inline]
     pub fn body_large(self) -> Self {
-        self.size(TextSize::BodyLarge)
+        self.size(FontSizeScale::BodyLarge)
     }
-    /// Set text size [`TextSize::Caption`].
+    /// Set text size [`FontSizeScale::Caption`].
     ///
     /// Secondary/caption text: `12px` at 16px base (min: `12px`, max: `14px`, line: `1.5x`).
     #[inline]
     pub fn caption(self) -> Self {
-        self.size(TextSize::Caption)
+        self.size(FontSizeScale::Caption)
     }
-    /// Set text size [`TextSize::Header1`].
+    /// Set text size [`FontSizeScale::Header1`].
     ///
     /// Level 1 heading: `36px` at 16px base (min: `26px`, max: `48px`, line: `1.25x`).
     #[inline]
     pub fn header1(self) -> Self {
-        self.size(TextSize::Header1)
+        self.size(FontSizeScale::Header1)
     }
-    /// Set text size [`TextSize::Header2`].
+    /// Set text size [`FontSizeScale::Header2`].
     ///
     /// Level 2 heading: `26px` at 16px base (min: `22px`, max: `36px`, line: `1.3x`).
     #[inline]
     pub fn header2(self) -> Self {
-        self.size(TextSize::Header2)
+        self.size(FontSizeScale::Header2)
     }
-    /// Set text size [`TextSize::Header3`].
+    /// Set text size [`FontSizeScale::Header3`].
     ///
     /// Level 3 heading: `22px` at 16px base (min: `18px`, max: `26px`, line: `1.35x`).
     #[inline]
     pub fn header3(self) -> Self {
-        self.size(TextSize::Header3)
+        self.size(FontSizeScale::Header3)
     }
-    /// Set text size [`TextSize::Header4`].
+    /// Set text size [`FontSizeScale::Header4`].
     ///
     /// Level 4 heading: `18px` at 16px base (min: `16px`, max: `22px`, line: `1.4x`).
     #[inline]
     pub fn header4(self) -> Self {
-        self.size(TextSize::Header4)
+        self.size(FontSizeScale::Header4)
     }
-    /// Set text size [`TextSize::Header5`].
+    /// Set text size [`FontSizeScale::Header5`].
     ///
     /// Level 5 heading: `16px` at 16px base (min: `14px`, max: `18px`, line: `1.4x`).
     #[inline]
     pub fn header5(self) -> Self {
-        self.size(TextSize::Header5)
+        self.size(FontSizeScale::Header5)
     }
 
     /// Set font weight.
@@ -507,23 +467,9 @@ impl SimpleText {
     }
 
     #[inline]
-    fn calc_size(&self, scale: f32, min: f32, max: f32, line: f32) -> (f32, f32) {
-        let font = (self.default_size * scale).clamp(min, max).round();
-        (font, line)
-    }
-
-    #[inline]
-    fn metrics(&self) -> (f32, f32) {
-        match self.size {
-            TextSize::Caption => self.calc_size(0.75, 12.0, 14.0, 1.50),
-            TextSize::Body => self.calc_size(0.875, 12.0, 16.0, 1.50),
-            TextSize::Header5 => self.calc_size(1.00, 14.0, 18.0, 1.40),
-            TextSize::BodyLarge => self.calc_size(1.125, 14.0, 22.0, 1.50),
-            TextSize::Header4 => self.calc_size(1.125, 16.0, 22.0, 1.40),
-            TextSize::Header3 => self.calc_size(1.375, 18.0, 26.0, 1.35),
-            TextSize::Header2 => self.calc_size(1.625, 22.0, 36.0, 1.30),
-            TextSize::Header1 => self.calc_size(2.25, 26.0, 48.0, 1.25),
-        }
+    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32) {
+        let typo = theme.typography(self.size);
+        (typo.size, typo.line)
     }
 }
 
@@ -540,8 +486,11 @@ impl MichiuWidget for SimpleText {
     ///
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
-    fn build(&self, theme: impl MichiuTheme) -> Entity {
-        let (font_size, line) = self.metrics();
+    fn build(&self) -> Entity {
+        let theme = || use_r_provided::<ActiveTheme>().get();
+        let theme = theme();
+
+        let (font_size, line) = self.metrics(&theme);
 
         let text_color = if let Some(intent) = self.intent {
             match intent {
@@ -564,11 +513,11 @@ impl MichiuWidget for SimpleText {
             n
         } else {
             let level = match self.size {
-                TextSize::Header1 => Some(1),
-                TextSize::Header2 => Some(2),
-                TextSize::Header3 => Some(3),
-                TextSize::Header4 => Some(4),
-                TextSize::Header5 => Some(5),
+                FontSizeScale::Header1 => Some(1),
+                FontSizeScale::Header2 => Some(2),
+                FontSizeScale::Header3 => Some(3),
+                FontSizeScale::Header4 => Some(4),
+                FontSizeScale::Header5 => Some(5),
                 _ => None,
             };
 
@@ -609,10 +558,12 @@ impl MichiuWidget for SimpleText {
 
         let mut weight = self.weight;
         match self.size {
-            TextSize::Header4 | TextSize::Header5 if self.weight < FontWeight::SEMIBOLD => {
+            FontSizeScale::Header4 | FontSizeScale::Header5
+                if self.weight < FontWeight::SEMIBOLD =>
+            {
                 weight = FontWeight::SEMIBOLD;
             }
-            TextSize::Caption | TextSize::Body if self.weight < FontWeight::NORMAL => {
+            FontSizeScale::Caption | FontSizeScale::Body if self.weight < FontWeight::NORMAL => {
                 weight = FontWeight::NORMAL
             }
             _ => {}

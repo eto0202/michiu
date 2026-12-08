@@ -1,4 +1,4 @@
-use super::core::{MichiuTheme, MichiuWidget, Oklch};
+use super::core::{ActiveTheme, MichiuTheme, MichiuWidget, Oklch};
 use michiu::{accessibility::*, prelude::*};
 use resvg::{tiny_skia, usvg};
 use std::{
@@ -33,6 +33,8 @@ pub enum IconSize {
     Md,
     /// Large size: 48x48px.
     Lg,
+    /// Extra Large: 60px
+    Xl,
     /// Cutom size
     Custom(f32),
 }
@@ -128,6 +130,13 @@ pub struct SimpleIcon {
     pub follow_parent: bool,
     /// Supplementary information and detailed descriptions intended for assistive technologies such as screen readers.
     pub description: Option<Cow<'static, str>>,
+    /// Comply with the font size.
+    /// - `IconSize::Xs` -> `FontSizeScale::Body`,
+    /// - `IconSize::Sm` -> `FontSizeScale::BodyLarge`,
+    /// - `IconSize::Md` -> `FontSizeScale::Header3`,
+    /// - `IconSize::Lg` -> `FontSizeScale::Header2`,
+    /// - `IconSize::Xl` -> `FontSizeScale::Header1`,
+    pub comply_font_size: bool,
 }
 
 impl SimpleIcon {
@@ -197,6 +206,7 @@ impl SimpleIcon {
             category: IconCategory::default(),
             follow_parent: false,
             description: None,
+            comply_font_size: false,
         }
     }
 
@@ -270,6 +280,36 @@ impl SimpleIcon {
     pub fn lg(self) -> Self {
         self.size(IconSize::Lg)
     }
+    /// Set size [`IconSize::Xl`]
+    #[inline]
+    pub fn xl(self) -> Self {
+        self.size(IconSize::Xl)
+    }
+
+    /// Comply with the font size.
+    ///
+    /// Default: `false`
+    ///
+    /// - `IconSize::Xs` -> `FontSizeScale::Body`,
+    /// - `IconSize::Sm` -> `FontSizeScale::BodyLarge`,
+    /// - `IconSize::Md` -> `FontSizeScale::Header3`,
+    /// - `IconSize::Lg` -> `FontSizeScale::Header2`,
+    /// - `IconSize::Xl` -> `FontSizeScale::Header1`,
+    #[inline]
+    pub fn comply_font_size(mut self, enabled: bool) -> Self {
+        self.comply_font_size = enabled;
+        self
+    }
+    /// [`Self::comply_font_size`]
+    #[inline]
+    pub fn comply_font_size_enabled(self) -> Self {
+        self.comply_font_size(true)
+    }
+    /// [`Self::comply_font_size`]
+    #[inline]
+    pub fn comply_font_size_disabled(self) -> Self {
+        self.comply_font_size(false)
+    }
 
     /// Sets whether the icon is disabled.
     /// All Chroma values will be set to 0.0, and the Lightness of the border will be adjusted.
@@ -324,12 +364,24 @@ impl SimpleIcon {
     }
 
     #[inline]
-    fn metrics(&self) -> f32 {
+    fn metrics(&self, theme: &ActiveTheme) -> f32 {
+        if self.comply_font_size {
+            let s = match self.size {
+                IconSize::Xs => theme.body().size,
+                IconSize::Sm => theme.body_large().size,
+                IconSize::Md => theme.header3().size,
+                IconSize::Lg => theme.header2().size,
+                IconSize::Xl => theme.header1().size,
+                IconSize::Custom(s) => s,
+            };
+            return s;
+        }
         match self.size {
             IconSize::Xs => 16.0,
             IconSize::Sm => 24.0,
             IconSize::Md => 36.0,
             IconSize::Lg => 48.0,
+            IconSize::Xl => 60.0,
             IconSize::Custom(s) => s,
         }
     }
@@ -350,8 +402,11 @@ impl MichiuWidget for SimpleIcon {
     ///
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
-    fn build(&self, theme: impl MichiuTheme) -> Entity {
-        let size = self.metrics();
+    fn build(&self) -> Entity {
+        let theme = || use_r_provided::<ActiveTheme>().get();
+        let theme = theme();
+
+        let size = self.metrics(&theme);
 
         let (text_color, hover, active) = match self.intent {
             IconIntent::Primary => (theme.accent_9(), theme.accent_10(), theme.accent_11()),

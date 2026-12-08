@@ -1,4 +1,5 @@
 use crate::app::{SearchText, theme::Theme};
+use iu_ui::{MichiuTheme, SimpleBlueTheme};
 use michiu::{accessibility::*, prelude::*};
 use std::time::Duration;
 
@@ -86,13 +87,14 @@ fn search_box() -> Entity {
 
 fn toggle_btn() -> Entity {
     let mode_change = || {
-        let t = use_r_provided::<Theme>().get();
-        let set_t = use_w_provided::<Theme>();
+        let (t, set_t) = use_provided::<Theme>();
 
-        if t.is_dark {
+        if t.get().is_dark {
             set_t.set(Theme::light());
+            SimpleBlueTheme::light().set();
         } else {
             set_t.set(Theme::dark());
+            SimpleBlueTheme::dark().set();
         }
     };
 
@@ -122,7 +124,7 @@ fn toggle_btn() -> Entity {
             .actived(ii().transform_translate(22.0, 0.0))
             .trans_transform(Duration::from_millis(150), AnimationCurve::EaseInOutQuad)
     })
-    .active(dynamic(|t: &Theme| t.is_dark))
+    .active(|| use_r_provided::<Theme>().get().is_dark)
     .on_click(mode_change);
 
     btn_wrapper.child(btn_inner)

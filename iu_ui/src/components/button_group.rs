@@ -1,4 +1,4 @@
-use super::core::{MichiuTheme, MichiuWidget};
+use super::core::{ActiveTheme, MichiuTheme, MichiuWidget};
 use michiu::{accessibility::*, prelude::*};
 use std::borrow::Cow;
 
@@ -316,20 +316,21 @@ impl SimpleButtonGroup {
     }
 
     #[inline]
-    fn metrics(&self) -> (f32, f32, f32) {
+    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32, f32) {
         let (font_size, padding) = match self.size {
-            ButtonGroupSize::Xs => (14.0, 6.0),
-            ButtonGroupSize::Sm => (14.0, 8.0),
-            ButtonGroupSize::Md => (15.0, 10.0),
-            ButtonGroupSize::Lg => (15.0, 12.0),
+            ButtonGroupSize::Xs => (theme.body().size, 6.0),
+            ButtonGroupSize::Sm => (theme.body().size, 8.0),
+            ButtonGroupSize::Md => (theme.body_large().size, 10.0),
+            ButtonGroupSize::Lg => (theme.body_large().size, 12.0),
         };
-        let r = if self.rounded { 9999.0 } else { 5.0 };
+        let r = if self.rounded { 9999.0 } else { theme.r_sm() };
         (font_size, padding, r)
     }
 
     #[inline]
     fn child_round_and_padding(
         &self,
+        theme: &ActiveTheme,
         padding: f32,
         user_entity: Entity,
         is_first: bool,
@@ -345,30 +346,28 @@ impl SimpleButtonGroup {
         let c_b: f32 = c_p.bottom.into();
         let c_l: f32 = c_p.left.into();
 
+        let r = theme.r_sm() - 2.0;
+
         let (r_child, p) = if is_first && self.rounded {
             match self.direction {
-                FlexDirection::Row => ((9999.0, 3.0, 3.0, 9999.0), (c_t, c_r, c_b, c_l + padding)),
-                FlexDirection::Column => {
-                    ((9999.0, 9999.0, 3.0, 3.0), (c_t + padding, c_r, c_b, c_l))
-                }
+                FlexDirection::Row => ((9999.0, r, r, 9999.0), (c_t, c_r, c_b, c_l + padding)),
+                FlexDirection::Column => ((9999.0, 9999.0, r, r), (c_t + padding, c_r, c_b, c_l)),
                 FlexDirection::RowReverse => {
-                    ((3.0, 9999.0, 9999.0, 3.0), (c_t, c_r + padding, c_b, c_l))
+                    ((r, 9999.0, 9999.0, r), (c_t, c_r + padding, c_b, c_l))
                 }
                 FlexDirection::ColumnReverse => {
-                    ((3.0, 3.0, 9999.0, 9999.0), (c_t, c_r, c_b + padding, c_l))
+                    ((r, r, 9999.0, 9999.0), (c_t, c_r, c_b + padding, c_l))
                 }
             }
         } else if is_last && self.rounded {
             match self.direction {
-                FlexDirection::Row => ((3.0, 9999.0, 9999.0, 3.0), (c_t, c_r + padding, c_b, c_l)),
-                FlexDirection::Column => {
-                    ((3.0, 3.0, 9999.0, 9999.0), (c_t, c_r, c_b + padding, c_l))
-                }
+                FlexDirection::Row => ((r, 9999.0, 9999.0, r), (c_t, c_r + padding, c_b, c_l)),
+                FlexDirection::Column => ((r, r, 9999.0, 9999.0), (c_t, c_r, c_b + padding, c_l)),
                 FlexDirection::RowReverse => {
-                    ((9999.0, 3.0, 3.0, 9999.0), (c_t, c_r, c_b, c_l + padding))
+                    ((9999.0, r, r, 9999.0), (c_t, c_r, c_b, c_l + padding))
                 }
                 FlexDirection::ColumnReverse => {
-                    ((9999.0, 9999.0, 3.0, 3.0), (c_t + padding, c_r, c_b, c_l))
+                    ((9999.0, 9999.0, r, r), (c_t + padding, c_r, c_b, c_l))
                 }
             }
         } else {
@@ -407,8 +406,11 @@ impl MichiuWidget for SimpleButtonGroup {
         "WAI-ARIA Button Group / WCAG 2.2 AA (Target Size >= 24px, Focus Ring >= 3:1)"
     }
 
-    fn build(&self, theme: impl MichiuTheme) -> Entity {
-        let (font_size, padding, r) = self.metrics();
+    fn build(&self) -> Entity {
+        let theme = || use_r_provided::<ActiveTheme>().get();
+        let theme = theme();
+
+        let (font_size, padding, r) = self.metrics(&theme);
 
         let (s3, s4, s5, s7, _s8, s9, s10, s11, text) = match self.intent {
             ButtonGroupIntent::Primary => (
@@ -501,8 +503,13 @@ impl MichiuWidget for SimpleButtonGroup {
                     let is_first = Some(i) == first_btn_idx;
                     let is_last = Some(i) == last_btn_idx;
 
-                    let child_base_mod =
-                        self.child_round_and_padding(padding, *user_entity, is_first, is_last);
+                    let child_base_mod = self.child_round_and_padding(
+                        &theme,
+                        padding,
+                        *user_entity,
+                        is_first,
+                        is_last,
+                    );
 
                     children.push(
                         flex(btn_modifier.clone()).a11y(NO_A11Y_NODE).child(

@@ -4,10 +4,12 @@ pub mod sidebar;
 pub mod theme;
 
 use crate::{app::theme::Theme, component_list::ComponentList};
+use iu_ui::{MichiuTheme, SimpleBlueTheme};
 use michiu::prelude::*;
 
 pub fn create_root() -> Entity {
     let theme = create_r_signal(Theme::dark());
+    let user_theme = SimpleBlueTheme::dark().read();
     let comp_type = create_r_signal(ComponentList::Button);
     let search_text = create_r_signal(SearchText(String::new()));
     let sort_order = create_r_signal(SidebarSortOrder::Ascending);
@@ -18,6 +20,7 @@ pub fn create_root() -> Entity {
             .backdrop_acrylic()
     })
     .provide(theme)
+    .provide(user_theme)
     .provide(comp_type)
     .provide(search_text)
     .provide(sort_order)

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use michiu::{prelude::*, ui::FontWeight};
 
 /// Common trait for accessible components registered in the catalog.
@@ -9,7 +11,7 @@ pub trait MichiuWidget {
     fn a11y_spec(&self) -> &'static str;
 
     /// Builds an `Entity` given the current theme (Light/Dark).
-    fn build(&self, theme: impl MichiuTheme) -> Entity;
+    fn build(&self) -> Entity;
 }
 
 impl<T: MichiuWidget + ?Sized> MichiuWidget for &T {
@@ -19,24 +21,36 @@ impl<T: MichiuWidget + ?Sized> MichiuWidget for &T {
     fn a11y_spec(&self) -> &'static str {
         (**self).a11y_spec()
     }
-    fn build(&self, theme: impl MichiuTheme) -> Entity {
-        (**self).build(theme)
+    fn build(&self) -> Entity {
+        (**self).build()
     }
 }
 
-/// A dual-scale accessible theme trait providing 24 calibrated colors (12 Accent + 12 Gray)
-/// based on the [Radix Colors](https://www.radix-ui.com/colors) 12-step architecture.
+/// A unified, highly accessible design system trait providing mathematical token scales
+/// for color, typography, spacing, shape, motion, and visual focus states.
 ///
-/// # Color Architecture & Derivation
+/// # Architecture Overview
+///
+/// `MichiuTheme` operates on a **Minimal Complete Definition** pattern: implementers only
+/// define a handful of raw root anchors (7 base methods), while all derivative scales,
+/// contrast ratios, and WCAG-compliant attributes are computed automatically via default methods.
+///
+/// ---
+///
+/// # 1. Color Architecture (Radix 12-Step & OKLCH)
+///
+/// Colors are generated in the perceptual **OKLCH** color space to maintain uniform perceived
+/// lightness across all hues.
 ///
 /// - **Accent Scale (`accent_1` .. `accent_12`)**:
 ///   Derived mathematically from the user-defined [`accent`](Self::accent) OKLCH parameters.
-///   Maintains WCAG AA/AAA-compliant luminance curves across all hues.
 /// - **Gray Scale (`gray_1` .. `gray_12`)**:
-///   Derived from [`gray`](Self::gray), which defaults to an achromatic ($C = 0.0$) version
-///   of [`accent`](Self::accent). Can be optionally tinted by specifying a custom chroma.
+///   Derived from [`gray`](Self::gray), defaulting to an achromatic ($C = 0.0$) copy of [`accent`](Self::accent).
+/// - **Semantic Scales**:
+///   Destructive (Hue 27°), Success (Hue 148°), and Warning (Hue 72°) scales enforce minimum chromas
+///   to ensure legibility even under desaturated themes.
 ///
-/// # 12-Step Scale Specification
+/// ### 12-Step Scale Specification
 ///
 /// | Step | Category | Primary Purpose | WCAG Compliance Target |
 /// | :---: | :--- | :--- | :--- |
@@ -52,6 +66,117 @@ impl<T: MichiuWidget + ?Sized> MichiuWidget for &T {
 /// | **10** | Solid Colors | Hover state for solid backgrounds | Darker/lighter interaction |
 /// | **11** | Accessible Text | Secondary text, links, subdued icons | Contrast >= 4.5:1 (AA) |
 /// | **12** | Accessible Text | Body text, titles, headings | Contrast >= 7.0:1 (AAA) |
+///
+/// ---
+///
+/// # 2. Typography & Scale
+///
+/// Typography is derived from [`base_font_size`](Self::base_font_size). Sizes are clamped
+/// with min/max bounds to guarantee legibility and prevent container overflow (WCAG 1.4.4 Resize Text).
+/// Line heights tighten dynamically as font size increases to maintain readability.
+///
+/// | Scale Variant | Multiplier | Size Range | Line Height | Weight |
+/// | :--- | :---: | :---: | :---: | :--- |
+/// | `Caption` | 0.75x | 12.0 – 14.0 px | 1.50 | Normal |
+/// | `Body` (Default) | 0.875x | 12.0 – 16.0 px | 1.50 | Normal |
+/// | `Header5` | 1.00x | 14.0 – 18.0 px | 1.40 | Semi-Bold |
+/// | `BodyLarge` | 1.125x | 14.0 – 22.0 px | 1.50 | Normal |
+/// | `Header4` | 1.125x | 16.0 – 22.0 px | 1.40 | Semi-Bold |
+/// | `Header3` | 1.375x | 18.0 – 26.0 px | 1.35 | Normal |
+/// | `Header2` | 1.625x | 22.0 – 36.0 px | 1.30 | Normal |
+/// | `Header1` | 2.25x | 26.0 – 48.0 px | 1.25 | Normal |
+///
+/// ---
+///
+/// # 3. Spacing
+///
+/// Derived from [`base_spacing`](Self::base_spacing) (typically `4.0px` or `8.0px` grid).
+/// Enables instantaneous layout density toggling (Compact vs. Comfortable) across all components.
+///
+/// | Scale | Step Multiplier | Typical at 4px Base | Use Cases |
+/// | :---: | :---: | :---: | :--- |
+/// | `Xs` | 1.0x | 4.0 px | Icon-to-text gap, compact tag padding |
+/// | `Sm` | 2.0x | 8.0 px | Badge padding, compact button padding |
+/// | `Md` (Default) | 4.0x | 16.0 px | Standard widget padding, list item gaps |
+/// | `Lg` | 6.0x | 24.0 px | Card content margins, section grouping |
+/// | `Xl` | 8.0x | 32.0 px | Modal / dialog outer margins, page sections |
+///
+/// ---
+///
+/// # 4. Shape & Corner Radii
+///
+/// Derived from [`base_rounded`](Self::base_rounded) to control the visual softness/sharpness
+/// of the design language.
+///
+/// | Variant | Multiplier | Typical at 4px Base | Use Cases |
+/// | :--- | :---: | :---: | :--- |
+/// | `None` | 0.0x | 0.0 px | Sharp rectangular UI, full-bleed containers |
+/// | `Sm` (Default) | 1.0x | 4.0 px | Small buttons, text inputs, badges |
+/// | `Md` | 2.0x | 8.0 px | Cards, menus, dropdown popovers |
+/// | `Lg` | 4.0x | 16.0 px | Modal dialogs, floating action sheets |
+/// | `Xl` | 8.0x | 32.0 px | Large decorative hero elements |
+/// | `Full` | 9999.0x | Circular | Pill buttons, avatar cutouts |
+///
+/// ---
+///
+/// # 5. Border Widths
+///
+/// Derived from [`base_border_width`](Self::base_border_width) (typically `1.0px`).
+///
+/// | Variant | Multiplier | Typical at 1px Base |
+/// | :---: | :---: | :---: |
+/// | `Xs` (Default) | 1.0x | 1.0 px |
+/// | `Sm` | 2.0x | 2.0 px |
+/// | `Md` | 4.0x | 4.0 px |
+/// | `Lg` | 6.0x | 6.0 px |
+/// | `Xl` | 8.0x | 8.0 px |
+///
+/// ---
+///
+/// # 6. Motion & Animation Timing
+///
+/// Derived from [`base_motion`](Self::base_motion) (in milliseconds). Set `base_motion` or
+/// return `0.0` to respect the user's OS-level motion reduction preferences (WCAG 2.3.3).
+///
+/// | Variant | Multiplier | Typical at 100ms Base | Recommended Transitions |
+/// | :--- | :---: | :---: | :--- |
+/// | `None` (Default) | 0.0x | 0 ms | Instant visual updates, reduced motion |
+/// | `Short` | 1.0x | 100 ms | Micro-interactions (hover, press states) |
+/// | `Shortish` | 1.5x | 150 ms | Tooltip fade-ins, icon rotation |
+/// | `Medium` | 2.0x | 200 ms | Small dropdown expands, badge entrances |
+/// | `Long` | 2.5x | 250 ms | Modal dialog backdrop reveals, drawer slides |
+/// | `ExtraLong` | 3.0x | 300 ms | Full-screen page transitions |
+///
+/// ---
+///
+/// # 7. Focus Appearance & Rings
+///
+/// Complies with **WCAG 2.4.7 (Focus Visible)** and **WCAG 2.4.11 / 2.4.13 (Focus Appearance)**:
+///
+/// - **Color**: Uses [`accent_8`](Self::accent_8), guaranteeing `>= 3.0:1` non-text contrast against canvases.
+/// - **Width ([`focus_ring_width`](Self::focus_ring_width))**: Defaults to `2.0px`.
+/// - **Offset ([`focus_ring_offset`](Self::focus_ring_offset))**: Defaults to `2.0px` for solid controls
+///   (creating a distinct gap between the button and the ring) and `0.0px` for outline/transparent controls.
+///
+/// ---
+///
+/// # Minimal Complete Definition
+///
+/// To create a fully functional, accessible custom theme, implementers only need to define:
+///
+/// ```rust,no_run
+/// # use michiu::prelude::*;
+/// # struct MyTheme;
+/// impl MichiuTheme for MyTheme {
+///     fn is_dark(&self) -> bool { false }
+///     fn accent(&self) -> Oklch { Oklch(0.55, 0.22, 260.0) }
+///     fn base_font_size(&self) -> f32 { 16.0 }
+///     fn base_spacing(&self) -> f32 { 4.0 }
+///     fn base_rounded(&self) -> f32 { 4.0 }
+///     fn base_border_width(&self) -> f32 { 1.0 }
+///     fn base_motion(&self) -> f32 { 100.0 }
+/// }
+/// ```
 pub trait MichiuTheme: Send + Sync {
     /// Human-readable display name of the theme (used in catalog previews, UI pickers, etc.).
     fn name(&self) -> &'static str {
@@ -60,6 +185,28 @@ pub trait MichiuTheme: Send + Sync {
         } else {
             "Custom Theme (Light)"
         }
+    }
+
+    fn active(self) -> ActiveTheme
+    where
+        Self: Sized + 'static,
+    {
+        ActiveTheme::new(self)
+    }
+
+    fn read(self) -> ReadSignal<ActiveTheme>
+    where
+        Self: Sized + 'static,
+    {
+        self.active().read()
+    }
+
+    fn set(self)
+    where
+        Self: Sized + 'static,
+    {
+        let set_t = use_w_provided::<ActiveTheme>();
+        set_t.set(self.active());
     }
 
     /// Returns `true` if this theme is currently active in dark mode.
@@ -444,14 +591,6 @@ pub trait MichiuTheme: Send + Sync {
         Color::WHITE
     }
 
-    /// External outline offset distance in logical pixels.
-    ///
-    /// Defaults to `2.0` for solid backgrounds (ensuring >= 3.0:1 contrast against surrounding canvas)
-    /// and `0.0` for outline/transparent controls.
-    fn focus_ring_offset(&self, is_solid: bool) -> f32 {
-        if is_solid { 2.0 } else { 0.0 }
-    }
-
     // =========================================================================
     // Semantic Base Color Anchors
     // =========================================================================
@@ -552,34 +691,42 @@ pub trait MichiuTheme: Send + Sync {
         Typography { size, line, weight }
     }
 
+    /// Standard body text: `14px` at 16px base (min: `12px`, max: `16px`, line: `1.5x`).
     fn body(&self) -> Typography {
         self.typography(FontSizeScale::Body)
     }
 
+    /// Emphasized body text: `18px` at 16px base (min: `14px`, max: `22px`, line: `1.5x`).
     fn body_large(&self) -> Typography {
         self.typography(FontSizeScale::BodyLarge)
     }
 
+    /// Secondary/caption text: `12px` at 16px base (min: `12px`, max: `14px`, line: `1.5x`).
     fn caption(&self) -> Typography {
         self.typography(FontSizeScale::Caption)
     }
 
+    /// Level 1 heading: `36px` at 16px base (min: `26px`, max: `48px`, line: `1.25x`).
     fn header1(&self) -> Typography {
         self.typography(FontSizeScale::Header1)
     }
 
+    /// Level 2 heading: `26px` at 16px base (min: `22px`, max: `36px`, line: `1.3x`).
     fn header2(&self) -> Typography {
         self.typography(FontSizeScale::Header2)
     }
 
+    /// Level 3 heading: `22px` at 16px base (min: `18px`, max: `26px`, line: `1.35x`).
     fn header3(&self) -> Typography {
         self.typography(FontSizeScale::Header3)
     }
 
+    /// Level 4 heading: `18px` at 16px base (min: `16px`, max: `22px`, line: `1.4x`).
     fn header4(&self) -> Typography {
         self.typography(FontSizeScale::Header4)
     }
 
+    /// Level 5 heading: `16px` at 16px base (min: `14px`, max: `18px`, line: `1.4x`).
     fn header5(&self) -> Typography {
         self.typography(FontSizeScale::Header5)
     }
@@ -637,7 +784,7 @@ pub trait MichiuTheme: Send + Sync {
             Rounded::Xl => 8.0,
             Rounded::Full => 9999.0,
         };
-        self.base_rounded() * multiplier
+        (self.base_rounded() * multiplier).clamp(0.0, 9999.0)
     }
 
     /// Base x 0
@@ -669,6 +816,115 @@ pub trait MichiuTheme: Send + Sync {
     fn r_full(&self) -> f32 {
         self.r(Rounded::Full)
     }
+
+    /// Base unit for border and outline
+    fn base_border_width(&self) -> f32;
+
+    fn border_width(&self, s: BorderWidth) -> f32 {
+        let multiplier = match s {
+            BorderWidth::Xs => 1.0,
+            BorderWidth::Sm => 2.0,
+            BorderWidth::Md => 4.0,
+            BorderWidth::Lg => 6.0,
+            BorderWidth::Xl => 8.0,
+        };
+        self.base_border_width() * multiplier
+    }
+
+    /// Base x 1
+    fn border_xs(&self) -> f32 {
+        self.border_width(BorderWidth::Xs)
+    }
+
+    /// Base x 2
+    fn border_sm(&self) -> f32 {
+        self.border_width(BorderWidth::Sm)
+    }
+
+    /// Base x 4
+    fn border_md(&self) -> f32 {
+        self.border_width(BorderWidth::Md)
+    }
+
+    /// Base x 6
+    fn border_lg(&self) -> f32 {
+        self.border_width(BorderWidth::Lg)
+    }
+
+    /// Base x 8
+    fn border_xl(&self) -> f32 {
+        self.border_width(BorderWidth::Xl)
+    }
+
+    // Motion
+    /// Base unit for motion time (ms)
+    fn base_motion(&self) -> f32;
+
+    fn motion(&self, m: Motion) -> f32 {
+        if self.prefers_reduced_motion() {
+            return 0.0; // アニメーションを全カット
+        }
+
+        let multiplier = match m {
+            Motion::None => 0.0,
+            Motion::Short => 1.0,
+            Motion::Shortish => 1.5,
+            Motion::Medium => 2.0,
+            Motion::Long => 2.5,
+            Motion::ExtraLong => 3.0,
+        };
+        self.base_motion() * multiplier
+    }
+
+    /// Base x 0
+    fn motion_none(&self) -> f32 {
+        self.motion(Motion::None)
+    }
+
+    /// Base x 1
+    fn motion_short(&self) -> f32 {
+        self.motion(Motion::Short)
+    }
+
+    /// Base x 1.5
+    fn motion_shortish(&self) -> f32 {
+        self.motion(Motion::Shortish)
+    }
+
+    /// Base x 2
+    fn motion_medium(&self) -> f32 {
+        self.motion(Motion::Medium)
+    }
+
+    /// Base x 2.5
+    fn motion_long(&self) -> f32 {
+        self.motion(Motion::Long)
+    }
+
+    /// Base x 3
+    fn motion_extra_long(&self) -> f32 {
+        self.motion(Motion::ExtraLong)
+    }
+
+    /// Returns true if the user prefers reduced motion (OS setting or app setting).
+    fn prefers_reduced_motion(&self) -> bool {
+        false
+    }
+
+    /// External outline width in logical pixels.
+    ///
+    /// Defaults to `2.0`.
+    fn focus_ring_width(&self) -> f32 {
+        2.0
+    }
+
+    /// External outline offset distance in logical pixels.
+    ///
+    /// Defaults to `2.0` for solid backgrounds (ensuring >= 3.0:1 contrast against surrounding canvas)
+    /// and `0.0` for outline/transparent controls.
+    fn focus_ring_offset(&self, is_solid: bool) -> f32 {
+        if is_solid { 2.0 } else { 0.0 }
+    }
 }
 impl<T: MichiuTheme + ?Sized> MichiuTheme for &T {
     fn is_dark(&self) -> bool {
@@ -685,6 +941,40 @@ impl<T: MichiuTheme + ?Sized> MichiuTheme for &T {
     }
     fn base_rounded(&self) -> f32 {
         (**self).base_rounded()
+    }
+    fn base_border_width(&self) -> f32 {
+        (**self).base_border_width()
+    }
+    fn base_motion(&self) -> f32 {
+        (**self).base_motion()
+    }
+}
+
+/// コンテキスト経由でテーマを受け渡すための専用ラッパー型
+#[derive(Clone)]
+pub struct ActiveTheme(pub Arc<dyn MichiuTheme>);
+impl ActiveTheme {
+    pub fn new(theme: impl MichiuTheme + 'static) -> Self {
+        Self(Arc::new(theme))
+    }
+    pub fn read(self) -> ReadSignal<ActiveTheme> {
+        create_r_signal(self)
+    }
+}
+impl std::ops::Deref for ActiveTheme {
+    type Target = dyn MichiuTheme;
+    fn deref(&self) -> &Self::Target {
+        &*self.0
+    }
+}
+impl<T: MichiuTheme + 'static> From<T> for ActiveTheme {
+    fn from(theme: T) -> Self {
+        ActiveTheme::new(theme)
+    }
+}
+impl From<ActiveTheme> for Arc<dyn MichiuTheme> {
+    fn from(theme: ActiveTheme) -> Self {
+        theme.0
     }
 }
 
@@ -717,7 +1007,7 @@ impl From<Oklch> for Color {
     }
 }
 
-/// Font size variants scaled relative to default.
+/// Font size and line-height (`font_size * multiplier`) variants scaled relative to default.
 ///
 /// # Accessibility
 /// - `Body`, `BodyLarge`, and `Caption` are exposed as the accessibility node `value`;
@@ -778,11 +1068,48 @@ pub enum Spacing {
 
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
 pub enum Rounded {
+    /// 0x
     None,
+    /// 1x
     #[default]
     Sm,
+    /// 2x
     Md,
+    /// 4x
     Lg,
+    /// 8x
     Xl,
+    /// 9999x
     Full,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+pub enum BorderWidth {
+    /// 1x
+    #[default]
+    Xs,
+    /// 2x
+    Sm,
+    /// 4x
+    Md,
+    /// 6x
+    Lg,
+    /// 8x
+    Xl,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+pub enum Motion {
+    #[default]
+    None,
+    /// 1x
+    Short,
+    /// 1.5x
+    Shortish,
+    /// 2x
+    Medium,
+    /// 2.5x
+    Long,
+    /// 3x
+    ExtraLong,
 }
