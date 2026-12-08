@@ -3,12 +3,12 @@ pub mod main_area;
 pub mod sidebar;
 pub mod theme;
 
-use crate::{app::theme::Theme, component_type::ComponentType};
+use crate::{app::theme::Theme, component_list::ComponentList};
 use michiu::prelude::*;
 
 pub fn create_root() -> Entity {
     let theme = create_r_signal(Theme::dark());
-    let comp_type = create_r_signal(ComponentType::Button);
+    let comp_type = create_r_signal(ComponentList::Button);
     let search_text = create_r_signal(SearchText(String::new()));
     let sort_order = create_r_signal(SidebarSortOrder::Ascending);
 

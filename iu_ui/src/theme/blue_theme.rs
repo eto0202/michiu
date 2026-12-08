@@ -102,4 +102,16 @@ impl MichiuTheme for SimpleBlueTheme {
             Self::ANCHOR_LIGHT
         }
     }
+
+    fn base_font_size(&self) -> f32 {
+        16.0
+    }
+
+    fn base_spacing(&self) -> f32 {
+        4.0
+    }
+
+    fn base_rounded(&self) -> f32 {
+        4.0
+    }
 }

@@ -4,7 +4,7 @@ use crate::logger::logger;
 use michiu::{prelude::*, renderer::RendererUserConfig, ui::CapacityConfig};
 
 mod app;
-mod component_type;
+mod component_list;
 mod logger;
 
 // cargo build -p iu_ui --examples --release

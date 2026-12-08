@@ -1,6 +1,6 @@
 use crate::{
-    app::{ComponentType, sidebar, theme::Theme},
-    component_type::create_component_entity,
+    app::{ComponentList, sidebar, theme::Theme},
+    component_list::create_component_entity,
 };
 use michiu::{prelude::*, ui::a11y};
 use strum::IntoEnumIterator;
@@ -9,8 +9,8 @@ pub fn main_area() -> Entity {
     let main_contents = v_flex(ii().size_full().p(20.0)).tag::<a11y::AMain>();
 
     let mut children = Vec::new();
-    for comp_type in ComponentType::iter() {
-        let styled_child = flex_d(move |t: &Theme, active: &ComponentType| {
+    for comp_type in ComponentList::iter() {
+        let styled_child = flex_d(move |t: &Theme, active: &ComponentList| {
             if *active == comp_type {
                 sidebar::scrollbar(t)
                     .size_full()

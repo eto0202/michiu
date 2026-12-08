@@ -2,7 +2,7 @@ use crate::app::theme::Theme;
 use iu_ui::*;
 use michiu::prelude::*;
 
-pub(crate) fn container(theme: &SimpleBlueTheme) -> Entity {
+pub(crate) fn container(theme: &impl MichiuTheme) -> Entity {
     wrapper([
         section(
             "Header",theme,
@@ -270,7 +270,7 @@ where
     v_flex(ii().gap(40.0).p(20.0).r(3.0).size_max()).children(e)
 }
 
-fn section<I>(s: &'static str, theme: &SimpleBlueTheme, e: I) -> Entity
+fn section<I>(s: &'static str, theme: &impl MichiuTheme, e: I) -> Entity
 where
     I: IntoIterator<Item = Entity>,
 {

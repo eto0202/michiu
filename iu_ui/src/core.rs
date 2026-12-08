@@ -1,4 +1,4 @@
-use michiu::prelude::*;
+use michiu::{prelude::*, ui::FontWeight};
 
 /// Common trait for accessible components registered in the catalog.
 pub trait MichiuWidget {
@@ -524,6 +524,168 @@ pub trait MichiuTheme: Send + Sync {
     fn warning(&self, step: u8) -> Color {
         self.scale_step(self.warning_base(), step)
     }
+
+    // Typography
+    fn base_font_size(&self) -> f32;
+
+    fn typography(&self, s: FontSizeScale) -> Typography {
+        let calc = |scale: f32, min: f32, max: f32, l: f32| {
+            let s = (self.base_font_size() * scale).clamp(min, max).round();
+            (s, l)
+        };
+        let (size, line) = match s {
+            FontSizeScale::Caption => calc(0.75, 12.0, 14.0, 1.5),
+            FontSizeScale::Body => calc(0.875, 12.0, 16.0, 1.5),
+            FontSizeScale::Header5 => calc(1.00, 14.0, 18.0, 1.4),
+            FontSizeScale::BodyLarge => calc(1.125, 14.0, 22.0, 1.5),
+            FontSizeScale::Header4 => calc(1.125, 16.0, 22.0, 1.4),
+            FontSizeScale::Header3 => calc(1.375, 18.0, 26.0, 1.35),
+            FontSizeScale::Header2 => calc(1.625, 22.0, 36.0, 1.30),
+            FontSizeScale::Header1 => calc(2.25, 26.0, 48.0, 1.25),
+        };
+        let weight = if matches!(s, FontSizeScale::Header4 | FontSizeScale::Header5) {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        };
+
+        Typography { size, line, weight }
+    }
+
+    fn body(&self) -> Typography {
+        self.typography(FontSizeScale::Body)
+    }
+
+    fn body_large(&self) -> Typography {
+        self.typography(FontSizeScale::BodyLarge)
+    }
+
+    fn caption(&self) -> Typography {
+        self.typography(FontSizeScale::Caption)
+    }
+
+    fn header1(&self) -> Typography {
+        self.typography(FontSizeScale::Header1)
+    }
+
+    fn header2(&self) -> Typography {
+        self.typography(FontSizeScale::Header2)
+    }
+
+    fn header3(&self) -> Typography {
+        self.typography(FontSizeScale::Header3)
+    }
+
+    fn header4(&self) -> Typography {
+        self.typography(FontSizeScale::Header4)
+    }
+
+    fn header5(&self) -> Typography {
+        self.typography(FontSizeScale::Header5)
+    }
+
+    // Spacing
+    /// Base unit for spacing
+    fn base_spacing(&self) -> f32;
+
+    fn spacing(&self, s: Spacing) -> f32 {
+        let multiplier = match s {
+            Spacing::Xs => 1.0,
+            Spacing::Sm => 2.0,
+            Spacing::Md => 4.0,
+            Spacing::Lg => 6.0,
+            Spacing::Xl => 8.0,
+        };
+        self.base_spacing() * multiplier
+    }
+
+    /// Base x 1: Spacing between icons and text, etc.
+    fn spacing_xs(&self) -> f32 {
+        self.spacing(Spacing::Xs)
+    }
+
+    /// Base x 2: Inside badges, compact buttons, etc.
+    fn spacing_sm(&self) -> f32 {
+        self.spacing(Spacing::Sm)
+    }
+
+    /// Base x 4: Padding for standard widgets.
+    fn spacing_md(&self) -> f32 {
+        self.spacing(Spacing::Md)
+    }
+
+    /// Base x 6: Spacing between cards and groups.
+    fn spacing_lg(&self) -> f32 {
+        self.spacing(Spacing::Lg)
+    }
+
+    /// Base x 8: White space between modals and sections.
+    fn spacing_xl(&self) -> f32 {
+        self.spacing(Spacing::Xl)
+    }
+
+    // Shape
+    /// Base unit for rounded
+    fn base_rounded(&self) -> f32;
+
+    fn r(&self, s: Rounded) -> f32 {
+        let multiplier = match s {
+            Rounded::None => 0.0,
+            Rounded::Sm => 1.0,
+            Rounded::Md => 2.0,
+            Rounded::Lg => 4.0,
+            Rounded::Xl => 8.0,
+            Rounded::Full => 9999.0,
+        };
+        self.base_rounded() * multiplier
+    }
+
+    /// Base x 0
+    fn r_none(&self) -> f32 {
+        self.r(Rounded::None)
+    }
+
+    /// Base x 1
+    fn r_sm(&self) -> f32 {
+        self.r(Rounded::Sm)
+    }
+
+    /// Base x 2
+    fn r_md(&self) -> f32 {
+        self.r(Rounded::Md)
+    }
+
+    /// Base x 4
+    fn r_lg(&self) -> f32 {
+        self.r(Rounded::Lg)
+    }
+
+    /// Base x 8
+    fn r_xl(&self) -> f32 {
+        self.r(Rounded::Xl)
+    }
+
+    /// Base x 9999
+    fn r_full(&self) -> f32 {
+        self.r(Rounded::Full)
+    }
+}
+impl<T: MichiuTheme + ?Sized> MichiuTheme for &T {
+    fn is_dark(&self) -> bool {
+        (**self).is_dark()
+    }
+    fn accent(&self) -> Oklch {
+        (**self).accent()
+    }
+    fn base_font_size(&self) -> f32 {
+        (**self).base_font_size()
+    }
+    fn base_spacing(&self) -> f32 {
+        (**self).base_spacing()
+    }
+    fn base_rounded(&self) -> f32 {
+        (**self).base_rounded()
+    }
 }
 
 /// A lightweight representation of a color in the OKLCH color space.
@@ -555,11 +717,72 @@ impl From<Oklch> for Color {
     }
 }
 
-impl<T: MichiuTheme + ?Sized> MichiuTheme for &T {
-    fn is_dark(&self) -> bool {
-        (**self).is_dark()
+/// Font size variants scaled relative to default.
+///
+/// # Accessibility
+/// - `Body`, `BodyLarge`, and `Caption` are exposed as the accessibility node `value`;
+///   `Header1`–`Header5` are exposed as the node `label`.
+/// - `Caption`, `Header4`, and `Header5` may not meet accessibility guidelines depending on
+///   layout or contrast. Consider applying bold weight, higher contrast, or extra padding.
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+pub enum FontSizeScale {
+    /// Standard body text: `14px` at 16px base.
+    #[default]
+    Body,
+    /// Emphasized body text: `18px` at 16px base.
+    BodyLarge,
+    /// Secondary/caption text: `12px` at 16px base.
+    Caption,
+    /// Level 1 heading: `36px` at 16px base.
+    Header1,
+    /// Level 2 heading: `26px` at 16px base.
+    Header2,
+    /// Level 3 heading: `22px` at 16px base.
+    Header3,
+    /// Level 4 heading: `18px` at 16px base.
+    Header4,
+    /// Level 5 heading: `16px` at 16px base.
+    Header5,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+pub struct Typography {
+    pub size: f32,
+    pub line: f32,
+    pub weight: FontWeight,
+}
+impl Default for Typography {
+    fn default() -> Self {
+        Self {
+            size: 16.0,
+            line: 1.5,
+            weight: FontWeight::default(),
+        }
     }
-    fn accent(&self) -> Oklch {
-        (**self).accent()
-    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+pub enum Spacing {
+    /// 1x
+    Xs,
+    /// 2x
+    Sm,
+    /// 4x
+    #[default]
+    Md,
+    /// 6x
+    Lg,
+    /// 8x
+    Xl,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+pub enum Rounded {
+    None,
+    #[default]
+    Sm,
+    Md,
+    Lg,
+    Xl,
+    Full,
 }

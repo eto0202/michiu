@@ -1,4 +1,4 @@
-use crate::app::{ComponentType, SearchText, SidebarSortOrder, theme::Theme};
+use crate::app::{ComponentList, SearchText, SidebarSortOrder, theme::Theme};
 use michiu::ui::a11y;
 use michiu::{accessibility::*, prelude::*};
 use strum::IntoEnumIterator;
@@ -89,7 +89,7 @@ fn list_container() -> Entity {
         .child_d(move |order: &SidebarSortOrder, query: &SearchText| {
             let query = query.0.to_lowercase();
 
-            let mut comp_types: Vec<ComponentType> = ComponentType::iter().collect();
+            let mut comp_types: Vec<ComponentList> = ComponentList::iter().collect();
 
             if !query.is_empty() {
                 comp_types.retain(|comp| comp.to_string().to_lowercase().contains(&query));
@@ -113,8 +113,8 @@ fn list_container() -> Entity {
         })
 }
 
-fn sidebar_item(name: String, item_type: ComponentType) -> Entity {
-    h_flex_d(move |t: &Theme, current: &ComponentType| {
+fn sidebar_item(name: String, item_type: ComponentList) -> Entity {
+    h_flex_d(move |t: &Theme, current: &ComponentList| {
         let active_bg = t.background_hover;
         let hover_bg = t.sidebar_hover.with_alpha(0.5);
 
@@ -149,7 +149,7 @@ fn sidebar_item(name: String, item_type: ComponentType) -> Entity {
         ii().text_color(dynamic(|t: &Theme| t.text)).font_size(14.0),
     )
     .on_click_with(move |cx| {
-        let setter = cx.use_w_provided::<ComponentType>();
+        let setter = cx.use_w_provided::<ComponentList>();
         setter.set(item_type);
     })
 }

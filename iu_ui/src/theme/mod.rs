@@ -1,5 +1,5 @@
 pub(crate) use super::core;
 
-pub mod simple_theme;
+pub mod blue_theme;
 
-pub use simple_theme::*;
+pub use blue_theme::*;

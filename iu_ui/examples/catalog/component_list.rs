@@ -1,12 +1,15 @@
 use crate::app::theme::Theme;
-use iu_ui::simple_theme::SimpleBlueTheme;
+use iu_ui::blue_theme::SimpleBlueTheme;
 use michiu::{prelude::*, ui::a11y};
 
-mod simple;
+pub mod button;
+pub mod button_group;
+pub mod icon;
+pub mod text;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display, strum::EnumIter)]
 #[allow(clippy::enum_variant_names)]
-pub enum ComponentType {
+pub enum ComponentList {
     Button,
     ButtonGroup,
     Input,
@@ -19,23 +22,23 @@ pub enum ComponentType {
     Text,
 }
 
-pub(crate) fn create_component_entity(comp_type: ComponentType, is_dark: bool) -> Entity {
+pub(crate) fn create_component_entity(c_list: ComponentList, is_dark: bool) -> Entity {
     let theme = if is_dark {
         SimpleBlueTheme::dark()
     } else {
         SimpleBlueTheme::light()
     };
-    match comp_type {
-        ComponentType::Button => simple::button::container(&theme),
-        ComponentType::ButtonGroup => simple::button_group::container(&theme),
-        ComponentType::Icon => simple::icon::container(&theme),
-        ComponentType::Text => simple::text::container(&theme),
-        ComponentType::Input => wrapper([section("SimpleInput", [text("SimpleInput")])]),
-        ComponentType::List => wrapper([section("SimpleList", [text("SimpleList")])]),
-        ComponentType::Modal => wrapper([section("SimpleModal", [text("SimpleModal")])]),
-        ComponentType::Popover => wrapper([section("SimplePopover", [text("SimplePopover")])]),
-        ComponentType::Tab => wrapper([section("SimpleTab", [text("SimpleTab")])]),
-        ComponentType::Toggle => wrapper([section("SimpleToggle", [text("SimpleToggle")])]),
+    match c_list {
+        ComponentList::Button => button::container(&theme),
+        ComponentList::ButtonGroup => button_group::container(&theme),
+        ComponentList::Icon => icon::container(&theme),
+        ComponentList::Text => text::container(&theme),
+        ComponentList::Input => wrapper([section("SimpleInput", [text("SimpleInput")])]),
+        ComponentList::List => wrapper([section("SimpleList", [text("SimpleList")])]),
+        ComponentList::Modal => wrapper([section("SimpleModal", [text("SimpleModal")])]),
+        ComponentList::Popover => wrapper([section("SimplePopover", [text("SimplePopover")])]),
+        ComponentList::Tab => wrapper([section("SimpleTab", [text("SimpleTab")])]),
+        ComponentList::Toggle => wrapper([section("SimpleToggle", [text("SimpleToggle")])]),
     }
 }
 
