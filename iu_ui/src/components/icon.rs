@@ -95,7 +95,7 @@ impl IconCategory {
 ///   - Rasterized masks are uniquely cached using the 64-bit hash of the raw SVG byte buffer,
 ///     preventing redundant SVG parsing and tessellation on rebuilds.
 /// - **Customization**:
-///   - Additional styling can be chained **directly after calling `.build(&theme)`**.
+///   - Additional styling can be chained **directly after calling `.build()`**.
 ///
 /// # Example
 ///
@@ -104,16 +104,16 @@ impl IconCategory {
 /// let save_icon = SimpleIcon::from_data(include_bytes!(/* file path */))
 ///     .sm()
 ///     .primary()
-///     .build(&theme);
+///     .build();
 ///
-/// let save_icon = include_simple_icon!(/* file path */).build(&theme);
+/// let save_icon = include_simple_icon!(/* file path */).build();
 ///
 /// // 2. Informative icon (standalone warning with accessible text)
 /// let warning_icon = SimpleIcon::new(/* file path */)
 ///     .image("Warning: Low storage")
 ///     .warning()
 ///     .md()
-///     .build(&theme);
+///     .build();
 /// ```
 #[derive(Debug, Clone)]
 pub struct SimpleIcon {
@@ -403,9 +403,7 @@ impl MichiuWidget for SimpleIcon {
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
     fn build(&self) -> Entity {
-        let theme = || use_r_provided::<ActiveTheme>().get();
-        let theme = theme();
-
+        let theme = use_r_provided::<ActiveTheme>().get();
         let size = self.metrics(&theme);
 
         let (text_color, hover, active) = match self.intent {

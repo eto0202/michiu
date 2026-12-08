@@ -76,20 +76,20 @@ pub enum ButtonSize {
 ///     visual separation and contrast against surrounding containers.
 /// - **Customization**:
 ///   - To attach event listeners (e.g., `.on_click(...)`) or override layout styles,
-///     chain modifiers **directly after calling `.build(&theme)`**.
+///     chain modifiers **directly after calling `.build()`**.
 ///   - Any modifiers appended after `build()` will take precedence over defaults.
 ///
 /// # Example
 ///
 /// ```rust,ignore
 /// // 1. Basic button
-/// let button = SimpleButton::new("Save").build(&theme);
+/// let button = SimpleButton::new("Save").build();
 ///
 /// // 2. Customizing variant, events, and styles (overwritten after build)
 /// let delete_button = SimpleButton::new("Delete")
 ///     .outline()
 ///     .md()
-///     .build(&theme)
+///     .build()
 ///     .modify(ii().bg_color(Color::WHITE)) // Overwrites default border
 ///     .on_click(|| println!("Delete clicked!"));
 /// ```
@@ -334,7 +334,7 @@ impl SimpleButton {
     pub fn rtl(self) -> Self {
         self.with_rtl(true)
     }
-    /// Set right-to-left (RTL).
+    /// Set left-to-right (LTR).
     #[inline]
     pub fn ltr(self) -> Self {
         self.with_rtl(false)
@@ -404,8 +404,7 @@ impl MichiuWidget for SimpleButton {
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
     fn build(&self) -> Entity {
-        let theme = || use_r_provided::<ActiveTheme>().get();
-        let theme = theme();
+        let theme = use_r_provided::<ActiveTheme>().get();
         let (font_size, padding, r) = self.metrics(&theme);
 
         let (s3, s4, s5, s7, _s8, s9, s10, s11) = match self.intent {

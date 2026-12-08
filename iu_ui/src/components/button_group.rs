@@ -87,7 +87,7 @@ pub enum ButtonGroupItem {
 ///   - **Slot Encapsulation**: Injected child [`Entity`] items are wrapped in a standardized
 ///     slot modifier to guarantee uniform size, corner radius, and focus outlines regardless of child contents.
 /// - **Customization**:
-///   - Chain modifier methods directly after `.build(&theme)` to override outer container styles,
+///   - Chain modifier methods directly after `.build()` to override outer container styles,
 ///     padding, gap, or border properties.
 ///
 /// # Example
@@ -96,9 +96,9 @@ pub enum ButtonGroupItem {
 /// // 1. Simple text & separator layout
 /// let group = SimpleButtonGroup::new(["1".into(), "|".into(), "2".into()])
 ///     .outline()
-///     .build(&theme);
+///     .build();
 ///
-/// let group = simple_button_group!["1", "|", "2", "3", "4", "|", "5",].build(&theme);
+/// let group = simple_button_group!["1", "|", "2", "3", "4", "|", "5",].build();
 ///
 /// // 2. Mixing custom clickable entities with labels
 /// let custom_group = SimpleButtonGroup::new([
@@ -115,7 +115,7 @@ pub enum ButtonGroupItem {
 /// // 3. Vertical toolbar
 /// let vertical_toolbar = simple_button_group!["1", "2", "|", "3"]
 ///     .column()
-///     .build(&theme);
+///     .build();
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct SimpleButtonGroup {
@@ -407,9 +407,7 @@ impl MichiuWidget for SimpleButtonGroup {
     }
 
     fn build(&self) -> Entity {
-        let theme = || use_r_provided::<ActiveTheme>().get();
-        let theme = theme();
-
+        let theme = use_r_provided::<ActiveTheme>().get();
         let (font_size, padding, r) = self.metrics(&theme);
 
         let (s3, s4, s5, s7, _s8, s9, s10, s11, text) = match self.intent {

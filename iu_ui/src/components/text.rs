@@ -60,21 +60,21 @@ pub enum TextIntent {
 ///     `TextAlign::Left` / `TextAlign::Right` automatically.
 /// - **Customization**:
 ///   - To attach event listeners or override layout styles,
-///     chain modifiers **directly after calling `.build(&theme)`**.
+///     chain modifiers **directly after calling `.build()`**.
 ///   - Any modifiers appended after `build()` will take precedence over defaults.
 ///
 /// # Example
 ///
 /// ```rust,ignore
 /// // 1. Basic body text
-/// let body = SimpleText::new("Hello, world!").build(&theme);
+/// let body = SimpleText::new("Hello, world!").build();
 ///
 /// // 2. Heading with wrapping and style overrides (overwritten after build)
 /// let heading = SimpleText::new("Section Title")
 ///     .header2()
 ///     .accent()
 ///     .wrap_allow()
-///     .build(&theme)
+///     .build()
 ///     .modify(ii().m_t(16.0));
 /// ```
 #[derive(Debug, Clone, PartialEq)]
@@ -487,9 +487,7 @@ impl MichiuWidget for SimpleText {
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
     fn build(&self) -> Entity {
-        let theme = || use_r_provided::<ActiveTheme>().get();
-        let theme = theme();
-
+        let theme = use_r_provided::<ActiveTheme>().get();
         let (font_size, line) = self.metrics(&theme);
 
         let text_color = if let Some(intent) = self.intent {
