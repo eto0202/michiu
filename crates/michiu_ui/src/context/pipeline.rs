@@ -698,8 +698,6 @@ impl Pipeline {
         let no_structure_dirty = !cx.topology.topo_is_structure_dirty;
         let not_empty_output_rect = !cx.outputs.out_rects.is_empty();
 
-        // 構造変更がなく、スタイル変更（レイアウト変更要求）もなく、ウィンドウサイズも変わっていないなら、
-        // すべてスキップして早期リターン。
         if no_dirty_entities && no_structure_dirty && !window_resized && not_empty_output_rect {
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
@@ -1124,46 +1122,89 @@ impl Pipeline {
             stage: LayoutStage::UpdateInputContents,
             add: None,
         });
+    }
 
-        // 全アクティブコンテナのスクロールオフセット自動クランプ同期
-        let mut iter = cx.topology.topo_flat_dfs_sequence.iter_skippable();
-        while let Some(id) = iter.next() {
-            if let Some(current) = cx.states.scroll.sc_offsets.find(id).copied() {
-                // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
-                ScrollStore::scroll_to(
-                    id,
-                    current.x,
-                    current.y,
-                    cx.window.win_last_size,
-                    &mut cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
-                    &mut cx.layouts.lay_dirty_entities,
-                    &mut cx.layouts.lay_taffy_tree,
-                    &mut cx.layouts.scrollbar.bar_styles,
-                    &cx.layouts.lay_taffy_nodes,
-                    &cx.layouts.lay_resolved_basic,
-                    &mut cx.states.scroll.sc_offsets,
-                    &cx.outputs.out_rects,
-                    &cx.states.scroll.sc_sizes,
-                    &mut cx.debug,
-                );
-            }
-            let _ = TopologyStore::skip_content_children_if_needed(
-                id,
-                &mut iter,
-                Some(window_size),
-                cx.window.win_visibility_margin,
-                &cx.topology.topo_active_masks,
-                &cx.layouts.lay_basic,
+    #[track_caller]
+    #[inline]
+    pub(crate) fn resolve_scroll(cx: &mut Context) {
+        let _context_guard = bind_context(cx);
+
+        let mut need_resync = false;
+
+        if cx.states.focus.focus_pending_scroll_into_view.is_some() {
+            // フォーカス対象が画面外にあるなら自動でスクロール
+            need_resync |= ScrollStore::resolve_pending_scroll_into_view(
+                cx.window.win_last_size,
+                &mut cx.topology.topo_active_masks,
+                &cx.topology.topo_parents,
+                &mut cx.layouts.lay_dirty_entities,
+                &mut cx.layouts.lay_taffy_tree,
+                &mut cx.layouts.scrollbar.bar_styles,
+                &cx.layouts.lay_taffy_nodes,
+                &cx.layouts.lay_resolved_basic,
+                &mut cx.states.scroll.sc_offsets,
+                &mut cx.states.focus.focus_pending_scroll_into_view,
                 &cx.outputs.out_rects,
+                &cx.states.scroll.sc_sizes,
+                &mut cx.debug,
             );
         }
 
-        #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
-            stage: LayoutStage::SyncScrollOffsets,
-            add: None,
-        });
+        let no_dirty_entities = cx.layouts.lay_dirty_entities.is_empty();
+
+        if !no_dirty_entities {
+            // 全アクティブコンテナのスクロールオフセット自動クランプ同期
+            let mut iter = cx.topology.topo_flat_dfs_sequence.iter_skippable();
+            while let Some(id) = iter.next() {
+                if let Some(current) = cx.states.scroll.sc_offsets.find(id).copied() {
+                    // 既存のスクロール処理
+                    // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
+                    need_resync |= ScrollStore::scroll_to(
+                        id,
+                        current.x,
+                        current.y,
+                        cx.window.win_last_size,
+                        &mut cx.topology.topo_active_masks,
+                        &cx.topology.topo_parents,
+                        &mut cx.layouts.lay_dirty_entities,
+                        &mut cx.layouts.lay_taffy_tree,
+                        &mut cx.layouts.scrollbar.bar_styles,
+                        &cx.layouts.lay_taffy_nodes,
+                        &cx.layouts.lay_resolved_basic,
+                        &mut cx.states.scroll.sc_offsets,
+                        &cx.outputs.out_rects,
+                        &cx.states.scroll.sc_sizes,
+                        &mut cx.debug,
+                    );
+                }
+                let _ = TopologyStore::skip_content_children_if_needed(
+                    id,
+                    &mut iter,
+                    cx.window.win_last_size,
+                    cx.window.win_visibility_margin,
+                    &cx.topology.topo_active_masks,
+                    &cx.layouts.lay_basic,
+                    &cx.outputs.out_rects,
+                );
+            }
+
+            if need_resync && !no_dirty_entities {
+                let window_size = cx.window.win_last_size.unwrap_or_default();
+                let root = TopologyStore::find_root(
+                    &cx.topology.topo_entities,
+                    &cx.topology.topo_parents,
+                    &cx.topology.topo_flat_dfs_sequence,
+                )
+                .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::RootEntityNotFound);
+                Pipeline::sync_layout(cx, root, window_size);
+            }
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+                stage: LayoutStage::SyncScrollOffsets,
+                add: None,
+            });
+        }
     }
 
     #[inline]

@@ -1,13 +1,13 @@
 use crate::{
     ActiveFocusTrigger, ByteIndex, CapacityConfig, ComponentMask, Context, DEFAULT_BASIC,
-    DEFAULT_FLEX, DndStore, ElementState, Entity, EventAction, EventListeners, FocusStore,
-    InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton,
-    OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeStore, ResolvedGeometry, ScrollStore,
-    ScrollbarStore, SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEditStore,
-    TextEngine, TextLayoutSize, TextSelectionsSparse, TopologyStore, UserSelect, VirtualKey,
-    define_vec, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved, handle_on_hover,
-    handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave,
-    handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
+    DEFAULT_FLEX, DndStore, ElementState, Entity, EventAction, EventListeners, FocusOptions,
+    FocusStore, InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers,
+    MouseButton, OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeStore, ResolvedGeometry,
+    ScrollStore, ScrollbarStore, SelectedRectsSparse, SelectionStartIndexSparse, SystemStore,
+    TextEditStore, TextEngine, TextLayoutSize, TextSelectionsSparse, TopologyStore, UserSelect,
+    VirtualKey, define_vec, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
+    handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
+    handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
 use slotmap::SparseSecondaryMap;
@@ -513,7 +513,14 @@ impl EventStore {
             &cx.renders.rnd_visual,
         );
         if is_focusable {
-            FocusStore::auto_focus_switch_by_trigger(cx, current, trigger);
+            FocusStore::auto_focus_switch_by_trigger(
+                cx,
+                current,
+                trigger,
+                FocusOptions {
+                    scroll_into_view: trigger == ActiveFocusTrigger::Keyboard,
+                },
+            );
         } else {
             FocusStore::handle_remove_focus(cx, trigger);
         }
@@ -1046,24 +1053,17 @@ impl EventStore {
             }
         }
 
-        // フォーカス対象が見つかった場合のみ状態の遷移処理
         let Some(candidate_id) = target_id else {
             return;
         };
 
-        // 旧フォーカスの解除
-        if let Some(old_id) = cx.events.evt_interaction_states.focused {
-            FocusStore::set_focused_by_trigger(cx, old_id, false, ActiveFocusTrigger::Keyboard);
-        }
-
-        // 新フォーカスの設定
-        FocusStore::set_focused_by_trigger(cx, candidate_id, true, ActiveFocusTrigger::Keyboard);
-        cx.events.evt_interaction_states.focused = Some(candidate_id);
-
-        RenderStore::mark_render_dirty(
+        FocusStore::auto_focus_switch_by_trigger(
+            cx,
             candidate_id,
-            &mut cx.topology.topo_active_masks,
-            &mut cx.renders.rnd_dirty_entities,
+            ActiveFocusTrigger::Keyboard,
+            FocusOptions {
+                scroll_into_view: true,
+            },
         );
     }
 

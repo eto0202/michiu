@@ -1311,8 +1311,18 @@ impl Context {
 
     /// Set the focus trigger ([`ActiveFocusTrigger`]).
     #[inline]
-    pub fn auto_focus_switch_by_trigger(&mut self, e: Entity, trigger: ActiveFocusTrigger) {
-        FocusStore::auto_focus_switch_by_trigger(self, e, trigger);
+    pub fn auto_focus_switch_by_trigger(
+        &mut self,
+        e: Entity,
+        trigger: ActiveFocusTrigger,
+        options: FocusOptions,
+    ) {
+        FocusStore::auto_focus_switch_by_trigger(self, e, trigger, options);
+    }
+
+    #[inline]
+    pub fn scroll_into_view(&mut self, req: ScrollRequest) {
+        self.states.focus.focus_pending_scroll_into_view = Some(req);
     }
 
     #[inline]
@@ -1488,6 +1498,7 @@ impl Context {
     #[inline]
     pub fn sync_layout(&mut self, root: Entity, window_size: LayoutSize) {
         Pipeline::sync_layout(self, root, window_size);
+        Pipeline::resolve_scroll(self);
     }
 
     #[inline]

@@ -1,7 +1,7 @@
 use crate::{
     ActiveMasksSecondary, BasicLayoutsSecondary, ComponentMask, ContentStore, ContentVisibility,
     Context, Display, EntitiesSlot, Entity, LayoutSize, MichiuSoA, OutputStore, ParentsSecondary,
-    Pipeline, RectsSecondary, SystemStore, TextEditStore, VisualPropertiesSecondary,
+    Pipeline, RectsSecondary, RenderStore, SystemStore, TextEditStore, VisualPropertiesSecondary,
     handle_on_blur, handle_on_focus,
 };
 
@@ -29,7 +29,103 @@ pub enum Focusable {
     Inherit(FocusTrigger), // フォーカス可能。自身に focused スタイルが無い場合、親先祖の focused スタイルを自動継承
 }
 
-pub(crate) struct FocusStore {}
+#[derive(Clone, Copy, PartialEq)]
+pub struct ScrollRequest {
+    pub target: Entity,
+    pub margin: f32,
+    pub alignment: ScrollAlignment,
+}
+impl From<Entity> for ScrollRequest {
+    #[inline]
+    fn from(target: Entity) -> Self {
+        Self::new(target)
+    }
+}
+impl ScrollRequest {
+    #[inline]
+    #[must_use]
+    pub fn new(e: Entity) -> Self {
+        Self {
+            target: e,
+            margin: 0.0,
+            alignment: ScrollAlignment::default(),
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn margin(mut self, m: f32) -> Self {
+        self.margin = m;
+        self
+    }
+    #[inline]
+    #[must_use]
+    pub fn alignment(mut self, a: ScrollAlignment) -> Self {
+        self.alignment = a;
+        self
+    }
+    #[inline]
+    #[must_use]
+    pub fn nearest(mut self) -> Self {
+        self.alignment = ScrollAlignment::Nearest;
+        self
+    }
+    #[inline]
+    #[must_use]
+    pub fn center(mut self) -> Self {
+        self.alignment = ScrollAlignment::Center;
+        self
+    }
+    #[inline]
+    #[must_use]
+    pub fn start(mut self) -> Self {
+        self.alignment = ScrollAlignment::Start;
+        self
+    }
+    #[inline]
+    #[must_use]
+    pub fn end(mut self) -> Self {
+        self.alignment = ScrollAlignment::End;
+        self
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScrollAlignment {
+    /// すでに画面内なら動かさず、はみ出た分だけ最小限スクロール（フォーカス追従のデフォルト）
+    #[default]
+    Nearest,
+    /// ビューポートの開始位置（上端 / 左端）に合わせる
+    Start,
+    /// ビューポートの中央に合わせる
+    Center,
+    /// ビューポートの終了位置（下端 / 右端）に合わせる
+    End,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FocusOptions {
+    pub scroll_into_view: bool,
+}
+
+pub(crate) struct FocusStore {
+    pub(crate) focus_pending_scroll_into_view: Option<ScrollRequest>,
+}
+impl Default for FocusStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+impl FocusStore {
+    #[inline]
+    pub(crate) fn new() -> Self {
+        Self {
+            focus_pending_scroll_into_view: None,
+        }
+    }
+    #[inline]
+    pub(crate) fn clear(&mut self) {
+        self.focus_pending_scroll_into_view = None;
+    }
+}
 
 impl FocusStore {
     /// 指定要素またはその親階層において、フォーカスの略奪を防止すべきか判定
@@ -108,10 +204,16 @@ impl FocusStore {
         cx: &mut Context,
         id: Entity,
         trigger: ActiveFocusTrigger,
+        options: FocusOptions,
     ) {
-        // 同一要素をクリックした場合はフォーカス可視化の同期のみ
+        // すでに同一要素にフォーカスがある場合
         if cx.events.evt_interaction_states.focused == Some(id) {
             FocusStore::set_focused_by_trigger(cx, id, true, trigger);
+            // 同一要素でもプログラムや明示指定で画面内に持ってくる場合はリクエストを積む
+            if options.scroll_into_view {
+                cx.states.focus.focus_pending_scroll_into_view =
+                    Some(ScrollRequest::new(id).margin(8.0));
+            }
             return;
         }
 
@@ -130,6 +232,12 @@ impl FocusStore {
             // 進行中の IME コンポジションを強制的に確定させ候補窓を閉じる
             SystemStore::force_complete_ime_composition();
 
+            RenderStore::mark_render_dirty(
+                old_focus_id,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+
             handle_on_blur(cx, old_focus_id);
         }
 
@@ -139,15 +247,24 @@ impl FocusStore {
         // 新しいフォーカス先が is_ime(false) の場合は IME 関連付けを解除
         let is_input = cx.topology.topo_active_masks.at(id).has_input_content();
         if is_input {
-            // マスクがあるなら Some のはず
             let contents = cx.contents.cont_input_contents.at(id);
             SystemStore::unassociate_ime(contents, &mut cx.window.win_default_himc);
         } else {
-            // インプット以外の場合は IME をデフォルト状態に戻す
             SystemStore::reset_ime_default_state(cx.window.win_default_himc.as_ref());
         }
 
         cx.events.evt_interaction_states.focused = Some(id);
+
+        RenderStore::mark_render_dirty(
+            id,
+            &mut cx.topology.topo_active_masks,
+            &mut cx.renders.rnd_dirty_entities,
+        );
+
+        if options.scroll_into_view {
+            cx.states.focus.focus_pending_scroll_into_view =
+                Some(ScrollRequest::new(id).margin(8.0));
+        }
 
         handle_on_focus(cx, id);
     }

@@ -1,11 +1,12 @@
 use crate::{
-    ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, DEFAULT_FLEX,
-    DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, InputContentsSparse,
-    LayoutPoint, LayoutSize, LayoutStore, MichiuSoA, OutputStore, ParentsSecondary, Position,
-    RectsSecondary, RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
-    ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse,
-    TextContentsSparse, TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary,
-    WindowStore, define_secondary,
+    ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
+    DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
+    InputContentsSparse, LayoutPoint, LayoutSize, LayoutStore, MichiuSoA, OutputStore,
+    ParentsSecondary, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
+    ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollRequest, ScrollbarStylesSparse,
+    SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextContentsSparse,
+    TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary, WindowStore,
+    define_secondary,
 };
 use slotmap::SecondaryMap;
 use std::time::Instant;
@@ -125,6 +126,154 @@ impl ScrollStore {
         } else {
             false
         }
+    }
+
+    #[inline]
+    pub(crate) fn calc_scroll_delta_1d(
+        target_min: f32,
+        target_max: f32,
+        view_min: f32,
+        view_max: f32,
+        margin: f32,
+        alignment: ScrollAlignment,
+    ) -> f32 {
+        match alignment {
+            ScrollAlignment::Nearest => {
+                let padded_min = target_min - margin;
+                let padded_max = target_max + margin;
+                let target_len = padded_max - padded_min;
+                let view_len = view_max - view_min;
+
+                if target_len >= view_len {
+                    if padded_min > view_min {
+                        padded_min - view_min
+                    } else if padded_max < view_max {
+                        padded_max - view_max
+                    } else {
+                        0.0
+                    }
+                } else if padded_min < view_min {
+                    padded_min - view_min
+                } else if padded_max > view_max {
+                    padded_max - view_max
+                } else {
+                    0.0
+                }
+            }
+            ScrollAlignment::Start => (target_min - margin) - view_min,
+            ScrollAlignment::End => (target_max + margin) - view_max,
+            ScrollAlignment::Center => {
+                let target_center = f32::midpoint(target_min, target_max);
+                let view_center = f32::midpoint(view_min, view_max);
+                target_center - view_center
+            }
+        }
+    }
+
+    pub(crate) fn resolve_pending_scroll_into_view(
+        win_last_size: Option<LayoutSize>,
+        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_parents: &ParentsSecondary,
+        lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
+        lay_taffy_tree: &mut TaffyTreeEntity,
+        bar_styles: &mut ScrollbarStylesSparse,
+        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_resolved_basic: &ResolvedBasicSecondary,
+        sc_offsets: &mut ScrollOffsetsSecondary,
+        focus_pending_scroll_into_view: &mut Option<ScrollRequest>,
+        out_rects: &RectsSecondary,
+        sc_sizes: &ScrollSizesSecondary,
+        debug: &mut DebugStore,
+    ) -> bool {
+        let Some(req) = focus_pending_scroll_into_view.take() else {
+            return false;
+        };
+
+        let Some(mut target_rect) = out_rects.find(req.target).copied() else {
+            return false;
+        };
+
+        // ターゲットの親からルートへ遡り、スクロールコンテナごとに位置を調整
+        let mut current = topo_parents.find(req.target).copied().flatten();
+
+        while let Some(ancestor_id) = current {
+            let is_scrollable = topo_active_masks
+                .find(ancestor_id)
+                .is_some_and(|f| f.has(ComponentMask::STYLE_OVERFLOW));
+            // この祖先がスクロール可能コンテナ（sc_sizes やスクロールスタイル等で判定）か確認
+            // スクロール対象でない単なる箱は素通りする
+            if is_scrollable {
+                let rect = out_rects.find_or_default(ancestor_id, debug);
+                let resolved_geom = ResolvedGeometry::resolved(
+                    ancestor_id,
+                    sc_offsets,
+                    lay_resolved_basic,
+                    out_rects,
+                    debug,
+                );
+
+                // scroll_to と同じ基準で内枠の表示領域サイズを算出
+                let visible_size = WindowStore::calc_visible_size(rect, win_last_size);
+                let content_size = resolved_geom.inner_content_size(visible_size);
+
+                // 内枠の左上座標
+                let view_min_x = resolved_geom.content_left();
+                let view_min_y = resolved_geom.content_top();
+                let view_max_x = view_min_x + content_size.width;
+                let view_max_y = view_min_y + content_size.height;
+
+                // 余白
+                let margin = req.margin;
+                let dx = ScrollStore::calc_scroll_delta_1d(
+                    target_rect.x - margin,
+                    target_rect.x + target_rect.width + margin,
+                    view_min_x,
+                    view_max_x,
+                    margin,
+                    req.alignment,
+                );
+                let dy = ScrollStore::calc_scroll_delta_1d(
+                    target_rect.y - margin,
+                    target_rect.y + target_rect.height + margin,
+                    view_min_y,
+                    view_max_y,
+                    margin,
+                    req.alignment,
+                );
+
+                if dx != 0.0 || dy != 0.0 {
+                    let before = sc_offsets.find(ancestor_id).copied().unwrap_or_default();
+
+                    let changed = ScrollStore::scroll_to(
+                        ancestor_id,
+                        before.x + dx,
+                        before.y + dy,
+                        win_last_size,
+                        topo_active_masks,
+                        topo_parents,
+                        lay_dirty_entities,
+                        lay_taffy_tree,
+                        bar_styles,
+                        lay_taffy_nodes,
+                        lay_resolved_basic,
+                        sc_offsets,
+                        out_rects,
+                        sc_sizes,
+                        debug,
+                    );
+
+                    if changed {
+                        let after = sc_offsets.at(ancestor_id);
+                        // クランプ後の実際の移動量分だけ target_rect を逆方向にずらし、さらに外側の親スクロールコンテナの計算へ引き継ぐ
+                        target_rect.x -= after.x - before.x;
+                        target_rect.y -= after.y - before.y;
+                    }
+                }
+            }
+
+            current = topo_parents.find(ancestor_id).copied().flatten();
+        }
+        true
     }
 
     #[track_caller]

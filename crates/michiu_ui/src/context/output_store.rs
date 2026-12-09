@@ -469,6 +469,16 @@ impl ResolvedGeometry {
     }
 
     #[inline]
+    pub(crate) fn content_left(&self) -> f32 {
+        self.rect.x + self.border.left + self.padding.left
+    }
+
+    #[inline]
+    pub(crate) fn content_top(&self) -> f32 {
+        self.rect.y + self.border.top + self.padding.top
+    }
+
+    #[inline]
     pub(crate) fn viewport_size(&self) -> LayoutSize {
         let rect = self.rect;
         let border = self.border;

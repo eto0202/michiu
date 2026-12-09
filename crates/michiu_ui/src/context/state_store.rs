@@ -17,6 +17,7 @@ pub struct StateStore {
     pub(crate) resize: ResizeStore,
     pub(crate) scroll: ScrollStore,
     pub(crate) edit: TextEditStore,
+    pub(crate) focus: FocusStore,
 }
 
 impl Default for StateStore {
@@ -34,6 +35,7 @@ impl StateStore {
             resize: ResizeStore::new(),
             scroll: ScrollStore::new(),
             edit: TextEditStore::new(),
+            focus: FocusStore::new(),
         }
     }
 
@@ -54,6 +56,7 @@ impl StateStore {
         self.resize.clear();
         self.scroll.clear();
         self.edit.clear();
+        self.focus.clear();
     }
 
     #[inline]
