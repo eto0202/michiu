@@ -2053,7 +2053,7 @@ impl Pipeline {
         }
 
         let root_id = cx
-            .find_root()
+            .try_find_root()
             .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::RootEntityNotFound);
 
         let focused_id = cx.interacted_entity(InteractionState::Focused);

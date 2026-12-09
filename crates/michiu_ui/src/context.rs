@@ -41,7 +41,7 @@
 //!
 //! * `cx.current()`: Retrieves the entity that triggered the event
 //! * `cx.query_first::<T>()` / `cx.try_query_first::<T>()`: Searches for other entities using a marker tag
-//! * `cx.find_root()`: Retrieves the root entity
+//! * `cx.try_find_root()`: Retrieves the root entity
 //! * `cx.pointer_position()` / `cx.window_last_size()`: Retrieves the current pointer position or window dimensions
 //!
 //! For additional methods, please refer to the [`Context`] method documentation.
@@ -1456,12 +1456,23 @@ impl Context {
 
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
     #[inline]
-    pub fn find_root(&self) -> Option<Entity> {
+    pub fn try_find_root(&self) -> Option<Entity> {
         TopologyStore::find_root(
             &self.topology.topo_entities,
             &self.topology.topo_parents,
             &self.topology.topo_flat_dfs_sequence,
         )
+    }
+
+    /// Resolves and returns the `Entity` of the top-level root entity within the window.
+    #[inline]
+    pub fn find_root(&mut self) -> Entity {
+        TopologyStore::find_root(
+            &self.topology.topo_entities,
+            &self.topology.topo_parents,
+            &self.topology.topo_flat_dfs_sequence,
+        )
+        .unwrap_or_trace(None, &mut self.debug, || MichiuUiError::RootEntityNotFound)
     }
 
     /// Retrieves the coordinates of the current pointer.
