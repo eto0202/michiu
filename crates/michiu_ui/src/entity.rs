@@ -404,6 +404,32 @@ impl Entity {
         with_context(|cx| cx.spawn(None))
     }
 
+    /// Retrieves an `Entity` on the spot.
+    ///
+    /// If you want to manipulate the `Entity` reactively, use [`effect`](Self::effect) or [`effect_with`](Self::effect_with), among others.
+    #[inline]
+    #[must_use]
+    pub fn tap<F>(self, f: F) -> Self
+    where
+        F: FnOnce(Entity),
+    {
+        f(self);
+        self
+    }
+
+    /// Retrieves `&mut Context` and `Entity` on the spot.
+    ///
+    /// If you want to manipulate `Context` or `Entity` reactively, use [`effect`](Self::effect) or [`effect_with`](Self::effect_with), etc.
+    #[inline]
+    #[must_use]
+    pub fn tap_with<F>(self, f: F) -> Self
+    where
+        F: FnOnce(&mut Context, Entity),
+    {
+        with_context(|cx| f(cx, self));
+        self
+    }
+
     /// Get the handle of the parent entity.
     #[inline]
     #[must_use]
