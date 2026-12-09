@@ -1,12 +1,11 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
     DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
-    InputContentsSparse, LayoutPoint, LayoutSize, LayoutStore, MichiuSoA, OutputStore,
-    ParentsSecondary, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
-    ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollRequest, ScrollbarStylesSparse,
-    SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextContentsSparse,
-    TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary, WindowStore,
-    define_secondary,
+    FocusScrollRequest, InputContentsSparse, LayoutPoint, LayoutSize, LayoutStore, MichiuSoA,
+    OutputStore, ParentsSecondary, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
+    ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
+    TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextContentsSparse, TextEngine,
+    TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
 };
 use slotmap::SecondaryMap;
 use std::time::Instant;
@@ -180,7 +179,7 @@ impl ScrollStore {
         lay_taffy_nodes: &TaffyNodesSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        focus_pending_scroll_into_view: &mut Option<ScrollRequest>,
+        focus_pending_scroll_into_view: &mut Option<FocusScrollRequest>,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &mut DebugStore,

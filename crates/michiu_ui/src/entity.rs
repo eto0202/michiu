@@ -212,10 +212,10 @@ pub mod input_func;
 
 use crate::{
     BasicLayout, ComponentMask, Context, DebugStore, EffectCategory, ExternalMask, ExternalTexture,
-    ExternalVisual, FlexLayout, IntoOptionProp, LayoutSize, MichiuSoA, MichiuTrace, MichiuUiError,
-    ModTarget, Modifier, OptionTraceExt, ProvidedFn, ReadSignal, ResultTraceExt, ScrollBarState,
-    ScrollbarDisplay, ScrollbarStyle, SystemStore, Val, VisualProperty, a11y::A11yInferenceTag,
-    div_n, trace_error,
+    ExternalVisual, FlexLayout, FocusScrollRequest, IntoOptionProp, LayoutSize, MichiuSoA,
+    MichiuTrace, MichiuUiError, ModTarget, Modifier, OptionTraceExt, ProvidedFn, ReadSignal,
+    ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle, SystemStore, Val,
+    VisualProperty, a11y::A11yInferenceTag, div_n, trace_error,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, trace_lifecycle};
@@ -428,6 +428,12 @@ impl Entity {
     {
         with_context(|cx| f(cx, self));
         self
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn scroll_req(self) -> FocusScrollRequest {
+        FocusScrollRequest::new(self)
     }
 
     /// Get the handle of the parent entity.

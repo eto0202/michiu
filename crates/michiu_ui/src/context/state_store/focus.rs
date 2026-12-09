@@ -30,18 +30,12 @@ pub enum Focusable {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub struct ScrollRequest {
+pub struct FocusScrollRequest {
     pub target: Entity,
     pub margin: f32,
     pub alignment: ScrollAlignment,
 }
-impl From<Entity> for ScrollRequest {
-    #[inline]
-    fn from(target: Entity) -> Self {
-        Self::new(target)
-    }
-}
-impl ScrollRequest {
+impl FocusScrollRequest {
     #[inline]
     #[must_use]
     pub fn new(e: Entity) -> Self {
@@ -63,24 +57,29 @@ impl ScrollRequest {
         self.alignment = a;
         self
     }
+    /// Does not scroll if the target is already completely within the viewport;
+    /// otherwise, scrolls the minimum distance required to bring it into view.
     #[inline]
     #[must_use]
     pub fn nearest(mut self) -> Self {
         self.alignment = ScrollAlignment::Nearest;
         self
     }
+    /// Centers the target within the viewport.
     #[inline]
     #[must_use]
     pub fn center(mut self) -> Self {
         self.alignment = ScrollAlignment::Center;
         self
     }
+    /// Aligns the target with the start edge (top or left) of the viewport.
     #[inline]
     #[must_use]
     pub fn start(mut self) -> Self {
         self.alignment = ScrollAlignment::Start;
         self
     }
+    /// Aligns the target with the end edge (bottom or right) of the viewport.
     #[inline]
     #[must_use]
     pub fn end(mut self) -> Self {
@@ -88,16 +87,19 @@ impl ScrollRequest {
         self
     }
 }
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
+
+/// Specifies how a target element is aligned within a scroll container's viewport when scrolling it into view (e.g., via [`ScrollRequest`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ScrollAlignment {
-    /// すでに画面内なら動かさず、はみ出た分だけ最小限スクロール（フォーカス追従のデフォルト）
+    /// Does not scroll if the target is already completely within the viewport;
+    /// otherwise, scrolls the minimum distance required to bring it into view.
     #[default]
     Nearest,
-    /// ビューポートの開始位置（上端 / 左端）に合わせる
+    /// Aligns the target with the start edge (top or left) of the viewport.
     Start,
-    /// ビューポートの中央に合わせる
+    /// Centers the target within the viewport.
     Center,
-    /// ビューポートの終了位置（下端 / 右端）に合わせる
+    /// Aligns the target with the end edge (bottom or right) of the viewport.
     End,
 }
 
@@ -107,7 +109,7 @@ pub struct FocusOptions {
 }
 
 pub(crate) struct FocusStore {
-    pub(crate) focus_pending_scroll_into_view: Option<ScrollRequest>,
+    pub(crate) focus_pending_scroll_into_view: Option<FocusScrollRequest>,
 }
 impl Default for FocusStore {
     fn default() -> Self {
@@ -212,7 +214,7 @@ impl FocusStore {
             // 同一要素でもプログラムや明示指定で画面内に持ってくる場合はリクエストを積む
             if options.scroll_into_view {
                 cx.states.focus.focus_pending_scroll_into_view =
-                    Some(ScrollRequest::new(id).margin(8.0));
+                    Some(FocusScrollRequest::new(id).margin(8.0));
             }
             return;
         }
@@ -263,7 +265,7 @@ impl FocusStore {
 
         if options.scroll_into_view {
             cx.states.focus.focus_pending_scroll_into_view =
-                Some(ScrollRequest::new(id).margin(8.0));
+                Some(FocusScrollRequest::new(id).margin(8.0));
         }
 
         handle_on_focus(cx, id);

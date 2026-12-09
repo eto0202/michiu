@@ -15,9 +15,10 @@
 //! 3. `update_state`: Local entity state mutation via bitmasks and style propagation
 //! 4. `set_states`: Translating `StateFlag` into component masks
 //! 5. `sync_layout`: Two-pass layout computation coordinating Taffy, scrollbars, and IME
-//! 6. `tick_system_frame`: Advancing clock progression for animations, transitions, and auto-scrolling
-//! 7. `collect_render_data`: Atlas resolution, punch-outs, and instance batch assembly
-//! 8. `handle_accessibility`: Building and dispatching AccessKit tree snapshots to workers
+//! 6. `resolve_scroll`: Keyboard Focus Tracking and Scroll Offset Clamping
+//! 7. `tick_system_frame`: Advancing clock progression for animations, transitions, and auto-scrolling
+//! 8. `collect_render_data`: Atlas resolution, punch-outs, and instance batch assembly
+//! 9. `handle_accessibility`: Building and dispatching AccessKit tree snapshots to workers
 //!
 //! ---
 //!
@@ -121,11 +122,17 @@
 //!    Recomputes the final layout using cached measurements, accounting for content areas deducted by newly visible scrollbars.
 //! 10. **IME & Caret Synchronization**:
 //!     If an input entity retains focus, calls the Win32 **IMM32** API (`sync_imm_window_position`) to align the OS IME candidate window directly beneath the resolved caret coordinates.
-//! 11. **Scroll Boundary Clamping**: Automatically clamps container scroll offsets that exceed new boundaries following container resizing.
 //!
 //! ---
 //!
-//! ### 6. `tick_system_frame(cx: &mut Context, tick: &TickType)`
+//! ### 6. `resolve_scroll(cx: &mut Context)`
+//!
+//! 1. **Focus Tracking**: Handle focus tracking via keyboard focus or [`FocusScrollRequest`](Context::scroll_into_view).
+//! 2. **Scroll Boundary Clamping**: Automatically clamps container scroll offsets that exceed new boundaries following container resizing.
+//!
+//! ---
+//!
+//! ### 7. `tick_system_frame(cx: &mut Context, tick: &TickType)`
 //!
 //! Advances time-dependent interpolation by one tick.
 //!
@@ -136,7 +143,7 @@
 //!
 //! ---
 //!
-//! ### 7. `collect_render_data(cx: &mut Context, view: &mut RendererView)`
+//! ### 8. `collect_render_data(cx: &mut Context, view: &mut RendererView)`
 //!
 //! Scans SoA entities to construct GPU instance buffers and segregated draw batches.
 //!
@@ -160,7 +167,7 @@
 //!
 //! ---
 //!
-//! ### 8. `handle_accessibility(cx: &mut Context)`
+//! ### 9. `handle_accessibility(cx: &mut Context)`
 //!
 //! Governs telemetry and synchronization with Windows UI Automation (via AccessKit).
 //!

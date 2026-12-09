@@ -34,6 +34,7 @@
 //! * [`process_events`](Context::process_events): Flushes the event queue and updates interaction states
 //! * [`tick_system_frame`](Context::tick_system_frame): Advances animations and internal timers
 //! * [`sync_layout`](Context::sync_layout): Executes two-pass Flexbox layout resolution
+//! * [`collect_render_data`](Context::collect_render_data): Collection and Processing of Data for Rendering
 //! * [`update_accessibility`](Context::update_accessibility): Synchronizes the AccessKit tree
 //!
 //! ### 2. Entity Manipulation Within Event Handlers
@@ -41,7 +42,7 @@
 //!
 //! * `cx.current()`: Retrieves the entity that triggered the event
 //! * `cx.query_first::<T>()` / `cx.try_query_first::<T>()`: Searches for other entities using a marker tag
-//! * `cx.try_find_root()`: Retrieves the root entity
+//! * `cx.find_root()`: Retrieves the root entity
 //! * `cx.pointer_position()` / `cx.window_last_size()`: Retrieves the current pointer position or window dimensions
 //!
 //! For additional methods, please refer to the [`Context`] method documentation.
@@ -411,6 +412,7 @@ impl Context {
         &self.debug
     }
 
+    /// Temporarily binds the Context to the current thread-local. When the return value's guard object goes out of scope, it is automatically restored to its original context.
     #[inline]
     pub fn bind_context(&mut self) -> ContextGuard {
         bind_context(self)
@@ -1321,7 +1323,7 @@ impl Context {
     }
 
     #[inline]
-    pub fn scroll_into_view(&mut self, req: ScrollRequest) {
+    pub fn scroll_into_view(&mut self, req: FocusScrollRequest) {
         self.states.focus.focus_pending_scroll_into_view = Some(req);
     }
 
