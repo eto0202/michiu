@@ -1,3 +1,94 @@
+## [unreleased]
+
+### BREAKING_CHANGE:
+
+- _(michiu_ui)_ Rename `ContentStore::active_webviews_mut` to `ContentStore::active_external_visual_mut`
+- _(michiu_ui)_ Rename `TopologyStore::flat_dfs_sequence` to `TopologyStore::flat_dfs_sequence_mut`
+- _(michiu_ui)_ Rename `Context::debug` to `Context::debug_mut`
+- _(michiu_ui)_ Rename `Context::begin_frame` to `Context::process_events`
+- _(michiu_ui)_ Rename `use_provided` and `use_provided_setter`
+  - `use_provided` -> `use_r_provided`
+  - `use_provided_setter` -> `use_w_provided`
+  - `try_use_provided` -> `try_use_r_provided`
+  - `try_use_provided_setter` -> `try_use_w_provided`
+- _(michiu_ui)_ `auto_focus_switch_by_trigger` now requires `FocusOptions` as an argument.
+- _(michiu_ui)_ Rename `find_root` to `try_find_root`
+  - `fn try_find_root() -> Option<Entity>`
+  - `fn find_root() -> Entity`
+- _(michiu_ui)_ Change `dbg_trace_queue` to `RefCell<MichiuTraceVec>`
+  - `&mut self -> &self` (`Context` Methods):
+    - `current`, `rect`, `prev_rect`, `clip_rect`, `prev_clip_rect`
+    - `target_backdrop`, `query_first`, `has_active_frame`, `find_root`
+  - `&mut Context -> &Context`:
+    - `cx.tap_with`, `A11yInferenceTag::inference`
+  - `fn foo<F, T>(self, f: F) -> T`:
+    - `basic_layout`, `flex_layout`, `visual_property`
+- _(michiu_ui)_ reorganize From/Into conversions and unify static, reactive, and DI APIs
+  - Clean up and modularize the monolithic conversion layer while improving developer experience by allowing `Entity` and `Modifier` methods to accept static values, reactive signals/closures, and dependency-injected callbacks through unified signatures.
+    - Split `from_into.rs` into focused modules (`taffy_conv`, `unit_conv`, `mod_value`, `prop`, `provided_fn`).
+    - Macro-ize taffy enum and unit/container boilerplate conversions; restrict `FontWeight` integer conversion to `u16` to avoid implicit truncation and literal ambiguity.
+    - Consolidate IntoMod* traits into a single marker-based `IntoMod<T, M>` trait supporting static values, `ReadSignal`, closures, and `ProvidedFn`
+    - Introduce `IntoProp<T, M>`, `IntoTextProp<M>`, `IntoEffectProp<T, M>`, `IntoOptionProp<T, M>`, and `IntoChildren<M>` to unify static, reactive, and DI inputs on `Entity`
+    - Refactor `ProvidedFn<Args>` to use an associated `Output` type for 1–10 injected arguments, enabling seamless composition with unit/geometry conversions
+    - Removed _d-suffixed methods (e.g., `Entity::modify_d`, `Entity::children_d`, and related _d variants).
+    - Pass DI closures directly to the corresponding base methods (e.g., `.modify(...)`, `.children(...)`) instead.
+    - Removed the dynamic helper function (`ModValue::dynamic`). Pass reactive closures or DI callbacks directly to `Modifier` methods instead.
+
+### 🚀 Features
+
+- _(michiu_ui)_ Add `ActionHandler` and `EventAction::A11y`
+  - Add `EffectCategory::Custom(Option<u64>)`
+  - If the key is None, the old effect is not discarded. The old effect is discarded only if the key is `Some` and matches the new key.
+  - Modify `bind_prop` to include the above condition for `Prop::Static` as well.
+- _(michiu_ui)_ Add `on_a11y_action_with` and `on_a11y_action`
+  - `EventStore::inject_a11y` handles only clicks and focus/blur events. All other events are passed directly to `handle_on_a11y_action`.
+  - `on_a11y_action_request`
+  - `on_a11y_action_data`
+  - `on_a11y_action`
+  - `on_a11y_set_value` etc.
+- _(michiu_ui)_ Add `use_provided` and `try_` method
+  - `use_provided<T>() -> (ReadSignal<T>, WriteSignal<T>)`
+- _(michiu_ui)_ Add `effect` method
+  - `Entity`:
+    - `effect_with`, `effect_keyed_with`, `effect`, `effect_keyed`
+  - `Context`:
+    - `create_effect_with`, `create_effect`, `create_effect_keyed_with`, `create_effect_keyed`
+  - `utils.rs`:
+    - `create_effect`, `create_effect_keyed`, `create_effect_with`, `create_effect_keyed_with`
+- _(michiu_ui)_ Automatically scroll when the focused element is off-screen
+  - Update `auto_focus_switch_by_trigger` to issue `ScrollRequest::new(id).margin(8.0)` when `ActiveFocusTrigger::Keyboard` is used.
+  - Check `focus_pending_scroll_into_view` and execute `resolve_pending_scroll_into_view` in `Pipeline::resolve_scroll`.
+  - `ScrollAlignment::Nearest` does not adjust the scroll position if the element is already on-screen.
+  - Other `ScrollAlignment` variants align the element to the position specified by each variant, even if it is already on-screen.
+  - Execute `auto_focus_switch_by_trigger` in `cycle_keyboard_focus_internal` and `resolve_focus` so that keyboard focus via the Tab key triggers automatic scrolling.
+  - Add `scroll_into_view` to explicitly issue a scroll request and scroll an element into view, even for unfocused elements or non-keyboard focus.
+  - Move scroll processing (including regular scroll handling) from `Pipeline::sync_layout` to `Pipeline::resolve_scroll`.
+- _(michiu_ui)_ Add `Entity::tap` and `Entity::tap_with`
+- [**breaking**] _(michiu_ui)_ Rename `find_root` to `try_find_root`
+- _(michiu_ui)_ Add `Entity::scroll_req`
+
+### 📚 Documentation
+
+- _(iu_ui)_ Update docs
+- _(michiu_ui)_ Update docs
+
+### 🚜 Refactor
+
+- [**breaking**] Rename `begin_frame` to `process_events`
+- _(michiu_ui)_ Remove the Clone constraint from `use_provided`
+- [**breaking**] Rename `use_provided` and `use_provided_setter`
+- [**breaking**] Rename `ScrollRequest` to `FocusScrollRequest`
+- [**breaking**] Change `dbg_trace_queue` to `RefCell<MichiuTraceVec>`
+- _(michiu_ui)_ Refactor the conversion between Taffy types.
+- _(iu_ui)_ Organizing Folders and Modifying `MichiuTheme`
+- _(iu_ui)_ Modify `MichiuTheme` to add typography, spacing, and other features.
+  - `MichiuWidget::build` does not accept `MichiuTheme` directly; instead, it retrieves it internally using `use_r_provided`.
+  - Therefore, wrap `MichiuTheme` in `ActiveTheme` at the root or parent element and `provide` it.
+
+### ⚙️ Miscellaneous Tasks
+
+- Update README.md
+
 ## [0.3.0] - 2026-12-03
 
 ### BREAKING_CHANGE:
