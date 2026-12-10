@@ -4,14 +4,14 @@ use michiu::{accessibility::*, prelude::*};
 use std::time::Duration;
 
 pub fn header() -> Entity {
-    h_flex(
+    h_flex(|| {
         ii().w_full()
             .height(40.0)
             .shrink_0()
             .justify_center()
             .items_center()
-            .bg_color(|t: &Theme| t.header),
-    )
+            .bg_color(|t: &Theme| t.header)
+    })
     .children([search_box(), toggle_btn(), window_controll()])
     .tag::<a11y::AHeader>()
 }

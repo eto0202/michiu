@@ -1,8 +1,8 @@
 use crate::{
     Auto, BoxShadow, Color, Content, Context, Convert, Entity, ExternalMask, ExternalTexture,
-    ExternalVisual, FitContent, FitContentPercent, FitContentPx, FlexDirection, InputContents,
-    IntoEffectProp, IntoHexColor, IntoLayoutPoint, IntoProp, IntoTextProp, MaxContent, MinContent,
-    Modifier, Percent, Pixel, ReadSignal, Stretch, WriteSignal, with_context,
+    ExternalVisual, FitContent, FitContentPercent, FitContentPx, InputContents, IntoEffectProp,
+    IntoHexColor, IntoLayoutPoint, IntoProp, IntoTextProp, MaxContent, MinContent, Modifier,
+    Percent, Pixel, ReadSignal, Stretch, WriteSignal, with_context,
 };
 
 /// Creates a new style.
@@ -212,7 +212,7 @@ pub fn use_provided<T: Send + 'static>() -> (ReadSignal<T>, WriteSignal<T>) {
                  {GREEN}`div(|| {{ let _ = use_provided::<{type_name}>(); ... }})`{RESET},\n\
                  or inside an active event handler.\n\
                - If using inside a `Modifier` method, use\n\
-                 {GREEN}`bg_color(dynamic(|t: &{type_name}| t.color))`{RESET}.\n\
+                 {GREEN}`bg_color(|t: &{type_name}| t.color)`{RESET}.\n\
             =======================================================",
             caller = std::panic::Location::caller(),
             type_name = std::any::type_name::<T>()
@@ -301,7 +301,7 @@ pub fn use_r_provided<T: 'static>() -> ReadSignal<T> {
                  {GREEN}`div(|| {{ let _ = use_r_provided::<{type_name}>(); ... }})`{RESET},\n\
                  or inside an active event handler.\n\
                - If using inside a `Modifier` method, use\n\
-                 {GREEN}`bg_color(dynamic(|t: &{type_name}| t.color))`{RESET}.\n\
+                 {GREEN}`bg_color(|t: &{type_name}| t.color)`{RESET}.\n\
             =======================================================",
             caller = std::panic::Location::caller(),
             type_name = std::any::type_name::<T>()
@@ -407,48 +407,6 @@ pub fn use_w_provided<T: Send + 'static>() -> WriteSignal<T> {
 pub fn try_use_w_provided<T: Send + 'static>() -> Option<WriteSignal<T>> {
     with_context(|cx| cx.try_use_w_provided::<T>())
 }
-
-/// Generates dynamic style values that reactively change based on the value of a provider ([`use_r_provided`](crate::use_r_provided)).
-///
-/// Because automatic subscription to signals occurs internally,
-/// only this style property is updated when the provider’s value is updated.
-///
-/// # Tip
-/// By adding a type annotation such as `|t: &Theme|` to the arguments of a selector function,
-/// the system automatically infers which context type to retrieve.
-///
-/// # Panics
-/// Panics if type `T` is not provided via `.provide()` anywhere in the ancestor tree.
-///
-/// # Related Features
-/// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone)]
-/// struct Theme1 {
-///     color: Color,
-/// }
-/// #[derive(Debug, Clone)]
-/// struct Theme2 {
-///     color: Color,
-/// }
-///
-/// fn root() -> Entity {
-///     let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
-///     let theme_2 = create_r_signal(Theme1 { color: Color::BLUE });
-///     div_n().provide(theme_1)
-///            .provide(theme_2)
-///            .child(
-///                 div(
-///                     ii().bg_color(dynamic(|t: &Theme1| t.color))
-///                         .border_color(dynamic(|t1: &Theme1, _t2: &Theme2| t1.color))
-///                 )
-///             )
-/// }
-/// ```
-pub fn dynamic() {}
 
 /// Generates an opaque RGB color using an integer value (`u8`) between 0 and 255.
 ///
@@ -569,7 +527,7 @@ pub fn oklcha(l: f32, c: f32, h: f32, alpha: f32) -> Color {
 
 /// A container that applies a style and generates content.
 ///
-/// It is the same as `Entity::new().modify(style)`.
+/// It is the same as `Entity::new().modify(style)` ([`Entity::modify`]).
 ///
 /// Default is Flex Box.
 ///
@@ -588,6 +546,8 @@ pub fn flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
 
 /// A block container that applies a style and generates content.
 ///
+/// It is the same as `Entity::new().modify(ii().block()).modify(m)` ([`Entity::modify`]).
+///
 /// # Examples
 /// ```no_run
 /// # use michiu_ui::prelude::*;
@@ -605,6 +565,12 @@ pub const NO_STYLE: Option<Modifier> = None;
 
 /// An empty container with no style.
 ///
+/// It is the same as `Entity::new().modify(NO_STYLE)` ([`Entity::modify`]).
+///
+/// ```ignore
+/// pub const NO_STYLE: Option<Modifier> = None
+/// ```
+///
 /// # Examples
 /// ```no_run
 /// # use michiu_ui::prelude::*;
@@ -620,6 +586,8 @@ pub fn div_n() -> Entity {
 
 /// Horizontal flex container.
 ///
+/// It is the same as `Entity::new().modify(ii().flex().flex_row()).modify(m)` ([`Entity::modify`]).
+///
 /// # Examples
 /// ```no_run
 /// # use michiu_ui::prelude::*;
@@ -630,11 +598,12 @@ pub fn div_n() -> Entity {
 #[inline]
 pub fn h_flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
-    e.modify(ii().flex().flex_direction(FlexDirection::Row))
-        .modify(m)
+    e.modify(ii().flex().flex_row()).modify(m)
 }
 
 /// Vertical flex container.
+///
+/// It is the same as `Entity::new().modify(ii().flex().flex_col()).modify(m)` ([`Entity::modify`]).
 ///
 /// # Examples
 /// ```no_run
@@ -646,8 +615,7 @@ pub fn h_flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
 #[inline]
 pub fn v_flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
-    e.modify(ii().flex().flex_direction(FlexDirection::Column))
-        .modify(m)
+    e.modify(ii().flex().flex_col()).modify(m)
 }
 
 /// Not Implemented
@@ -658,6 +626,8 @@ pub fn grid_box<M>(m: impl IntoProp<Modifier, M>) -> Entity {
 }
 
 /// Hidden Container
+///
+/// It is the same as `Entity::new().modify(ii().hidden()).modify(m)` ([`Entity::modify`]).
 ///
 /// # Examples
 /// ```no_run
@@ -674,6 +644,8 @@ pub fn hidden_box<M>(m: impl IntoProp<Modifier, M>) -> Entity {
 
 /// Text Container
 ///
+/// It is the same as `div_n().text(content)` ([`Entity::text`]).
+///
 /// # Examples
 /// ```no_run
 /// # use michiu_ui::prelude::*;
@@ -687,6 +659,8 @@ pub fn text<M>(content: impl IntoTextProp<M>) -> Entity {
 }
 
 /// Input Container
+///
+/// It is the same as `div_n().input(content)` ([`Entity::input`]).
 ///
 /// # Examples
 /// ```no_run
@@ -707,6 +681,8 @@ pub fn input<M>(contents: impl IntoProp<InputContents, M>) -> Entity {
 
 /// Input Area (multiline) Container
 ///
+/// It is the same as `div_n().input_area(content)` ([`Entity::input_area`]).
+///
 /// # Examples
 /// ```no_run
 /// # use michiu_ui::prelude::*;
@@ -725,18 +701,24 @@ pub fn input_area<M>(contents: impl IntoProp<InputContents, M>) -> Entity {
 }
 
 /// External Texture Container
+///
+/// It is the same as `div_n().external_texture(texture)` ([`Entity::external_texture`]).
 #[inline]
 pub fn external_texture(texture: impl ExternalTexture + 'static) -> Entity {
     div_n().external_texture(texture)
 }
 
 /// External Visual Container
+///
+/// /// It is the same as `div_n().external_visual(visual)` ([`Entity::external_visual`]).
 #[inline]
 pub fn external_visual(visual: impl ExternalVisual + 'static) -> Entity {
     div_n().external_visual(visual)
 }
 
 /// External Mask Container
+///
+/// /// It is the same as `div_n().external_mask(mask)` ([`Entity::external_mask`]).
 #[inline]
 pub fn external_mask(mask: impl ExternalMask + 'static) -> Entity {
     div_n().external_mask(mask)
