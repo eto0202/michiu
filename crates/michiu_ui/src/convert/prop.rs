@@ -88,7 +88,7 @@ where
     }
 }
 
-// 便利変換（&Modifier, [[f32; 4]; 4], &str, String）
+// &Modifier, [[f32; 4]; 4], &str, String
 impl IntoProp<Modifier, PropRefModifierMarker> for &Modifier {
     #[inline]
     fn into_prop(self) -> Prop<Modifier> {
@@ -401,7 +401,7 @@ pub struct SignalChildrenMarker<ItemM>(PhantomData<ItemM>);
 pub struct ClosureChildrenMarker<ItemM>(PhantomData<ItemM>);
 pub struct ProvidedChildrenMarker<Args, ItemM>(PhantomData<(Args, ItemM)>);
 
-// 1. 静的イテレータ（[a, b], Vec<Entity>, iter.map(...) など、借用もOK）
+// 静的イテレータ（[a, b], Vec<Entity>, iter.map(...) など、借用もOK）
 impl<I, E, ItemM> IntoChildren<IterChildrenMarker<ItemM>> for I
 where
     I: IntoIterator<Item = E>,
@@ -415,7 +415,7 @@ where
     }
 }
 
-// 2. ReadSignal<I>
+// ReadSignal<I>
 impl<I, E, ItemM> IntoChildren<SignalChildrenMarker<ItemM>> for ReadSignal<I>
 where
     I: IntoIterator<Item = E> + Clone + 'static,
@@ -427,7 +427,7 @@ where
     }
 }
 
-// 3. 0引数クロージャ（|| ...）
+// 0引数クロージャ（|| ...）
 impl<F, I, E, ItemM> IntoChildren<ClosureChildrenMarker<ItemM>> for F
 where
     F: Fn() -> I + 'static,
@@ -440,7 +440,7 @@ where
     }
 }
 
-// 4. DI注入（ProvidedFn: |state: &State| ...）
+// DI注入（ProvidedFn: |state: &State| ...）
 impl<F, Args, I, E, ItemM> IntoChildren<ProvidedChildrenMarker<Args, ItemM>> for F
 where
     F: ProvidedFn<Args, Output = I>,

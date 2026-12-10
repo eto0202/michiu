@@ -1,57 +1,71 @@
 //! # `entity`
 //!
-//! This module is responsible for generating the [`Entity`] that make up the UI tree, assembling the tree hierarchy, handling events,
-//! and providing declarative styling via [`Modifier`].
+//! Builds the UI tree from lightweight [`Entity`] handles, manages hierarchy and events,
+//! and applies declarative styling via [`Modifier`].
 //!
 //! ---
 //!
 //! ## Architecture
 //!
-//! `michiu_ui` does not have fixed widget structures such as `Button` or `TextInput`.
-//! All nodes are simply [`Entity`]s (whose actual values are lightweight, copyable [`Entity`]s),
-//! and the capabilities and behaviors of each entity are determined entirely by which internal SoA holds its slot.
+//! `michiu_ui` has no fixed widget structs such as `Button` or `TextInput`.
+//! Every UI node is a lightweight, copyable [`Entity`] key, and its capabilities are
+//! determined entirely by which internal SoA tables hold a slot for that key:
 //!
-//! ```no_run,ignore
-//! pub struct Entity(KeyData)
+//! ```ignore
+//! pub struct Entity(KeyData);
 //! ```
 //!
-//! ### The Concept of Attaching Capabilities (Attachment, Membership, and Registration)
-//! Method chaining is not merely configuring properties; it is an operation that **registers the entity (ID) into a specific internal SoA table**.
+//! ### Attaching Capabilities (SoA Registration)
+//! Chaining methods on an [`Entity`] does not mutate fields on a widget struct; instead,
+//! each call **registers the entity key in the corresponding internal SoA table**:
 //!
-//! * **`.text(...)`**: Registers the ID into the Text Content SoA, causing the entity itself to behave as shaped text.
-//! * **`.input(...)`**: Registers the ID into the Input Content SoA, transforming the entity itself into a directly editable text field.
-//! * **`.on_click(...)`**: Registers a listener into the Event SoA, granting the entity clickable interactivity.
-//! * **`.draggable(...)`**: Registers the ID into the DnD SoA, granting the entity drag-and-drop capability.
+//! * **`.text(...)`**: Registers the entity in the Text Content SoA so it behaves as shaped text.
+//! * **`.input(...)`**: Registers the entity in the Input Content SoA, turning it into an editable text field.
+//! * **`.on_click(...)`**: Registers a listener in the Event SoA to make the entity interactive.
+//! * **`.draggable(...)`**: Registers the entity in the DnD SoA to enable drag-and-drop.
 //!
-//! ### Why is Style (`Modifier`) Separated?
-//! Rather than exposing styling methods like `.bg_color(...)` directly on `Entity`, passing an independent [`Modifier`] ([`ii()`](crate::ii)) as an argument serves two primary purposes:
+//! ### Why [`Modifier`] Is Separated from [`Entity`]
+//! Rather than exposing styling methods like `.bg_color(...)` directly on [`Entity`],
+//! styles are constructed independently via [`Modifier`] ([`ii()`](crate::ii)) and passed in:
 //!
-//! 1. **Architectural Consistency via DOD**:
-//!    `Entity` does not own color or layout fields; it merely holds a key into the internal style SoA tables. Passing styles externally aligns with the unified mental model of injecting definitions from the outside.
-//! 2. **Style Reusability and Readability (Zero-Cost Sharing via CoW)**:
-//!    Styles can be centralized into reusable variables similar to CSS classes and applied across multiple entities.
-//!    Because `Modifier` is internally wrapped in an [`Arc`], cloning incurs no heap reallocations. Branching occurs only when properties are mutated or overridden, handled safely and at minimal cost via **CoW (`Arc::make_mut`)**.
+//! 1. **DOD Consistency**:
+//!    [`Entity`] owns no layout or visual fields—it only indexes into SoA style tables.
+//!    Passing external style definitions matches this data-oriented model.
+//! 2. **Zero-Cost Sharing & Reusability (CoW)**:
+//!    Styles can be extracted into reusable definitions (like CSS classes) and shared across
+//!    multiple entities. Because [`Modifier`] wraps its inner state in an [`Arc`], cloning is
+//!    allocation-free and mutations copy only when needed via **CoW (`Arc::make_mut`)**.
 //!
 //! ---
 //!
-//! ## Standardized Suffixes (Naming Conventions)
+//! ## Unified Input Model & Naming Conventions
 //!
-//! * **`_d` suffix**:
-//!   Accepts a dynamic closure that implicitly retrieves types (e.g., `Theme`) provided by ancestor entities via `.provide()` (automatically resolves `use_r_provided` internally).
+//! ### Static, Reactive, and Dependency-Injected Inputs
+//! Property and style methods on both [`Entity`] and [`Modifier`] share a unified input model
+//! (`IntoProp`, `IntoOptionProp`, `IntoTextProp`, `IntoEffectProp`, `IntoChildren`, `IntoMod`)
+//! that accepts three forms through the **same method**:
+//!
+//! * **Static values**: Direct literals or structs (e.g., `.modify(ii().bg_color(Color::BLUE))`, `.disable(true)`).
+//! * **Reactive values**: [`ReadSignal`] instances or zero-argument closures (`|| ...`).
+//! * **Dependency injection (DI)**: Closures taking `1..=10` shared references to provided context types
+//!   (e.g., `.modify(|theme: &Theme| theme.card())`, `.children(|state: &AppState| ...)`).
+//!
+//! ### Standardized Suffixes
+//!
 //! * **`_with` suffix**:
-//!   Supplies the context (`cx: &mut Context`) as the first argument to the event handler callback.
+//!   Passes `&mut Context` as the first argument to callbacks (event handlers, custom effects, etc.).
 //!
 //! ---
 //!
 //! ## Basic Steps for Building a UI
 //!
-//! 1. Initialize `Context`.
-//! 2. Declare the UI tree using [`build_ui`] (must return a root [`Entity`]).
-//! 3. Initialize base entities using layout primitives (`div`, `h_flex`, etc.).
-//! 4. Apply styles using `.modify()` or `.style_d()` (or via factory arguments).
-//! 5. Attach child entities, text, inputs, and event handlers.
+//! 1. Initialize a [`Context`].
+//! 2. Declare the UI tree inside [`build_ui`] (must return a root [`Entity`]).
+//! 3. Create base nodes with layout primitives (`div`, `h_flex`, etc.).
+//! 4. Attach styles via factory arguments or `.modify(...)`.
+//! 5. Attach children, text, inputs, and event handlers.
 //!
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! let root = build_ui(&mut context, || {
@@ -67,93 +81,101 @@
 //!
 //! ---
 //!
-//! ## Entity Factory Primitives (Built-in Functions)
+//! ## Entity Factory Primitives
 //!
 //! | Function | Initial `Display` / Layout Attribute | Primary Use Case |
 //! | :--- | :--- | :--- |
-//! | **`div(style)` / `div_d`** | `Display::Block` | Standard block entity |
-//! | **`div_n()`** | `NO_STYLE: Option<Modifier> = None` | lightweight container completely bypassing style processing |
-//! | **`flex(style)` / `flex_d`** | `Display::Flex` | General-purpose Flexbox container |
-//! | **`h_flex(style)` / `h_flex_d`** | `Display::Flex` + `FlexDirection::Row` | **Horizontal (row)** layout container |
-//! | **`v_flex(style)` / `v_flex_d`** | `Display::Flex` + `FlexDirection::Column` | **Vertical (column)** layout container |
-//! | **`hidden_box(style)`** | `Display::None` | Conditional rendering or invisible layout boundary |
+//! | **`div(style)`** | `Display::Block` | Standard block container |
+//! | **`div_n()`** | `NO_STYLE: Option<Modifier> = None` | Lightweight container that bypasses style processing |
+//! | **`flex(style)`** | `Display::Flex` | General-purpose Flexbox container |
+//! | **`h_flex(style)`** | `Display::Flex` + `FlexDirection::Row` | Horizontal (row) layout container |
+//! | **`v_flex(style)`** | `Display::Flex` + `FlexDirection::Column` | Vertical (column) layout container |
+//! | **`hidden_box(style)`** | `Display::None` | Conditional rendering or hidden layout boundary |
 //!
 //! ---
 //!
-//! ## Styling Specifications (`Modifier` / `ii()`)
+//! ## Styling Specifications ([`Modifier`] / `ii()`)
 //!
-//! Styles are applied via `.modify()` or `.style_d()`. Both static `Modifier` instances and dynamic closures are supported and can be mixed.
-//! If the same property is chained multiple times, **subsequent declarations override earlier ones (last write wins)**.
+//! Styles are applied via `.modify(...)`, which accepts static [`Modifier`] instances,
+//! reactive signals/closures, and DI closures. When the same property is chained multiple times,
+//! **later declarations override earlier ones (last write wins)**.
 //!
 //! ### 1. Pseudo-Classes (Interaction Styles)
-//! Styles that adapt to user interaction can be defined by nesting `Modifier` one level deep (pseudo-classes nested deeper than one level are ignored).
+//! Interaction-responsive styles are defined by nesting a [`Modifier`] one level deep
+//! (pseudo-classes nested deeper than one level are ignored):
 //!
 //! * **Core Pseudo-Classes**:
-//!   `.hovered(...)`, `.focused(...)`, `.focused_visible(...)` (active only during keyboard navigation), `.pressed(...)`, `.disabled(...)`, `.actived(...)`, `.selected(...)`, `.dragged(...)`
-//! * **`_within` (Child-Triggered)**:
-//!   Applies styles to the entity (parent) when an interaction occurs on any of its descendants (e.g., `.hovered_within(...)`).
+//!   `.hovered(...)`, `.focused(...)`, `.focused_visible(...)` (keyboard navigation only),
+//!   `.pressed(...)`, `.disabled(...)`, `.actived(...)`, `.selected(...)`, `.dragged(...)`
+//! * **`_within` (Descendant-Triggered)**:
+//!   Applies styles to the parent when a descendant is in the given state (e.g., `.hovered_within(...)`).
 //! * **`_parent` (Parent-Triggered)**:
-//!   Applies styles to the entity (child) when an interaction occurs on its parent (e.g., `.pressed_parent(...)` to alter text color when the enclosing button is pressed).
+//!   Applies styles to a child when its parent is in the given state (e.g., `.pressed_parent(...)`
+//!   to change label text color while the enclosing button is pressed).
 //!
-//! ### 2. Focus Control Attributes (`focusable`)
-//! By default, only input entities accept focus. Regular entities must explicitly declare focus attributes.
+//! ### 2. Focus Control (`focusable`)
+//! By default, only input entities accept focus; regular entities must opt in explicitly:
 //!
 //! * **Device Suffixes**:
-//!   `_mouse` (mouse focus only), `_keyboard` (keyboard navigation only), `_both` (both inputs)
-//! * **Application Target Suffixes**:
-//!   * `_self`: Applies `.focused(...)` or `.focused_visible(...)` configured directly on the entity.
-//!   * `_inherit`: **Inherits and applies the parent entities focus styles**. Ideal for unifying focus styling across composite child entities.
-//!   * `_none`: Explicitly unfocusable.
+//!   `_mouse` (mouse only), `_keyboard` (keyboard navigation only), `_both` (mouse and keyboard)
+//! * **Target Suffixes**:
+//!   * `_self`: Applies `.focused(...)` / `.focused_visible(...)` defined directly on the entity.
+//!   * `_inherit`: **Inherits and applies the parent entity's focus styles**, useful for composite children.
+//!   * `_none`: Explicitly disables focus.
 //! * **Focus Steal Prevention**:
-//!   * `.prevent_focus_steal(true)`: Prevents stealing focus from currently active entities.
-//!   * `.prevent_focus_steal_within(true)`: Prevents child entities from taking focus away.
+//!   * `.prevent_focus_steal(true)`: Prevents this entity from stealing focus from the active entity.
+//!   * `.prevent_focus_steal_within(true)`: Prevents descendants from stealing focus.
 //!
-//! ### 3. Drag-and-Drop Attributes (`draggable` / `droppable`)
+//! ### 3. Drag-and-Drop (`draggable` / `droppable`)
 //! * **Behavior by `DndDragMode`**:
-//!   * `Interactive`: On drop confirmation, the library **automatically updates tree topology (SoA)** to reparent and move the entity.
-//!   * `Passive`: Tree topology is unaltered; only dispatch events (ID telemetry) are fired.
+//!   * `Interactive`: On drop, automatically updates tree topology (SoA) to reparent/move the entity.
+//!   * `Passive`: Leaves tree topology unchanged and only dispatches drag/drop events.
 //! * **Placeholder Positioning**:
-//!   * `.dnd_draggable_root(...)`: Spawns the drag placeholder directly beneath the root, tracking the cursor via absolute coordinates.
-//!   * `.dnd_draggable_parent(...)`: Spawns the placeholder under an arbitrary ancestor, tracking via absolute positioning.
-//! * **DnD Dedicated Pseudo-Classes**:
-//!   * `.dnd_draggable_original(...)`: Style of the source entity being dragged.
-//!   * `.dnd_draggable_placeholder(...)`: Style of the floating placeholder tracking the pointer.
-//!   * `.dnd_drag_over(...)`: Style of the receiving drop target when hovered over by a payload.
+//!   * `.dnd_draggable_root(...)`: Spawns the drag placeholder directly under the root, tracking the cursor via absolute coordinates.
+//!   * `.dnd_draggable_parent(...)`: Spawns the placeholder under a specified ancestor, tracking via absolute coordinates.
+//! * **DnD Pseudo-Classes**:
+//!   * `.dnd_draggable_original(...)`: Style applied to the source entity while dragged.
+//!   * `.dnd_draggable_placeholder(...)`: Style applied to the floating placeholder following the pointer.
+//!   * `.dnd_drag_over(...)`: Style applied to a drop target while hovered by a payload.
 //!
 //! ### 4. Additional Style Attributes
-//! * **Resizing (`resizable`)**: Enables edge dragging along specific borders. `.resizable_cursor(...)` overrides the mouse pointer (highest precedence).
-//! * **Cursor Precedence**: `resizable_cursor` (highest) > `cursor(...)` (entity-specific) > `cursor_global(...)` (ancestor baseline)
-//! * **Backdrop Materials (`backdrop`)**: Applies OS materials like Mica or Acrylic (the window background must remain transparent).
-//! * **Diagnostics (`debug...`)**: Shorthands rendering predefined colored borders or outlines to visualize layout bounds.
-//! * **Style Merging**: Combine external styles via `.merge(other_style)`.
+//! * **Resizing (`resizable`)**: Enables border-edge dragging. `.resizable_cursor(...)` overrides the pointer cursor with highest precedence.
+//! * **Cursor Precedence**: `resizable_cursor` (highest) > `cursor(...)` (entity-specific) > `cursor_global(...)` (ancestor baseline).
+//! * **Backdrop Materials (`backdrop`)**: Applies OS window materials such as Mica or Acrylic (requires a transparent window background).
+//! * **Diagnostics (`debug...`)**: Shorthands that render colored borders or outlines to visualize layout bounds.
+//! * **Style Merging**: Combines external styles via `.merge(other_style)`.
 //!
 //! ---
 //!
 //! ## Attaching Features and Events
 //!
-//! ### 1. Precise Distinction: Text vs. Labels
-//! While visually comparable, they differ fundamentally in SoA placement and hierarchy:
+//! ### 1. Text vs. Labels
+//! Although visually similar, `.text(...)` and `.label(...)` differ in SoA placement and hierarchy:
 //!
-//! * **`entity.text(content)` / `text_d` (Entity IS the text)**:
-//!   **The `entity` itself** is registered directly into the Text Content SoA. The entity becomes the direct subject of text measurement (`measure_content`) and consumes pointer events directly. Dynamic changes mutate the text property on the entity itself.
-//!   *The shorthand `text(content)` is equivalent to `div_n().text(content)`.*
-//! * **`entity.label(content, style)` / `label_d` (Spawns a child text entity)**:
-//!   **A newly generated child** is registered into the Text Content SoA and appended as a child of `entity`.
-//!   Because this child automatically receives **`PointerEvents::None`**, it never intercepts pointer hits intended for the parent container. This is optimal for centering text inside button frames. Dynamic updates replace the child entity.
+//! * **`entity.text(content)`**:
+//!   Registers **`entity` itself** in the Text Content SoA. It participates directly in text
+//!   measurement (`measure_content`) and receives pointer events directly.
+//!   *The free function `text(content)` is shorthand for `div_n().text(content)`.*
+//! * **`entity.label(content, style)`**:
+//!   Spawns a **new child entity** registered in the Text Content SoA and appends it to `entity`.
+//!   Because the child automatically sets **`PointerEvents::None`**, it never intercepts pointer hits
+//!   intended for the parent (ideal for button labels).
 //!
-//! ### 2. Adding and Replacing Children
-//! * **Appending**: `.child(entity)`, `.children([el1, el2])` (Dynamic variants: `.child_d`, `.children_d`)
-//! * **Dynamic Content Swapping (`set_contents`)**:
-//!   Atomically replaces child hierarchies without rebuilding the parent entity. Any reactive effects associated with discarded children are safely disposed of.
+//! ### 2. Children and Dynamic Content
+//! * **Appending**: `.child(...)` and `.children(...)` accept static entities/iterators as well as
+//!   reactive signals, closures, and DI callbacks.
+//! * **Swapping (`set_contents`)**:
+//!   Atomically replaces child hierarchies without rebuilding the parent entity, safely disposing of
+//!   reactive effects owned by the removed children.
 //!
-//! ### 3. Attaching Input and External Surfaces
-//! * **Input Editing**: `.input(contents)` / `input_d` (Shorthand `input(...)` is equivalent to `div_n().input(...)`)
+//! ### 3. Input and External Surfaces
+//! * **Text Input**: `.input(contents)` (the free function `input(contents)` is shorthand for `div_n().input(contents)`).
 //! * **External Textures**: `.external_texture(...)`
-//! * **External Visuals**: `.external_visual(...)` (Hardware-composited `IDCompositionVisual2`)
+//! * **External Visuals**: `.external_visual(...)` (hardware-composited `IDCompositionVisual2`)
 //!
-//! ### 4. Attaching Accessibility Semantics
+//! ### 4. Accessibility Semantics
 //! * `.a11y(...)`: Attaches an accessibility node.
-//! * `.a11y_with(|node| ...)`: Attaches a node and yields a **mutable reference (`&mut`)** for detailed configuration.
+//! * `.a11y_with(|node| ...)`: Attaches a node and provides a **mutable reference (`&mut`)** for detailed setup.
 //! * `.a11y_role(...)`: Sets the semantic role only.
 //! * `.a11y_label(...)`: Sets both the semantic role and accessible name.
 //!
@@ -162,50 +184,82 @@
 //! * **Descendant Traversal**:
 //!   * `entity.query_descendant::<T>()` / `entity.try_query_descendant::<T>()`
 //!   * `entity.query_descendants::<T>()` (collects all matches into a `Vec`)
-//!   * `entity.for_each_descendants::<T>(|child| ...)` (lazy iteration over matches)
-//!   * To query starting globally or from arbitrary roots, use `Context` methods such as `cx.query_first::<T>()`.
+//!   * `entity.for_each_descendants::<T>(|child| ...)` (iterates lazily over matches)
+//!   * For global queries or arbitrary roots, use [`Context`] methods such as `cx.query_first::<T>()`.
 //!
-//! ### 6. Event Handler Registry
-//! All handlers provide standard and `_with` variants (receiving `|cx|`). If multiple callbacks of the same event type are registered, they execute sequentially in registration order.
+//! ### 6. Event Handlers
+//! Every event provides both a standard method and a `_with` variant (receiving `|cx|`).
+//! Multiple callbacks registered for the same event execute sequentially in registration order.
 //!
 //! | Category | Method | Dispatch Condition / Notes |
 //! | :--- | :--- | :--- |
 //! | **Pointer & Mouse** | `on_click`, `on_click_with` | Released over the same entity where pressed |
 //! | | `on_right_click`, `on_right_click_with` | Secondary click confirmed |
 //! | | `on_mouse_input`, `on_mouse_input_with` | Raw button press/release transitions |
-//! | | `on_mouse_enter`, `on_mouse_enter_with` | Pointer boundary entry |
-//! | | `on_mouse_leave`, `on_mouse_leave_with` | Pointer boundary exit |
-//! | | `on_cursor_moved`, `on_cursor_moved_with` | Pointer motion within entity bounds |
-//! | | `on_mouse_wheel`, `on_mouse_wheel_with` | Scroll wheel rotation (halts bubbling if consumed) |
-//! | | `on_drag`, `on_drag_with` | Pointer motion while holding down button |
+//! | | `on_mouse_enter`, `on_mouse_enter_with` | Pointer enters entity bounds |
+//! | | `on_mouse_leave`, `on_mouse_leave_with` | Pointer leaves entity bounds |
+//! | | `on_cursor_moved`, `on_cursor_moved_with` | Pointer moves within entity bounds |
+//! | | `on_mouse_wheel`, `on_mouse_wheel_with` | Scroll wheel rotation (stops bubbling if consumed) |
+//! | | `on_drag`, `on_drag_with` | Pointer moves while holding down a button |
 //! | | `on_hover`, `on_hover_with` | Sustained hover state |
-//! | **Keyboard & Text** | `on_char_input`, `on_char_input_with` | Resolved unicode character input |
+//! | **Keyboard & Text** | `on_char_input`, `on_char_input_with` | Resolved Unicode character input |
 //! | | `on_keyboard_input`, `on_keyboard_input_with` | Physical hardware key state changes |
 //! | | `on_ime`, `on_ime_with` | IME composition events |
 //! | **File Drag & Drop** | `on_file_dropped`, `on_file_dropped_with` | OS native file drop completed |
-//! | | `on_file_drag_enter`, `on_file_drag_enter_with` | OS file drag boundary entry |
-//! | | `on_file_drag_leave`, `on_file_drag_leave_with` | OS file drag boundary exit |
+//! | | `on_file_drag_enter`, `on_file_drag_enter_with` | OS file drag enters entity bounds |
+//! | | `on_file_drag_leave`, `on_file_drag_leave_with` | OS file drag leaves entity bounds |
 //! | **State Transitions** | `on_focus`, `on_focus_with` | Focus gained (coupled with `focus(true)`) |
 //! | | `on_blur`, `on_blur_with` | Focus lost |
 //! | | `on_disable`, `on_disable_with` | Disabled state applied (coupled with `disable(true)`) |
 //! | | `on_active`, `on_active_with` | Active state applied (coupled with `active(true)`) |
 //! | | `on_select`, `on_select_with` | Selection state altered (coupled with `select(true)`) |
-//! | **In-App DnD** | `on_dnd_drag_start`, `on_dnd_drag_start_with` | Movement exceeded drag threshold |
-//! | | `on_dnd_drag_interactive(_with)`, `on_dnd_drag_passive(_with)` | Active dragging (branches based on payload) |
+//! | **In-App DnD** | `on_dnd_drag_start`, `on_dnd_drag_start_with` | Pointer movement exceeds drag threshold |
+//! | | `on_dnd_drag_interactive(_with)`, `on_dnd_drag_passive(_with)` | Active dragging (branches by `DndDragMode`) |
 //! | | `on_dnd_drop_interactive(_with)`, `on_dnd_drop_passive(_with)` | Drop confirmed |
+//! | **A11y** | `on_a11y_action_request`, `on_a11y_action_request_with` | Events via the Accessibility API |
+//! | | `on_a11y_action`, `on_a11y_action_with` | Process only `&accesskit::Action` |
+//! | | `on_a11y_action_data`, `on_a11y_action_data_with` | Process only `Action` and `ActionData` |
+//! | | `on_a11y_set_value`, `on_a11y_set_value_with` | Process `Action::SetValue` and `ActionData::Value(v)` |
+//! | | `on_a11y_set_num_value`, `on_a11y_set_num_value_with` | Process `Action::SetValue` and `ActionData::NumericValue(v)` |
+//! | | `on_a11y_set_expand`, `on_a11y_expand_with` | Process  `Action::Expand` and `Collapse` |
+//! | | `on_a11y_step`, `on_a11y_step_with` | Process  `Action::Increment` and `Decrement` |
+//! | | `on_a11y_tooltip`, `on_a11y_tooltip_with` | Process  `Action::ShowTooltip` and `HideTooltip` |
+//! | | `on_a11y_show_context_menu`, `on_a11y_show_context_menu_with` | Process `Action::ShowContextMenu` |
+//!
+//! ### 7. Custom Effects
+//! Custom reactive side effects can be attached to an [`Entity`] via [`IntoEffectProp<T, M>`](crate::IntoEffectProp)
+//! (accepting `ReadSignal<T>`, `ModValue<T>`, `Prop<T>`, `Option<T>`, closures, and DI callbacks):
+//!
+//! * **Unkeyed (`.effect`, `.effect_with`)**:
+//!   Registered under `EffectCategory::Custom(None)`. Unlike other categories, multiple unkeyed
+//!   effects can be attached to the same entity and all remain active concurrently.
+//! * **Keyed (`.effect_keyed`, `.effect_keyed_with`)**:
+//!   Registered under `EffectCategory::Custom(Some(key))`. Attaching a new effect with an existing
+//!   `u64` key discards and replaces the previous effect for that key.
+//! * **Callback signatures**:
+//!   Standard variants pass `(entity, val)`, while `_with` variants pass `(&mut Context, entity, val)`.
+//!
+//! ```ignore
+//! div_n()
+//!     .effect(count_sig, |id, count| println!("{id:?}: {count}"))
+//!     .effect_keyed_with(1, |theme: &Theme| theme.accent, |cx, id, color| {
+//!         // Replaces any previously registered effect with key `1`
+//!     });
+//! ```
 //!
 //! ---
 //!
 //! ## Thread Safety and Execution Context
 //!
-//! * **[`Entity`] Methods**: Must execute exclusively on the **main thread (UI thread)** to interact with underlying SoA storage directly.
-//! * **[`Modifier`]**: Wrapped in a thread-safe [`Arc`]. Being a pure data representation, it can be transferred safely across threads. Mutations execute strictly through `Arc::make_mut` only when an exclusive borrow can be formed, eliminating data races entirely.
-//!    ```no_run,ignore
-//!    #[derive(Debug, Clone, Default)]
-//!    pub struct Modifier {
-//!        pub(crate) inner: Arc<ModInner>,
-//!    }
-//!    ```
+//! * **[`Entity`] Methods**: Must be called on the **main thread (UI thread)** because they access SoA storage directly.
+//! * **[`Modifier`]**: Pure data wrapped in a thread-safe [`Arc`], so it can be passed across threads safely.
+//!   Mutations use `Arc::make_mut` to guarantee exclusive access without data races:
+//!   ```ignore
+//!   #[derive(Debug, Clone, Default)]
+//!   pub struct Modifier {
+//!       pub(crate) inner: Arc<ModInner>,
+//!   }
+//!   ```
 
 pub mod handler;
 pub mod input_func;
@@ -630,7 +684,34 @@ impl Entity {
         self
     }
 
-    /// Applies styles.
+    /// Applies a [`Modifier`] style definition to this entity.
+    ///
+    /// Accepts any value convertible via [`IntoProp<Modifier, M>`](crate::IntoProp):
+    ///
+    /// * **Static**: A [`Modifier`] (e.g., `ii().bg_color(Color::BLUE)`), `&Modifier`, or `Option<Modifier>` (`None` is a no-op).
+    /// * **Reactive**: A [`ReadSignal<Modifier>`](crate::ReadSignal), [`ModValue<Modifier>`](crate::ModValue), or zero-argument closure (`|| ...`).
+    /// * **Dependency injection**: A closure taking shared references to provided context types (e.g., `|theme: &Theme| ...`).
+    ///
+    /// # Semantics
+    /// * **Last-write-wins merging**: Applied properties are merged with styles already attached to the entity,
+    ///   overriding conflicting properties while preserving unrelated ones.
+    /// * **Fine-grained vs. whole-modifier reactivity**:
+    ///   * A static [`Modifier`] containing dynamic setters (e.g., `ii().width(width_sig)`) mounts its static
+    ///     properties once and binds its dynamic setters as a single style effect.
+    ///   * A dynamic [`Modifier`] (from a signal, closure, or DI callback) re-evaluates the [`Modifier`]
+    ///     whenever tracked dependencies change, merges its properties, and evaluates any nested dynamic setters.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// // Static style (optionally containing reactive properties)
+    /// div_n().modify(ii().p(12.0).bg_color(bg_signal));
+    ///
+    /// // Reactive closure
+    /// div_n().modify(move || if active.get() { active_style.clone() } else { base_style.clone() });
+    ///
+    /// // Dependency injection
+    /// div_n().modify(|theme: &Theme| theme.card_style());
+    /// ```
     #[must_use]
     pub fn modify<M>(self, m: impl IntoProp<Modifier, M>) -> Self {
         match m.into_prop() {

@@ -19,7 +19,7 @@
 //!
 //! ## Summary
 //!
-//! The pipeline in this crate consists primarily of four core entities:
+//! The workflow in this crate consists primarily of four core stages:
 //!
 //! 1. **Preparing the Renderer**
 //! 2. **Initializing [`Context`]**:
@@ -31,7 +31,7 @@
 //!
 //! ## Basic Initialization
 //!
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! // Application state for centralized management of Context and Renderer
@@ -88,7 +88,7 @@
 //! This crate separates **input queuing** from **batch evaluation and rendering** via its pipeline.
 //! In your event loop or window procedure, process frames as follows:
 //!
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //! use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, InvalidateRect, PAINTSTRUCT};
 //! use windows::Win32::Graphics::Dwm::DwmFlush;
@@ -181,7 +181,7 @@
 //!
 //! #### 1. Signal Approach (Declarative & Reactive)
 //! Value updates automatically propagate to subscribing property closures.
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! let (count, set_count) = create_signal(0u32);
@@ -192,7 +192,7 @@
 //!
 //! #### 2. Direct Approach (Local Variable Capture)
 //! Move the `Entity` directly into an event closure (such as `on_click`) to manipulate it imperatively.
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! let e = h_flex(ii().bg_color(Color::BLUE));
@@ -208,7 +208,7 @@
 //!
 //! #### 3. Event Context Approach (Current Entity Manipulation)
 //! Access the event target (`cx.current()`) directly from the handler argument `cx: &mut Context` (`_with` variants).
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! let mut count = 0u32;
@@ -228,7 +228,7 @@
 //! In conventional declarative UIs, modifying an ancestor or sibling from a deeply nested child requires lifting state and **prop drilling** callbacks through every intermediate layer.
 //!
 //! In `michiu_ui`, thanks to flat ID management, an isolated child component can directly and imperatively mutate other entities across the tree.
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! let mut count = 0u32;
@@ -258,7 +258,7 @@
 //!
 //! ## Basic Usage
 //!
-//! ```rust,ignore
+//! ```ignore
 //! use michiu_ui::prelude::*;
 //!
 //! // 1. Create and provide signals at the root
@@ -276,9 +276,9 @@
 //!         ])
 //! }
 //!
-//! // 2. Subscribe from any nested child
+//! // 2. Subscribe from any nested child via DI closure
 //! fn some_label() -> Entity {
-//!     label("Hello", ii().text_color(dynamic(|t: &Theme| t.primary)))
+//!     label("Hello", ii().text_color(|t: &Theme, _s: &SearchText| t.primary))
 //! }
 //! ```
 //!
@@ -293,35 +293,35 @@
 //!
 //! # Dynamic Styling and Performance Guide
 //!
-//! `michiu_ui` offers two patterns for dynamic styling: **block-level evaluation (`modify_d` / `modify`)** and **per-property evaluation (`dynamic`)**.
+//! `michiu_ui` offers two patterns for dynamic styling: **block-level evaluation** (passing a closure or DI callback to `.modify(...)`) and **per-property evaluation** (passing a signal, closure, or DI callback directly to a [`Modifier`] property method).
 //!
 //! ---
 //!
-//! ## 1. Equivalence of `modify(move || ...)` and `modify_d`
+//! ## 1. Equivalence of `use_r_provided` and DI Closures in `modify`
 //!
 //! The following two patterns are identical in internal behavior and performance:
 //!
-//! ```rust,ignore
-//! // Pattern A: Passing a closure directly to `modify`
+//! ```ignore
+//! // Pattern A: Manually looking up the provided signal in a 0-argument closure
 //! .modify(move || {
 //!     let t = use_r_provided::<Theme>().get();
 //!     ii().bg_color(t.background)
 //! })
 //!
-//! // Pattern B: Using the `modify_d` shorthand
-//! .modify_d(|t: &Theme| {
+//! // Pattern B: Using a DI closure directly on `modify`
+//! .modify(|t: &Theme| {
 //!     ii().bg_color(t.background)
 //! })
 //! ```
 //!
 //! * **Same Effect Category**: Both register under `EffectCategory::Style` as `Prop::Dynamic`.
-//! * **Identical Dependency Tracking**: Calling `.get()` on `Theme` during closure evaluation establishes identical subscription links.
+//! * **Identical Dependency Tracking**: Reading `Theme` during closure evaluation establishes identical subscription links.
 //!
 //! ---
 //!
-//! ## 2. Block-Level (`modify_d`) vs. Per-Property (`dynamic`)
+//! ## 2. Block-Level (`modify(|t: &T| ...)`) vs. Per-Property (`ii().prop(|t: &T| ...)`)
 //!
-//! | Metric | Block-Level (`modify_d`) | Per-Property (`dynamic`) |
+//! | Metric | Block-Level (`modify(\|t: &T\| ...)`) | Per-Property (`ii().prop(\|t: &T\| ...)`) |
 //! | :--- | :--- | :--- |
 //! | **Evaluation Unit** | Entire `Modifier` object | Individual properties (color, size, etc.) |
 //! | **Tree Traversals (`use_r_provided`)** | **Once** (resolved at start of closure) | **Once per property** (resolved individually) |
@@ -337,23 +337,23 @@
 //! ## 3. Practical Recommendations
 //!
 //! ### Rule A: Few dynamic values (1–2 properties)
-//! * **Recommended**: **`dynamic()` per property**
-//! * **Reason**: Bypasses `Modifier` generation and SoA re-merging entirely.
+//! * **Recommended**: **Per-property closure/DI** on [`Modifier`]
+//! * **Reason**: Bypasses `Modifier` regeneration and SoA re-merging entirely.
 //!
-//! ```rust,ignore
-//! div(ii().bg_color(dynamic(|t: &Theme| t.background)))
+//! ```ignore
+//! div(ii().bg_color(|t: &Theme| t.background))
 //! ```
 //!
 //! ### Rule B: Many dynamic values (borders, backgrounds, text colors, etc.)
-//! * **Recommended**: **`modify_d()` block-level**
+//! * **Recommended**: **Block-level `.modify(|t: &T| ...)`**
 //! * **Reason**:
 //!   - **Ancestral lookup reduction**: Resolves `use_r_provided` only once, saving CPU cycles on deep trees.
 //!   - **Cache locality**: Direct bulk assignment beats sequential call-stack evaluation of multiple closures.
 //!   - **Readability**: Keeps static layout and dynamic styling cleanly separated.
 //!
-//! ```rust,ignore
+//! ```ignore
 //! div(ii().w_full().p_y(4.0))
-//!     .modify_d(|t: &Theme| {
+//!     .modify(|t: &Theme| {
 //!         ii().border_color(t.border)
 //!             .bg_color(t.background)
 //!             .pressed(ii().border_color(t.primary).bg_color(t.background_hover))
@@ -368,11 +368,11 @@
 //! | :--- | :--- |
 //! | Fully static styles | `modify(ii())` |
 //! | Styles with conditional logic | `modify(\|\| ii())` |
-//! | 1–2 dynamic properties | `dynamic(\|t: &T\|)` |
-//! | Many dynamic properties | `modify_d(\|t: &T\|)` |
-//! | Dynamic properties + conditional logic | `modify_d` |
-//! | Static layout + few dynamic properties | `modify` + `dynamic` |
-//! | Extensive static + dynamic properties | `modify(static)` + `modify_d(dynamic)` |
+//! | 1–2 dynamic properties | `ii().prop(\|t: &T\| ...)` (or `ii().prop(sig)`) |
+//! | Many dynamic properties | `modify(\|t: &T\| ...)` |
+//! | Dynamic properties + conditional logic | `modify(\|t: &T\| ...)` |
+//! | Static layout + few dynamic properties | `div(ii().w_full().bg_color(\|t: &T\| ...))` |
+//! | Extensive static + dynamic properties | `modify(static)` + `modify(\|t: &T\| ...)` |
 //!
 //! ---
 //!
@@ -386,7 +386,7 @@
 //! * [**Reactivity**](crate::signal) - Reactive programming model and dependency tracking via [`create_signal`]
 //! * [**Tag Feature**](crate::tag) - Assigning identification tags to entities, and tree traversal and querying
 //! * [**Accessibility**](crate::context::acce_store) - Integration with AccessKit and tree synchronization
-//! * [**Embedding External entities**](crate::external) - Integration of images, videos, external files, and `IDCompositionVisual2`
+//! * [**Embedding External Entities**](crate::external) - Integration of images, videos, external files, and `IDCompositionVisual2`
 //! * [**Debugging Tools**](crate::context::debug_store) - Collection of logs (including errors) and visualization of the lifecycle
 
 mod bitmap;

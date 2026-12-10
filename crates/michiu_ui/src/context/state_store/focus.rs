@@ -88,7 +88,7 @@ impl FocusScrollRequest {
     }
 }
 
-/// Specifies how a target element is aligned within a scroll container's viewport when scrolling it into view (e.g., via [`ScrollRequest`]).
+/// Specifies how a target element is aligned within a scroll container's viewport when scrolling it into view (e.g., via [`FocusScrollRequest`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ScrollAlignment {
     /// Does not scroll if the target is already completely within the viewport;

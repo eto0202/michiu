@@ -42,8 +42,6 @@ pub struct ProvidedCornerRadiusMarker<Args>(PhantomData<Args>);
 
 // -------------------------------------------------------------
 // ModValue<T> そのまま
-// -------------------------------------------------------------
-
 impl<T> IntoMod<T, ModValueMarker> for ModValue<T> {
     #[inline]
     fn into_mod(self) -> ModValue<T> {
@@ -53,8 +51,6 @@ impl<T> IntoMod<T, ModValueMarker> for ModValue<T> {
 
 // -------------------------------------------------------------
 // 任意の型 T（静的値 / Signal / 0引数クロージャ / DI注入）
-// -------------------------------------------------------------
-
 impl<T> IntoMod<T, DirectMarker> for T {
     #[inline]
     fn into_mod(self) -> ModValue<T> {
@@ -91,9 +87,7 @@ where
 }
 
 // -------------------------------------------------------------
-// 汎用展開マクロ：変換トレイトを経由する4パターン（静的 / Signal / 0引数 / DI）
-// -------------------------------------------------------------
-
+// 変換トレイトを経由する4パターン（静的 / Signal / 0引数 / DI）
 macro_rules! impl_into_mod_via {
     (
         target: $target:ty,

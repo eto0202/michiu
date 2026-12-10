@@ -163,8 +163,6 @@ pub fn create_effect_keyed_with<T: 'static, M>(
 /// # Related Features
 /// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
 /// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
 /// # Examples
 /// ```no_run
@@ -234,8 +232,6 @@ pub fn use_provided<T: Send + 'static>() -> (ReadSignal<T>, WriteSignal<T>) {
 /// - [`use_provided`]: Retrieves a [`ReadSignal<T>`] and [`WriteSignal<T>`] to update the context’s value.
 /// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
 /// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 #[inline]
 #[must_use]
 pub fn try_use_provided<T: Send + 'static>() -> Option<(ReadSignal<T>, WriteSignal<T>)> {
@@ -256,8 +252,6 @@ pub fn try_use_provided<T: Send + 'static>() -> Option<(ReadSignal<T>, WriteSign
 ///
 /// # Related Features
 /// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
 /// # Examples
 /// ```no_run
@@ -327,8 +321,6 @@ pub fn use_r_provided<T: 'static>() -> ReadSignal<T> {
 /// - [`use_provided`]: Retrieves a [`ReadSignal<T>`] and [`WriteSignal<T>`] to update the context’s value.
 /// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
 /// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 #[inline]
 #[must_use]
 pub fn try_use_r_provided<T: Send + 'static>() -> Option<ReadSignal<T>> {
@@ -343,8 +335,6 @@ pub fn try_use_r_provided<T: Send + 'static>() -> Option<ReadSignal<T>> {
 ///
 /// # Related Features
 /// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
 /// # Examples
 /// ```no_run
@@ -412,8 +402,6 @@ pub fn use_w_provided<T: Send + 'static>() -> WriteSignal<T> {
 /// - [`use_provided`]: Retrieves a [`ReadSignal<T>`] and [`WriteSignal<T>`] to update the context’s value.
 /// - [`use_r_provided`]: Retrieves a [`ReadSignal<T>`] to update the context’s value.
 /// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 #[inline]
 #[must_use]
 pub fn try_use_w_provided<T: Send + 'static>() -> Option<WriteSignal<T>> {
@@ -434,8 +422,6 @@ pub fn try_use_w_provided<T: Send + 'static>() -> Option<WriteSignal<T>> {
 ///
 /// # Related Features
 /// - [`use_w_provided`]: Retrieves a [`WriteSignal<T>`] to update the context’s value.
-/// - [`dynamic`](crate::dynamic): Directly binds the context’s value to a single style property.
-/// - [`modify_d`](crate::Entity::modify_d): Dynamically applies an entire style block based on the context’s value.
 ///
 /// # Examples
 /// ```no_run

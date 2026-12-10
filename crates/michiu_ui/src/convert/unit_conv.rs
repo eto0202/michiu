@@ -60,12 +60,12 @@ impl From<bool> for Focusable {
 
 // -------------------------------------------------------------
 // スカラー・単位変換（IntoUnit / Convert）
-/// 非同一変換のみを表すトレイト（`T -> T` は実装しないことで IntoMod の DirectMarker との衝突を防ぐ）
+/// A trait that represents only non-identity transformations (by not implementing `T -> T`, it prevents a conflict with the DirectMarker in `IntoMod`)
 pub trait IntoUnit<T> {
     fn into_unit(self) -> T;
 }
 
-/// 同一変換を含む静的単位キャスト用トレイト（タプル変換や `r_right` 等の静的引数用）
+/// Traits for static unit casts that include the same conversion (for tuple conversions and static arguments such as `r_right`, etc.)
 pub trait Convert<T> {
     fn convert(self) -> T;
 }
@@ -205,8 +205,9 @@ macro_rules! impl_unit_containers {
     };
 }
 
-// 12種類の単位型（Val/Length/f32 の単一値展開は IntoMod の DirectMarker / UnitMarker に任せるか、
-// Val/Length を入れたい場合は IntoRect<Length> 等との衝突がないためここに加えてもよい）
+// 12種類の単位型（
+// TODO: Val/Length/f32 の単一値展開は IntoMod の DirectMarker / UnitMarker に任せるか、
+// Val/Length を入れる場合は IntoRect<Length> 等との衝突がないためここに加えてもOK
 impl_unit_containers!(
     f32,
     i32,
