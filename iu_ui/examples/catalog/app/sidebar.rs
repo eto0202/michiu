@@ -10,7 +10,7 @@ pub fn sidebar() -> Entity {
             .min_width(170.0)
             .max_width(pct(40.0))
             .shrink_0()
-            .bg_color(dynamic(|t: &Theme| t.sidebar))
+            .bg_color(|t: &Theme| t.sidebar)
             .resizable_right(true),
     )
     .tag::<a11y::ASidebar>()
@@ -29,13 +29,13 @@ fn controll_header() -> Entity {
             .border_bottom(BorderStyle::Solid, 1.0)
             .border_bottom_align(BorderAlignment::Center)
             .border_bottom_length(0.9)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     )
 }
 
 fn header_label() -> Entity {
     text("Components")
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().font_size(14.0)
                 .text_color(t.text_muted)
                 .font_family(t.font_family.clone())
@@ -44,7 +44,7 @@ fn header_label() -> Entity {
 }
 
 fn sort_toggle() -> Entity {
-    flex_d(|t: &Theme| {
+    flex(|t: &Theme| {
         ii().p_x(8.0)
             .p_y(2.0)
             .r(2.0)
@@ -71,11 +71,11 @@ fn sort_toggle() -> Entity {
 }
 
 fn toggle_label() -> Entity {
-    text_d(|order: &SidebarSortOrder| match order {
+    text(|order: &SidebarSortOrder| match order {
         SidebarSortOrder::Ascending => "A-Z ↑",
         SidebarSortOrder::Descending => "Z-A ↓",
     })
-    .modify_d(|t: &Theme| {
+    .modify(|t: &Theme| {
         ii().text_color(t.text)
             .font_size(14.0)
             .font_family(t.font_family.clone())
@@ -84,9 +84,9 @@ fn toggle_label() -> Entity {
 }
 
 fn list_container() -> Entity {
-    v_flex_d(|t: &Theme| scrollbar(t).grow().overflow_y_scroll())
+    v_flex(|t: &Theme| scrollbar(t).grow().overflow_y_scroll())
         .tag::<a11y::AList>()
-        .child_d(move |order: &SidebarSortOrder, query: &SearchText| {
+        .child(move |order: &SidebarSortOrder, query: &SearchText| {
             let query = query.0.to_lowercase();
 
             let mut comp_types: Vec<ComponentList> = ComponentList::iter().collect();
@@ -114,7 +114,7 @@ fn list_container() -> Entity {
 }
 
 fn sidebar_item(name: String, item_type: ComponentList) -> Entity {
-    h_flex_d(move |t: &Theme, current: &ComponentList| {
+    h_flex(move |t: &Theme, current: &ComponentList| {
         let active_bg = t.background_hover;
         let hover_bg = t.sidebar_hover.with_alpha(0.5);
 
@@ -144,10 +144,7 @@ fn sidebar_item(name: String, item_type: ComponentList) -> Entity {
             .hovered(ii().bg_color(h_bg))
     })
     .tag::<a11y::AListItem>()
-    .label(
-        name,
-        ii().text_color(dynamic(|t: &Theme| t.text)).font_size(14.0),
-    )
+    .label(name, ii().text_color(|t: &Theme| t.text).font_size(14.0))
     .on_click_with(move |cx| {
         let setter = cx.use_w_provided::<ComponentList>();
         setter.set(item_type);

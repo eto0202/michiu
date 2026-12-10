@@ -108,7 +108,7 @@ pub(crate) fn create_component_entity(comp_type: ComponentType) -> Entity {
 }
 
 fn wrapper(e: Entity) -> Entity {
-    v_flex_d(|t: &Theme| {
+    v_flex(|t: &Theme| {
         ii().size_full()
             .r(3.0)
             .overflow_hidden()
@@ -120,14 +120,14 @@ fn wrapper(e: Entity) -> Entity {
 
 pub(crate) fn section_title(text_val: &'static str) -> Entity {
     text(text_val).modify(
-        ii().text_color(dynamic(|t: &Theme| t.text_muted))
+        ii().text_color(|t: &Theme| t.text_muted)
             .font_size(14.0)
             .font_weight(400),
     )
 }
 
 pub(crate) fn label_style() -> Modifier {
-    ii().text_color(dynamic(|t: &Theme| t.text_muted))
+    ii().text_color(|t: &Theme| t.text_muted)
         .font_size(16.0)
         .font_weight(400)
 }

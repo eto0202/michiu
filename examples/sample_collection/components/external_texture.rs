@@ -59,10 +59,7 @@ fn image_list() -> Entity {
             .modify(
                 ii().r(3.0)
                     .size((size.width / 7.0, size.height / 7.0))
-                    .hovered(
-                        ii().outline_solid(2.0)
-                            .outline_color(dynamic(|t: &Theme| t.accent)),
-                    ),
+                    .hovered(ii().outline_solid(2.0).outline_color(|t: &Theme| t.accent)),
             )
             .on_click(move || {
                 set_selected_image.set(Some(screen_shot.clone()));
@@ -77,7 +74,7 @@ fn image_list() -> Entity {
                 .items_center()
                 .justify_center()
                 .border_right(BorderStyle::Solid, 1.0)
-                .border_color(dynamic(|t: &Theme| t.border)),
+                .border_color(|t: &Theme| t.border),
         )
         .children([
             thumbnail(screen_shot_1.clone()),
@@ -112,7 +109,7 @@ fn image_list() -> Entity {
             .modify(
                 ii().text_center()
                     .user_select(UserSelect::Text)
-                    .text_color(dynamic(|t: &Theme| t.text_muted)),
+                    .text_color(|t: &Theme| t.text_muted),
             ),
         ]),
     ])

@@ -9,7 +9,7 @@ pub fn container() -> Entity {
             .p(16.0)
             .r(3.0)
             .dnd_droppable(DndDropTarget::Child, DndDragMode::Interactive)
-            .dnd_drag_over(ii().bg_color(dynamic(|t: &Theme| t.background_hover))),
+            .dnd_drag_over(ii().bg_color(|t: &Theme| t.background_hover)),
     )
     .label("Droppable", label_style());
 
@@ -36,7 +36,7 @@ fn section_draggable(parent_id: Entity) -> Entity {
 
     // 動的なカラースタイルのみを modify_d で評価
     flex(layout)
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().bg_color(t.background)
                 .border_color(t.border)
                 .hovered(ii().bg_color(t.background_hover))
@@ -63,7 +63,7 @@ fn item_draggable(parent_id: Entity) -> Entity {
         .dnd_draggable_placeholder(ii().p(16.0).border_solid(1.0));
 
     flex(layout)
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().bg_color(t.background)
                 .border_color(t.border)
                 .hovered(ii().bg_color(t.background_hover))
@@ -80,6 +80,5 @@ fn item_draggable(parent_id: Entity) -> Entity {
 }
 
 fn label_style() -> Modifier {
-    ii().text_color(dynamic(|t: &Theme| t.text_muted))
-        .font_size(16.0)
+    ii().text_color(|t: &Theme| t.text_muted).font_size(16.0)
 }

@@ -42,7 +42,7 @@ fn signal_btn() -> Entity {
     h_flex(
         item_style()
             .border_solid(2.0)
-            .border_color(dynamic(|t: &Theme| t.accent)),
+            .border_color(|t: &Theme| t.accent),
     )
     .on_click(move || set_count.set(count.get() + 1))
     .label(move || format!("Signal: {}", count.get()), label_style())
@@ -52,11 +52,11 @@ fn direct_btn() -> Entity {
     let e = h_flex(
         item_style()
             .border_solid(2.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     );
 
     let style = ii()
-        .text_color(dynamic(|t: &Theme| t.accent))
+        .text_color(|t: &Theme| t.accent)
         .font_size(16.0)
         .font_weight(400);
 
@@ -77,13 +77,13 @@ fn direct_btn() -> Entity {
 
 fn event_btn() -> Entity {
     let style = ii()
-        .text_color(dynamic(|t: &Theme| t.surface))
+        .text_color(|t: &Theme| t.surface)
         .font_size(16.0)
         .font_weight(400);
 
     let mut count = 0u32;
 
-    h_flex(item_style().bg_color(dynamic(|t: &Theme| t.accent)))
+    h_flex(item_style().bg_color(|t: &Theme| t.accent))
         .label(move || format!("Event: {count}"), &style)
         .on_click_with(move |cx| {
             count += 1;
@@ -97,7 +97,7 @@ fn tag_btn() -> Entity {
     struct MichiuTag;
 
     let style = ii()
-        .text_color(dynamic(|t: &Theme| t.accent))
+        .text_color(|t: &Theme| t.accent)
         .font_size(16.0)
         .font_weight(400);
 
@@ -123,7 +123,7 @@ fn tag_btn() -> Entity {
         item_style()
             .gap(8.0)
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.accent)),
+            .border_color(|t: &Theme| t.accent),
     )
     .children([left, right])
 }
@@ -161,12 +161,12 @@ fn pressed_btn() -> Entity {
             .justify_center()
             .items_center()
             .border_dashed(2.0)
-            .border_color(dynamic(|t: &Theme| t.accent))
+            .border_color(|t: &Theme| t.accent)
             .pressed(ii().transform_scale(0.96, 0.96)),
     )
     .label(
         "Pressed",
-        ii().text_color(dynamic(|t: &Theme| t.text_muted))
+        ii().text_color(|t: &Theme| t.text_muted)
             .font_size(16.0)
             .font_weight(400)
             .transform_inherit(true),
@@ -175,7 +175,7 @@ fn pressed_btn() -> Entity {
 
 fn dragged_btn() -> Entity {
     h_flex(item_style())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().bg_color(t.background_hover).dragged(
                 ii().bg_color(t.background)
                     .border_dashed(2.0)
@@ -189,7 +189,7 @@ fn actived_btn() -> Entity {
     let (is_active, set_is_active) = create_signal(false);
 
     h_flex(item_style())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().border_color(t.border)
                 .border_solid(2.0)
                 .bg_color(t.surface)
@@ -217,7 +217,7 @@ fn selected_btn() -> Entity {
 
     let item = move |opt: Option, label_text: &'static str| {
         h_flex(item_style().border_dashed(2.0).w_full().justify_center())
-            .modify_d(|t: &Theme| {
+            .modify(|t: &Theme| {
                 ii().border_color(t.border_hover)
                     .selected(ii().border_color(t.accent).border_solid(2.0))
             })
@@ -242,7 +242,7 @@ fn effect_btn() -> Entity {
     let (is_active, set_is_active) = create_signal(false);
 
     let e = h_flex(item_style())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().border_color(t.border)
                 .border_solid(2.0)
                 .bg_color(t.surface)
@@ -273,8 +273,8 @@ fn transition_btn(ms: u64, label_text: &'static str) -> Entity {
                 .border_bottom(BorderStyle::Solid, 2.0)
                 .border_align(BorderAlignment::Center)
                 .border_bottom_length(0.6)
-                .border_color(dynamic(|t: &Theme| t.border))
-                .pressed(ii().border_color(dynamic(|t: &Theme| t.accent)))
+                .border_color(|t: &Theme| t.border)
+                .pressed(ii().border_color(|t: &Theme| t.accent))
                 .trans_border_color(Duration::from_millis(ms), AnimationCurve::EaseInOutQuad),
         )
         .label(label_text, label_style()),

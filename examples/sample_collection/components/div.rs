@@ -13,7 +13,7 @@ pub fn container() -> Entity {
                 .gap(20.0)
                 .p(16.0)
                 .overflow_hidden()
-                .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover)));
+                .hovered(ii().bg_color(|t: &Theme| t.background_hover));
 
             // シグナル状態に応じて flex_direction を動的に切り替え
             let is_col = is_column.get();
@@ -45,9 +45,9 @@ fn flex_container() -> Entity {
                 .p(20.0)
                 .gap(20.0)
                 .border_dashed(1.0)
-                .border_color(dynamic(|t: &Theme| t.border))
+                .border_color(|t: &Theme| t.border)
                 .overflow_hidden()
-                .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover)));
+                .hovered(ii().bg_color(|t: &Theme| t.background_hover));
 
             let is_row = is_row.get();
             if is_row {
@@ -69,15 +69,15 @@ fn div_container() -> Entity {
             .p(20.0)
             .gap(20.0)
             .border_dashed(1.0)
-            .border_color(dynamic(|t: &Theme| t.border))
+            .border_color(|t: &Theme| t.border)
             .overflow_hidden()
-            .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover))),
+            .hovered(ii().bg_color(|t: &Theme| t.background_hover)),
     )
     .label("div", label_style())
 }
 
 fn label_style() -> Modifier {
-    ii().text_color(dynamic(|t: &Theme| t.text_muted))
+    ii().text_color(|t: &Theme| t.text_muted)
         .font_size(30.0)
         .self_start()
 }

@@ -158,9 +158,9 @@ pub use window_store::*;
 use crate::trace_lifecycle;
 use crate::{
     Backdrop, BasicLayout, CaretBlinkState, ComponentMask, ContextGuard, CursorIcon, Entity,
-    ExternalTexture, ExternalVisual, FlexLayout, InteractionState, LayoutPoint, LayoutRect,
-    LayoutSize, MichiuSoA, Prop, PropertyList, QuadInstance, ReadSignal, RendererView, TextEngine,
-    VisualProperty, WriteSignal, a11y::A11yInferenceTag, bind_context, flush_trace,
+    ExternalTexture, ExternalVisual, FlexLayout, InteractionState, IntoEffectProp, LayoutPoint,
+    LayoutRect, LayoutSize, MichiuSoA, PropertyList, QuadInstance, ReadSignal, RendererView,
+    TextEngine, VisualProperty, WriteSignal, a11y::A11yInferenceTag, bind_context, flush_trace,
     handle_on_click,
 };
 use std::{borrow::Cow, sync::Arc};
@@ -1069,10 +1069,10 @@ impl Context {
 
     /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
     #[inline]
-    pub fn create_effect_with<T: 'static>(
+    pub fn create_effect_with<T: 'static, M>(
         &mut self,
         e: Entity,
-        prop: impl Into<Prop<T>>,
+        prop: impl IntoEffectProp<T, M>,
         f: impl FnMut(&mut Context, T) + 'static,
     ) {
         self.bind_prop_with(e, prop, EffectCategory::Custom(None), f);
@@ -1080,10 +1080,10 @@ impl Context {
 
     /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.
     #[inline]
-    pub fn create_effect<T: 'static>(
+    pub fn create_effect<T: 'static, M>(
         &mut self,
         e: Entity,
-        prop: impl Into<Prop<T>>,
+        prop: impl IntoEffectProp<T, M>,
         mut f: impl FnMut(T) + 'static,
     ) {
         self.bind_prop_with(e, prop, EffectCategory::Custom(None), move |_cx, val| {
@@ -1093,11 +1093,11 @@ impl Context {
 
     /// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
     #[inline]
-    pub fn create_effect_keyed_with<T: 'static>(
+    pub fn create_effect_keyed_with<T: 'static, M>(
         &mut self,
         key: u64,
         e: Entity,
-        prop: impl Into<Prop<T>>,
+        prop: impl IntoEffectProp<T, M>,
         f: impl FnMut(&mut Context, T) + 'static,
     ) {
         self.bind_prop_with(e, prop, EffectCategory::Custom(Some(key)), f);
@@ -1105,11 +1105,11 @@ impl Context {
 
     /// It is added as `EffectCategory::Custom(Some(key))`. Discard the old effect only if the key is the same.
     #[inline]
-    pub fn create_effect_keyed<T: 'static>(
+    pub fn create_effect_keyed<T: 'static, M>(
         &mut self,
         key: u64,
         e: Entity,
-        prop: impl Into<Prop<T>>,
+        prop: impl IntoEffectProp<T, M>,
         mut f: impl FnMut(T) + 'static,
     ) {
         self.bind_prop_with(e, prop, EffectCategory::Custom(Some(key)), move |_cx, v| {

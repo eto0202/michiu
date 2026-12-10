@@ -56,7 +56,7 @@ where
                 .r(3.0)
                 .p(40.0)
                 .border_solid(1.0)
-                .border_color(dynamic(|t: &Theme| t.border)),
+                .border_color(|t: &Theme| t.border),
         )
         .children(e),
     ])
@@ -65,5 +65,5 @@ where
 fn section_header(s: &'static str) -> Entity {
     text(s)
         .tag::<a11y::AHeading2>()
-        .modify(ii().text_color(dynamic(|t: &Theme| t.text)).font_size(18.0))
+        .modify(ii().text_color(|t: &Theme| t.text).font_size(18.0))
 }

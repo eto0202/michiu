@@ -10,7 +10,7 @@ pub fn header() -> Entity {
             .shrink_0()
             .justify_center()
             .items_center()
-            .bg_color(dynamic(|t: &Theme| t.header)),
+            .bg_color(|t: &Theme| t.header),
     )
     .children([search_box(), toggle_btn(), window_controll()])
     .tag::<a11y::AHeader>()
@@ -22,18 +22,18 @@ fn search_box() -> Entity {
             .items_center()
             .size((pct(35.0), 26.0))
             .max_size((600.0, 26.0))
-            .bg_color(dynamic(|t: &Theme| t.surface))
+            .bg_color(|t: &Theme| t.surface)
             .r(3.0)
             .p_x(16.0)
             .focused_within(
                 ii().outline_solid(2.0)
                     .outline_offset(2.0)
-                    .outline_color(dynamic(|t: &Theme| t.focus_ring)),
+                    .outline_color(|t: &Theme| t.focus_ring),
             ),
     );
 
     let text_input = div_n()
-        .input_d(|t: &Theme| {
+        .input(|t: &Theme| {
             let (reader, writer) = use_provided::<SearchText>();
             let (input_text, set_input_text) = reader.bi_map(writer, |t| t.0.clone(), SearchText);
 
@@ -43,7 +43,7 @@ fn search_box() -> Entity {
                 .caret_color(t.text)
                 .caret_width(1.0)
         })
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().grow()
                 .h_auto()
                 .bg_color(Color::TRANSPARENT)
@@ -62,7 +62,7 @@ fn search_box() -> Entity {
         });
 
     let suffix_entity = text("✕")
-        .modify_d(|t: &Theme, input: &SearchText| {
+        .modify(|t: &Theme, input: &SearchText| {
             let has_text = !input.0.is_empty();
             let base_style = ii()
                 .text_color(t.text_muted)
@@ -102,20 +102,20 @@ fn toggle_btn() -> Entity {
         ii().r(3.0)
             .items_center()
             .size((50.0, 26.0))
-            .bg_color(dynamic(|t: &Theme| t.surface))
+            .bg_color(|t: &Theme| t.surface)
             .absolute()
             .right(160.0)
             .focusable_self_both()
             .focused_visible(
                 ii().outline_solid(2.0)
                     .outline_offset(2.0)
-                    .outline_color(dynamic(|t: &Theme| t.focus_ring)),
+                    .outline_color(|t: &Theme| t.focus_ring),
             ),
     )
     .a11y_label(Role::Button, "Theme Toggle")
     .on_click(mode_change);
 
-    let btn_inner = h_flex_d(|t: &Theme| {
+    let btn_inner = h_flex(|t: &Theme| {
         ii().r(3.0)
             .m_l(4.0)
             .height(20.0)
@@ -132,10 +132,8 @@ fn toggle_btn() -> Entity {
 
 fn window_controll() -> Entity {
     let base_btn = |label: &'static str| {
-        flex(ii().h_full().justify_center().items_center().w(47.0)).label(
-            label,
-            ii().font_size(14.0).text_color(dynamic(|t: &Theme| t.text)),
-        )
+        flex(ii().h_full().justify_center().items_center().w(47.0))
+            .label(label, ii().font_size(14.0).text_color(|t: &Theme| t.text))
     };
 
     let style = ii()
@@ -143,9 +141,9 @@ fn window_controll() -> Entity {
         .focused_visible(
             ii().outline_solid(2.0)
                 .outline_offset(-3.0)
-                .outline_color(dynamic(|t: &Theme| t.focus_ring)),
+                .outline_color(|t: &Theme| t.focus_ring),
         )
-        .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover)));
+        .hovered(ii().bg_color(|t: &Theme| t.background_hover));
 
     h_flex(ii().absolute().right(0.0).h_full().w(141.0)).children([
         base_btn("－")
@@ -172,7 +170,7 @@ fn window_controll() -> Entity {
                     .focused_visible(
                         ii().outline_solid(2.0)
                             .outline_offset(-3.0)
-                            .outline_color(dynamic(|t: &Theme| t.focus_ring)),
+                            .outline_color(|t: &Theme| t.focus_ring),
                     ),
             )
             .on_click_with(|cx| {

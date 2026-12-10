@@ -37,12 +37,9 @@ fn common_inner() -> [Entity; 9] {
                 .size((80.0, 40.0))
                 .shrink_0()
                 .justify_center()
-                .border_color(dynamic(|t: &Theme| t.border)),
+                .border_color(|t: &Theme| t.border),
         )
-        .label(
-            label,
-            ii().text_color(dynamic(|t: &Theme| t.text)).font_size(14.0),
-        )
+        .label(label, ii().text_color(|t: &Theme| t.text).font_size(14.0))
     };
 
     [
@@ -55,12 +52,12 @@ fn common_inner() -> [Entity; 9] {
                 .r(3.0)
                 .min_size((80.0, 40.0))
                 .justify_center()
-                .align_self(dynamic(|f: &AlignSelf| (*f).into()))
-                .border_color(dynamic(|t: &Theme| t.border)),
+                .align_self(|f: &AlignSelf| *f)
+                .border_color(|t: &Theme| t.border),
         )
         .label(
             "AlignSelf 5",
-            ii().text_color(dynamic(|t: &Theme| t.text)).font_size(14.0),
+            ii().text_color(|t: &Theme| t.text).font_size(14.0),
         ),
         inner("6"),
         inner("7"),
@@ -73,7 +70,7 @@ fn main_aria() -> Entity {
     v_flex(ii().gap(8.0).shrink().min_height(0.0).overflow_hidden())
         .label(
             "Results",
-            ii().text_color(dynamic(|t: &Theme| t.text)).font_size(16.0),
+            ii().text_color(|t: &Theme| t.text).font_size(16.0),
         )
         .child(|| {
             flex(
@@ -85,7 +82,7 @@ fn main_aria() -> Entity {
                     .align_content(use_r_provided::<AlignContent>().get())
                     .justify_content(use_r_provided::<JustifyContent>().get()),
             )
-            .modify_d(|t: &Theme| {
+            .modify(|t: &Theme| {
                 ii().p(8.0)
                     .r(3.0)
                     .min_size((400.0, 200.0))
@@ -116,7 +113,7 @@ fn setting_aria() -> Entity {
     v_flex(ii().gap(8.0).m_t(auto()).shrink_0())
         .label(
             "Setting",
-            ii().text_color(dynamic(|t: &Theme| t.text)).font_size(16.0),
+            ii().text_color(|t: &Theme| t.text).font_size(16.0),
         )
         .child(table())
 }
@@ -124,12 +121,12 @@ fn setting_aria() -> Entity {
 fn table() -> Entity {
     let (gap, set_gap) = create_signal(String::from("8"));
 
-    let label = ii().font_size(12.0).text_color(dynamic(|t: &Theme| t.text));
+    let label = ii().font_size(12.0).text_color(|t: &Theme| t.text);
 
     let row_1 = ii()
         .w_full()
         .border_right(BorderStyle::Dashed, 1.0)
-        .border_color(dynamic(|t: &Theme| t.border));
+        .border_color(|t: &Theme| t.border);
 
     let row_2 = ii().w_full();
 
@@ -137,12 +134,10 @@ fn table() -> Entity {
         .p_x(4.0)
         .h(40.0)
         .justify_start()
-        .selected(ii().bg_color(dynamic(|t: &Theme| t.accent)));
-    let col_2 = col_1
-        .clone()
-        .bg_color(dynamic(|t: &Theme| t.background_hover));
+        .selected(ii().bg_color(|t: &Theme| t.accent));
+    let col_2 = col_1.clone().bg_color(|t: &Theme| t.background_hover);
 
-    h_flex_d(|t: &Theme| {
+    h_flex(|t: &Theme| {
         ii().r(3.0)
             .justify_evenly()
             .border_dashed(1.0)
@@ -164,9 +159,7 @@ fn table() -> Entity {
     .children([
         v_flex(&row_1).children({
             let col_1 = ii().p_x(4.0).h(40.0).justify_start();
-            let col_2 = col_1
-                .clone()
-                .bg_color(dynamic(|t: &Theme| t.background_hover));
+            let col_2 = col_1.clone().bg_color(|t: &Theme| t.background_hover);
             [
                 flex(&col_1),
                 flex(&col_2).label("Gap", &label),
@@ -183,7 +176,7 @@ fn table() -> Entity {
                 .p_x(4.0)
                 .h(40.0)
                 .justify_start()
-                .hovered(ii().bg_color(dynamic(|t: &Theme| t.border)));
+                .hovered(ii().bg_color(|t: &Theme| t.border));
             [
                 flex(default).label("Default", &label).on_click(move || {
                     use_w_provided::<Gap>().set(Gap::default());

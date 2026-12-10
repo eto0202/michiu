@@ -2,7 +2,7 @@ use crate::app::{sidebar, theme::Theme};
 use michiu::prelude::*;
 
 pub fn container() -> Entity {
-    v_flex_d(|t: &Theme| sidebar::scrollbar(t).size_full().overflow_scroll()).children(entities_1())
+    v_flex(|t: &Theme| sidebar::scrollbar(t).size_full().overflow_scroll()).children(entities_1())
 }
 
 #[inline]
@@ -17,7 +17,7 @@ fn entities_1() -> Vec<Entity> {
                 .static_()
                 .visibility_auto()
                 .border_bottom(BorderStyle::Solid, 1.0)
-                .border_color(dynamic(|t: &Theme| t.border)),
+                .border_color(|t: &Theme| t.border),
         )
         .children(entities_2());
         children.push(e);
@@ -36,8 +36,8 @@ fn entities_2() -> Vec<Entity> {
             .static_()
             .visibility_auto()
             .border_left(BorderStyle::Solid, 1.0)
-            .border_color(dynamic(|t: &Theme| t.border))
-            .hovered(ii().bg_color(dynamic(|t: &Theme| t.accent))))
+            .border_color(|t: &Theme| t.border)
+            .hovered(ii().bg_color(|t: &Theme| t.accent)))
         .on_click_with(|cx| println!("Current ID: {:?}", cx.current()));
         children.push(e);
     }

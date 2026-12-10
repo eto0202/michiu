@@ -31,12 +31,12 @@ fn base(change: bool) -> Modifier {
         .items_center()
         .p(10.0)
         .r(3.0)
-        .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover)));
+        .hovered(ii().bg_color(|t: &Theme| t.background_hover));
 
     if change {
         s
     } else {
-        s.border_color(dynamic(|t: &Theme| t.border))
+        s.border_color(|t: &Theme| t.border)
     }
 }
 

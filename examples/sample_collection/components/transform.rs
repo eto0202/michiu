@@ -19,12 +19,9 @@ fn group_container(label: &'static str) -> Entity {
             .p(8.0)
             .gap(16.0)
             .border_dashed(1.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     )
-    .label(
-        label,
-        ii().font_size(18.0).text_color(dynamic(|t: &Theme| t.text)),
-    )
+    .label(label, ii().font_size(18.0).text_color(|t: &Theme| t.text))
 }
 
 fn items() -> Entity {
@@ -36,13 +33,10 @@ fn item(label: &'static str, style: Modifier) -> Entity {
         ii().r(3.0)
             .size(80.0)
             .justify_center()
-            .bg_color(dynamic(|t: &Theme| t.accent))
+            .bg_color(|t: &Theme| t.accent)
             .pressed(style),
     )
-    .label(
-        label,
-        ii().font_size(16.0).text_color(dynamic(|t: &Theme| t.text)),
-    )
+    .label(label, ii().font_size(16.0).text_color(|t: &Theme| t.text))
 }
 
 fn self_group() -> Entity {
@@ -74,14 +68,11 @@ fn trans_item(label: &'static str, style: Modifier) -> Entity {
         ii().r(3.0)
             .size(80.0)
             .justify_center()
-            .bg_color(dynamic(|t: &Theme| t.accent))
+            .bg_color(|t: &Theme| t.accent)
             .trans_transform(Duration::from_millis(200), AnimationCurve::EaseInOutQuad)
             .pressed(style),
     )
-    .label(
-        label,
-        ii().font_size(16.0).text_color(dynamic(|t: &Theme| t.text)),
-    )
+    .label(label, ii().font_size(16.0).text_color(|t: &Theme| t.text))
 }
 
 fn transition_group() -> Entity {
@@ -99,11 +90,11 @@ fn animation_group() -> Entity {
                 ii().r(3.0)
                     .size(80.0)
                     .justify_center()
-                    .bg_color(dynamic(|t: &Theme| t.accent)),
+                    .bg_color(|t: &Theme| t.accent),
             )
             .label(
                 "Rotate",
-                ii().font_size(16.0).text_color(dynamic(|t: &Theme| t.text)),
+                ii().font_size(16.0).text_color(|t: &Theme| t.text),
             ),
         ),
     )

@@ -18,7 +18,7 @@ fn role_group() -> Entity {
                 ii().gap(16.0).focused(
                     ii().outline_solid(2.0)
                         .outline_offset(2.0)
-                        .outline_color(dynamic(|t: &Theme| t.text)),
+                        .outline_color(|t: &Theme| t.text),
                 ),
             )
             .a11y(NO_A11Y_NODE)
@@ -37,7 +37,7 @@ fn role_button() -> Entity {
     .a11y_role(Role::Button) // Specifying `Role` only
     .label(
         "Button",
-        ii().font_size(18.0).text_color(dynamic(|t: &Theme| t.text)),
+        ii().font_size(18.0).text_color(|t: &Theme| t.text),
     )
 }
 
@@ -52,7 +52,7 @@ fn label_button() -> Entity {
     .a11y_label(Role::Button, "Label Button") // `Role` and `label`
     .label(
         "Button",
-        ii().font_size(18.0).text_color(dynamic(|t: &Theme| t.text)),
+        ii().font_size(18.0).text_color(|t: &Theme| t.text),
     )
 }
 
@@ -65,7 +65,7 @@ fn tag_group() -> Entity {
                 ii().gap(16.0).focused(
                     ii().outline_dashed(2.0)
                         .outline_offset(2.0)
-                        .outline_color(dynamic(|t: &Theme| t.text)),
+                        .outline_color(|t: &Theme| t.text),
                 ),
             )
             .children([tag_button(), tag_button(), tag_button(), user_tag_button()]),
@@ -83,7 +83,7 @@ fn tag_button() -> Entity {
     .tag_a11y::<a11y::AButton>() // When using standard tags, `tag` and `tag_a11y` are the same.
     .label(
         "Button",
-        ii().font_size(18.0).text_color(dynamic(|t: &Theme| t.text)),
+        ii().font_size(18.0).text_color(|t: &Theme| t.text),
     )
     .on_click_with(|cx| {
         // Even tags intended for inference can be used as regular tags.
@@ -114,7 +114,7 @@ fn user_tag_button() -> Entity {
     .tag_a11y::<UserMichiuButton>()
     .label(
         "Button",
-        ii().font_size(18.0).text_color(dynamic(|t: &Theme| t.text)),
+        ii().font_size(18.0).text_color(|t: &Theme| t.text),
     )
     .on_click_with(|cx| {
         let entities = cx.query_all::<UserMichiuButton>();

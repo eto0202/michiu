@@ -1,7 +1,7 @@
 use crate::{
     ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EffectCategory,
-    ElementState, Entity, ImeState, InputContents, InputOp, LayoutPoint, LayoutSize, LayoutStore,
-    MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ProvidedFn, ResolvedGeometry,
+    ElementState, Entity, ImeState, InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize,
+    LayoutStore, MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry,
     SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEngine, TextLayoutSize,
     TextSelectionsSparse, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
@@ -11,8 +11,8 @@ use std::{ops::Range, time::Instant};
 impl Entity {
     /// Convert this container into an input field and bind the IME control and input logic to it.
     #[must_use]
-    pub fn input(self, contents: impl Into<Prop<InputContents>>) -> Self {
-        match contents.into() {
+    pub fn input<M>(self, contents: impl IntoProp<InputContents, M>) -> Self {
+        match contents.into_prop() {
             Prop::None => {}
             Prop::Static(c) => {
                 with_context(|cx| self.input_internal(cx, c));
@@ -29,21 +29,10 @@ impl Entity {
         self
     }
 
-    /// Dynamically resolve `InputContents` from provider `P` and convert it into an input field.
-    #[must_use]
-    #[inline]
-    pub fn input_d<Args, F>(self, f: F) -> Self
-    where
-        F: ProvidedFn<Args, InputContents>,
-    {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
-        self.input(dynamic_prop)
-    }
-
     /// Convert this container into a multiline input area and bind the IME control and input logic to it.
     #[must_use]
-    pub fn input_area(self, contents: impl Into<Prop<InputContents>>) -> Self {
-        match contents.into() {
+    pub fn input_area<M>(self, contents: impl IntoProp<InputContents, M>) -> Self {
+        match contents.into_prop() {
             Prop::None => {}
             Prop::Static(mut c) => {
                 c.is_multiline = true; // マルチライン化を強制
@@ -60,17 +49,6 @@ impl Entity {
             }
         }
         self
-    }
-
-    /// Dynamically resolve `InputContents` from provider `P` to create a multiline input area.
-    #[must_use]
-    #[inline]
-    pub fn input_area_d<Args, F>(self, f: F) -> Self
-    where
-        F: ProvidedFn<Args, InputContents>,
-    {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
-        self.input_area(dynamic_prop)
     }
 
     fn sync_existing_input_properties(existing: &mut InputContents, c: InputContents) {

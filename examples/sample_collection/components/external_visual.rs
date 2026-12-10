@@ -4,7 +4,7 @@ use michiu::ui::{FocusTrigger, external_visual};
 use crate::{CratesVisual, GitHubVisual};
 
 pub fn container() -> Entity {
-    v_flex(ii().p(10.0).r(3.0).size_full()).child_d(|github: &GitHubVisual| webview2(github))
+    v_flex(ii().p(10.0).r(3.0).size_full()).child(|github: &GitHubVisual| webview2(github))
 }
 
 fn webview2(github: &GitHubVisual) -> Entity {
@@ -47,7 +47,7 @@ fn webview2(github: &GitHubVisual) -> Entity {
 
                 is_active.get_else(base.clone().flex(), base.hidden())
             })
-            .child_d(|crates: &CratesVisual| {
+            .child(|crates: &CratesVisual| {
                 external_visual(crates.0.clone()).modify(ii().r(3.0).size_full())
             }),
         );

@@ -9,7 +9,7 @@ pub fn container() -> Entity {
 }
 
 fn common_label() -> Modifier {
-    ii().text_color(dynamic(|t: &Theme| t.text))
+    ii().text_color(|t: &Theme| t.text)
 }
 
 fn section_1() -> Entity {
@@ -20,7 +20,7 @@ fn section_1() -> Entity {
             .p(12.0)
             .r(3.0)
             .border_dashed(1.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     )
     .children([section_2(), section_2(), section_2().child(section_3())])
 }
@@ -35,7 +35,7 @@ fn section_2() -> Entity {
             .left(20.0) // This does not apply to Static.
             .size(160.0)
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border));
+            .border_color(|t: &Theme| t.border);
 
         if is_relative.get() {
             s.relative()
@@ -65,7 +65,7 @@ fn section_3() -> Entity {
             .size(80.0)
             .top(50.0)
             .left(30.0)
-            .bg_color(dynamic(|t: &Theme| t.accent));
+            .bg_color(|t: &Theme| t.accent);
 
         if is_absolute.get() {
             s.absolute()
@@ -75,7 +75,7 @@ fn section_3() -> Entity {
     })
     .label(
         move || is_absolute.get_else("Absolute", "Fixed")(),
-        ii().text_color(dynamic(|t: &Theme| t.text_on_accent)),
+        ii().text_color(|t: &Theme| t.text_on_accent),
     )
     .on_click(move || set_is_absolute.set(!is_absolute.get()))
 }

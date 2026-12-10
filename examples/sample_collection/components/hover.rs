@@ -23,19 +23,19 @@ fn item_style() -> Modifier {
         .size((200.0, 100.0))
         .justify_center()
         .items_center()
-        .bg_color(dynamic(|t: &Theme| t.background))
+        .bg_color(|t: &Theme| t.background)
         .border_dashed(1.0)
-        .border_color(dynamic(|t: &Theme| t.border))
+        .border_color(|t: &Theme| t.border)
 }
 
 fn section_hover() -> Entity {
-    let item_1 = flex(item_style().hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover))))
+    let item_1 = flex(item_style().hovered(ii().bg_color(|t: &Theme| t.background_hover)))
         .label("Background", label_style());
 
     let item_2 = flex(
         item_style().hovered(
             ii().border_solid(1.0)
-                .border_color(dynamic(|t: &Theme| t.border_hover)),
+                .border_color(|t: &Theme| t.border_hover),
         ),
     )
     .label("Border", label_style());
@@ -54,7 +54,7 @@ fn section_hover() -> Entity {
 fn transition_item(ms: u64, label_text: &'static str) -> Entity {
     flex(
         item_style()
-            .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover)))
+            .hovered(ii().bg_color(|t: &Theme| t.background_hover))
             .trans_bg_color(Duration::from_millis(ms), AnimationCurve::EaseInOutQuad),
     )
     .label(label_text, label_style())

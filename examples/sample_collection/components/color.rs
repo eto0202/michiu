@@ -30,10 +30,7 @@ fn top_container(store: &ColorStore) -> Entity {
                 .r(3.0)
                 .bg_color(color)
                 .cursor_pointer()
-                .hovered(
-                    ii().outline_solid(2.0)
-                        .outline_color(dynamic(|t: &Theme| t.text)),
-                ),
+                .hovered(ii().outline_solid(2.0).outline_color(|t: &Theme| t.text)),
         )
         .on_click_with({
             let store = store.clone();
@@ -74,8 +71,8 @@ fn top_container(store: &ColorStore) -> Entity {
         ])
     };
 
-    let title = text("Select Default Color")
-        .modify(ii().text_color(dynamic(|t: &Theme| t.text)).font_size(17.0));
+    let title =
+        text("Select Default Color").modify(ii().text_color(|t: &Theme| t.text).font_size(17.0));
 
     v_flex(ii().gap(10.0)).children([title, row_1(), row_2()])
 }
@@ -89,7 +86,7 @@ where
     F: Fn(&CurrentColor) -> Color + Send + Sync + 'static,
     I: IntoIterator<Item = Entity>,
 {
-    let title = text(t).modify(ii().text_color(dynamic(|t: &Theme| t.text)));
+    let title = text(t).modify(ii().text_color(|t: &Theme| t.text));
 
     v_flex(ii().gap(8.0)).children([
         title,
@@ -97,7 +94,7 @@ where
             flex(
                 ii().r(3.0)
                     .size(60.0)
-                    .bg_color(dynamic(move |c: &CurrentColor| color_f(c))),
+                    .bg_color(move |c: &CurrentColor| color_f(c)),
             ),
             h_flex(ii().gap(6.0).justify_start().items_start()).children(entities),
         ]),
@@ -105,7 +102,7 @@ where
 }
 
 fn common_text(t: &'static str) -> Entity {
-    text(t).modify(ii().p_t(10.0).text_color(dynamic(|t: &Theme| t.text)))
+    text(t).modify(ii().p_t(10.0).text_color(|t: &Theme| t.text))
 }
 
 fn rgb_item(store: &ColorStore) -> Entity {
@@ -810,8 +807,8 @@ where
             .p(2.0)
             .items_center()
             .text_center()
-            .text_color(dynamic(|t: &Theme| t.text))
-            .bg_color(dynamic(|t: &Theme| t.surface)),
+            .text_color(|t: &Theme| t.text)
+            .bg_color(|t: &Theme| t.surface),
     )
     .on_char_input(move |_| {
         let raw = text_r.get();
@@ -892,8 +889,8 @@ where
             .p(2.0)
             .items_center()
             .text_center()
-            .text_color(dynamic(|t: &Theme| t.text))
-            .bg_color(dynamic(|t: &Theme| t.surface)),
+            .text_color(|t: &Theme| t.text)
+            .bg_color(|t: &Theme| t.surface),
     )
     .on_char_input(move |_| {
         let input_str = text_r.get();

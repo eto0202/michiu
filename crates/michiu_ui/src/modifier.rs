@@ -1,15 +1,14 @@
 use crate::{
     AlignContent, AlignItems, AlignSelf, AnimationCurve, Backdrop, BasicLayout, BorderAlignment,
-    BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, Context, Convert,
-    CursorIcon, Direction, Display, DndDragMode, DndDragPlaceholderParent, DndDragProperty,
-    DndDropProperty, DndDropTarget, EdgeInsets, Entity, FlexDirection, FlexLayout, FlexWrap,
-    FocusTrigger, Focusable, FontStyle, GlobalCursorIcon, InteractionName, InteractionStyles,
-    IntoModConvert, IntoModCornerRadius, IntoModFamily, IntoModPoint, IntoModRect,
-    IntoModResizable, IntoModSize, IntoModSpacing, IntoModValue, IntoModWeight, JustifyContent,
-    KeyframeAnimation, LayoutOverflow, LayoutPoint, Length, LineHeight, LinearGradient, MichiuSoA,
-    Overflow, PointerEvents, Position, PropertyList, Rect, ScrollbarDisplay, ScrollbarMode,
-    ScrollbarStyle, TargetStyle, TextAlign, Transform, Transition, UserSelect, Val, VisualProperty,
-    auto, content_, fill, fit, max_content, min_content, pct,
+    BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, Context,
+    CornerRadius, CursorIcon, Direction, Display, DndDragMode, DndDragPlaceholderParent,
+    DndDragProperty, DndDropProperty, DndDropTarget, EdgeInsets, Entity, FlexDirection, FlexLayout,
+    FlexWrap, FocusTrigger, Focusable, FontFamily, FontStyle, FontWeight, GlobalCursorIcon,
+    InteractionName, InteractionStyles, IntoMod, JustifyContent, KeyframeAnimation, LayoutOverflow,
+    LayoutPoint, Length, LetterSpacing, LineHeight, LinearGradient, MichiuSoA, Overflow, Point,
+    PointerEvents, Position, PropertyList, Rect, ScrollbarDisplay, ScrollbarMode, ScrollbarStyle,
+    Size, TargetStyle, TextAlign, Transform, Transition, UserSelect, Val, VisualProperty, auto,
+    content_, fill, fit, max_content, min_content, pct,
 };
 use std::{sync::Arc, time::Duration};
 
@@ -194,8 +193,8 @@ impl Modifier {
     /// Default is [`Display::Flex`].
     #[inline]
     #[must_use]
-    pub fn display(mut self, value: impl IntoModValue<Display>) -> Self {
-        match value.into_mod_value() {
+    pub fn display<M>(mut self, value: impl IntoMod<Display, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.display = v;
@@ -249,8 +248,8 @@ impl Modifier {
     /// Default is [`ContentVisibility::Visible`].
     #[inline]
     #[must_use]
-    pub fn content_visibility(mut self, value: impl IntoModValue<ContentVisibility>) -> Self {
-        match value.into_mod_value() {
+    pub fn content_visibility<M>(mut self, value: impl IntoMod<ContentVisibility, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.content_visibility = v;
@@ -301,8 +300,8 @@ impl Modifier {
     /// [`taffy::Style::item_is_table`]
     #[inline]
     #[must_use]
-    pub fn item_is_table(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn item_is_table<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.item_is_table = v;
@@ -328,8 +327,8 @@ impl Modifier {
     /// [`taffy::Style::item_is_replaced`]
     #[inline]
     #[must_use]
-    pub fn item_is_replaced(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn item_is_replaced<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.item_is_replaced = v;
@@ -355,8 +354,8 @@ impl Modifier {
     /// Default is [`BoxSizing::BorderBox`].
     #[inline]
     #[must_use]
-    pub fn box_sizing(mut self, value: impl IntoModValue<BoxSizing>) -> Self {
-        match value.into_mod_value() {
+    pub fn box_sizing<M>(mut self, value: impl IntoMod<BoxSizing, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.box_sizing = v;
@@ -396,8 +395,8 @@ impl Modifier {
     /// Default is [`Direction::Ltr`]
     #[inline]
     #[must_use]
-    pub fn direction(mut self, value: impl IntoModValue<Direction>) -> Self {
-        match value.into_mod_value() {
+    pub fn direction<M>(mut self, value: impl IntoMod<Direction, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.direction = v;
@@ -435,8 +434,8 @@ impl Modifier {
     /// Register the scrollbar style ([`ScrollbarStyle`]).
     #[inline]
     #[must_use]
-    pub fn scrollbar(mut self, style: impl IntoModValue<ScrollbarStyle>) -> Self {
-        match style.into_mod_value() {
+    pub fn scrollbar<M>(mut self, style: impl IntoMod<ScrollbarStyle, M>) -> Self {
+        match style.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.scrollbar_style = Some(v);
@@ -462,8 +461,8 @@ impl Modifier {
     /// Directly sets the width of the scrollbar.
     #[inline]
     #[must_use]
-    pub fn scrollbar_width(mut self, width: impl IntoModValue<f32>) -> Self {
-        match width.into_mod_value() {
+    pub fn scrollbar_width<M>(mut self, width: impl IntoMod<f32, M>) -> Self {
+        match width.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let sb = inner
@@ -494,8 +493,8 @@ impl Modifier {
     /// Default is [`ScrollbarDisplay::Auto`]
     #[inline]
     #[must_use]
-    pub fn scrollbar_display(mut self, display: impl IntoModValue<ScrollbarDisplay>) -> Self {
-        match display.into_mod_value() {
+    pub fn scrollbar_display<M>(mut self, display: impl IntoMod<ScrollbarDisplay, M>) -> Self {
+        match display.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let sb = inner
@@ -554,8 +553,8 @@ impl Modifier {
     /// Default is [`ScrollbarMode::Overlay`]
     #[inline]
     #[must_use]
-    pub fn scrollbar_mode(mut self, mode: impl IntoModValue<ScrollbarMode>) -> Self {
-        match mode.into_mod_value() {
+    pub fn scrollbar_mode<M>(mut self, mode: impl IntoMod<ScrollbarMode, M>) -> Self {
+        match mode.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let sb = inner
@@ -595,8 +594,8 @@ impl Modifier {
     /// Default is [`Overflow::Visible`]
     #[inline]
     #[must_use]
-    pub fn overflow(mut self, value: impl IntoModValue<LayoutOverflow>) -> Self {
-        match value.into_mod_value() {
+    pub fn overflow<M>(mut self, value: impl IntoMod<LayoutOverflow, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.overflow = v;
@@ -662,8 +661,8 @@ impl Modifier {
     /// Default is [`Overflow::Visible`]
     #[inline]
     #[must_use]
-    pub fn overflow_x(mut self, value: impl IntoModValue<Overflow>) -> Self {
-        match value.into_mod_value() {
+    pub fn overflow_x<M>(mut self, value: impl IntoMod<Overflow, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.overflow.x = v;
@@ -689,8 +688,8 @@ impl Modifier {
     /// Default is [`Overflow::Visible`]
     #[inline]
     #[must_use]
-    pub fn overflow_y(mut self, value: impl IntoModValue<Overflow>) -> Self {
-        match value.into_mod_value() {
+    pub fn overflow_y<M>(mut self, value: impl IntoMod<Overflow, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.overflow.y = v;
@@ -783,8 +782,8 @@ impl Modifier {
     /// - `Static`: Specify this explicitly when you want to avoid the computational overhead of the containing block and optimize performance.
     #[inline]
     #[must_use]
-    pub fn position(mut self, value: impl IntoModValue<Position>) -> Self {
-        match value.into_mod_value() {
+    pub fn position<M>(mut self, value: impl IntoMod<Position, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.position = v;
@@ -845,8 +844,8 @@ impl Modifier {
     /// Sets the positioning inset (top, right, bottom, left).
     #[inline]
     #[must_use]
-    pub fn inset(mut self, value: impl IntoModRect<Val>) -> Self {
-        match value.into_mod_rect() {
+    pub fn inset<M>(mut self, value: impl IntoMod<Rect<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.inset = v;
@@ -868,15 +867,15 @@ impl Modifier {
     /// Set the entity to absolute positioning ([`Position::Absolute`]) and simultaneously set the position inset.
     #[inline]
     #[must_use]
-    pub fn absolute_inset(self, value: impl IntoModRect<Val>) -> Self {
+    pub fn absolute_inset<M>(self, value: impl IntoMod<Rect<Val>, M>) -> Self {
         self.position(Position::Absolute).inset(value)
     }
 
     /// Sets the left and right alignment insets all at once.
     #[inline]
     #[must_use]
-    pub fn inset_x(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn inset_x<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_top = self.inner.basic_layout.inset.top;
                 let current_bottom = self.inner.basic_layout.inset.bottom;
@@ -901,8 +900,8 @@ impl Modifier {
     /// Sets the top and bottom alignment insets all at once.
     #[inline]
     #[must_use]
-    pub fn inset_y(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn inset_y<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_left = self.inner.basic_layout.inset.left;
                 let current_right = self.inner.basic_layout.inset.right;
@@ -927,8 +926,8 @@ impl Modifier {
     /// Sets the top alignment insets.
     #[inline]
     #[must_use]
-    pub fn top(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn top<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.inset;
                 self.inset((v, current.right, current.bottom, current.left))
@@ -949,8 +948,8 @@ impl Modifier {
     /// Sets the right alignment insets.
     #[inline]
     #[must_use]
-    pub fn right(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn right<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.inset;
                 self.inset((current.top, v, current.bottom, current.left))
@@ -971,8 +970,8 @@ impl Modifier {
     /// Sets the bottom alignment insets.
     #[inline]
     #[must_use]
-    pub fn bottom(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn bottom<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.inset;
                 self.inset((current.top, current.right, v, current.left))
@@ -993,8 +992,8 @@ impl Modifier {
     /// Sets the left alignment insets.
     #[inline]
     #[must_use]
-    pub fn left(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn left<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.inset;
                 self.inset((current.top, current.right, current.bottom, v))
@@ -1015,8 +1014,8 @@ impl Modifier {
     /// Sets the basic size (width, height) of the entity.
     #[inline]
     #[must_use]
-    pub fn size(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn size<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.size = v;
@@ -1087,8 +1086,8 @@ impl Modifier {
     /// Sets only the width of the entity (the height will retain its existing value).
     #[inline]
     #[must_use]
-    pub fn width(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn width<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_h = self.inner.basic_layout.size.height;
                 self.size((v, current_h))
@@ -1109,7 +1108,7 @@ impl Modifier {
     /// Sets only the width of the entity (the height will retain its existing value).
     #[inline]
     #[must_use]
-    pub fn w(self, value: impl IntoModConvert<Val>) -> Self {
+    pub fn w<M>(self, value: impl IntoMod<Val, M>) -> Self {
         self.width(value)
     }
 
@@ -1165,8 +1164,8 @@ impl Modifier {
     /// Sets only the height of the entity (the width will retain its existing value).
     #[inline]
     #[must_use]
-    pub fn height(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn height<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_w = self.inner.basic_layout.size.width;
                 self.size((current_w, v))
@@ -1187,7 +1186,7 @@ impl Modifier {
     /// Sets only the height of the entity (the width will retain its existing value).
     #[inline]
     #[must_use]
-    pub fn h(self, value: impl IntoModConvert<Val>) -> Self {
+    pub fn h<M>(self, value: impl IntoMod<Val, M>) -> Self {
         self.height(value)
     }
 
@@ -1243,8 +1242,8 @@ impl Modifier {
     /// Set the minimum size.
     #[inline]
     #[must_use]
-    pub fn min_size(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn min_size<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.min_size = v;
@@ -1266,8 +1265,8 @@ impl Modifier {
     /// Set the maximum size.
     #[inline]
     #[must_use]
-    pub fn max_size(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn max_size<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.max_size = v;
@@ -1289,8 +1288,8 @@ impl Modifier {
     /// Only the minimum width is set.
     #[inline]
     #[must_use]
-    pub fn min_width(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn min_width<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_h = self.inner.basic_layout.min_size.height;
                 self.min_size((v, current_h))
@@ -1311,8 +1310,8 @@ impl Modifier {
     /// Only the minimum height is set.
     #[inline]
     #[must_use]
-    pub fn min_height(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn min_height<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_w = self.inner.basic_layout.min_size.width;
                 self.min_size((current_w, v))
@@ -1333,8 +1332,8 @@ impl Modifier {
     /// Only the maximum width is set.
     #[inline]
     #[must_use]
-    pub fn max_width(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn max_width<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_h = self.inner.basic_layout.max_size.height;
                 self.max_size((v, current_h))
@@ -1355,8 +1354,8 @@ impl Modifier {
     /// Only the maximum height is set.
     #[inline]
     #[must_use]
-    pub fn max_height(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn max_height<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_w = self.inner.basic_layout.max_size.width;
                 self.max_size((current_w, v))
@@ -1377,13 +1376,13 @@ impl Modifier {
     /// Set the aspect ratio to any desired ratio (width, height).
     #[inline]
     #[must_use]
-    pub fn aspect_ratio(
+    pub fn aspect_ratio<M1, M2>(
         mut self,
-        width: impl IntoModValue<f32>,
-        height: impl IntoModValue<f32>,
+        width: impl IntoMod<f32, M1>,
+        height: impl IntoMod<f32, M2>,
     ) -> Self {
-        let w_val = width.into_mod_value();
-        let h_val = height.into_mod_value();
+        let w_val = width.into_mod();
+        let h_val = height.into_mod();
 
         match (w_val, h_val) {
             (ModValue::Static(w), ModValue::Static(h)) => {
@@ -1491,8 +1490,8 @@ impl Modifier {
     /// Sets the outer margin.
     #[inline]
     #[must_use]
-    pub fn margin(mut self, value: impl IntoModRect<Val>) -> Self {
-        match value.into_mod_rect() {
+    pub fn margin<M>(mut self, value: impl IntoMod<Rect<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.margin = v;
@@ -1514,7 +1513,7 @@ impl Modifier {
     /// Sets the outer margin.
     #[inline]
     #[must_use]
-    pub fn m(self, value: impl IntoModRect<Val>) -> Self {
+    pub fn m<M>(self, value: impl IntoMod<Rect<Val>, M>) -> Self {
         self.margin(value)
     }
 
@@ -1535,8 +1534,8 @@ impl Modifier {
     /// Sets the left and right outer margins (margin-left, margin-right) all at once.
     #[inline]
     #[must_use]
-    pub fn m_x(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn m_x<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_top = self.inner.basic_layout.margin.top;
                 let current_bottom = self.inner.basic_layout.margin.bottom;
@@ -1561,8 +1560,8 @@ impl Modifier {
     /// Sets the top and bottom outer margins (margin-top, margin-bottom) all at once.
     #[inline]
     #[must_use]
-    pub fn m_y(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn m_y<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_left = self.inner.basic_layout.margin.left;
                 let current_right = self.inner.basic_layout.margin.right;
@@ -1587,8 +1586,8 @@ impl Modifier {
     /// Set the top outer margin.
     #[inline]
     #[must_use]
-    pub fn m_t(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn m_t<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.margin;
                 self.margin((v, current.right, current.bottom, current.left))
@@ -1609,8 +1608,8 @@ impl Modifier {
     /// Set the right outer margin.
     #[inline]
     #[must_use]
-    pub fn m_r(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn m_r<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.margin;
                 self.margin((current.top, v, current.bottom, current.left))
@@ -1631,8 +1630,8 @@ impl Modifier {
     /// Set the bottom outer margin.
     #[inline]
     #[must_use]
-    pub fn m_b(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn m_b<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.margin;
                 self.margin((current.top, current.right, v, current.left))
@@ -1653,8 +1652,8 @@ impl Modifier {
     /// Set the left outer margin.
     #[inline]
     #[must_use]
-    pub fn m_l(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn m_l<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.margin;
                 self.margin((current.top, current.right, current.bottom, v))
@@ -1675,8 +1674,8 @@ impl Modifier {
     /// Sets the inner padding.
     #[inline]
     #[must_use]
-    pub fn padding(mut self, value: impl IntoModRect<Length>) -> Self {
-        match value.into_mod_rect() {
+    pub fn padding<M>(mut self, value: impl IntoMod<Rect<Length>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.padding = v;
@@ -1698,7 +1697,7 @@ impl Modifier {
     /// Sets the inner padding.
     #[inline]
     #[must_use]
-    pub fn p(self, value: impl IntoModRect<Length>) -> Self {
+    pub fn p<M>(self, value: impl IntoMod<Rect<Length>, M>) -> Self {
         self.padding(value)
     }
 
@@ -1712,8 +1711,8 @@ impl Modifier {
     /// Sets the left and right inner padding (padding-left, padding-right) all at once.
     #[inline]
     #[must_use]
-    pub fn p_x(mut self, value: impl IntoModSize<Length>) -> Self {
-        match value.into_mod_size() {
+    pub fn p_x<M>(mut self, value: impl IntoMod<Size<Length>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_top = self.inner.basic_layout.padding.top;
                 let current_bottom = self.inner.basic_layout.padding.bottom;
@@ -1738,8 +1737,8 @@ impl Modifier {
     /// Sets the top and bottom inner padding (padding-top, padding-bottom) all at once.
     #[inline]
     #[must_use]
-    pub fn p_y(mut self, value: impl IntoModSize<Length>) -> Self {
-        match value.into_mod_size() {
+    pub fn p_y<M>(mut self, value: impl IntoMod<Size<Length>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_left = self.inner.basic_layout.padding.left;
                 let current_right = self.inner.basic_layout.padding.right;
@@ -1764,8 +1763,8 @@ impl Modifier {
     /// Set the top inner padding.
     #[inline]
     #[must_use]
-    pub fn p_t(mut self, value: impl IntoModConvert<Length>) -> Self {
-        match value.into_mod_convert() {
+    pub fn p_t<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.padding;
                 self.padding((v, current.right, current.bottom, current.left))
@@ -1786,8 +1785,8 @@ impl Modifier {
     /// Set the right inner padding.
     #[inline]
     #[must_use]
-    pub fn p_r(mut self, value: impl IntoModConvert<Length>) -> Self {
-        match value.into_mod_convert() {
+    pub fn p_r<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.padding;
                 self.padding((current.top, v, current.bottom, current.left))
@@ -1808,8 +1807,8 @@ impl Modifier {
     /// Set the bottom inner padding.
     #[inline]
     #[must_use]
-    pub fn p_b(mut self, value: impl IntoModConvert<Length>) -> Self {
-        match value.into_mod_convert() {
+    pub fn p_b<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.padding;
                 self.padding((current.top, current.right, v, current.left))
@@ -1830,8 +1829,8 @@ impl Modifier {
     /// Set the left inner padding.
     #[inline]
     #[must_use]
-    pub fn p_l(mut self, value: impl IntoModConvert<Length>) -> Self {
-        match value.into_mod_convert() {
+    pub fn p_l<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current = self.inner.basic_layout.padding;
                 self.padding((current.top, current.right, current.bottom, v))
@@ -1854,13 +1853,13 @@ impl Modifier {
     /// Default style is [`BorderStyle::Solid`]
     #[inline]
     #[must_use]
-    pub fn border(
+    pub fn border<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        width: impl IntoModRect<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        width: impl IntoMod<Rect<Length>, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let w_val = width.into_mod_rect();
+        let s_val = style.into_mod();
+        let w_val = width.into_mod();
 
         match (s_val, w_val) {
             (ModValue::Static(s), ModValue::Static(w)) => {
@@ -1901,41 +1900,41 @@ impl Modifier {
     /// Sets the border and width of solid lines all at once.
     #[inline]
     #[must_use]
-    pub fn border_solid(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn border_solid<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.border(BorderStyle::Solid, width)
     }
 
     /// Sets the border and width of dotted lines all at once.
     #[inline]
     #[must_use]
-    pub fn border_dotted(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn border_dotted<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.border(BorderStyle::Dotted, width)
     }
 
     /// Sets the border and width of dashed lines all at once.
     #[inline]
     #[must_use]
-    pub fn border_dashed(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn border_dashed<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.border(BorderStyle::Dashed, width)
     }
 
     /// Sets the border and width of double lines all at once.
     #[inline]
     #[must_use]
-    pub fn border_double(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn border_double<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.border(BorderStyle::Double, width)
     }
 
     /// Sets the style and width of the top border individually.
     #[inline]
     #[must_use]
-    pub fn border_top(
+    pub fn border_top<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -1985,13 +1984,13 @@ impl Modifier {
     /// Sets the style and width of the right border individually.
     #[inline]
     #[must_use]
-    pub fn border_right(
+    pub fn border_right<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2041,13 +2040,13 @@ impl Modifier {
     /// Sets the style and width of the bottom border individually.
     #[inline]
     #[must_use]
-    pub fn border_bottom(
+    pub fn border_bottom<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2097,13 +2096,13 @@ impl Modifier {
     /// Sets the style and width of the left border individually.
     #[inline]
     #[must_use]
-    pub fn border_left(
+    pub fn border_left<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2153,8 +2152,8 @@ impl Modifier {
     /// Set the length ratio (0.0 to 1.0) for each of the four individual border lines.
     #[inline]
     #[must_use]
-    pub fn border_lengths(mut self, value: impl IntoModRect<f32>) -> Self {
-        match value.into_mod_rect() {
+    pub fn border_lengths<M>(mut self, value: impl IntoMod<Rect<f32>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.border_lengths = Some(EdgeInsets {
@@ -2187,8 +2186,8 @@ impl Modifier {
     /// Sets the length ratio (0.0 to 1.0) of the top border.
     #[inline]
     #[must_use]
-    pub fn border_top_length(mut self, value: impl IntoModValue<f32>) -> Self {
-        match value.into_mod_value() {
+    pub fn border_top_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let mut lengths = inner
@@ -2219,8 +2218,8 @@ impl Modifier {
     /// Sets the length ratio (0.0 to 1.0) of the right border.
     #[inline]
     #[must_use]
-    pub fn border_right_length(mut self, value: impl IntoModValue<f32>) -> Self {
-        match value.into_mod_value() {
+    pub fn border_right_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let mut lengths = inner
@@ -2251,8 +2250,8 @@ impl Modifier {
     /// Sets the length ratio (0.0 to 1.0) of the bottom border.
     #[inline]
     #[must_use]
-    pub fn border_bottom_length(mut self, value: impl IntoModValue<f32>) -> Self {
-        match value.into_mod_value() {
+    pub fn border_bottom_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let mut lengths = inner
@@ -2283,8 +2282,8 @@ impl Modifier {
     /// Sets the length ratio (0.0 to 1.0) of the left border.
     #[inline]
     #[must_use]
-    pub fn border_left_length(mut self, value: impl IntoModValue<f32>) -> Self {
-        match value.into_mod_value() {
+    pub fn border_left_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let mut lengths = inner
@@ -2317,8 +2316,8 @@ impl Modifier {
     /// Default is [`BorderAlignment::Start`]
     #[inline]
     #[must_use]
-    pub fn border_align(mut self, value: impl IntoModValue<BorderAlignment>) -> Self {
-        match value.into_mod_value() {
+    pub fn border_align<M>(mut self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.border_alignments = Some([v; 4]);
@@ -2340,8 +2339,8 @@ impl Modifier {
     /// Set individual border alignment for each of the four sides `[Top, Right, Bottom, Left]`.
     #[inline]
     #[must_use]
-    pub fn border_aligns(mut self, values: impl IntoModValue<[BorderAlignment; 4]>) -> Self {
-        match values.into_mod_value() {
+    pub fn border_aligns<M>(mut self, values: impl IntoMod<[BorderAlignment; 4], M>) -> Self {
+        match values.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.border_alignments = Some(v);
@@ -2360,12 +2359,12 @@ impl Modifier {
         self
     }
 
-    fn set_border_align_idx(
+    fn set_border_align_idx<M>(
         mut self,
         idx: usize,
-        value: impl IntoModValue<BorderAlignment>,
+        value: impl IntoMod<BorderAlignment, M>,
     ) -> Self {
-        match value.into_mod_value() {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let mut aligns = inner
@@ -2396,28 +2395,28 @@ impl Modifier {
     /// Sets the alignment for the border line on top.
     #[inline]
     #[must_use]
-    pub fn border_top_align(self, value: impl IntoModValue<BorderAlignment>) -> Self {
+    pub fn border_top_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
         self.set_border_align_idx(0, value)
     }
 
     /// Sets the alignment for the border line on right.
     #[inline]
     #[must_use]
-    pub fn border_right_align(self, value: impl IntoModValue<BorderAlignment>) -> Self {
+    pub fn border_right_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
         self.set_border_align_idx(1, value)
     }
 
     /// Sets the alignment for the border line on bottom.
     #[inline]
     #[must_use]
-    pub fn border_bottom_align(self, value: impl IntoModValue<BorderAlignment>) -> Self {
+    pub fn border_bottom_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
         self.set_border_align_idx(2, value)
     }
 
     /// Sets the alignment for the border line on left.
     #[inline]
     #[must_use]
-    pub fn border_left_align(self, value: impl IntoModValue<BorderAlignment>) -> Self {
+    pub fn border_left_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
         self.set_border_align_idx(3, value)
     }
 
@@ -2426,13 +2425,13 @@ impl Modifier {
     /// Default style [`BorderStyle::Solid`]
     #[inline]
     #[must_use]
-    pub fn outline(
+    pub fn outline<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        width: impl IntoModRect<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        width: impl IntoMod<Rect<Length>, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let w_val = width.into_mod_rect();
+        let s_val = style.into_mod();
+        let w_val = width.into_mod();
 
         match (s_val, w_val) {
             (ModValue::Static(s), ModValue::Static(w)) => {
@@ -2484,41 +2483,41 @@ impl Modifier {
     /// Sets the border and width of solid lines all at once.
     #[inline]
     #[must_use]
-    pub fn outline_solid(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn outline_solid<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.outline(BorderStyle::Solid, width)
     }
 
     /// Sets the border and width of dotted lines all at once.
     #[inline]
     #[must_use]
-    pub fn outline_dotted(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn outline_dotted<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.outline(BorderStyle::Dotted, width)
     }
 
     /// Sets the border and width of dashed lines all at once.
     #[inline]
     #[must_use]
-    pub fn outline_dashed(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn outline_dashed<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.outline(BorderStyle::Dashed, width)
     }
 
     /// Sets the border and width of double lines all at once.
     #[inline]
     #[must_use]
-    pub fn outline_double(self, width: impl IntoModRect<Length>) -> Self {
+    pub fn outline_double<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
         self.outline(BorderStyle::Double, width)
     }
 
     /// Set the style and width of the top outline.
     #[inline]
     #[must_use]
-    pub fn outline_top(
+    pub fn outline_top<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2572,13 +2571,13 @@ impl Modifier {
     /// Set the style and width of the right outline.
     #[inline]
     #[must_use]
-    pub fn outline_right(
+    pub fn outline_right<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2632,13 +2631,13 @@ impl Modifier {
     /// Set the Style and width of the bottom outline.
     #[inline]
     #[must_use]
-    pub fn outline_bottom(
+    pub fn outline_bottom<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        value: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = value.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2692,13 +2691,13 @@ impl Modifier {
     /// Set the Style and width of the left outline.
     #[inline]
     #[must_use]
-    pub fn outline_left(
+    pub fn outline_left<M1, M2>(
         mut self,
-        style: impl IntoModValue<BorderStyle>,
-        width: impl IntoModConvert<Length>,
+        style: impl IntoMod<BorderStyle, M1>,
+        width: impl IntoMod<Length, M2>,
     ) -> Self {
-        let s_val = style.into_mod_value();
-        let v_val = width.into_mod_convert();
+        let s_val = style.into_mod();
+        let v_val = width.into_mod();
 
         match (s_val, v_val) {
             (ModValue::Static(s), ModValue::Static(v)) => {
@@ -2752,8 +2751,8 @@ impl Modifier {
     /// Set the outline color.
     #[inline]
     #[must_use]
-    pub fn outline_color(mut self, value: impl IntoModValue<Color>) -> Self {
-        match value.into_mod_value() {
+    pub fn outline_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.outline_color = Some(v);
@@ -2775,8 +2774,8 @@ impl Modifier {
     /// Sets the gap (offset) between the entity and its outline.
     #[inline]
     #[must_use]
-    pub fn outline_offset(mut self, value: impl IntoModValue<f32>) -> Self {
-        match value.into_mod_value() {
+    pub fn outline_offset<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.outline_offset = Some(v);
@@ -2798,8 +2797,8 @@ impl Modifier {
     /// Set the length of the outline of each of the four sides individually.
     #[inline]
     #[must_use]
-    pub fn outline_lengths(mut self, value: impl IntoModRect<f32>) -> Self {
-        match value.into_mod_rect() {
+    pub fn outline_lengths<M>(mut self, value: impl IntoMod<Rect<f32>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.outline_lengths = Some(EdgeInsets {
@@ -2833,8 +2832,8 @@ impl Modifier {
     /// This sets the outline alignment (direction of layout and scaling) all at once.
     #[inline]
     #[must_use]
-    pub fn outline_align(mut self, value: impl IntoModValue<BorderAlignment>) -> Self {
-        match value.into_mod_value() {
+    pub fn outline_align<M>(mut self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.outline_alignments = Some([v; 4]);
@@ -2856,8 +2855,8 @@ impl Modifier {
     /// これなんだっけ???
     #[inline]
     #[must_use]
-    pub fn outline_weight(mut self, value: impl IntoModValue<BorderAlignment>) -> Self {
-        match value.into_mod_value() {
+    pub fn outline_weight<M>(mut self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.outline_alignments = Some([v; 4]);
@@ -2881,8 +2880,8 @@ impl Modifier {
     /// Default is [`AlignItems::Stretch`]
     #[inline]
     #[must_use]
-    pub fn align_items(mut self, value: impl IntoModValue<AlignItems>) -> Self {
-        match value.into_mod_value() {
+    pub fn align_items<M>(mut self, value: impl IntoMod<AlignItems, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.align_items = v;
@@ -3011,8 +3010,8 @@ impl Modifier {
     /// Default is [`AlignSelf::Stretch`]
     #[inline]
     #[must_use]
-    pub fn align_self(mut self, value: impl IntoModValue<Option<AlignSelf>>) -> Self {
-        match value.into_mod_value() {
+    pub fn align_self<M>(mut self, value: impl IntoMod<Option<AlignSelf>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.align_self = v;
@@ -3141,8 +3140,8 @@ impl Modifier {
     /// Default is [`AlignItems::Stretch`]
     #[inline]
     #[must_use]
-    pub fn justify_items(mut self, value: impl IntoModValue<AlignItems>) -> Self {
-        match value.into_mod_value() {
+    pub fn justify_items<M>(mut self, value: impl IntoMod<AlignItems, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.justify_items = v;
@@ -3257,8 +3256,8 @@ impl Modifier {
     /// Default is [`AlignSelf::Stretch`]
     #[inline]
     #[must_use]
-    pub fn justify_self(mut self, value: impl IntoModValue<Option<AlignSelf>>) -> Self {
-        match value.into_mod_value() {
+    pub fn justify_self<M>(mut self, value: impl IntoMod<Option<AlignSelf>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.justify_self = v;
@@ -3373,8 +3372,8 @@ impl Modifier {
     /// Default is [`AlignContent::Stretch`]
     #[inline]
     #[must_use]
-    pub fn align_content(mut self, value: impl IntoModValue<AlignContent>) -> Self {
-        match value.into_mod_value() {
+    pub fn align_content<M>(mut self, value: impl IntoMod<AlignContent, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.align_content = v;
@@ -3503,8 +3502,8 @@ impl Modifier {
     /// Default is [`JustifyContent::Stretch`]
     #[inline]
     #[must_use]
-    pub fn justify_content(mut self, value: impl IntoModValue<JustifyContent>) -> Self {
-        match value.into_mod_value() {
+    pub fn justify_content<M>(mut self, value: impl IntoMod<JustifyContent, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.justify_content = v;
@@ -3631,8 +3630,8 @@ impl Modifier {
     /// Sets the spacing between child entities in the row and column directions.
     #[inline]
     #[must_use]
-    pub fn gap(mut self, value: impl IntoModSize<Val>) -> Self {
-        match value.into_mod_size() {
+    pub fn gap<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.gap = v;
@@ -3661,8 +3660,8 @@ impl Modifier {
     /// Sets the row-gap (vertical) spacing between child entities.
     #[inline]
     #[must_use]
-    pub fn gap_row(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn gap_row<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_column_gap = self.inner.flex_layout.gap.width;
                 self.gap((current_column_gap, v))
@@ -3683,8 +3682,8 @@ impl Modifier {
     /// Sets the column-gap (horizontal) spacing between child entities.
     #[inline]
     #[must_use]
-    pub fn gap_col(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn gap_col<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let current_row_gap = self.inner.flex_layout.gap.height;
                 self.gap((v, current_row_gap))
@@ -3705,14 +3704,14 @@ impl Modifier {
     /// Sets the row-gap (vertical) spacing between child entities.
     #[inline]
     #[must_use]
-    pub fn gap_y(self, value: impl IntoModConvert<Val>) -> Self {
+    pub fn gap_y<M>(self, value: impl IntoMod<Val, M>) -> Self {
         self.gap_row(value)
     }
 
     /// Sets the column-gap (horizontal) spacing between child entities.
     #[inline]
     #[must_use]
-    pub fn gap_x(self, value: impl IntoModConvert<Val>) -> Self {
+    pub fn gap_x<M>(self, value: impl IntoMod<Val, M>) -> Self {
         self.gap_col(value)
     }
 
@@ -3723,8 +3722,8 @@ impl Modifier {
     /// When multiple lines are entered, the default setting is top alignment; for single lines, it falls back to center alignment.
     #[inline]
     #[must_use]
-    pub fn text_align(mut self, value: impl IntoModValue<TextAlign>) -> Self {
-        match value.into_mod_value() {
+    pub fn text_align<M>(mut self, value: impl IntoMod<TextAlign, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.text_align = v;
@@ -3792,8 +3791,8 @@ impl Modifier {
     /// ```
     #[inline]
     #[must_use]
-    pub fn flex_direction(mut self, value: impl IntoModValue<FlexDirection>) -> Self {
-        match value.into_mod_value() {
+    pub fn flex_direction<M>(mut self, value: impl IntoMod<FlexDirection, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.flex_direction = v;
@@ -3847,8 +3846,8 @@ impl Modifier {
     /// Default is [`FlexWrap::NoWrap`]
     #[inline]
     #[must_use]
-    pub fn flex_wrap_internal(mut self, value: impl IntoModValue<FlexWrap>) -> Self {
-        match value.into_mod_value() {
+    pub fn flex_wrap_internal<M>(mut self, value: impl IntoMod<FlexWrap, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.flex_wrap = v;
@@ -3907,8 +3906,8 @@ impl Modifier {
     /// Sets the base dimensions that serve as the basis for the child entities.
     #[inline]
     #[must_use]
-    pub fn basis(mut self, value: impl IntoModConvert<Val>) -> Self {
-        match value.into_mod_convert() {
+    pub fn basis<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.flex_basis = v;
@@ -3967,8 +3966,8 @@ impl Modifier {
     /// Accepts a boolean (true/false) or a number (f32/i32).
     #[inline]
     #[must_use]
-    pub fn flex_grow(mut self, value: impl IntoModConvert<f32>) -> Self {
-        match value.into_mod_convert() {
+    pub fn flex_grow<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.flex_grow = v;
@@ -4005,8 +4004,8 @@ impl Modifier {
     /// Accepts a boolean (true/false) or a number (f32/i32).
     #[inline]
     #[must_use]
-    pub fn flex_shrink(mut self, value: impl IntoModConvert<f32>) -> Self {
-        match value.into_mod_convert() {
+    pub fn flex_shrink<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.flex_layout.flex_shrink = v;
@@ -4045,8 +4044,8 @@ impl Modifier {
     /// [`crate::rgb`], [`crate::rgba`], [`crate::hex`], [`crate::hsl`], [`crate::hsla`] functions for a cleaner syntax.
     #[inline]
     #[must_use]
-    pub fn bg_color(mut self, value: impl IntoModValue<Color>) -> Self {
-        match value.into_mod_value() {
+    pub fn bg_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.bg_color = Some(v);
@@ -4071,8 +4070,8 @@ impl Modifier {
     /// [`crate::rgb`], [`crate::rgba`], [`crate::hex`], [`crate::hsl`], [`crate::hsla`] functions for a cleaner syntax.
     #[inline]
     #[must_use]
-    pub fn border_color(mut self, value: impl IntoModValue<Color>) -> Self {
-        match value.into_mod_value() {
+    pub fn border_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.border_color = Some(v);
@@ -4094,8 +4093,8 @@ impl Modifier {
     /// Sets the radius of the entity's corner rounding.
     #[inline]
     #[must_use]
-    pub fn corner_radius(mut self, value: impl IntoModCornerRadius) -> Self {
-        match value.into_mod_corner_radius() {
+    pub fn corner_radius<M>(mut self, value: impl IntoMod<CornerRadius, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.corner_radius = Some(v);
@@ -4117,14 +4116,14 @@ impl Modifier {
     /// Sets the radius of the entity's corner rounding.
     #[inline]
     #[must_use]
-    pub fn rounded(self, value: impl IntoModCornerRadius) -> Self {
+    pub fn rounded<M>(self, value: impl IntoMod<CornerRadius, M>) -> Self {
         self.corner_radius(value)
     }
 
     /// Sets the radius of the entity's corner rounding.
     #[inline]
     #[must_use]
-    pub fn r(self, value: impl IntoModCornerRadius) -> Self {
+    pub fn r<M>(self, value: impl IntoMod<CornerRadius, M>) -> Self {
         self.corner_radius(value)
     }
 
@@ -4138,44 +4137,113 @@ impl Modifier {
     /// Rounded corners are applied only to the top corners (top-left, top-right).
     #[inline]
     #[must_use]
-    pub fn r_top(self, value: impl Convert<f32>) -> Self {
-        let val = value.convert();
-        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
-        self.corner_radius((val, val, current.bottom_right, current.bottom_left))
+    pub fn r_top<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_left = v;
+            cr.top_right = v;
+        })
     }
 
     /// Rounded corners are applied only to the bottom corners (bottom-left, bottom-right).
     #[inline]
     #[must_use]
-    pub fn r_bottom(self, value: impl Convert<f32>) -> Self {
-        let val = value.convert();
-        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
-        self.corner_radius((current.top_left, current.top_right, val, val))
+    pub fn r_bottom<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.bottom_right = v;
+            cr.bottom_left = v;
+        })
     }
 
     /// Rounded corners are applied only to the left corners (top-left, bottom-left).
     #[inline]
     #[must_use]
-    pub fn r_left(self, value: impl Convert<f32>) -> Self {
-        let val = value.convert();
-        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
-        self.corner_radius((val, current.top_right, current.bottom_right, val))
+    pub fn r_left<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_left = v;
+            cr.bottom_left = v;
+        })
     }
 
     /// Rounded corners are applied only to the right corners (top-right, bottom-right).
     #[inline]
     #[must_use]
-    pub fn r_right(self, value: impl Convert<f32>) -> Self {
-        let val = value.convert();
-        let current = self.inner.visual_property.corner_radius.unwrap_or_default();
-        self.corner_radius((current.top_left, val, val, current.bottom_left))
+    pub fn r_right<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_right = v;
+            cr.bottom_right = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the top corners (top-left).
+    #[inline]
+    #[must_use]
+    pub fn r_tl<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_left = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the bottom corners (top-right).
+    #[inline]
+    #[must_use]
+    pub fn r_tr<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_right = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the left corners (bottom-left).
+    #[inline]
+    #[must_use]
+    pub fn r_bl<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.bottom_left = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the right corners (bottom-right).
+    #[inline]
+    #[must_use]
+    pub fn r_br<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.bottom_right = v;
+        })
+    }
+
+    fn set_corner_radius<M>(
+        mut self,
+        value: impl IntoMod<f32, M>,
+        apply: impl Fn(&mut CornerRadius, f32) + Send + Sync + 'static,
+    ) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let mut cr = self.inner.visual_property.corner_radius.unwrap_or_default();
+                apply(&mut cr, v);
+                self.corner_radius(cr)
+            }
+            ModValue::Dynamic(getter) => {
+                let fallback = self.inner.visual_property.corner_radius.unwrap_or_default();
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_CORNER_RADIUS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let v = getter();
+                    let cr = cx
+                        .get_visual_property_mut(id, target)
+                        .corner_radius
+                        .get_or_insert(fallback);
+                    apply(cr, v);
+                    cx.mark_render_dirty(id);
+                }));
+                self
+            }
+        }
     }
 
     /// Sets the opacity (0 to 1) of the entire entity.
     #[inline]
     #[must_use]
-    pub fn opacity(mut self, value: impl IntoModValue<f32>) -> Self {
-        match value.into_mod_value() {
+    pub fn opacity<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.opacity = Some(v);
@@ -4218,8 +4286,8 @@ impl Modifier {
     /// Sets a shadow ([`BoxShadow`]) to be placed outside the entity.
     #[inline]
     #[must_use]
-    pub fn box_shadow(mut self, value: impl IntoModValue<BoxShadow>) -> Self {
-        match value.into_mod_value() {
+    pub fn box_shadow<M>(mut self, value: impl IntoMod<BoxShadow, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.shadow_params = Some(v);
@@ -4245,8 +4313,8 @@ impl Modifier {
     /// Sets and overrides only the shadow color.
     #[inline]
     #[must_use]
-    pub fn shadow_color(mut self, value: impl IntoModValue<Color>) -> Self {
-        match value.into_mod_value() {
+    pub fn shadow_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.shadow_color = Some(v);
@@ -4268,8 +4336,8 @@ impl Modifier {
     /// Sets and overrides only the shadow offset.
     #[inline]
     #[must_use]
-    pub fn shadow_offset(mut self, value: impl IntoModPoint<f32>) -> Self {
-        match value.into_mod_point() {
+    pub fn shadow_offset<M>(mut self, value: impl IntoMod<Point<f32>, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let shadow = inner.visual_property.shadow_params.unwrap_or_default();
@@ -4305,8 +4373,8 @@ impl Modifier {
     /// Sets and overrides only the shadow blur.
     #[inline]
     #[must_use]
-    pub fn shadow_blur(mut self, value: impl IntoModConvert<f32>) -> Self {
-        match value.into_mod_convert() {
+    pub fn shadow_blur<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let shadow = inner.visual_property.shadow_params.unwrap_or_default();
@@ -4342,8 +4410,8 @@ impl Modifier {
     /// Sets and overrides only the shadow spread.
     #[inline]
     #[must_use]
-    pub fn shadow_spread(mut self, value: impl IntoModConvert<f32>) -> Self {
-        match value.into_mod_convert() {
+    pub fn shadow_spread<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 let shadow = inner.visual_property.shadow_params.unwrap_or_default();
@@ -4379,8 +4447,8 @@ impl Modifier {
     /// Set the stacking order (Z-Index) as an integer.
     #[inline]
     #[must_use]
-    pub fn z_index(mut self, value: impl IntoModValue<i32>) -> Self {
-        match value.into_mod_value() {
+    pub fn z_index<M>(mut self, value: impl IntoMod<i32, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.z_index = Some(v);
@@ -4402,7 +4470,7 @@ impl Modifier {
     /// Set the stacking order (Z-Index) as an integer.
     #[inline]
     #[must_use]
-    pub fn z(self, value: impl IntoModValue<i32>) -> Self {
+    pub fn z<M>(self, value: impl IntoMod<i32, M>) -> Self {
         self.z_index(value)
     }
 
@@ -4430,8 +4498,8 @@ impl Modifier {
     /// Sets the cursor icon ([`CursorIcon`]) that appears when the cursor hovers over an entity.
     #[inline]
     #[must_use]
-    pub fn cursor(mut self, value: impl IntoModValue<CursorIcon>) -> Self {
-        match value.into_mod_value() {
+    pub fn cursor<M>(mut self, value: impl IntoMod<CursorIcon, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.cursor = Some(v);
@@ -4495,8 +4563,8 @@ impl Modifier {
     /// Sets a global cursor icon ([`GlobalCursorIcon`]) that is passed down to descendants.
     #[inline]
     #[must_use]
-    pub fn cursor_global(self, value: impl IntoModValue<GlobalCursorIcon>) -> Self {
-        let cursor_val = match value.into_mod_value() {
+    pub fn cursor_global<M>(self, value: impl IntoMod<GlobalCursorIcon, M>) -> Self {
+        let cursor_val = match value.into_mod() {
             ModValue::Static(v) => ModValue::Static(CursorIcon::Global(v)),
             ModValue::Dynamic(getter) => {
                 ModValue::Dynamic(Box::new(move || CursorIcon::Global(getter())))
@@ -4548,8 +4616,8 @@ impl Modifier {
     /// Default is [`Backdrop::None`]
     #[inline]
     #[must_use]
-    pub fn backdrop(mut self, backdrop: impl IntoModValue<Backdrop>) -> Self {
-        match backdrop.into_mod_value() {
+    pub fn backdrop<M>(mut self, backdrop: impl IntoMod<Backdrop, M>) -> Self {
+        match backdrop.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.backdrop = v;
@@ -4599,8 +4667,8 @@ impl Modifier {
     /// Sets the base color of the text rendered within the entity.
     #[inline]
     #[must_use]
-    pub fn text_color(mut self, value: impl IntoModValue<Color>) -> Self {
-        match value.into_mod_value() {
+    pub fn text_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.text_color = Some(v);
@@ -4622,21 +4690,21 @@ impl Modifier {
     /// Sets the style that is applied when the cursor hovers over an entity.
     #[inline]
     #[must_use]
-    pub fn hovered(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn hovered<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_HOVERED, ModTarget::Hovered)
     }
 
     /// Sets the m to be applied when an entity receives focus.
     #[inline]
     #[must_use]
-    pub fn focused(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn focused<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_FOCUSED, ModTarget::Focused)
     }
 
     /// Sets a m that is applied only when the focus is accessed via the keyboard.
     #[inline]
     #[must_use]
-    pub fn focused_visible(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn focused_visible<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(
             m,
             ComponentMask::STATE_FOCUSED_VISIBLE,
@@ -4647,41 +4715,41 @@ impl Modifier {
     /// Sets the m to be applied when the left mouse button is pressed down over an entity.
     #[inline]
     #[must_use]
-    pub fn pressed(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn pressed<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_PRESSED, ModTarget::Pressed)
     }
 
     /// Sets the style to apply when an entity is disabled.
     #[inline]
     #[must_use]
-    pub fn disabled(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn disabled<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_DISABLED, ModTarget::Disabled)
     }
 
     /// Sets the style to be applied when the entity is active.
     #[inline]
     #[must_use]
-    pub fn actived(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn actived<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_ACTIVED, ModTarget::Actived)
     }
 
     /// Sets the style to be applied when an entity is toggled and selected.
     #[inline]
     #[must_use]
-    pub fn selected(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn selected<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_SELECTED, ModTarget::Selected)
     }
 
     /// Sets the style to apply when an entity is currently being dragged.
     #[inline]
     #[must_use]
-    pub fn dragged(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn dragged<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_DRAGGED, ModTarget::Dragged)
     }
 
     // 子孫要素のインタラクション状態に連動して自身のスタイルを変化させる伝播設定
     #[inline]
-    fn interaction_within(self, name: InteractionName, m: impl IntoModValue<Modifier>) -> Self {
+    fn interaction_within<M>(self, name: InteractionName, m: impl IntoMod<Modifier, M>) -> Self {
         let (state_flag, target) = match name {
             InteractionName::Hover => (
                 ComponentMask::STYLE_INTERACTION_WITHIN,
@@ -4726,70 +4794,70 @@ impl Modifier {
     /// Sets the style that is applied when a descendant entity is in hover state.
     #[inline]
     #[must_use]
-    pub fn hovered_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn hovered_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Hover, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in focus state.
     #[inline]
     #[must_use]
-    pub fn focused_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn focused_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Focus, m)
     }
 
     /// Sets a style that is applied only when the descendant entity has keyboard focus.
     #[inline]
     #[must_use]
-    pub fn focused_visible_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn focused_visible_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::FocusVisible, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in press state.
     #[inline]
     #[must_use]
-    pub fn pressed_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn pressed_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Press, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in disable state.
     #[inline]
     #[must_use]
-    pub fn disabled_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn disabled_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Disable, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in active state.
     #[inline]
     #[must_use]
-    pub fn actived_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn actived_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Active, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in select state.
     #[inline]
     #[must_use]
-    pub fn selected_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn selected_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Select, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in drag state.
     #[inline]
     #[must_use]
-    pub fn dragged_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn dragged_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::Drag, m)
     }
 
     /// Sets the style that is applied when a descendant entity is in interactive state.
     #[inline]
     #[must_use]
-    pub fn all_within(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn all_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_within(InteractionName::All, m)
     }
 
     // 直近の親要素のインタラクション状態に連動して自身のスタイルを変化させる
     #[inline]
     #[must_use]
-    fn interaction_parent(self, name: InteractionName, m: impl IntoModValue<Modifier>) -> Self {
+    fn interaction_parent<M>(self, name: InteractionName, m: impl IntoMod<Modifier, M>) -> Self {
         let (state_flag, target) = match name {
             InteractionName::Hover => (
                 ComponentMask::STYLE_INTERACTION_PARENT,
@@ -4834,65 +4902,65 @@ impl Modifier {
     /// Sets the style that is applied when a most recent parent entity is in hover state.
     #[inline]
     #[must_use]
-    pub fn hovered_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn hovered_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Hover, m)
     }
 
     /// Sets the style that is applied when a most recent parent entity is in focus state.
     #[inline]
     #[must_use]
-    pub fn focused_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn focused_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Focus, m)
     }
 
     /// Sets the style that is applied when a most recent parent entity is in keyboard focus state.
     #[inline]
     #[must_use]
-    pub fn focused_visible_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn focused_visible_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::FocusVisible, m)
     }
     /// Sets the style that is applied when a most recent parent entity is in press state.
     #[inline]
     #[must_use]
-    pub fn pressed_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn pressed_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Press, m)
     }
     /// Sets the style that is applied when a most recent parent entity is in disable state.
     #[inline]
     #[must_use]
-    pub fn disabled_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn disabled_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Disable, m)
     }
     /// Sets the style that is applied when a most recent parent entity is in active state.
     #[inline]
     #[must_use]
-    pub fn actived_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn actived_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Active, m)
     }
     /// Sets the style that is applied when a most recent parent entity is in select state.
     #[inline]
     #[must_use]
-    pub fn selected_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn selected_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Select, m)
     }
     /// Sets the style that is applied when a most recent parent entity is in drag state.
     #[inline]
     #[must_use]
-    pub fn dragged_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn dragged_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::Drag, m)
     }
     /// Sets the style that is applied when a most recent parent entity is in interactive state.
     #[inline]
     #[must_use]
-    pub fn all_parent(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn all_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.interaction_parent(InteractionName::All, m)
     }
 
     /// Sets the resizing permissions for the entity's top, right, bottom, and left
     #[inline]
     #[must_use]
-    pub fn resizable(mut self, value: impl IntoModResizable) -> Self {
-        match value.into_mod_resizable() {
+    pub fn resizable<M>(mut self, value: impl IntoMod<[bool; 4], M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.resizable = v;
@@ -4914,8 +4982,8 @@ impl Modifier {
     /// Set resizing permissions for all four directions at once.
     #[inline]
     #[must_use]
-    pub fn resizable_all(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn resizable_all<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.resizable = [v; 4];
@@ -4937,8 +5005,8 @@ impl Modifier {
     /// Sets whether resizing is possible left and right (X-axis direction) all at once.
     #[inline]
     #[must_use]
-    pub fn resizable_x(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn resizable_x<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.resizable[1] = v; // right
@@ -4964,8 +5032,8 @@ impl Modifier {
     /// Sets whether resizing is possible top and bottom (Y-axis direction) all at once.
     #[inline]
     #[must_use]
-    pub fn resizable_y(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn resizable_y<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.resizable[0] = v; // top
@@ -4991,34 +5059,34 @@ impl Modifier {
     /// Individually configure whether the top section resized.
     #[inline]
     #[must_use]
-    pub fn resizable_top(self, value: impl IntoModValue<bool>) -> Self {
+    pub fn resizable_top<M>(self, value: impl IntoMod<bool, M>) -> Self {
         self.set_resizable_edge_idx(0, value)
     }
 
     /// Individually configure whether the right section resized.
     #[inline]
     #[must_use]
-    pub fn resizable_right(self, value: impl IntoModValue<bool>) -> Self {
+    pub fn resizable_right<M>(self, value: impl IntoMod<bool, M>) -> Self {
         self.set_resizable_edge_idx(1, value)
     }
 
     /// Individually configure whether the bottom section resized.
     #[inline]
     #[must_use]
-    pub fn resizable_bottom(self, value: impl IntoModValue<bool>) -> Self {
+    pub fn resizable_bottom<M>(self, value: impl IntoMod<bool, M>) -> Self {
         self.set_resizable_edge_idx(2, value)
     }
 
     /// Individually configure whether the left section resized.
     #[inline]
     #[must_use]
-    pub fn resizable_left(self, value: impl IntoModValue<bool>) -> Self {
+    pub fn resizable_left<M>(self, value: impl IntoMod<bool, M>) -> Self {
         self.set_resizable_edge_idx(3, value)
     }
 
     // 辺インデックス (0:top, 1:right, 2:bottom, 3:left) を指定した更新処理
-    fn set_resizable_edge_idx(mut self, idx: usize, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    fn set_resizable_edge_idx<M>(mut self, idx: usize, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.basic_layout.resizable[idx] = v;
@@ -5071,13 +5139,13 @@ impl Modifier {
     /// The second argument determines whether or not to perform coordinate updates.
     #[inline]
     #[must_use]
-    pub fn dnd_draggable_root(
+    pub fn dnd_draggable_root<M1, M2>(
         mut self,
-        mode: impl IntoModValue<DndDragMode>,
-        update_position: impl IntoModValue<bool>,
+        mode: impl IntoMod<DndDragMode, M1>,
+        update_position: impl IntoMod<bool, M2>,
     ) -> Self {
-        let m_val = mode.into_mod_value();
-        let u_val = update_position.into_mod_value();
+        let m_val = mode.into_mod();
+        let u_val = update_position.into_mod();
 
         match (m_val, u_val) {
             (ModValue::Static(m), ModValue::Static(u)) => {
@@ -5132,15 +5200,15 @@ impl Modifier {
     /// The third argument determines whether or not to perform coordinate updates.
     #[inline]
     #[must_use]
-    pub fn dnd_draggable_parent(
+    pub fn dnd_draggable_parent<M1, M2, M3>(
         mut self,
-        parent_id: impl IntoModValue<Entity>,
-        mode: impl IntoModValue<DndDragMode>,
-        update_position: impl IntoModValue<bool>,
+        parent_id: impl IntoMod<Entity, M1>,
+        mode: impl IntoMod<DndDragMode, M2>,
+        update_position: impl IntoMod<bool, M3>,
     ) -> Self {
-        let p_val = parent_id.into_mod_value();
-        let m_val = mode.into_mod_value();
-        let u_val = update_position.into_mod_value();
+        let p_val = parent_id.into_mod();
+        let m_val = mode.into_mod();
+        let u_val = update_position.into_mod();
 
         match (p_val, m_val, u_val) {
             (ModValue::Static(p), ModValue::Static(m), ModValue::Static(u)) => {
@@ -5199,13 +5267,13 @@ impl Modifier {
     /// Indicates that the entity is accepting drag-and-drop operations, and sets the ingestion method and behavior.
     #[inline]
     #[must_use]
-    pub fn dnd_droppable(
+    pub fn dnd_droppable<M1, M2>(
         mut self,
-        target: impl IntoModValue<DndDropTarget>,
-        mode: impl IntoModValue<DndDragMode>,
+        target: impl IntoMod<DndDropTarget, M1>,
+        mode: impl IntoMod<DndDragMode, M2>,
     ) -> Self {
-        let t_val = target.into_mod_value();
-        let m_val = mode.into_mod_value();
+        let t_val = target.into_mod();
+        let m_val = mode.into_mod();
 
         match (t_val, m_val) {
             (ModValue::Static(t), ModValue::Static(m)) => {
@@ -5255,14 +5323,14 @@ impl Modifier {
     /// Sets the style to apply to the original entity while it is being dnd dragged.
     #[inline]
     #[must_use]
-    pub fn dnd_draggable_original(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn dnd_draggable_original<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_DND_DRAGGING, ModTarget::DndDragging)
     }
 
     /// Sets the style to apply to the placeholder while it is being dnd dragged.
     #[inline]
     #[must_use]
-    pub fn dnd_draggable_placeholder(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn dnd_draggable_placeholder<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(
             m,
             ComponentMask::STATE_DND_DRAG_OVER,
@@ -5273,7 +5341,7 @@ impl Modifier {
     /// Sets the style to be applied to the dnd drop zone when a dnd dragged entity is hovering over it.
     #[inline]
     #[must_use]
-    pub fn dnd_drag_over(self, m: impl IntoModValue<Modifier>) -> Self {
+    pub fn dnd_drag_over<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
         self.apply_interaction_mod(m, ComponentMask::STATE_DND_DRAG_IN, ModTarget::DndDragIn)
     }
 
@@ -5282,8 +5350,8 @@ impl Modifier {
     /// Default is [`PointerEvents::Auto`]
     #[inline]
     #[must_use]
-    pub fn pointer_events(mut self, value: impl IntoModValue<PointerEvents>) -> Self {
-        match value.into_mod_value() {
+    pub fn pointer_events<M>(mut self, value: impl IntoMod<PointerEvents, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.pointer_events = Some(v);
@@ -5321,8 +5389,8 @@ impl Modifier {
     /// Apply an affine transformation (translation, scaling, rotation) to the entity.
     #[inline]
     #[must_use]
-    pub fn transform(mut self, value: impl IntoModValue<Transform>) -> Self {
-        match value.into_mod_value() {
+    pub fn transform<M>(mut self, value: impl IntoMod<Transform, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.transform = Some(v.matrix);
@@ -5344,8 +5412,8 @@ impl Modifier {
     /// Sets the reference point for when an entity transforms.
     #[inline]
     #[must_use]
-    pub fn transform_origin(mut self, point: impl IntoModPoint<f32>) -> Self {
-        match point.into_mod_point() {
+    pub fn transform_origin<M>(mut self, point: impl IntoMod<Point<f32>, M>) -> Self {
+        match point.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.transform_origin = Some(v);
@@ -5403,8 +5471,8 @@ impl Modifier {
     /// Sets whether to inherit the parent's transform.
     #[inline]
     #[must_use]
-    pub fn transform_inherit(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn transform_inherit<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.transform_inherit = Some(v);
@@ -5426,8 +5494,8 @@ impl Modifier {
     /// Sets the transitions that occur when the state changes.
     #[inline]
     #[must_use]
-    pub fn transition(mut self, transition: impl IntoModValue<Transition>) -> Self {
-        match transition.into_mod_value() {
+    pub fn transition<M>(mut self, transition: impl IntoMod<Transition, M>) -> Self {
+        match transition.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.transitions.push(v);
@@ -5518,8 +5586,8 @@ impl Modifier {
     /// Set up keyframe animation.
     #[inline]
     #[must_use]
-    pub fn animation(mut self, animation: impl IntoModValue<KeyframeAnimation>) -> Self {
-        match animation.into_mod_value() {
+    pub fn animation<M>(mut self, animation: impl IntoMod<KeyframeAnimation, M>) -> Self {
+        match animation.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.keyframe_animations.push(v);
@@ -5545,8 +5613,8 @@ impl Modifier {
     /// Set a linear gradient as the background.
     #[inline]
     #[must_use]
-    pub fn bg_gradient(mut self, gradient: impl IntoModValue<LinearGradient>) -> Self {
-        match gradient.into_mod_value() {
+    pub fn bg_gradient<M>(mut self, gradient: impl IntoMod<LinearGradient, M>) -> Self {
+        match gradient.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.bg_gradient = Some(v);
@@ -5570,8 +5638,8 @@ impl Modifier {
     /// Default is [`cosmic_text::Family::SansSerif`]
     #[inline]
     #[must_use]
-    pub fn font_family(mut self, family: impl IntoModFamily) -> Self {
-        match family.into_mod_family() {
+    pub fn font_family<M>(mut self, family: impl IntoMod<FontFamily, M>) -> Self {
+        match family.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.font.family = Some(v);
@@ -5595,8 +5663,8 @@ impl Modifier {
     /// Default is 400
     #[inline]
     #[must_use]
-    pub fn font_weight(mut self, weight: impl IntoModWeight) -> Self {
-        match weight.into_mod_wight() {
+    pub fn font_weight<M>(mut self, weight: impl IntoMod<FontWeight, M>) -> Self {
+        match weight.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.font.weight = Some(v);
@@ -5620,8 +5688,8 @@ impl Modifier {
     /// Default is 16.0
     #[inline]
     #[must_use]
-    pub fn font_size(mut self, size: impl IntoModValue<f32>) -> Self {
-        match size.into_mod_value() {
+    pub fn font_size<M>(mut self, size: impl IntoMod<f32, M>) -> Self {
+        match size.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.font.size = Some(v);
@@ -5645,8 +5713,8 @@ impl Modifier {
     /// Default is `Factor(1.4)`
     #[inline]
     #[must_use]
-    pub fn line_height(mut self, height: impl IntoModValue<LineHeight>) -> Self {
-        match height.into_mod_value() {
+    pub fn line_height<M>(mut self, height: impl IntoMod<LineHeight, M>) -> Self {
+        match height.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.font.line_height = Some(v);
@@ -5670,8 +5738,8 @@ impl Modifier {
     /// Default: [`FontStyle::Normal`]
     #[inline]
     #[must_use]
-    pub fn font_style(mut self, style: impl IntoModValue<FontStyle>) -> Self {
-        match style.into_mod_value() {
+    pub fn font_style<M>(mut self, style: impl IntoMod<FontStyle, M>) -> Self {
+        match style.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.font.style = Some(v);
@@ -5698,8 +5766,8 @@ impl Modifier {
     /// Default is 0.0
     #[inline]
     #[must_use]
-    pub fn letter_spacing(mut self, spacing: impl IntoModSpacing) -> Self {
-        match spacing.into_mod_spacing() {
+    pub fn letter_spacing<M>(mut self, spacing: impl IntoMod<LetterSpacing, M>) -> Self {
+        match spacing.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.font.spacing = Some(v);
@@ -5721,8 +5789,8 @@ impl Modifier {
     /// Set up automatic wrapping.
     #[inline]
     #[must_use]
-    pub fn auto_wrap(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn auto_wrap<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.auto_wrap = Some(v);
@@ -5746,8 +5814,8 @@ impl Modifier {
     /// Default is [`UserSelect::None`]
     #[inline]
     #[must_use]
-    pub fn user_select(mut self, value: impl IntoModValue<UserSelect>) -> Self {
-        match value.into_mod_value() {
+    pub fn user_select<M>(mut self, value: impl IntoMod<UserSelect, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.user_select = Some(v);
@@ -5790,8 +5858,8 @@ impl Modifier {
     /// Sets the highlight color when text is selected.
     #[inline]
     #[must_use]
-    pub fn select_bg_color(mut self, color: impl IntoModValue<Color>) -> Self {
-        match color.into_mod_value() {
+    pub fn select_bg_color<M>(mut self, color: impl IntoMod<Color, M>) -> Self {
+        match color.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.select_bg_color = Some(v);
@@ -5813,8 +5881,8 @@ impl Modifier {
     /// This sets the text color when text is selected.
     #[inline]
     #[must_use]
-    pub fn select_text_color(mut self, color: impl IntoModValue<Color>) -> Self {
-        match color.into_mod_value() {
+    pub fn select_text_color<M>(mut self, color: impl IntoMod<Color, M>) -> Self {
+        match color.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.select_text_color = Some(v);
@@ -5840,8 +5908,8 @@ impl Modifier {
     /// Default is [`FocusTrigger::Both`]
     #[inline]
     #[must_use]
-    pub fn focusable(mut self, value: impl IntoModValue<Focusable>) -> Self {
-        match value.into_mod_value() {
+    pub fn focusable<M>(mut self, value: impl IntoMod<Focusable, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.focusable = Some(v);
@@ -5930,8 +5998,8 @@ impl Modifier {
     /// This setting prevents the entity from taking focus from the currently active entity when it is clicked.
     #[inline]
     #[must_use]
-    pub fn prevent_focus_steal(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn prevent_focus_steal<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.prevent_focus_steal = Some(v);
@@ -5954,8 +6022,8 @@ impl Modifier {
     /// from the currently active entity when it is clicked.
     #[inline]
     #[must_use]
-    pub fn prevent_focus_steal_within(mut self, value: impl IntoModValue<bool>) -> Self {
-        match value.into_mod_value() {
+    pub fn prevent_focus_steal_within<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.visual_property.prevent_focus_steal_within = Some(v);
@@ -5982,13 +6050,13 @@ impl Modifier {
     // すべての疑似クラスおよび within 伝播系のスタイルと動的セッターを統合する共通ヘルパー
     #[track_caller]
     #[expect(clippy::too_many_lines, clippy::unreachable)]
-    fn apply_interaction_mod(
+    fn apply_interaction_mod<M>(
         mut self,
-        m: impl IntoModValue<Modifier>,
+        m: impl IntoMod<Modifier, M>,
         state_flag: u128,
         target: ModTarget,
     ) -> Self {
-        match m.into_mod_value() {
+        match m.into_mod() {
             // 静的に構築されたスタイルが渡された場合
             ModValue::Static(v) => {
                 let inner = Arc::make_mut(&mut self.inner);

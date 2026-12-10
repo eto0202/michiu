@@ -41,7 +41,7 @@ pub fn container() -> Entity {
     })
     .label(
         "Please right click",
-        ii().text_color(dynamic(|t: &Theme| t.text)).font_size(20.0),
+        ii().text_color(|t: &Theme| t.text).font_size(20.0),
     )
 }
 
@@ -54,8 +54,8 @@ fn context_menu() -> Entity {
             .hidden()
             .items_center()
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border))
-            .bg_color(dynamic(|t: &Theme| t.sidebar)),
+            .border_color(|t: &Theme| t.border)
+            .bg_color(|t: &Theme| t.sidebar),
     )
     .tag::<a11y::AContextMenu>()
     .children(menu_item())
@@ -67,17 +67,14 @@ fn menu_item() -> [Entity; 8] {
             ii().r(3.0)
                 .size_full()
                 .p_l(8.0)
-                .pressed(ii().bg_color(dynamic(|t: &Theme| t.header)))
-                .hovered(ii().bg_color(dynamic(|t: &Theme| t.sidebar_hover))),
+                .pressed(ii().bg_color(|t: &Theme| t.header))
+                .hovered(ii().bg_color(|t: &Theme| t.sidebar_hover)),
         )
         .tag::<a11y::AMenuItem>()
         .on_click_with(|cx| {
             let _ = cx.query_first::<a11y::AContextMenu>().modify(ii().hidden());
         })
-        .label(
-            label,
-            ii().font_size(14.0).text_color(dynamic(|t: &Theme| t.text)),
-        )
+        .label(label, ii().font_size(14.0).text_color(|t: &Theme| t.text))
     };
 
     [

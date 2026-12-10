@@ -407,7 +407,6 @@ pub use bitmap::*;
 #[doc(inline)]
 pub use context::*;
 #[doc(inline)]
-#[expect(unused)]
 pub use convert::*;
 #[doc(inline)]
 pub use entity::*;
@@ -462,13 +461,13 @@ pub mod prelude {
         },
         utils::{
             auto, blur, content_, create_effect, create_effect_keyed, create_effect_keyed_with,
-            create_effect_with, create_r_signal, create_signal, create_w_signal, div, div_d, div_n,
-            dynamic, external_mask, external_texture, fill, fit, fit_pct, fit_px, flex, flex_d,
-            get_win32_clipboard, grid_box, h_flex, h_flex_d, hex, hidden_box, hsl, hsla, ii, input,
-            input_area, input_area_d, input_d, max_content, min_content, offset, oklab, oklaba,
-            oklch, oklcha, pct, px, rgb, rgba, set_win32_clipboard, shadow, spread, text, text_d,
-            try_use_provided, try_use_r_provided, try_use_w_provided, use_provided, use_r_provided,
-            use_w_provided, v_flex, v_flex_d,
+            create_effect_with, create_r_signal, create_signal, create_w_signal, div, div_n,
+            dynamic, external_mask, external_texture, fill, fit, fit_pct, fit_px, flex,
+            get_win32_clipboard, grid_box, h_flex, hex, hidden_box, hsl, hsla, ii, input,
+            input_area, max_content, min_content, offset, oklab, oklaba, oklch, oklcha, pct, px,
+            rgb, rgba, set_win32_clipboard, shadow, spread, text, try_use_provided,
+            try_use_r_provided, try_use_w_provided, use_provided, use_r_provided, use_w_provided,
+            v_flex,
         },
     };
 }

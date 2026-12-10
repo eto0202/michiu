@@ -15,7 +15,7 @@ pub fn main_area() -> Entity {
 
         // 現在の ComponentType と一致しているか否か
         // Whether it matches the current ComponentType
-        let styled_child = flex_d(move |active: &ComponentType| {
+        let styled_child = flex(move |active: &ComponentType| {
             if *active == comp_type {
                 // 表示状態のスタイル
                 // Display State Styles

@@ -1,10 +1,7 @@
 use crate::app::theme::Theme;
 use michiu::{
     prelude::*,
-    ui::{
-        FontFamily, FontStyle, FontWeight, IntoModFamily, IntoModSpacing, IntoModWeight,
-        LetterSpacing,
-    },
+    ui::{FontFamily, FontStyle, FontWeight, IntoMod, LetterSpacing},
 };
 
 pub fn container() -> Entity {
@@ -24,16 +21,13 @@ where
     I: IntoIterator<Item = Entity>,
 {
     v_flex(ii().gap(6.0).w_full().h(90.0)).children([
-        text(s).modify(
-            ii().font_size(18.0)
-                .text_color(dynamic(|t: &Theme| t.accent)),
-        ),
+        text(s).modify(ii().font_size(18.0).text_color(|t: &Theme| t.accent)),
         h_flex(
             ii().gap(18.0)
                 .items_end()
                 .size_full()
                 .r(3.0)
-                .border_color(dynamic(|t: &Theme| t.border))
+                .border_color(|t: &Theme| t.border)
                 .border_solid(1.0)
                 .overflow_hidden(),
         )
@@ -42,9 +36,9 @@ where
 }
 
 fn base_m() -> Modifier {
-    ii().border_color(dynamic(|t: &Theme| t.border))
+    ii().border_color(|t: &Theme| t.border)
         .border_dashed(1.0)
-        .text_color(dynamic(|t: &Theme| t.text))
+        .text_color(|t: &Theme| t.text)
 }
 
 fn size_section() -> Entity {
@@ -76,7 +70,7 @@ fn style_section() -> Entity {
     )
 }
 
-fn item_family(s: &'static str, family: impl IntoModFamily) -> Entity {
+fn item_family<M>(s: &'static str, family: impl IntoMod<FontFamily, M>) -> Entity {
     text(s).modify(base_m().font_family(family).font_size(24.0))
 }
 
@@ -95,7 +89,7 @@ fn family_section() -> Entity {
     )
 }
 
-fn item_weight(s: &'static str, w: impl IntoModWeight) -> Entity {
+fn item_weight<M>(s: &'static str, w: impl IntoMod<FontWeight, M>) -> Entity {
     text(s).modify(base_m().font_weight(w).font_size(24.0))
 }
 
@@ -130,7 +124,7 @@ fn line_height_section() -> Entity {
     )
 }
 
-fn item_spacing(s: &'static str, sp: impl IntoModSpacing) -> Entity {
+fn item_spacing<M>(s: &'static str, sp: impl IntoMod<LetterSpacing, M>) -> Entity {
     text(s).modify(base_m().letter_spacing(sp).font_size(21.0))
 }
 

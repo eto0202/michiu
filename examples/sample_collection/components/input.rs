@@ -24,7 +24,7 @@ fn wrapper_style() -> Modifier {
 fn input_item(d: &'static str, e: Entity) -> Entity {
     let desc = div_n().label(
         d,
-        ii().text_color(dynamic(|t: &Theme| t.text))
+        ii().text_color(|t: &Theme| t.text)
             .font_size(14.0)
             .font_weight(400),
     );
@@ -35,9 +35,9 @@ fn input_item(d: &'static str, e: Entity) -> Entity {
             .p((6.0, 4.0))
             .r(3.0)
             .size((160.0, 40.0))
-            .bg_color(dynamic(|t: &Theme| t.surface))
+            .bg_color(|t: &Theme| t.surface)
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     );
 
     v_flex(ii().gap(6.0).justify_center().items_center()).children([desc, wrapper.child(e)])
@@ -48,7 +48,7 @@ fn input_style(family: &'static str) -> Modifier {
         .w_full()
         .font_size(16.0)
         .font_family(family)
-        .text_color(dynamic(|t: &Theme| t.text))
+        .text_color(|t: &Theme| t.text)
         .select_text()
         .cursor_text()
         .overflow_hidden()
@@ -148,9 +148,9 @@ fn spin_box() -> Entity {
         .justify_center()
         .items_center()
         .size(40.0)
-        .hovered(ii().bg_color(dynamic(|t: &Theme| t.surface_hover)));
+        .hovered(ii().bg_color(|t: &Theme| t.surface_hover));
     let label = ii()
-        .text_color(dynamic(|t: &Theme| t.accent))
+        .text_color(|t: &Theme| t.accent)
         .font_size(25.0)
         .font_weight(400)
         .pressed_parent(ii().transform_scale(0.9, 0.9));
@@ -185,14 +185,11 @@ fn spin_box() -> Entity {
         ii().p((6.0, 4.0))
             .size((80.0, 40.0))
             .border_solid((0.0, 1.0))
-            .border_color(dynamic(|t: &Theme| t.border))
-            .focused_visible_within(
-                ii().outline_solid(1.0)
-                    .outline_color(dynamic(|t: &Theme| t.text)),
-            ),
+            .border_color(|t: &Theme| t.border)
+            .focused_visible_within(ii().outline_solid(1.0).outline_color(|t: &Theme| t.text)),
     )
     .child(
-        input_d(move |t: &Theme| {
+        input(move |t: &Theme| {
             InputContents::new((read_1, write_1))
                 .is_ime(false)
                 .numeric_only(true)
@@ -206,7 +203,7 @@ fn spin_box() -> Entity {
                 .items_center()
                 .size_full()
                 .font_size(16.0)
-                .text_color(dynamic(|t: &Theme| t.text))
+                .text_color(|t: &Theme| t.text)
                 .select_text()
                 .cursor_text()
                 .overflow_hidden(),
@@ -215,9 +212,9 @@ fn spin_box() -> Entity {
 
     h_flex(
         ii().r(3.0)
-            .bg_color(dynamic(|t: &Theme| t.surface))
+            .bg_color(|t: &Theme| t.surface)
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     )
     .children([btn_left, input_center, btn_right])
 }
@@ -227,7 +224,7 @@ fn password_box() -> Entity {
     let (is_mask, set_is_mask) = create_signal(true);
 
     let suffix_entity = text("👁")
-        .modify_d(move |t: &Theme| {
+        .modify(move |t: &Theme| {
             let base_style = ii()
                 .text_color(t.text_muted)
                 .font_size(12.0)
@@ -245,7 +242,7 @@ fn password_box() -> Entity {
             set_is_mask.set(!is_mask.get());
         });
 
-    h_flex_d(|t: &Theme| {
+    h_flex(|t: &Theme| {
         ii().r(3.0)
             .bg_color(t.surface)
             .border_solid(1.0)
@@ -260,7 +257,7 @@ fn password_box() -> Entity {
                 .size((160.0, 40.0)),
         )
         .children([
-            input_d(move |t: &Theme| {
+            input(move |t: &Theme| {
                 InputContents::new((read_text, write_text))
                     .is_ime(false)
                     .password(is_mask.get())
@@ -273,7 +270,7 @@ fn password_box() -> Entity {
                     .text_center()
                     .size_full()
                     .font_size(16.0)
-                    .text_color(dynamic(|t: &Theme| t.text))
+                    .text_color(|t: &Theme| t.text)
                     .select_text()
                     .cursor_text()
                     .overflow_hidden(),
@@ -307,10 +304,10 @@ fn search_box() -> Entity {
             .outline_solid((0.0, 1.0, 0.0, 0.0))
             .outline_align(BorderAlignment::Center)
             .outline_lengths(0.6)
-            .outline_color(dynamic(|t: &Theme| t.border)),
+            .outline_color(|t: &Theme| t.border),
     )
     .child(
-        input_d(move |t: &Theme| {
+        input(move |t: &Theme| {
             InputContents::new((read_text, write_text))
                 .placeholder("Search")
                 .placeholder_color(t.text_muted)
@@ -319,7 +316,7 @@ fn search_box() -> Entity {
             ii().flex()
                 .size_full()
                 .font_size(16.0)
-                .text_color(dynamic(|t: &Theme| t.text))
+                .text_color(|t: &Theme| t.text)
                 .select_text()
                 .cursor_text()
                 .overflow_hidden(),
@@ -351,17 +348,17 @@ fn search_box() -> Entity {
             .r_right(3.0)
             .size(40.0)
             .prevent_focus_steal(true)
-            .hovered(ii().bg_color(dynamic(|t: &Theme| t.surface_hover))),
+            .hovered(ii().bg_color(|t: &Theme| t.surface_hover)),
     )
     .label(
         "🔎",
-        ii().text_color(dynamic(|t: &Theme| t.text_muted))
+        ii().text_color(|t: &Theme| t.text_muted)
             .font_size(12.0)
             .font_weight(200),
     )
     .on_click(wrote_history);
 
-    let candidate = v_flex_d(move |t: &Theme| {
+    let candidate = v_flex(move |t: &Theme| {
         let base = ii()
             .absolute()
             .r_bottom(4.0)
@@ -395,15 +392,15 @@ fn search_box() -> Entity {
             let mut item_style = ii()
                 .w_full()
                 .h(30.0)
-                .hovered_within(ii().bg_color(dynamic(|t: &Theme| t.surface_hover)))
-                .pressed_within(ii().bg_color(dynamic(|t: &Theme| t.background_hover)));
+                .hovered_within(ii().bg_color(|t: &Theme| t.surface_hover))
+                .pressed_within(ii().bg_color(|t: &Theme| t.background_hover));
             if is_last {
                 item_style = item_style.r_bottom(4.0);
             }
 
             let item = h_flex(item_style).children([
                 text(h.clone())
-                    .modify_d(move |t: &Theme| {
+                    .modify(move |t: &Theme| {
                         let mut s = ii()
                             .size_full()
                             .p_l(10.0)
@@ -420,7 +417,7 @@ fn search_box() -> Entity {
                     .on_mouse_leave(move || set_hovered.set(false))
                     .on_click(move || write_text.set(h_val.clone())),
                 text("✕")
-                    .modify_d(move |t: &Theme| {
+                    .modify(move |t: &Theme| {
                         let mut base_style = ii()
                             .w(30.0)
                             .h_full()
@@ -466,7 +463,7 @@ fn search_box() -> Entity {
         v_flex(ii().w_full()).children(list)
     });
 
-    h_flex_d(move |t: &Theme| {
+    h_flex(move |t: &Theme| {
         let base = ii()
             .r(3.0)
             .bg_color(t.surface)
@@ -493,9 +490,9 @@ fn multiline_container() -> Entity {
             .min_size((200.0, 40.0))
             .resizable_right(true)
             .resizable_bottom(true)
-            .bg_color(dynamic(|t: &Theme| t.surface))
+            .bg_color(|t: &Theme| t.surface)
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     )
     .child(
         input_area(InputContents::new((read, write))).modify(
@@ -503,7 +500,7 @@ fn multiline_container() -> Entity {
                 .font_size(16.0)
                 .auto_wrap(true)
                 .text_center()
-                .text_color(dynamic(|t: &Theme| t.text))
+                .text_color(|t: &Theme| t.text)
                 .select_text()
                 .cursor_text()
                 .overflow_hidden(),

@@ -17,8 +17,8 @@ fn input_btn(label: Label) -> Entity {
                 .p_l(6.0)
                 .r_left(3.0)
                 .font_size(15.0)
-                .bg_color(dynamic(|t: &Theme| t.header))
-                .text_color(dynamic(|t: &Theme| t.text)),
+                .bg_color(|t: &Theme| t.header)
+                .text_color(|t: &Theme| t.text),
         ),
         input(InputContents::new(s).numeric_only(true).is_ime(false))
             .modify(
@@ -28,8 +28,8 @@ fn input_btn(label: Label) -> Entity {
                     .font_size(15.0)
                     .cursor_text()
                     .select_text()
-                    .bg_color(dynamic(|t: &Theme| t.surface))
-                    .text_color(dynamic(|t: &Theme| t.text)),
+                    .bg_color(|t: &Theme| t.surface)
+                    .text_color(|t: &Theme| t.text),
             )
             .on_char_input_with(move |cx, _| {
                 let read_grad = cx.use_r_provided::<Grad>().get();
@@ -48,7 +48,7 @@ fn section_1() -> Entity {
     let (grad, _) = create_signal(Grad::default());
 
     v_flex(ii().gap(18.0).w_full()).provide(grad).children([
-        text("Linear").modify(ii().font_size(18.0).text_color(dynamic(|t: &Theme| t.text))),
+        text("Linear").modify(ii().font_size(18.0).text_color(|t: &Theme| t.text)),
         h_flex(ii().gap(12.0)).children([
             input_btn(Label::Start),
             input_btn(Label::Center),
@@ -59,7 +59,7 @@ fn section_1() -> Entity {
             .size((600.0, 200.0))
             .m(12.0)
             .r(3.0)
-            .bg_gradient(dynamic(|g: &Grad| g.g))),
+            .bg_gradient(|g: &Grad| g.g)),
     ])
 }
 

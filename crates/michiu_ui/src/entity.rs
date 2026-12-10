@@ -211,11 +211,11 @@ pub mod handler;
 pub mod input_func;
 
 use crate::{
-    BasicLayout, ComponentMask, Context, DebugStore, EffectCategory, ExternalMask, ExternalTexture,
-    ExternalVisual, FlexLayout, FocusScrollRequest, IntoOptionProp, LayoutSize, MichiuSoA,
-    MichiuTrace, MichiuUiError, ModTarget, Modifier, ProvidedFn, ReadSignal, ResultTraceExt,
-    ScrollBarState, ScrollbarDisplay, ScrollbarStyle, SystemStore, Val, VisualProperty,
-    a11y::A11yInferenceTag, div_n, trace_error,
+    BasicLayout, ComponentMask, Context, EffectCategory, ExternalMask, ExternalTexture,
+    ExternalVisual, FlexLayout, FocusScrollRequest, IntoChildren, IntoEffectProp, IntoOptionProp,
+    IntoProp, IntoTextProp, LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier, ReadSignal,
+    ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle, SystemStore, Val,
+    VisualProperty, a11y::A11yInferenceTag, div_n,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, trace_lifecycle};
@@ -616,9 +616,9 @@ impl Entity {
 
     /// 静的な値、または動的に変化する Prop を該当する `EffectCategory` を通じて自動バインド
     /// EffectCategory::Custom の場合は、key が `None` なら古いエフェクトは破棄しない。`Some` かつ key が同じ場合にのみ古いエフェクトを破棄する。
-    fn bind_prop_with<T: 'static>(
+    fn bind_prop_with<T: 'static, M>(
         self,
-        prop: impl Into<Prop<T>>,
+        prop: impl IntoEffectProp<T, M>,
         category: EffectCategory,
         mut apply_fn: impl FnMut(&mut Context, Entity, T) + 'static,
     ) -> Self {
@@ -632,8 +632,8 @@ impl Entity {
 
     /// Applies styles.
     #[must_use]
-    pub fn modify(self, m: impl Into<Prop<Modifier>>) -> Self {
-        match m.into() {
+    pub fn modify<M>(self, m: impl IntoProp<Modifier, M>) -> Self {
+        match m.into_prop() {
             Prop::None => {}
             Prop::Static(m) => {
                 with_context(|cx| {
@@ -674,49 +674,6 @@ impl Entity {
             }
         }
         self
-    }
-
-    /// Applies a reactive style block evaluated from a provided context.
-    ///
-    /// Wraps the closure in a dynamic property that automatically retrieves the provided context of type `P` and tracks signal updates.
-    ///  Whenever the context updates, the style block is re-evaluated and applied.
-    ///
-    /// Use this when multiple style properties depend on the same context (e.g., theming),
-    /// as an alternative to specifying [`dynamic`](crate::dynamic) for each property individually.
-    ///
-    /// # Examples
-    /// ```no_run
-    /// # use michiu_ui::prelude::*;
-    /// #[derive(Debug, Clone)]
-    /// struct Theme {
-    ///     bg_color: Color,
-    ///     text_color: Color,
-    /// }
-    ///
-    /// fn root() -> Entity {
-    ///     let (theme, _) = create_signal(Theme {
-    ///         bg_color: Color::BLUE,
-    ///         text_color: Color::WHITE,
-    ///     });
-    ///
-    ///     div_n()
-    ///         .provide(theme)
-    ///         .child(
-    ///             div_n().modify_d(|t: &Theme| {
-    ///                 ii().bg_color(t.bg_color)
-    ///                     .text_color(t.text_color)
-    ///             })
-    ///         )
-    /// }
-    /// ```
-    #[must_use]
-    #[inline]
-    pub fn modify_d<Args, F>(self, f: F) -> Self
-    where
-        F: ProvidedFn<Args, Modifier>,
-    {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
-        self.modify(dynamic_prop)
     }
 
     /// スタイルの適用
@@ -817,8 +774,8 @@ impl Entity {
     /// Add a child entity.
     #[must_use]
     #[inline]
-    pub fn child(self, e: impl Into<Prop<Entity>>) -> Self {
-        match e.into() {
+    pub fn child<M>(self, e: impl IntoProp<Entity, M>) -> Self {
+        match e.into_prop() {
             Prop::None => {}
             Prop::Static(child) => {
                 with_context(|cx| cx.add_child(self, child));
@@ -851,107 +808,23 @@ impl Entity {
         self
     }
 
-    /// Dynamically resolve and add [`Entity`] from provider `P`.
-    #[must_use]
-    #[inline]
-    pub fn child_d<Args, F>(self, f: F) -> Self
-    where
-        F: ProvidedFn<Args, Entity>,
-    {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
-        self.child(dynamic_prop)
-    }
-
     /// Adds multiple child entities at once.
     #[must_use]
     #[inline]
-    pub fn children<I, E>(mut self, entities: I) -> Self
-    where
-        I: IntoIterator<Item = E>,
-        E: Into<Prop<Entity>>,
-    {
-        for e in entities {
-            self = self.child(e);
-        }
-        self
-    }
-
-    /// It dynamically resolves and adds multiple child entities in bulk from provider `P`.
-    ///
-    /// # Panics
-    /// Not supported dynamic nested entities inside `children_d`.
-    #[expect(clippy::panic)]
-    #[track_caller]
-    #[must_use]
-    pub fn children_d<Args, F, I, E>(self, f: F) -> Self
-    where
-        F: ProvidedFn<Args, I>,
-        I: IntoIterator<Item = E> + 'static,
-        E: Into<Prop<Entity>>,
-    {
-        with_context(|cx| {
-            // 前回の評価でこのスロットによって生成・追加された子要素群のIDを保持するセル
-            let current_children: Rc<std::cell::RefCell<Vec<Entity>>> =
-                Rc::new(std::cell::RefCell::new(Vec::new()));
-            let current_children_clone = current_children.clone();
-
-            cx.create_entity_effect(self, EffectCategory::Contents, move |cx| {
-                // 新しい子要素群の生成
-                let mut new_entities: SmallVec<[Entity; 8]> = SmallVec::new();
-
-                // プロバイダーの値を動的解決
-                with_context(|cx| {
-                    for e in f.call(cx) {
-                        if let Prop::Static(entity) = e.into() {
-                            new_entities.push(entity);
-                        } else {
-                            #[cfg(feature = "trace-error")]
-                            trace_error!(Some(self), &cx.debug, || MichiuTrace::Error {
-                                detail: MichiuUiError::UnsupportedDynamicNesting {
-                                    caller: "children_d"
-                                },
-                                add: None,
-                            });
-
-                            #[cfg(debug_assertions)]
-                            panic!(
-                                "children_d: Not supported dynamic nested entities inside children_d"
-                            );
-
-                            // リリースビルド時は None を返す代わりにこの要素を無視して次のループへ
-                        }
-                    }
-                });
-
-                // 前回マウントした古い子要素群を安全に一括破棄（Taffyツリーからのデタッチ含む）
-                let mut old_children = current_children_clone.borrow_mut();
-                for old_id in old_children.drain(..) {
-                    cx.despawn_internal(old_id);
-                }
-
-                // 生成された新しい子要素群を親コンテナの直下にマウント
-                for new_c in new_entities {
-                    cx.add_child(self, new_c);
-                    old_children.push(new_c);
-                }
-
-                // 親コンテナのレイアウト再計算と描画をダーティマーク
-                cx.mark_dirty(self);
-            });
-        });
-
+    pub fn children<M>(self, children: impl IntoChildren<M>) -> Self {
+        children.mount_children(self);
         self
     }
 
     /// Add a text label as a child entity that allows interactions to pass through.
     #[must_use]
     #[inline]
-    pub fn label(
+    pub fn label<M1, M2>(
         self,
-        content: impl Into<Prop<Cow<'static, str>>>,
-        m: impl Into<Prop<Modifier>>,
+        content: impl IntoTextProp<M1>,
+        m: impl IntoProp<Modifier, M2>,
     ) -> Self {
-        let style = match m.into() {
+        let style = match m.into_prop() {
             Prop::None => Prop::Static(Modifier::new().pointer_events_none()),
             Prop::Static(s) => Prop::Static(s.pointer_events_none()),
             Prop::Dynamic(f) => Prop::Dynamic(Box::new(move || f().pointer_events_none())),
@@ -960,23 +833,10 @@ impl Entity {
         self.child(label_el)
     }
 
-    /// Dynamically resolve styles from provider `P` and add text labels.
-    #[must_use]
-    #[inline]
-    pub fn label_d<Args, F>(self, content: impl Into<Prop<Cow<'static, str>>>, f: F) -> Self
-    where
-        F: ProvidedFn<Args, Modifier>,
-    {
-        // スタイル側のみ、1引数のクロージャをプロバイダー解決を伴う Prop::Dynamic へラップ
-        let style_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx))));
-
-        self.label(content, style_prop)
-    }
-
     /// This will replace the contents of this container. All previous contents will be discarded.
     #[expect(clippy::return_self_not_must_use)]
-    pub fn set_contents(self, contents: impl Into<Prop<Entity>>) -> Self {
-        match contents.into() {
+    pub fn set_contents<M>(self, contents: impl IntoProp<Entity, M>) -> Self {
+        match contents.into_prop() {
             Prop::None => {}
             Prop::Static(new_child) => {
                 with_context(|cx| {
@@ -1048,8 +908,9 @@ impl Entity {
     /// Set text.
     #[must_use]
     #[inline]
-    pub fn text(self, content: impl Into<Prop<Cow<'static, str>>>) -> Self {
-        self.bind_prop_with(content, EffectCategory::Text, |cx, id, val| {
+    pub fn text<M>(self, content: impl IntoTextProp<M>) -> Self {
+        let prop = content.into_text_prop();
+        self.bind_prop_with(prop, EffectCategory::Text, |cx, id, val| {
             cx.contents.cont_text_contents.insert(id, val.into());
             cx.topology
                 .topo_active_masks
@@ -1058,18 +919,6 @@ impl Entity {
             SystemStore::clear_text_buffer_cache(id, &cx.system.sys_text_buffers);
             cx.mark_dirty(id);
         })
-    }
-
-    /// The text is dynamically set from provider `P`.
-    #[must_use]
-    #[inline]
-    pub fn text_d<Args, F, S>(self, f: F) -> Self
-    where
-        F: ProvidedFn<Args, S>,
-        S: Into<Cow<'static, str>>,
-    {
-        let dynamic_prop = Prop::Dynamic(Box::new(move || with_context(|cx| f.call(cx).into())));
-        self.text(dynamic_prop)
     }
 
     /// Bind the texture provider ([`ExternalTexture`]).
@@ -1250,25 +1099,45 @@ impl Entity {
     ///
     /// The `a11y::Role` set here takes precedence over [`Entity::tag_a11y`] , [`Entity::tag`].
     #[must_use]
-    pub fn a11y_label<M>(
+    pub fn a11y_label<M1, M2>(
         self,
-        role: impl IntoOptionProp<Role, M>,
-        label: impl Into<Cow<'static, str>>,
+        role: impl IntoOptionProp<Role, M1>,
+        label: impl IntoTextProp<M2>,
     ) -> Self {
-        let label = label.into();
+        let label = label.into_text_prop();
         let prop = role.into_option_prop();
-        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
-            let mut node = val.map(Node::new);
-            if let Some(n) = &mut node {
-                n.set_label(label.clone());
+        let combined: Prop<(Option<Role>, Option<Cow<'static, str>>)> = match (prop, label) {
+            (Prop::None, _) => return self,
+            (Prop::Static(r), Prop::None) => Prop::Static((r, None)),
+            (Prop::Static(r), Prop::Static(l)) => Prop::Static((r, Some(l))),
+            (Prop::Static(r), Prop::Dynamic(lf)) => {
+                Prop::Dynamic(Box::new(move || (r, Some(lf()))))
             }
-            cx.acce.acce_accessibility.insert(id, node);
-            cx.topology
-                .topo_active_masks
-                .at_mut(id)
-                .set(ComponentMask::COMP_A11Y);
-            cx.mark_layout_dirty(id);
-        })
+            (Prop::Dynamic(rf), Prop::None) => Prop::Dynamic(Box::new(move || (rf(), None))),
+            (Prop::Dynamic(rf), Prop::Static(l)) => {
+                Prop::Dynamic(Box::new(move || (rf(), Some(l.clone()))))
+            }
+            (Prop::Dynamic(rf), Prop::Dynamic(lf)) => {
+                Prop::Dynamic(Box::new(move || (rf(), Some(lf()))))
+            }
+        };
+
+        self.bind_prop_with(
+            combined,
+            EffectCategory::Accessibility,
+            move |cx, id, (role, label)| {
+                let mut node = role.map(Node::new);
+                if let (Some(n), Some(l)) = (&mut node, label) {
+                    n.set_label(l);
+                }
+                cx.acce.acce_accessibility.insert(id, node);
+                cx.topology
+                    .topo_active_masks
+                    .at_mut(id)
+                    .set(ComponentMask::COMP_A11Y);
+                cx.mark_layout_dirty(id);
+            },
+        )
     }
 
     /// スクロールコンテナのスタイル設定に連動し、

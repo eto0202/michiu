@@ -7,7 +7,7 @@ pub type ChildrenVec = SmallVec<[Entity; 10]>;
 const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 pub fn container() -> Entity {
-    h_flex_d(|t: &Theme| {
+    h_flex(|t: &Theme| {
         sidebar::scrollbar(t)
             .p(16.0)
             .r(3.0)
@@ -32,19 +32,14 @@ fn entity_1() -> Vec<Entity> {
 fn base_el(i: i32) -> Entity {
     let label_str = DIGITS.get(i as usize).copied().unwrap_or("");
 
-    flex(
-        ii().hovered(
-            ii().visibility_auto()
-                .bg_color(dynamic(|t: &Theme| t.accent)),
-        ),
-    )
-    .label(
-        label_str,
-        ii().font_size(16.0)
-            .text_color(dynamic(|t: &Theme| t.text))
-            .pressed_parent(ii().font_size(20.0)),
-    )
-    .on_click_with(|cx| println!("Current ID: {:?}", cx.current()))
+    flex(ii().hovered(ii().visibility_auto().bg_color(|t: &Theme| t.accent)))
+        .label(
+            label_str,
+            ii().font_size(16.0)
+                .text_color(|t: &Theme| t.text)
+                .pressed_parent(ii().font_size(20.0)),
+        )
+        .on_click_with(|cx| println!("Current ID: {:?}", cx.current()))
 }
 
 #[inline]

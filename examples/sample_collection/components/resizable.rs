@@ -25,7 +25,7 @@ fn all_section_relative() -> Entity {
         .overflow_hidden();
 
     h_flex(layout)
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().bg_color(t.background)
                 .border_color(t.border)
                 .hovered(ii().bg_color(t.background_hover))
@@ -46,7 +46,7 @@ fn all_section_absolute() -> Entity {
         .overflow_hidden();
 
     h_flex(layout)
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().bg_color(t.background)
                 .border_color(t.border)
                 .hovered(ii().bg_color(t.background_hover))
@@ -55,7 +55,7 @@ fn all_section_absolute() -> Entity {
 }
 
 fn label_style() -> Modifier {
-    ii().text_color(dynamic(|t: &Theme| t.text_muted))
+    ii().text_color(|t: &Theme| t.text_muted)
         .font_size(16.0)
         .self_start()
 }

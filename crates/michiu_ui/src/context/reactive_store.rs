@@ -1,7 +1,7 @@
 use crate::{
-    CapacityConfig, Context, EffectId, EntitiesSlot, Entity, FlatDfsSequence, MichiuSoA,
-    ParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal, define_secondary,
-    define_slotmap, define_sparse_secondary, define_vec, execute_effect,
+    CapacityConfig, Context, EffectId, EntitiesSlot, Entity, FlatDfsSequence, IntoEffectProp,
+    MichiuSoA, ParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal,
+    define_secondary, define_slotmap, define_sparse_secondary, define_vec, execute_effect,
 };
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
@@ -419,14 +419,14 @@ impl Context {
     }
 
     #[inline]
-    pub(crate) fn bind_prop_with<T: 'static>(
+    pub(crate) fn bind_prop_with<T: 'static, M>(
         &mut self,
         e: Entity,
-        prop: impl Into<Prop<T>>,
+        prop: impl IntoEffectProp<T, M>,
         category: EffectCategory,
         mut f: impl FnMut(&mut Context, T) + 'static,
     ) {
-        match prop.into() {
+        match prop.into_effect_prop() {
             Prop::None => {}
             Prop::Static(val) => {
                 if let Some(effects) = self.reactive.react_entity_effects.find_mut(e)

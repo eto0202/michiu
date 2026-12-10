@@ -15,7 +15,7 @@ fn section_buttom() -> Entity {
 
 fn scroll_container_1() -> Entity {
     flex(ii().r(3.0).size(320.0).border_solid(1.0).overflow_scroll())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().border_color(t.border)
                 .scrollbar_always()
                 .scrollbar_mode(ScrollbarMode::Overlay)
@@ -44,7 +44,7 @@ fn scroll_container_1() -> Entity {
 
 fn scroll_container_2() -> Entity {
     flex(ii().r(3.0).size(320.0).border_solid(1.0).overflow_scroll())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().border_color(t.border)
                 .scrollbar_always()
                 .scrollbar_mode(ScrollbarMode::Layout)
@@ -69,7 +69,7 @@ fn scroll_container_2() -> Entity {
 
 fn scroll_container_3() -> Entity {
     flex(ii().r(3.0).size(320.0).border_solid(1.0).overflow_scroll())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().border_color(t.border)
                 .scrollbar_auto()
                 .scrollbar_mode(ScrollbarMode::Overlay)
@@ -98,7 +98,7 @@ fn scroll_container_3() -> Entity {
 
 fn scroll_container_4() -> Entity {
     flex(ii().r(3.0).size(320.0).border_solid(1.0).overflow_scroll())
-        .modify_d(|t: &Theme| {
+        .modify(|t: &Theme| {
             ii().border_color(t.border)
                 .scrollbar_transient()
                 .scrollbar_mode(ScrollbarMode::Overlay)
@@ -131,8 +131,8 @@ fn scroll_item(label: &'static str) -> Entity {
             ii().justify_center()
                 .r(3.0)
                 .size_full()
-                .bg_color(dynamic(|t: &Theme| t.background_hover)),
+                .bg_color(|t: &Theme| t.background_hover),
         )
-        .label(label, ii().text_color(dynamic(|t: &Theme| t.text))),
+        .label(label, ii().text_color(|t: &Theme| t.text)),
     )
 }

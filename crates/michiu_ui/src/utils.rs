@@ -1,10 +1,9 @@
 use crate::{
     Auto, BoxShadow, Color, Content, Context, Convert, Entity, ExternalMask, ExternalTexture,
     ExternalVisual, FitContent, FitContentPercent, FitContentPx, FlexDirection, InputContents,
-    IntoHexColor, IntoLayoutPoint, MaxContent, MinContent, ModValue, Modifier, Percent, Pixel,
-    Prop, ProvidedFn, ReadSignal, Stretch, WriteSignal, with_context,
+    IntoEffectProp, IntoHexColor, IntoLayoutPoint, IntoProp, IntoTextProp, MaxContent, MinContent,
+    Modifier, Percent, Pixel, ReadSignal, Stretch, WriteSignal, with_context,
 };
-use std::borrow::Cow;
 
 /// Creates a new style.
 ///
@@ -100,7 +99,11 @@ pub fn create_w_signal<T: Send + 'static>(initial_value: T) -> WriteSignal<T> {
 ///
 /// This function must be called within the scope of `build_ui`.
 #[inline]
-pub fn create_effect<T: 'static>(e: Entity, prop: impl Into<Prop<T>>, f: impl FnMut(T) + 'static) {
+pub fn create_effect<T: 'static, M>(
+    e: Entity,
+    prop: impl IntoEffectProp<T, M>,
+    f: impl FnMut(T) + 'static,
+) {
     with_context(|cx| cx.create_effect(e, prop, f));
 }
 
@@ -110,10 +113,10 @@ pub fn create_effect<T: 'static>(e: Entity, prop: impl Into<Prop<T>>, f: impl Fn
 ///
 /// This function must be called within the scope of `build_ui`.
 #[inline]
-pub fn create_effect_keyed<T: 'static>(
+pub fn create_effect_keyed<T: 'static, M>(
     key: u64,
     e: Entity,
-    prop: impl Into<Prop<T>>,
+    prop: impl IntoEffectProp<T, M>,
     f: impl FnMut(T) + 'static,
 ) {
     with_context(|cx| cx.create_effect_keyed(key, e, prop, f));
@@ -125,9 +128,9 @@ pub fn create_effect_keyed<T: 'static>(
 ///
 /// This function must be called within the scope of `build_ui`.
 #[inline]
-pub fn create_effect_with<T: 'static>(
+pub fn create_effect_with<T: 'static, M>(
     e: Entity,
-    prop: impl Into<Prop<T>>,
+    prop: impl IntoEffectProp<T, M>,
     f: impl FnMut(&mut Context, T) + 'static,
 ) {
     with_context(|cx| cx.create_effect_with(e, prop, f));
@@ -139,10 +142,10 @@ pub fn create_effect_with<T: 'static>(
 ///
 /// This function must be called within the scope of `build_ui`.
 #[inline]
-pub fn create_effect_keyed_with<T: 'static>(
+pub fn create_effect_keyed_with<T: 'static, M>(
     key: u64,
     e: Entity,
-    prop: impl Into<Prop<T>>,
+    prop: impl IntoEffectProp<T, M>,
     f: impl FnMut(&mut Context, T) + 'static,
 ) {
     with_context(|cx| cx.create_effect_keyed_with(key, e, prop, f));
@@ -459,13 +462,7 @@ pub fn try_use_w_provided<T: Send + 'static>() -> Option<WriteSignal<T>> {
 ///             )
 /// }
 /// ```
-pub fn dynamic<Args, V, F>(f: F) -> ModValue<V>
-where
-    V: 'static,
-    F: ProvidedFn<Args, V>,
-{
-    ModValue::Dynamic(Box::new(move || with_context(|cx| f.call(cx))))
-}
+pub fn dynamic() {}
 
 /// Generates an opaque RGB color using an integer value (`u8`) between 0 and 255.
 ///
@@ -598,7 +595,7 @@ pub fn oklcha(l: f32, c: f32, h: f32, alpha: f32) -> Color {
 /// # }
 /// ```
 #[inline]
-pub fn flex(m: impl Into<Prop<Modifier>>) -> Entity {
+pub fn flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
     e.modify(m)
 }
@@ -613,7 +610,7 @@ pub fn flex(m: impl Into<Prop<Modifier>>) -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn div(m: impl Into<Prop<Modifier>>) -> Entity {
+pub fn div<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
     e.modify(ii().block()).modify(m)
 }
@@ -645,7 +642,7 @@ pub fn div_n() -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn h_flex(m: impl Into<Prop<Modifier>>) -> Entity {
+pub fn h_flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
     e.modify(ii().flex().flex_direction(FlexDirection::Row))
         .modify(m)
@@ -661,7 +658,7 @@ pub fn h_flex(m: impl Into<Prop<Modifier>>) -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn v_flex(m: impl Into<Prop<Modifier>>) -> Entity {
+pub fn v_flex<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
     e.modify(ii().flex().flex_direction(FlexDirection::Column))
         .modify(m)
@@ -669,7 +666,7 @@ pub fn v_flex(m: impl Into<Prop<Modifier>>) -> Entity {
 
 /// Not Implemented
 #[inline]
-pub fn grid_box(m: impl Into<Prop<Modifier>>) -> Entity {
+pub fn grid_box<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
     e.modify(ii().grid()).modify(m)
 }
@@ -684,7 +681,7 @@ pub fn grid_box(m: impl Into<Prop<Modifier>>) -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn hidden_box(m: impl Into<Prop<Modifier>>) -> Entity {
+pub fn hidden_box<M>(m: impl IntoProp<Modifier, M>) -> Entity {
     let e = Entity::new();
     e.modify(ii().hidden()).modify(m)
 }
@@ -699,7 +696,7 @@ pub fn hidden_box(m: impl Into<Prop<Modifier>>) -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn text(content: impl Into<Prop<Cow<'static, str>>>) -> Entity {
+pub fn text<M>(content: impl IntoTextProp<M>) -> Entity {
     div_n().text(content)
 }
 
@@ -718,7 +715,7 @@ pub fn text(content: impl Into<Prop<Cow<'static, str>>>) -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn input(contents: impl Into<Prop<InputContents>>) -> Entity {
+pub fn input<M>(contents: impl IntoProp<InputContents, M>) -> Entity {
     div_n().input(contents)
 }
 
@@ -737,7 +734,7 @@ pub fn input(contents: impl Into<Prop<InputContents>>) -> Entity {
 /// # }
 /// ```
 #[inline]
-pub fn input_area(contents: impl Into<Prop<InputContents>>) -> Entity {
+pub fn input_area<M>(contents: impl IntoProp<InputContents, M>) -> Entity {
     div_n().input_area(contents)
 }
 
@@ -757,205 +754,6 @@ pub fn external_visual(visual: impl ExternalVisual + 'static) -> Entity {
 #[inline]
 pub fn external_mask(mask: impl ExternalMask + 'static) -> Entity {
     div_n().external_mask(mask)
-}
-
-/// A generic container that dynamically resolves `Modifier` from provider `P` and applies the style
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone)]
-/// struct Theme1 {
-///     color: Color,
-/// }
-/// #[derive(Debug, Clone)]
-/// struct Theme2 {
-///     color: Color,
-/// }
-///
-/// # fn arg_1() -> Entity {
-///     # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
-///     # div_n().provide(theme_1).child(
-/// flex_d(|t: &Theme1| ii().bg_color(t.color))
-///             # )
-/// # }
-///
-/// # fn arg_0() -> Entity {
-///     # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
-///     # div_n().provide(theme_1).child(
-/// flex_d(|| ii().bg_color(Color::BLUE))
-///            # )
-/// # }
-///
-/// # fn arg_2() -> Entity {
-///    # let theme_1 = create_r_signal(Theme1 { color: Color::BLUE });
-///    # let theme_2 = create_r_signal(Theme2 { color: Color::BLUE });
-///    # div_n().provide(theme_1).provide(theme_2).child(
-/// flex_d(|t1: &Theme1, _t2: &Theme2| ii().bg_color(Color::BLUE))
-///            # )
-/// # }
-/// ```
-#[inline]
-pub fn flex_d<Args, F>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, Modifier>,
-{
-    Entity::new().modify_d(f)
-}
-
-/// A block container that dynamically resolves `Modifier` from provider `P` and applies the style
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone)]
-/// struct Theme {
-///     color: Color,
-/// }
-///
-/// fn root() -> Entity {
-///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
-///     div_n().provide(theme)
-///            .child(
-///                 div_d(|t: &Theme| ii().bg_color(t.color))
-///             )
-/// }
-/// ```
-#[inline]
-pub fn div_d<Args, F>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, Modifier>,
-{
-    Entity::new().modify(ii().block()).modify_d(f)
-}
-
-/// A horizontal flex container that dynamically resolves `Modifier` from provider `P` and applies the style
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone)]
-/// struct Theme {
-///     color: Color,
-/// }
-///
-/// fn root() -> Entity {
-///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
-///     div_n().provide(theme)
-///            .child(
-///                 h_flex_d(|t: &Theme| ii().bg_color(t.color))
-///             )
-/// }
-/// ```
-#[inline]
-pub fn h_flex_d<Args, F>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, Modifier>,
-{
-    // レイアウトの基本形式（フレックス）は静的に適用し、
-    // プロバイダー依存の残りのスタイルは style_c で一括解決します
-    Entity::new()
-        .modify(ii().flex().flex_direction(FlexDirection::Row))
-        .modify_d(f)
-}
-
-/// A vertical flex container that dynamically resolves `Modifier` from provider `P` and applies the style
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone)]
-/// struct Theme {
-///     color: Color,
-/// }
-///
-/// fn root() -> Entity {
-///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
-///     div_n().provide(theme)
-///            .child(
-///                 v_flex_d(|t: &Theme| ii().bg_color(t.color))
-///             )
-/// }
-/// ```
-#[inline]
-pub fn v_flex_d<Args, F>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, Modifier>,
-{
-    Entity::new()
-        .modify(ii().flex().flex_direction(FlexDirection::Column))
-        .modify_d(f)
-}
-
-/// A container that dynamically resolves and applies text from provider `P`.
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-/// pub enum MichiuOrder {
-///    Small,
-///    Big,
-/// }
-///
-/// fn root() -> Entity {
-///     let (order, _) = create_signal(MichiuOrder::Small);
-///     div_n().provide(order)
-///            .child(
-///                 text_d(|order: &MichiuOrder| match order {
-///                     MichiuOrder::Small => "small...",
-///                     MichiuOrder::Big => "BIG!!!",
-///                 })
-///             )
-/// }
-/// ```
-#[inline]
-pub fn text_d<Args, F, S>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, S>,
-    S: Into<Cow<'static, str>>,
-{
-    div_n().text_d(f)
-}
-
-/// A container that dynamically resolves, generates, and applies input field entities from provider `P`.
-///
-/// # Examples
-/// ```no_run
-/// # use michiu_ui::prelude::*;
-/// #[derive(Debug, Clone)]
-/// struct Theme {
-///     color: Color,
-/// }
-///
-/// fn root() -> Entity {
-///     let (theme, _) = create_signal(Theme { color: Color::BLUE });
-///     let (read_text, write_text) = create_signal(String::new());
-///
-///     div_n().provide(theme)
-///            .child(
-///                 input_d(move |t: &Theme| {
-///                     InputContents::new((read_text, write_text))
-///                         .placeholder_color(t.color)
-/// })
-///             )
-/// }
-/// ```
-#[inline]
-pub fn input_d<Args, F>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, InputContents>,
-{
-    div_n().input_d(f)
-}
-
-/// A container that dynamically resolves, generates, and applies input area entities from provider `P`.
-#[inline]
-pub fn input_area_d<Args, F>(f: F) -> Entity
-where
-    F: ProvidedFn<Args, InputContents>,
-{
-    div_n().input_area_d(f)
 }
 
 /// Creates a `BoxShadow`.

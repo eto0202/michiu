@@ -35,7 +35,7 @@ pub fn merge_border() -> Entity {
                     .p(16.0) // 追加
                     .border_bottom(BorderStyle::Dashed, 2.0) // マージ
                     .border_color(Color::BLACK) // マージ
-                    .bg_color(dynamic(|t: &Theme| t.background)) // 追加
+                    .bg_color(|t: &Theme| t.background) // 追加
                     .cursor_text() // マージ
                     .merge(&cursor)
                     .border_bottom(BorderStyle::Dashed, 2.0),

@@ -29,12 +29,12 @@ fn item(label: &'static str, change: bool, style: Modifier) -> Entity {
         .size((162.0, 62.0))
         .justify_center()
         .items_center()
-        .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover)));
+        .hovered(ii().bg_color(|t: &Theme| t.background_hover));
 
     let new = if change {
         s
     } else {
-        s.outline_color(dynamic(|t: &Theme| t.border))
+        s.outline_color(|t: &Theme| t.border)
     };
 
     flex(new).label(label, label_style())

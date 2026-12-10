@@ -281,7 +281,7 @@ where
                 .w(500.0)
                 .p(20.0)
                 .border_solid(1.0)
-                .border_color(dynamic(|t: &Theme| t.border)),
+                .border_color(|t: &Theme| t.border),
         )
         .children(e),
     ])

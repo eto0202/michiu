@@ -10,7 +10,7 @@ pub fn main_area() -> Entity {
 
     let mut children = Vec::new();
     for comp_type in ComponentList::iter() {
-        let styled_child = flex_d(move |t: &Theme, active: &ComponentList| {
+        let styled_child = flex(move |t: &Theme, active: &ComponentList| {
             if *active == comp_type {
                 sidebar::scrollbar(t)
                     .size_full()

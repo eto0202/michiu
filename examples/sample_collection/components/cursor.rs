@@ -32,7 +32,7 @@ fn item(label: &'static str, style: Modifier) -> Entity {
             .justify_center()
             .items_center()
             .border_dashed(2.0)
-            .border_color(dynamic(|t: &Theme| t.border)),
+            .border_color(|t: &Theme| t.border),
     )
     .label(label, label_style())
 }
@@ -73,7 +73,7 @@ fn global_container() -> Entity {
             .gap((20.0, 10.0))
             .p(8.0)
             .r(3.0)
-            .border_color(dynamic(|t: &Theme| t.border))
+            .border_color(|t: &Theme| t.border)
             .border_solid(1.0)
             .cursor_global_pointer(),
     );
@@ -102,7 +102,7 @@ fn custom_container() -> Entity {
             .gap((20.0, 10.0))
             .p(8.0)
             .r(3.0)
-            .border_color(dynamic(|t: &Theme| t.border))
+            .border_color(|t: &Theme| t.border)
             .border_solid(1.0)
             .cursor_global(GlobalCursorIcon::Grab(grab_icon)),
     );

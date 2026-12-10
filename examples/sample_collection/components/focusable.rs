@@ -25,8 +25,8 @@ fn item(label: &'static str, style: Modifier) -> Entity {
             .justify_center()
             .items_center()
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border))
-            .hovered(ii().bg_color(dynamic(|t: &Theme| t.background_hover))),
+            .border_color(|t: &Theme| t.border)
+            .hovered(ii().bg_color(|t: &Theme| t.background_hover)),
     )
     .label(label, label_style())
 }
@@ -42,7 +42,7 @@ fn section_inherit() -> Entity {
     let parent_focused = section_style().focused(
         ii().outline_solid(1.0)
             .outline_offset(2.0)
-            .outline_color(dynamic(|t: &Theme| t.text)),
+            .outline_color(|t: &Theme| t.text),
     );
 
     v_flex(parent_focused).children([section_title("Keyboard & Inherit"), wrapper])
@@ -54,13 +54,13 @@ fn section_self() -> Entity {
         ii().focusable_self_keyboard().focused(
             ii().outline_dashed(2.0)
                 .outline_offset(2.0)
-                .outline_color(dynamic(|t: &Theme| t.accent)),
+                .outline_color(|t: &Theme| t.accent),
         ),
     );
     let item_2 = item(
         "Focus 8",
         ii().focusable_self_keyboard()
-            .focused(ii().bg_color(dynamic(|t: &Theme| t.border_hover))),
+            .focused(ii().bg_color(|t: &Theme| t.border_hover)),
     );
     let item_3 = item(
         "Focus 9",
@@ -92,7 +92,7 @@ fn section_within() -> Entity {
         ii().focusable_self_keyboard().focused(
             ii().outline_dashed(2.0)
                 .outline_offset(2.0)
-                .outline_color(dynamic(|t: &Theme| t.accent)),
+                .outline_color(|t: &Theme| t.accent),
         ),
     );
 
@@ -103,12 +103,12 @@ fn section_within() -> Entity {
             .gap(16.0)
             .p(6.0)
             .border_solid(1.0)
-            .border_color(dynamic(|t: &Theme| t.border))
-            .focused(ii().bg_color(dynamic(|t: &Theme| t.accent)))
+            .border_color(|t: &Theme| t.border)
+            .focused(ii().bg_color(|t: &Theme| t.accent))
             .focused_within(
                 ii().outline_solid(1.0)
                     .outline_offset(2.0)
-                    .outline_color(dynamic(|t: &Theme| t.text)),
+                    .outline_color(|t: &Theme| t.text),
             ),
     )
     .children([item_1, item_2]);
