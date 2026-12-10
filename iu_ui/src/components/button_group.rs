@@ -340,7 +340,7 @@ impl SimpleButtonGroup {
             return ii();
         }
 
-        let c_p = user_entity.basic_layout().padding;
+        let c_p = user_entity.basic_layout(|b| b.padding);
         let c_t: f32 = c_p.top.into();
         let c_r: f32 = c_p.left.into();
         let c_b: f32 = c_p.bottom.into();

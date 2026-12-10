@@ -86,7 +86,7 @@ fn test_resync_taffy_children_order_reorder() {
         &f.children,
         &mut f.taffy_tree,
         &f.taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     let taffy_children = f.taffy_tree.children(p_node).unwrap();
@@ -110,7 +110,7 @@ fn test_resync_taffy_children_order_empty() {
         &f.children,
         &mut f.taffy_tree,
         &f.taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     assert_eq!(f.taffy_tree.child_count(p_node), 0);
@@ -148,7 +148,7 @@ fn test_mark_layout_dirty_propagation_to_ancestors() {
         &mut f.dirty_entities,
         &mut f.taffy_tree,
         &f.taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     // 孫の Taffy ノードが dirty 化されているか
@@ -195,7 +195,7 @@ fn test_mark_layout_dirty_early_break_on_already_dirty() {
         &mut f.dirty_entities,
         &mut f.taffy_tree,
         &f.taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     // child で探索が停止するため、キューには grandchild のみ入り、root は追加されない
@@ -466,7 +466,7 @@ fn test_resolve_taffy_style_and_scrollbar() {
 #[test]
 fn test_set_taffy_style_and_local_rect() {
     let (_sm, e) = setup_entity();
-    let mut debug = DebugStore::new();
+    let debug = DebugStore::new();
 
     let mut tree = TaffyTreeEntity::new();
     let mut taffy_nodes = TaffyNodesSecondary::default();
@@ -489,7 +489,7 @@ fn test_set_taffy_style_and_local_rect() {
         &mut tree,
         &taffy_nodes,
         &bar_styles,
-        &mut debug,
+        &debug,
     );
     assert_eq!(tree.style(node).unwrap().aspect_ratio, Some(2.0));
 

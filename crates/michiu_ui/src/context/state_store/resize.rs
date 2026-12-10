@@ -143,7 +143,7 @@ impl ResizeStore {
         topo_parents: &ParentsSecondary,
         lay_basic: &BasicLayoutsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> (Option<Entity>, Option<(Entity, ResizeDirection)>) {
         let mut current_id = target_id;
         let mut found_resize_hover = None;
@@ -181,7 +181,7 @@ impl ResizeStore {
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let rect = out_rects.find_or_default(id, debug);
         let (position, mut start_inset) = lay_basic
@@ -267,7 +267,7 @@ impl ResizeStore {
         lay_taffy_nodes: &TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let id = state.entity_id;
         let delta_x = logical_pos.x - state.start_mouse_pos.x;
@@ -288,7 +288,7 @@ impl ResizeStore {
             let abs_min_h = border.top + border.bottom + padding.top + padding.bottom;
 
             // 指定値を物理ピクセルに解決する
-            let mut resolve_val = |val: Val, is_width: bool, fallback: f32| match val {
+            let resolve_val = |val: Val, is_width: bool, fallback: f32| match val {
                 Val::Px(v) => v,
                 Val::FitContentPx(limit) => limit,
 

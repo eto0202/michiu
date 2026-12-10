@@ -148,14 +148,14 @@ impl Entity {
         let flex = cx
             .layouts
             .lay_resolved_flex
-            .find_or(id, &DEFAULT_FLEX, &mut cx.debug);
+            .find_or(id, &DEFAULT_FLEX, &cx.debug);
 
         let resolved_geom = ResolvedGeometry::resolved(
             id,
             &cx.states.scroll.sc_offsets,
             &cx.layouts.lay_resolved_basic,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
@@ -491,7 +491,7 @@ impl Entity {
         edit_selections: &mut TextSelectionsSparse,
         edit_selection_start_index: &mut SelectionStartIndexSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let range = contents.selected_range.clone();
         // 選択範囲が存在し、かつ Shiftキーが押されていない通常移動時（全選択中での右移動に完全対応）
@@ -546,7 +546,7 @@ impl Entity {
         mods: Modifiers,
         edit_selections: &mut TextSelectionsSparse,
         edit_selection_start_index: &mut SelectionStartIndexSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         if !contents.is_multiline {
             return false;
@@ -600,7 +600,7 @@ impl Entity {
         mods: Modifiers,
         edit_selections: &mut TextSelectionsSparse,
         edit_selection_start_index: &mut SelectionStartIndexSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         if !contents.is_multiline {
             return false;
@@ -660,12 +660,12 @@ impl Entity {
         let basic = cx
             .layouts
             .lay_resolved_basic
-            .find_or(id, &DEFAULT_BASIC, &mut cx.debug);
+            .find_or(id, &DEFAULT_BASIC, &cx.debug);
         let flex = cx
             .layouts
             .lay_resolved_flex
-            .find_or(id, &DEFAULT_FLEX, &mut cx.debug);
-        let rect = cx.outputs.out_rects.find_or_default(id, &mut cx.debug);
+            .find_or(id, &DEFAULT_FLEX, &cx.debug);
+        let rect = cx.outputs.out_rects.find_or_default(id, &cx.debug);
         let (border, padding) =
             LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
 
@@ -755,7 +755,7 @@ impl Entity {
                     &mut cx.states.edit.edit_selections,
                     &mut cx.states.edit.edit_selection_start_index,
                     &mut cx.states.edit.edit_selected_rects,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             }
             VirtualKey::UP => {
@@ -768,7 +768,7 @@ impl Entity {
                     mods,
                     &mut cx.states.edit.edit_selections,
                     &mut cx.states.edit.edit_selection_start_index,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             }
             VirtualKey::DOWN => {
@@ -781,7 +781,7 @@ impl Entity {
                     mods,
                     &mut cx.states.edit.edit_selections,
                     &mut cx.states.edit.edit_selection_start_index,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             }
             _ => {}

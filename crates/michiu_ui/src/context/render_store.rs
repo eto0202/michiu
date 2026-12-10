@@ -258,7 +258,7 @@ impl RenderStore {
         rnd_active_transitions: &ActiveTransitionsSparse,
         rnd_active_animations: &ActiveAnimationsSparse,
         out_clip_rects: &ClipRectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         // ドラッグ選択中でポインタが可視境界外にある場合も継続
         let has_drag_autoscroll = OutputStore::is_drag_autoscroll_active(
@@ -569,7 +569,7 @@ impl RenderStore {
         lay_basic: &mut BasicLayoutsSecondary,
         lay_taffy_nodes: &TaffyNodesSecondary,
         rnd_visual: &mut VisualPropertiesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         if !rnd_visual.contains_key(id) {
             rnd_visual.insert(id, VisualProperty::default());
@@ -705,7 +705,7 @@ impl RenderStore {
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         RenderStore::resolve_visual_styles(
             id,
@@ -776,7 +776,7 @@ impl RenderStore {
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let active_mask = topo_active_masks.at(id);
         let has_base_layout = lay_base_basic.contains_key(id);
@@ -817,7 +817,7 @@ impl RenderStore {
             rnd_interaction,
         );
 
-        let mut to_px = |val, is_width| {
+        let to_px = |val, is_width| {
             OutputStore::val_to_px(
                 id,
                 val,
@@ -935,7 +935,7 @@ impl RenderStore {
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let active_mask = topo_active_masks.at(id);
         let has_base_visual = rnd_base_visual.contains_key(id);
@@ -1462,7 +1462,7 @@ impl RenderStore {
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_animations: &mut ActiveAnimationsSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let now = Instant::now();
 
@@ -1553,7 +1553,7 @@ impl RenderStore {
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_last_tick_time: &mut Option<Instant>,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         const FRAME_TIME_120FPS: Duration = Duration::from_nanos(8_333_333);
         let now = Instant::now();
@@ -1775,7 +1775,7 @@ impl Context {
             &self.renders.rnd_base_visual,
             &self.renders.rnd_interaction,
             &self.outputs.out_rects,
-            &mut self.debug,
+            &self.debug,
         );
     }
 }

@@ -393,7 +393,7 @@ impl AccessibilityStore {
         lay_basic: &BasicLayoutsSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
         acce_accessibility: &AccessibilitySparse,
     ) {
         let rect = out_rects.find_or_default(id, debug);

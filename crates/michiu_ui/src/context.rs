@@ -293,7 +293,7 @@ impl Context {
         cx.set_inspector(inspector);
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Init {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Init {
             capacity: None,
             add: None,
         });
@@ -310,7 +310,7 @@ impl Context {
         cx.set_inspector(inspector);
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Init {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Init {
             capacity: Some(Arc::new(*cap)),
             add: None,
         });
@@ -359,7 +359,7 @@ impl Context {
             &mut self.renders,
             &mut self.outputs,
             &mut self.acce,
-            &mut self.debug,
+            &self.debug,
         );
     }
 
@@ -494,22 +494,61 @@ impl Context {
     /// Get the [`BasicLayout`] currently set for the specified entity.
     #[inline]
     #[must_use]
-    pub fn try_basic_layout(&self, e: Entity) -> Option<BasicLayout> {
-        self.layouts.lay_basic.find(e).copied()
+    pub fn try_basic_layout(&self, e: Entity) -> Option<&BasicLayout> {
+        self.layouts.lay_basic.find(e)
+    }
+
+    /// Get the [`BasicLayout`] currently set for the specified entity.
+    #[inline]
+    #[must_use]
+    pub fn basic_layout(&self, e: Entity) -> &BasicLayout {
+        self.layouts
+            .lay_basic
+            .find(e)
+            .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
+                e,
+                component: "BasicLayoutsSecondary",
+            })
     }
 
     /// Get the [`FlexLayout`] currently set for the specified entity.
     #[inline]
     #[must_use]
-    pub fn try_flex_layout(&self, e: Entity) -> Option<FlexLayout> {
-        self.layouts.lay_flex.find(e).copied()
+    pub fn try_flex_layout(&self, e: Entity) -> Option<&FlexLayout> {
+        self.layouts.lay_flex.find(e)
+    }
+
+    /// Get the [`FlexLayout`] currently set for the specified entity.
+    #[inline]
+    #[must_use]
+    pub fn flex_layout(&self, e: Entity) -> &FlexLayout {
+        self.layouts
+            .lay_flex
+            .find(e)
+            .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
+                e,
+                component: "FlexLayoutsSecondary",
+            })
     }
 
     /// Get the [`VisualProperty`] currently set for the specified entity.
     #[inline]
     #[must_use]
-    pub fn try_visual_property(&self, e: Entity) -> Option<VisualProperty> {
-        self.renders.rnd_visual.find(e).cloned()
+    pub fn try_visual_property(&self, e: Entity) -> Option<&VisualProperty> {
+        self.renders.rnd_visual.find(e)
+    }
+
+    /// Get the [`VisualProperty`] currently set for the specified entity.
+    #[inline]
+    #[must_use]
+    pub fn visual_property(&self, e: Entity) -> &VisualProperty {
+        self.renders
+            .rnd_visual
+            .find(e)
+            .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
+                e,
+                component: "VisualPropertiesSecondary",
+            })
     }
 
     /// Sets whether the window has been resized.
@@ -610,9 +649,9 @@ impl Context {
     /// Gets the entity currently executing the event handler.
     #[track_caller]
     #[inline]
-    pub fn current(&mut self) -> Entity {
+    pub fn current(&self) -> Entity {
         self.try_current()
-            .unwrap_or_trace(None, &mut self.debug, || MichiuUiError::NoActiveEntity)
+            .unwrap_or_trace(None, &self.debug, || MichiuUiError::NoActiveEntity)
     }
 
     /// Mark the specified entity as drity, causing it to redraw and re-render.
@@ -626,7 +665,7 @@ impl Context {
             &mut self.layouts.lay_taffy_tree,
             &self.layouts.lay_taffy_nodes,
             &mut self.renders.rnd_dirty_entities,
-            &mut self.debug,
+            &self.debug,
         );
     }
 
@@ -640,7 +679,7 @@ impl Context {
             &mut self.layouts.lay_dirty_entities,
             &mut self.layouts.lay_taffy_tree,
             &self.layouts.lay_taffy_nodes,
-            &mut self.debug,
+            &self.debug,
         );
     }
 
@@ -692,8 +731,8 @@ impl Context {
 
     /// Get the absolute coordinates of the specified entity on the screen.
     #[inline]
-    pub fn rect(&mut self, e: Entity) -> LayoutRect {
-        self.outputs.out_rects.find_or_default(e, &mut self.debug)
+    pub fn rect(&self, e: Entity) -> LayoutRect {
+        self.outputs.out_rects.find_or_default(e, &self.debug)
     }
 
     /// Get the absolute coordinates of the specified entity on the screen.
@@ -703,10 +742,8 @@ impl Context {
     }
 
     #[inline]
-    pub fn prev_rect(&mut self, e: Entity) -> LayoutRect {
-        self.outputs
-            .out_prev_rects
-            .find_or_default(e, &mut self.debug)
+    pub fn prev_rect(&self, e: Entity) -> LayoutRect {
+        self.outputs.out_prev_rects.find_or_default(e, &self.debug)
     }
 
     #[inline]
@@ -716,10 +753,8 @@ impl Context {
 
     /// Get the on-screen clipping boundary of the specified entity.
     #[inline]
-    pub fn clip_rect(&mut self, e: Entity) -> LayoutRect {
-        self.outputs
-            .out_clip_rects
-            .find_or_default(e, &mut self.debug)
+    pub fn clip_rect(&self, e: Entity) -> LayoutRect {
+        self.outputs.out_clip_rects.find_or_default(e, &self.debug)
     }
 
     /// Get the on-screen clipping boundary of the specified entity.
@@ -730,10 +765,8 @@ impl Context {
 
     /// Get the on-screen clipping boundary of the specified entity.
     #[inline]
-    pub fn prev_clip_rect(&mut self, e: Entity) -> LayoutRect {
-        self.outputs
-            .out_clip_rects
-            .find_or_default(e, &mut self.debug)
+    pub fn prev_clip_rect(&self, e: Entity) -> LayoutRect {
+        self.outputs.out_clip_rects.find_or_default(e, &self.debug)
     }
 
     /// Get the on-screen clipping boundary of the specified entity.
@@ -743,20 +776,22 @@ impl Context {
     }
 
     #[inline]
-    pub fn target_backdrop(&mut self) -> Backdrop {
-        let root = self.topology.topo_active_entities.first().unwrap_or_trace(
-            None,
-            &mut self.debug,
-            || MichiuUiError::RootEntityNotFound,
-        );
-        let visual_prop = self.renders.rnd_visual.find(*root).unwrap_or_trace(
-            Some(*root),
-            &mut self.debug,
-            || MichiuUiError::ComponentNotFound {
-                e: *root,
-                component: "rnd_visual",
-            },
-        );
+    pub fn target_backdrop(&self) -> Backdrop {
+        let root =
+            self.topology
+                .topo_active_entities
+                .first()
+                .unwrap_or_trace(None, &self.debug, || MichiuUiError::RootEntityNotFound);
+        let visual_prop =
+            self.renders
+                .rnd_visual
+                .find(*root)
+                .unwrap_or_trace(Some(*root), &self.debug, || {
+                    MichiuUiError::ComponentNotFound {
+                        e: *root,
+                        component: "rnd_visual",
+                    }
+                });
         visual_prop.backdrop
     }
 
@@ -895,7 +930,7 @@ impl Context {
             &mut self.states.scroll.sc_offsets,
             &self.outputs.out_rects,
             &self.states.scroll.sc_sizes,
-            &mut self.debug,
+            &self.debug,
         )
     }
 
@@ -973,7 +1008,7 @@ impl Context {
     #[inline]
     pub fn use_w_provided<T: Send + 'static>(&mut self) -> WriteSignal<T> {
         let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)
-            .unwrap_or_trace(None, &mut self.debug, || MichiuUiError::ScopeViolation {
+            .unwrap_or_trace(None, &self.debug, || MichiuUiError::ScopeViolation {
                 caller: "use_w_provided",
             });
 
@@ -982,7 +1017,7 @@ impl Context {
             &self.reactive.react_providers,
             &self.topology.topo_parents,
         )
-        .unwrap_or_trace(Some(entity), &mut self.debug, || {
+        .unwrap_or_trace(Some(entity), &self.debug, || {
             MichiuUiError::EntityNotFound { e: entity }
         })
     }
@@ -1006,7 +1041,7 @@ impl Context {
     #[inline]
     pub fn use_r_provided<T: 'static>(&mut self) -> ReadSignal<T> {
         let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)
-            .unwrap_or_trace(None, &mut self.debug, || MichiuUiError::ScopeViolation {
+            .unwrap_or_trace(None, &self.debug, || MichiuUiError::ScopeViolation {
                 caller: "use_r_provided",
             });
 
@@ -1015,7 +1050,7 @@ impl Context {
             &self.reactive.react_providers,
             &self.topology.topo_parents,
         )
-        .unwrap_or_trace(Some(entity), &mut self.debug, || {
+        .unwrap_or_trace(Some(entity), &self.debug, || {
             MichiuUiError::EntityNotFound { e: entity }
         })
     }
@@ -1112,8 +1147,8 @@ impl Context {
     #[track_caller]
     #[inline]
     #[must_use]
-    pub fn query_first<T: 'static>(&mut self) -> Entity {
-        TopologyStore::query_first::<T>(&mut self.topology.topo_tag_registry, &mut self.debug)
+    pub fn query_first<T: 'static>(&self) -> Entity {
+        TopologyStore::query_first::<T>(&self.topology.topo_tag_registry, &self.debug)
     }
 
     /// Get all entities with the tag `T`.
@@ -1137,12 +1172,12 @@ impl Context {
     #[track_caller]
     #[inline]
     #[must_use]
-    pub fn query_descendant<T: 'static>(&mut self, parent: Entity) -> Entity {
+    pub fn query_descendant<T: 'static>(&self, parent: Entity) -> Entity {
         TopologyStore::query_descendant::<T>(
             parent,
             &self.topology.topo_tag_registry,
             &self.topology.topo_flat_dfs_sequence,
-            &mut self.debug,
+            &self.debug,
         )
     }
 
@@ -1229,7 +1264,7 @@ impl Context {
 
     /// Determine if there are active transitions or animations.
     #[inline]
-    pub fn has_active_frame(&mut self) -> bool {
+    pub fn has_active_frame(&self) -> bool {
         RenderStore::has_active_frame(
             &self.events.evt_interaction_states,
             self.events.evt_current_pointer_position.as_ref(),
@@ -1239,7 +1274,7 @@ impl Context {
             &self.renders.rnd_active_transitions,
             &self.renders.rnd_active_animations,
             &self.outputs.out_clip_rects,
-            &mut self.debug,
+            &self.debug,
         )
     }
 
@@ -1468,13 +1503,13 @@ impl Context {
 
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
     #[inline]
-    pub fn find_root(&mut self) -> Entity {
+    pub fn find_root(&self) -> Entity {
         TopologyStore::find_root(
             &self.topology.topo_entities,
             &self.topology.topo_parents,
             &self.topology.topo_flat_dfs_sequence,
         )
-        .unwrap_or_trace(None, &mut self.debug, || MichiuUiError::RootEntityNotFound)
+        .unwrap_or_trace(None, &self.debug, || MichiuUiError::RootEntityNotFound)
     }
 
     /// Retrieves the coordinates of the current pointer.
@@ -1503,7 +1538,7 @@ impl Context {
             &self.renders.rnd_base_visual,
             &mut self.outputs.out_clip_rects,
             &self.outputs.out_rects,
-            &mut self.debug,
+            &self.debug,
         )
     }
 

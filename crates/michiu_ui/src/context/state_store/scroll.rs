@@ -75,7 +75,7 @@ impl ScrollStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let rect = out_rects.find_or_default(id, debug);
 
@@ -182,7 +182,7 @@ impl ScrollStore {
         focus_pending_scroll_into_view: &mut Option<FocusScrollRequest>,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let Some(req) = focus_pending_scroll_into_view.take() else {
             return false;
@@ -290,7 +290,7 @@ impl ScrollStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         #[derive(Clone, Copy, PartialEq, Eq)]
         enum DragDirection {
@@ -445,7 +445,7 @@ impl ScrollStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let current = sc_offsets.find_or_default(id, debug);
         ScrollStore::scroll_to(
@@ -484,7 +484,7 @@ impl ScrollStore {
         out_rects: &RectsSecondary,
         out_clip_rects: &ClipRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> (bool, Option<LayoutPoint>) {
         // ポインタ位置、またはクリップ領域がない場合
         let Some(pointer_pos) = evt_current_pointer_position else {
@@ -551,7 +551,7 @@ impl ScrollStore {
         rnd_visual: &VisualPropertiesSecondary,
         out_rects: &RectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> LayoutSize {
         let mut max_x = 0.0f32;
         let mut max_y = 0.0f32;

@@ -164,7 +164,7 @@ impl OutputStore {
         out_rects: &RectsSecondary,
         out_clip_rects: &ClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> (LayoutRect, LayoutRect) {
         let initial_clip = LayoutRect::new(0.0, 0.0, window_size.width, window_size.height);
         let local_rect = LayoutStore::local_rect_from_taffy(id, lay_taffy_tree, lay_taffy_nodes);
@@ -238,7 +238,7 @@ impl OutputStore {
         win_last_size: Option<LayoutSize>,
         topo_parents: &ParentsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> f32 {
         // 親要素（またはウィンドウ）の基準サイズを取得
         let get_parent_ref = || {
@@ -367,7 +367,7 @@ impl OutputStore {
         evt_current_pointer_position: Option<&LayoutPoint>,
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &ClipRectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let Some(id) = evt_interaction_states.pressed else {
             return false;
@@ -444,7 +444,7 @@ impl ResolvedGeometry {
         sc_offsets: &ScrollOffsetsSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> Self {
         let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
         let rect = out_rects.find_or_default(id, debug);

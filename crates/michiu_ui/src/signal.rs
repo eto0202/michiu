@@ -118,12 +118,12 @@ impl<T: 'static> ReadSignal<T> {
                 cx.reactive
                     .react_signals
                     .get(self.id)
-                    .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::SignalNotFound {
+                    .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
                         id: self.id,
                     });
             let val = any_val
                 .downcast_ref::<T>()
-                .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::DowncastFailed {
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::DowncastFailed {
                     expected: std::any::type_name::<T>(),
                 });
             f(val)
@@ -202,13 +202,13 @@ impl<T: Clone + 'static> ReadSignal<T> {
                 cx.reactive
                     .react_signals
                     .get(self.id)
-                    .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::SignalNotFound {
+                    .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
                         id: self.id,
                     });
             any_val
                 .downcast_ref::<T>()
                 .cloned()
-                .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::DowncastFailed {
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::DowncastFailed {
                     expected: std::any::type_name::<T>(),
                 })
         })
@@ -363,11 +363,12 @@ impl<T: Send + 'static> WriteSignal<T> {
 
         with_context(|cx| {
             // 新しい値に差し替え
-            *cx.reactive.react_signals.get_mut(self.id).unwrap_or_trace(
-                None,
-                &mut cx.debug,
-                || MichiuUiError::SignalNotFound { id: self.id },
-            ) = Box::new(new_value);
+            *cx.reactive
+                .react_signals
+                .get_mut(self.id)
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
+                    id: self.id,
+                }) = Box::new(new_value);
 
             // 依存しているエフェクトIDのリストをクローン
             if let Some(subs) = cx.reactive.react_subscribers.get(self.id) {
@@ -454,7 +455,7 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
         // 元のクロージャがまだ実行中（返却前）に、同一のエフェクトが再帰トリガーされたことを意味する
         let dummy = Effects(Box::new(move |cx| {
             #[cfg(feature = "trace-error")]
-            trace_error!(None, &mut cx.debug, || MichiuTrace::Error {
+            trace_error!(None, &cx.debug, || MichiuTrace::Error {
                 detail: MichiuUiError::RecursiveEffectDetected { effect_id },
                 add: None,
             });
@@ -464,7 +465,7 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
             .reactive
             .react_effects
             .get_mut(effect_id)
-            .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::EffectNotFound {
+            .unwrap_or_trace(None, &cx.debug, || MichiuUiError::EffectNotFound {
                 id: effect_id,
             });
 

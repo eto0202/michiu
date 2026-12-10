@@ -166,6 +166,7 @@ impl<T: MichiuWidget + ?Sized> MichiuWidget for &T {
 ///
 /// ```rust,no_run
 /// # use michiu::prelude::*;
+/// # use iu_ui::core::{MichiuTheme, Oklch};
 /// # struct MyTheme;
 /// impl MichiuTheme for MyTheme {
 ///     fn is_dark(&self) -> bool { false }

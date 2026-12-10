@@ -52,7 +52,7 @@ impl TopologyFixture {
             &mut self.lay_taffy_tree,
             &mut self.lay_taffy_nodes,
             &mut self.rnd_dirty_entities,
-            &mut self.debug,
+            &self.debug,
         )
     }
 }
@@ -173,7 +173,7 @@ fn test_add_child_basic_and_reparenting() {
         &mut f.lay_dirty_entities,
         &mut f.lay_taffy_tree,
         &mut f.lay_taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     let p1_node = *f.lay_taffy_nodes.at(parent1);
@@ -196,7 +196,7 @@ fn test_add_child_basic_and_reparenting() {
         &mut f.lay_dirty_entities,
         &mut f.lay_taffy_tree,
         &mut f.lay_taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     let p2_node = *f.lay_taffy_nodes.at(parent2);
@@ -263,7 +263,7 @@ fn test_restore_child() {
         &mut f.lay_dirty_entities,
         &mut f.lay_taffy_tree,
         &mut f.lay_taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
     TopologyStore::add_child(
         holder,
@@ -276,7 +276,7 @@ fn test_restore_child() {
         &mut f.lay_dirty_entities,
         &mut f.lay_taffy_tree,
         &mut f.lay_taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     // holder から src へ復旧
@@ -287,7 +287,7 @@ fn test_restore_child() {
         &mut f.topo_children,
         &mut f.lay_taffy_tree,
         &mut f.lay_taffy_nodes,
-        &mut f.debug,
+        &f.debug,
     );
 
     assert_eq!(*f.topo_parents.at(c1), Some(src));
@@ -326,7 +326,7 @@ fn test_mark_dirty() {
         &mut f.lay_taffy_tree,
         &f.lay_taffy_nodes,
         &mut f.rnd_dirty_entities,
-        &mut f.debug,
+        &f.debug,
     );
 
     assert_eq!(f.lay_dirty_entities.as_slice(), &[entity]);
@@ -382,7 +382,7 @@ fn test_rebuild_dfs_sequence() {
         &mut dfs_seq,
         &mut f.topo_is_structure_dirty,
         &f.topo_children,
-        &mut f.debug,
+        &f.debug,
     );
 
     // 先行順で並んでいること
@@ -619,7 +619,7 @@ impl FullStoreFixture {
             &mut self.layouts.lay_taffy_tree,
             &mut self.layouts.lay_taffy_nodes,
             &mut self.renders.rnd_dirty_entities,
-            &mut self.debug,
+            &self.debug,
         );
 
         if let Some(p) = parent {
@@ -634,7 +634,7 @@ impl FullStoreFixture {
                 &mut self.layouts.lay_dirty_entities,
                 &mut self.layouts.lay_taffy_tree,
                 &mut self.layouts.lay_taffy_nodes,
-                &mut self.debug,
+                &self.debug,
             );
         }
 
@@ -667,7 +667,7 @@ fn test_despawn_internal_recursive() {
         &mut f.renders,
         &mut f.outputs,
         &mut f.acce,
-        &mut f.debug,
+        &f.debug,
     );
 
     // root は生存、child と grandchild は破棄されていること
@@ -711,7 +711,7 @@ fn test_replace_child() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
-        &mut f.debug,
+        &f.debug,
         &mut f.acce,
     );
 
@@ -763,7 +763,7 @@ fn test_end_session() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
-        &mut f.debug,
+        &f.debug,
         &mut f.acce,
     );
 
@@ -904,7 +904,7 @@ fn test_prepare_sorted_entities() {
         &rnd_visual,
         &mut out_clip_rects,
         &out_rects,
-        &mut f.debug,
+        &f.debug,
     );
 
     // z_index 昇順（root:0, c2:1, c1:10）でソートされていること
@@ -979,7 +979,7 @@ fn test_hit_test() {
         &rnd_base_visual,
         &mut out_clip_rects,
         &out_rects,
-        &mut f.debug,
+        &f.debug,
     );
     assert_eq!(hit, Some(e2));
 
@@ -1003,7 +1003,7 @@ fn test_hit_test() {
         &rnd_base_visual,
         &mut out_clip_rects,
         &out_rects,
-        &mut f.debug,
+        &f.debug,
     );
     assert_eq!(hit_dragged, Some(e1));
 
@@ -1028,7 +1028,7 @@ fn test_hit_test() {
         &rnd_base_visual,
         &mut out_clip_rects,
         &out_rects,
-        &mut f.debug,
+        &f.debug,
     );
     assert_eq!(hit_none, None);
 }
@@ -1065,15 +1065,15 @@ fn test_topology_tag_and_query_global() {
 
     // query_first (正常系)
     assert_eq!(
-        TopologyStore::query_first::<TestTag1>(&mut registry, &mut f.debug),
+        TopologyStore::query_first::<TestTag1>(&registry, &f.debug),
         e1
     );
 
     // query_first (異常系: 未登録タグでパニック)
     let panic_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut reg = registry.clone();
-        let mut dbg = DebugStore::new();
-        TopologyStore::query_first::<TestTagUnregistered>(&mut reg, &mut dbg);
+        let reg = registry.clone();
+        let dbg = DebugStore::new();
+        TopologyStore::query_first::<TestTagUnregistered>(&reg, &dbg);
     }));
     assert!(panic_res.is_err());
 
@@ -1119,14 +1119,14 @@ fn test_topology_query_descendants() {
 
     // 2. query_descendant (正常系)
     assert_eq!(
-        TopologyStore::query_descendant::<TestTag1>(c1, &registry, &dfs_seq, &mut f.debug),
+        TopologyStore::query_descendant::<TestTag1>(c1, &registry, &dfs_seq, &f.debug),
         gc1
     );
 
     // 3. query_descendant (異常系: 見つからない場合パニック)
     let panic_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut dbg = DebugStore::new();
-        TopologyStore::query_descendant::<TestTagUnregistered>(root, &registry, &dfs_seq, &mut dbg);
+        let dbg = DebugStore::new();
+        TopologyStore::query_descendant::<TestTagUnregistered>(root, &registry, &dfs_seq, &dbg);
     }));
     assert!(panic_res.is_err());
 

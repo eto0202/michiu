@@ -1,7 +1,7 @@
 use crate::{Context, MichiuTagRegistry};
 use accesskit::{Action, Role};
 
-pub(crate) type InferenceFn = fn(cx: &mut Context, id: accesskit::NodeId, &mut accesskit::Node);
+pub(crate) type InferenceFn = fn(cx: &Context, id: accesskit::NodeId, &mut accesskit::Node);
 
 /// `A11yInferenceTag` for accessibility.
 ///
@@ -17,7 +17,7 @@ pub trait A11yInferenceTag {
     ///
     /// Do not create or destroy entities, change layouts, or change states within this method.
     /// Doing so may result in unexpected panics or inconsistent UI frame rendering.
-    fn inference(cx: &mut Context, id: accesskit::NodeId, node: &mut accesskit::Node);
+    fn inference(cx: &Context, id: accesskit::NodeId, node: &mut accesskit::Node);
 }
 
 #[macro_export]
@@ -38,7 +38,7 @@ macro_rules! define_inference_tags {
             impl A11yInferenceTag for $name {
                 #[inline]
                 #[allow(unused)]
-                fn inference($cx: &mut Context, $id: ::accesskit::NodeId, $node: &mut ::accesskit::Node) $body
+                fn inference($cx: &Context, $id: ::accesskit::NodeId, $node: &mut ::accesskit::Node) $body
             }
         )*
 

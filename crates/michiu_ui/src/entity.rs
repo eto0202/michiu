@@ -213,9 +213,9 @@ pub mod input_func;
 use crate::{
     BasicLayout, ComponentMask, Context, DebugStore, EffectCategory, ExternalMask, ExternalTexture,
     ExternalVisual, FlexLayout, FocusScrollRequest, IntoOptionProp, LayoutSize, MichiuSoA,
-    MichiuTrace, MichiuUiError, ModTarget, Modifier, OptionTraceExt, ProvidedFn, ReadSignal,
-    ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle, SystemStore, Val,
-    VisualProperty, a11y::A11yInferenceTag, div_n, trace_error,
+    MichiuTrace, MichiuUiError, ModTarget, Modifier, ProvidedFn, ReadSignal, ResultTraceExt,
+    ScrollBarState, ScrollbarDisplay, ScrollbarStyle, SystemStore, Val, VisualProperty,
+    a11y::A11yInferenceTag, div_n, trace_error,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, trace_lifecycle};
@@ -265,7 +265,7 @@ pub fn build_ui(cx: &mut Context, f: impl FnOnce() -> Entity) -> Entity {
     }
 
     #[cfg(feature = "trace-lifecycle")]
-    trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::BuildEntity {
+    trace_lifecycle!(None, &cx.debug, || MichiuTrace::BuildEntity {
         old: old.map(<*mut Context>::addr),
         current: <*mut Context>::addr(current),
         root: result,
@@ -322,7 +322,7 @@ pub(crate) fn bind_context(cx: &mut Context) -> ContextGuard {
 
     // 生ポインタから直接フィールドの可変参照を取り、cx の他の部分との衝突やエイリアス規則違反を防ぐ
     #[cfg(feature = "trace-lifecycle")]
-    trace_lifecycle!(None, unsafe { &mut (*current).debug }, || {
+    trace_lifecycle!(None, unsafe { &(*current).debug }, || {
         MichiuTrace::Context {
             current: Some(<*mut Context>::addr(current)),
             state: ContextState::Bind,
@@ -338,7 +338,7 @@ impl Drop for ContextGuard {
     fn drop(&mut self) {
         #[cfg(feature = "trace-lifecycle")]
         unsafe {
-            trace_lifecycle!(None, &mut (*self.current).debug, || MichiuTrace::Context {
+            trace_lifecycle!(None, &(*self.current).debug, || MichiuTrace::Context {
                 current: Some(<*mut Context>::addr(self.current)), // 解除される自身のポインタアドレス
                 state: ContextState::Drop,
                 add: None
@@ -424,7 +424,7 @@ impl Entity {
     #[must_use]
     pub fn tap_with<F>(self, f: F) -> Self
     where
-        F: FnOnce(&mut Context, Entity),
+        F: FnOnce(&Context, Entity),
     {
         with_context(|cx| f(cx, self));
         self
@@ -452,32 +452,29 @@ impl Entity {
 
     /// Get the `BasicLayout`.
     #[inline]
-    #[must_use]
-    pub fn basic_layout(self) -> BasicLayout {
-        with_context(|cx| {
-            cx.try_basic_layout(self)
-                .unwrap_or_default_trace(Some(self), &mut cx.debug)
-        })
+    pub fn basic_layout<F, T>(self, f: F) -> T
+    where
+        F: FnOnce(&BasicLayout) -> T,
+    {
+        with_context(|cx| f(cx.basic_layout(self)))
     }
 
     /// Get the `FlexLayout`.
     #[inline]
-    #[must_use]
-    pub fn flex_layout(self) -> FlexLayout {
-        with_context(|cx| {
-            cx.try_flex_layout(self)
-                .unwrap_or_default_trace(Some(self), &mut cx.debug)
-        })
+    pub fn flex_layout<F, T>(self, f: F) -> T
+    where
+        F: FnOnce(&FlexLayout) -> T,
+    {
+        with_context(|cx| f(cx.flex_layout(self)))
     }
 
     /// Get the `VisualProperty`.
     #[inline]
-    #[must_use]
-    pub fn visual_property(self) -> VisualProperty {
-        with_context(|cx| {
-            cx.try_visual_property(self)
-                .unwrap_or_default_trace(Some(self), &mut cx.debug)
-        })
+    pub fn visual_property<F, T>(self, f: F) -> T
+    where
+        F: FnOnce(&VisualProperty) -> T,
+    {
+        with_context(|cx| f(cx.visual_property(self)))
     }
 
     /// Provides a context (signal) of type `T`.
@@ -510,7 +507,7 @@ impl Entity {
                 .map_err(move |e| MichiuUiError::LoadFontFileFailed {
                     source: Arc::new(e),
                 })
-                .unwrap_or_trace(None, &mut cx.debug);
+                .unwrap_or_trace(None, &cx.debug);
         });
         self
     }
@@ -909,7 +906,7 @@ impl Entity {
                             new_entities.push(entity);
                         } else {
                             #[cfg(feature = "trace-error")]
-                            trace_error!(Some(self), &mut cx.debug, || MichiuTrace::Error {
+                            trace_error!(Some(self), &cx.debug, || MichiuTrace::Error {
                                 detail: MichiuUiError::UnsupportedDynamicNesting {
                                     caller: "children_d"
                                 },

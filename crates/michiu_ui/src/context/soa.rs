@@ -77,7 +77,7 @@ pub trait MichiuSoA {
     /// Fallback to the default value
     #[inline]
     #[track_caller]
-    fn find_or_default(&self, e: Entity, debug: &mut DebugStore) -> Self::Item
+    fn find_or_default(&self, e: Entity, debug: &DebugStore) -> Self::Item
     where
         Self::Item: Default + Clone + std::fmt::Debug + Send + Sync + 'static,
     {
@@ -93,7 +93,7 @@ pub trait MichiuSoA {
         &'a self,
         e: Entity,
         fallback: &'a Self::Item,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> &'a Self::Item
     where
         Self::Item: Default + Clone + std::fmt::Debug + Send + Sync + 'static,
@@ -300,19 +300,19 @@ mod tests {
     fn test_soa_find_or_default_and_find_or() {
         let (_sm, entity) = setup_entity();
         let missing = Entity::null();
-        let mut debug = DebugStore::new();
+        let debug = DebugStore::new();
 
         let mut map = TestSecondary::default();
         map.insert(entity, 77);
 
         // find_or_default
-        assert_eq!(map.find_or_default(entity, &mut debug), 77);
-        assert_eq!(map.find_or_default(missing, &mut debug), 0);
+        assert_eq!(map.find_or_default(entity, &debug), 77);
+        assert_eq!(map.find_or_default(missing, &debug), 0);
 
         // find_or
         let fallback = 999;
-        assert_eq!(map.find_or(entity, &fallback, &mut debug), &77);
-        assert_eq!(map.find_or(missing, &fallback, &mut debug), &999);
+        assert_eq!(map.find_or(entity, &fallback, &debug), &77);
+        assert_eq!(map.find_or(missing, &fallback, &debug), &999);
     }
 
     // 2. `MichiuSoA` のパニック挙動（異常系）

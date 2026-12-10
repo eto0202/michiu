@@ -140,7 +140,7 @@ impl LayoutStore {
         rnd_visual: &VisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> (BasicLayout, FlexLayout) {
         let mut basic = lay_basic.find_or_default(id, debug);
         let mut flex = lay_flex.find_or_default(id, debug);
@@ -193,7 +193,7 @@ impl LayoutStore {
         rnd_visual: &VisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let (basic, flex) = LayoutStore::resolve_active_layouts(
             id,
@@ -421,7 +421,7 @@ impl LayoutStore {
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
         bar_styles: &ScrollbarStylesSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let taffy_style = LayoutStore::resolve_taffy_style(id, basic, flex, bar_styles);
         let nodes = *lay_taffy_nodes.at(id);
@@ -460,7 +460,7 @@ impl LayoutStore {
         topo_children: &ChildrenSecondary,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let parent_node = *lay_taffy_nodes.at(parent_id);
         // 一旦現在登録されているすべての子ノードを Taffy 側から安全にデタッチ
@@ -504,7 +504,7 @@ impl LayoutStore {
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let mut curr = id;
         // Taffy 側の該当ノードのレイアウトキャッシュを無効化

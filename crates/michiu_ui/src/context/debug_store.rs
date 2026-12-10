@@ -36,6 +36,8 @@ use std::{
     },
     time::{Duration, Instant},
 };
+#[cfg(feature = "trace-error")]
+use std::{cell::RefCell, ops::Deref};
 use thiserror::Error;
 
 // ================================================================
@@ -63,7 +65,7 @@ pub struct DebugStore {
     pub(crate) dbg_root: Option<Entity>,
     pub(crate) dbg_tx: Option<InspectorSender>,
     // メインスレッドでループ中に溜めておく一時キュー
-    pub(crate) dbg_trace_queue: MichiuTraceVec,
+    pub(crate) dbg_trace_queue: RefCell<MichiuTraceVec>,
 }
 
 #[cfg(not(feature = "trace-error"))]
@@ -94,7 +96,7 @@ impl DebugStore {
             frame: 0,
             dbg_root: None,
             dbg_tx: None,
-            dbg_trace_queue: MichiuTraceVec(Vec::new()),
+            dbg_trace_queue: RefCell::new(MichiuTraceVec(Vec::new())),
         }
     }
 
@@ -107,7 +109,7 @@ impl DebugStore {
             frame: 0,
             dbg_root: None,
             dbg_tx: Some(inspector.sender()),
-            dbg_trace_queue: MichiuTraceVec(Vec::new()),
+            dbg_trace_queue: RefCell::new(MichiuTraceVec(Vec::new())),
         }
     }
 
@@ -123,16 +125,17 @@ impl DebugStore {
     }
 
     #[inline]
-    pub(crate) fn take_trace_queue(&mut self) -> Option<MichiuTraceVec> {
-        if self.dbg_trace_queue.is_empty() {
+    pub(crate) fn take_trace_queue(&self) -> Option<MichiuTraceVec> {
+        let mut queue = self.dbg_trace_queue.borrow_mut();
+        if queue.is_empty() {
             return None;
         }
 
         // 直前の容量を取得
-        let next_capacity = self.dbg_trace_queue.capacity().max(512);
-
+        // スパイク対策。実際の使用量に合わせつつ、512〜8192の範囲に収める
+        let next_capacity = queue.len().clamp(512, 8192).next_power_of_two();
         Some(std::mem::replace(
-            &mut self.dbg_trace_queue,
+            &mut *queue,
             MichiuTraceVec(Vec::with_capacity(next_capacity)),
         ))
     }
@@ -149,8 +152,8 @@ impl DebugStore {
     }
     #[inline]
     #[must_use]
-    pub fn trace_queue(&self) -> &MichiuTraceVec {
-        &self.dbg_trace_queue
+    pub fn trace_queue(&self) -> impl Deref<Target = MichiuTraceVec> + '_ {
+        self.dbg_trace_queue.borrow()
     }
     #[inline]
     #[must_use]
@@ -173,7 +176,7 @@ impl DebugStore {
     }
     #[inline]
     pub fn trace_queue_mut(&mut self) -> &mut MichiuTraceVec {
-        &mut self.dbg_trace_queue
+        self.dbg_trace_queue.get_mut()
     }
     #[inline]
     pub fn tx_mut(&mut self) -> &mut Option<InspectorSender> {
@@ -941,13 +944,16 @@ macro_rules! trace_error {
     };
 
     ($e:expr, $debug:expr, $trace_fn:expr) => {
-        let debug = &mut *$debug;
+        let debug = &*$debug;
         let _: &DebugStore = debug;
-        let _: &mut dyn FnMut() -> MichiuTrace = &mut $trace_fn;
 
         if debug.dbg_tx.is_some() {
-            let record = $crate::_make_record!($e, debug, $trace_fn());
-            debug.dbg_trace_queue.push(record);
+            #[inline(always)]
+            fn call_trace<F: FnMut() -> MichiuTrace>(mut f: F) -> MichiuTrace {
+                f()
+            }
+            let record = $crate::_make_record!($e, debug, call_trace($trace_fn));
+            debug.dbg_trace_queue.borrow_mut().push(record);
         }
     };
 }
@@ -972,13 +978,16 @@ macro_rules! trace_lifecycle {
     };
 
     ($e:expr, $debug:expr, $trace_fn:expr) => {
-        let debug = &mut *$debug;
+        let debug = &*$debug;
         let _: &$crate::DebugStore = debug;
-        let _: &mut dyn FnMut() -> $crate::MichiuTrace = &mut $trace_fn;
 
         if debug.dbg_tx.is_some() {
-            let record = $crate::_make_record!($e, debug, $trace_fn());
-            debug.dbg_trace_queue.push(record);
+            #[inline(always)]
+            fn call_trace<F: FnMut() -> MichiuTrace>(mut f: F) -> MichiuTrace {
+                f()
+            }
+            let record = $crate::_make_record!($e, debug, call_trace($trace_fn));
+            debug.dbg_trace_queue.borrow_mut().push(record);
         }
     };
 }
@@ -997,21 +1006,23 @@ macro_rules! trace_lifecycle {
 #[cfg(feature = "trace-entity")]
 #[macro_export]
 macro_rules! trace_entity {
-    (None, $debug:expr, $trace_fn:expr) => {
+    (None, $debug:expr, $trace_fn:expr) => {{
         let e: Option<$crate::Entity> = None;
-        $crate::trace!(e, $debug, $trace_fn);
-    };
+        $crate::trace_entity!(e, $debug, $trace_fn);
+    }};
 
-    ($e:expr, $debug:expr, $trace_fn:expr) => {
-        let debug = &mut *$debug;
-        let _: &DebugStore = debug;
-        let _: &mut dyn FnMut() -> MichiuTrace = &mut $trace_fn;
+    ($e:expr, $debug:expr, $trace_fn:expr) => {{
+        let debug: &$crate::DebugStore = &*$debug;
 
         if debug.dbg_tx.is_some() {
-            let record = $crate::_make_record!($e, debug, $trace_fn());
-            debug.dbg_trace_queue.push(record);
+            #[inline(always)]
+            fn call_trace<F: FnMut() -> MichiuTrace>(mut f: F) -> MichiuTrace {
+                f()
+            }
+            let record = $crate::_make_record!($e, debug, call_trace($trace_fn));
+            debug.dbg_trace_queue.borrow_mut().push(record);
         }
-    };
+    }};
 }
 
 #[cfg(not(feature = "trace-entity"))]
@@ -1043,7 +1054,7 @@ macro_rules! flush_trace {
                 trace: $crate::MichiuTrace::Snapshot,
                 cx: Some(std::sync::Arc::new($crate::ContextSnapshot::flush($cx))),
             };
-            $cx.debug.dbg_trace_queue.push(record);
+            $cx.debug.dbg_trace_queue.borrow_mut().push(record);
             if let Some(batch) = $cx.debug.take_trace_queue() {
                 tx.send_batch(batch);
             }
@@ -1546,25 +1557,25 @@ pub enum MichiuUiError {
 pub trait OptionTraceExt<T> {
     /// If a value exists, return it; if it is None, log a trace, immediately flush, and then raise a panic.
     #[track_caller]
-    fn unwrap_or_trace<F>(self, e: Option<Entity>, debug: &mut DebugStore, err: F) -> T
+    fn unwrap_or_trace<F>(self, e: Option<Entity>, debug: &DebugStore, err: F) -> T
     where
         F: FnOnce() -> MichiuUiError;
 
     /// If a value exists, return it; if it is None, log a trace and return the default value.
     #[track_caller]
-    fn unwrap_or_default_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T
+    fn unwrap_or_default_trace(self, e: Option<Entity>, debug: &DebugStore) -> T
     where
         T: Default + Debug + Send + Sync + 'static;
 
     /// If a value exists, return it; otherwise, log a trace and return the specified fallback value.
     #[track_caller]
-    fn unwrap_or_fallback_trace(self, e: Option<Entity>, fallback: T, debug: &mut DebugStore) -> T
+    fn unwrap_or_fallback_trace(self, e: Option<Entity>, fallback: T, debug: &DebugStore) -> T
     where
         T: Clone + Debug + Send + Sync + 'static;
 
     /// If a value exists, return it; if it is None, log a trace and generate a fallback value using a closure.
     #[track_caller]
-    fn unwrap_or_else_trace<F>(self, e: Option<Entity>, debug: &mut DebugStore, f: F) -> T
+    fn unwrap_or_else_trace<F>(self, e: Option<Entity>, debug: &DebugStore, f: F) -> T
     where
         T: Default + Clone + Debug + Send + Sync + 'static,
         F: FnOnce() -> T;
@@ -1574,7 +1585,7 @@ impl<T> OptionTraceExt<T> for Option<T> {
     #[expect(clippy::panic)]
     #[track_caller]
     #[inline]
-    fn unwrap_or_trace<F>(self, e: Option<Entity>, debug: &mut DebugStore, err: F) -> T
+    fn unwrap_or_trace<F>(self, e: Option<Entity>, debug: &DebugStore, err: F) -> T
     where
         F: FnOnce() -> MichiuUiError,
     {
@@ -1591,7 +1602,7 @@ impl<T> OptionTraceExt<T> for Option<T> {
                 });
 
                 if let Some(ref tx) = debug.dbg_tx {
-                    let batch = std::mem::take(&mut debug.dbg_trace_queue);
+                    let batch = debug.dbg_trace_queue.take();
                     tx.send_batch(batch);
                 }
             }
@@ -1602,7 +1613,7 @@ impl<T> OptionTraceExt<T> for Option<T> {
 
     #[track_caller]
     #[inline]
-    fn unwrap_or_default_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T
+    fn unwrap_or_default_trace(self, e: Option<Entity>, debug: &DebugStore) -> T
     where
         T: Default + Debug + Send + Sync + 'static,
     {
@@ -1628,7 +1639,7 @@ impl<T> OptionTraceExt<T> for Option<T> {
 
     #[track_caller]
     #[inline]
-    fn unwrap_or_fallback_trace(self, e: Option<Entity>, fallback: T, debug: &mut DebugStore) -> T
+    fn unwrap_or_fallback_trace(self, e: Option<Entity>, fallback: T, debug: &DebugStore) -> T
     where
         T: Clone + Debug + Send + Sync + 'static,
     {
@@ -1654,7 +1665,7 @@ impl<T> OptionTraceExt<T> for Option<T> {
 
     #[track_caller]
     #[inline]
-    fn unwrap_or_else_trace<F>(self, e: Option<Entity>, debug: &mut DebugStore, f: F) -> T
+    fn unwrap_or_else_trace<F>(self, e: Option<Entity>, debug: &DebugStore, f: F) -> T
     where
         T: Default + Clone + Debug + Send + Sync + 'static,
         F: FnOnce() -> T,
@@ -1684,14 +1695,14 @@ impl<T> OptionTraceExt<T> for Option<T> {
 pub trait ResultTraceExt<T> {
     /// If a value exists, return it; if it is `Err`, log a trace, immediately flush, and then panic.
     #[track_caller]
-    fn unwrap_or_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T;
+    fn unwrap_or_trace(self, e: Option<Entity>, debug: &DebugStore) -> T;
 }
 
 impl<T> ResultTraceExt<T> for MichiuUiResult<T> {
     #[expect(clippy::panic)]
     #[track_caller]
     #[inline]
-    fn unwrap_or_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T {
+    fn unwrap_or_trace(self, e: Option<Entity>, debug: &DebugStore) -> T {
         match self {
             Ok(val) => val,
             Err(err) => {
@@ -1703,7 +1714,7 @@ impl<T> ResultTraceExt<T> for MichiuUiResult<T> {
                     });
 
                     if let Some(ref tx) = debug.dbg_tx {
-                        let batch = std::mem::take(&mut debug.dbg_trace_queue);
+                        let batch = debug.dbg_trace_queue.take();
                         tx.send_batch(batch);
                     }
                 }
@@ -1717,14 +1728,14 @@ impl<T> ResultTraceExt<T> for MichiuUiResult<T> {
 pub trait TaffyResultTraceExt<T> {
     /// If a value exists, return it; if it is `Err`, log a trace, immediately flush, and then panic.
     #[track_caller]
-    fn unwrap_or_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T;
+    fn unwrap_or_trace(self, e: Option<Entity>, debug: &DebugStore) -> T;
 }
 
 impl<T> TaffyResultTraceExt<T> for taffy::TaffyResult<T> {
     #[expect(clippy::panic)]
     #[track_caller]
     #[inline]
-    fn unwrap_or_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T {
+    fn unwrap_or_trace(self, e: Option<Entity>, debug: &DebugStore) -> T {
         match self {
             Ok(val) => val,
             Err(err) => {
@@ -1738,7 +1749,7 @@ impl<T> TaffyResultTraceExt<T> for taffy::TaffyResult<T> {
                     });
 
                     if let Some(ref tx) = debug.dbg_tx {
-                        let batch = std::mem::take(&mut debug.dbg_trace_queue);
+                        let batch = debug.dbg_trace_queue.take();
                         tx.send_batch(batch);
                     }
                 }
@@ -1752,14 +1763,14 @@ impl<T> TaffyResultTraceExt<T> for taffy::TaffyResult<T> {
 pub trait WindowsResultTraceExt<T> {
     /// If a value exists, return it; if it's `Err`, log a trace, immediately flush, and then panic.
     #[track_caller]
-    fn unwrap_or_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T;
+    fn unwrap_or_trace(self, e: Option<Entity>, debug: &DebugStore) -> T;
 }
 
 impl<T> WindowsResultTraceExt<T> for windows_core::Result<T> {
     #[expect(clippy::panic)]
     #[track_caller]
     #[inline]
-    fn unwrap_or_trace(self, e: Option<Entity>, debug: &mut DebugStore) -> T {
+    fn unwrap_or_trace(self, e: Option<Entity>, debug: &DebugStore) -> T {
         match self {
             Ok(val) => val,
             Err(err) => {
@@ -1773,7 +1784,7 @@ impl<T> WindowsResultTraceExt<T> for windows_core::Result<T> {
                     });
 
                     if let Some(ref tx) = debug.dbg_tx {
-                        let batch = std::mem::take(&mut debug.dbg_trace_queue);
+                        let batch = debug.dbg_trace_queue.take();
                         tx.send_batch(batch);
                     }
                 }
@@ -1850,13 +1861,13 @@ mod tests {
         assert_eq!(store1.frame, 0);
         assert!(store1.dbg_root.is_none());
         assert!(store1.dbg_tx.is_none());
-        assert!(store1.dbg_trace_queue.is_empty());
+        assert!(store1.dbg_trace_queue.borrow().is_empty());
 
         let store2 = DebugStore::default();
         assert_eq!(store2.frame, 0);
         assert!(store2.dbg_root.is_none());
         assert!(store2.dbg_tx.is_none());
-        assert!(store2.dbg_trace_queue.is_empty());
+        assert!(store2.dbg_trace_queue.borrow().is_empty());
     }
 
     #[test]
@@ -1866,7 +1877,7 @@ mod tests {
         let store = DebugStore::with_inspector(&inspector);
         assert!(store.dbg_tx.is_some());
         assert_eq!(store.frame, 0);
-        assert!(store.dbg_trace_queue.is_empty());
+        assert!(store.dbg_trace_queue.borrow().is_empty());
     }
 
     #[test]
@@ -1883,44 +1894,69 @@ mod tests {
     #[test]
     #[cfg(feature = "trace-error")]
     fn test_take_trace_queue_when_empty() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
         assert!(store.take_trace_queue().is_none());
     }
 
     #[test]
     #[cfg(feature = "trace-error")]
     fn test_take_trace_queue_with_elements() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
         let record = create_dummy_record(&store);
-        store.dbg_trace_queue.push(record);
+        store.dbg_trace_queue.borrow_mut().push(record);
 
         let batch = store.take_trace_queue();
         assert!(batch.is_some());
         let batch = batch.unwrap();
         assert_eq!(batch.len(), 1);
-        assert!(store.dbg_trace_queue.is_empty());
+        assert!(store.dbg_trace_queue.borrow().is_empty());
     }
 
     #[test]
     #[cfg(feature = "trace-error")]
     fn test_take_trace_queue_capacity_retention() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
 
-        // 1件追加時：取り出し後の新規バッファは最低512のcapacityを確保する
-        let record = create_dummy_record(&store);
-        store.dbg_trace_queue.push(record);
+        // 下限（1件追加時）: 新規バッファは最低 512 の capacity を確保する
+        store
+            .dbg_trace_queue
+            .borrow_mut()
+            .push(create_dummy_record(&store));
         let _ = store.take_trace_queue();
-        assert!(store.dbg_trace_queue.capacity() >= 512);
+        assert!(store.dbg_trace_queue.borrow().capacity() >= 512);
 
-        // 1000件確保時：直前の容量(1000以上)が引き継がれる
-        store.dbg_trace_queue.reserve(1000);
-        let cap_before = store.dbg_trace_queue.capacity();
-        assert!(cap_before >= 1000);
+        // スケーリング（1000件追加時）: 次の2のべき乗（1024）が確保される
+        {
+            let mut queue = store.dbg_trace_queue.borrow_mut();
+            for _ in 0..1000 {
+                queue.push(create_dummy_record(&store));
+            }
+        }
+        let taken = store.take_trace_queue().unwrap();
+        assert_eq!(taken.len(), 1000);
+        let cap_after_1000 = store.dbg_trace_queue.borrow().capacity();
+        assert!((1024..8192).contains(&cap_after_1000));
 
-        let record = create_dummy_record(&store);
-        store.dbg_trace_queue.push(record);
+        // 上限キャップ（10000件追加時）: 8192 でキャップされる
+        {
+            let mut queue = store.dbg_trace_queue.borrow_mut();
+            for _ in 0..10000 {
+                queue.push(create_dummy_record(&store));
+            }
+        }
+        let taken = store.take_trace_queue().unwrap();
+        assert_eq!(taken.len(), 10000);
+        let cap_after_spike = store.dbg_trace_queue.borrow().capacity();
+        assert!((8192..10000).contains(&cap_after_spike));
+
+        // スパイクからの回復: 次のフレームが1件だけなら 512 に戻る
+        store
+            .dbg_trace_queue
+            .borrow_mut()
+            .push(create_dummy_record(&store));
         let _ = store.take_trace_queue();
-        assert!(store.dbg_trace_queue.capacity() >= cap_before);
+        let cap_recovered = store.dbg_trace_queue.borrow().capacity();
+        assert!((512..8192).contains(&cap_recovered));
     }
 
     #[test]
@@ -1952,7 +1988,7 @@ mod tests {
         // trace_queue_mut
         let record = create_dummy_record(&store);
         store.trace_queue_mut().push(record);
-        assert_eq!(store.dbg_trace_queue.len(), 1);
+        assert_eq!(store.dbg_trace_queue.borrow().len(), 1);
 
         // tx_mut
         let inspector = MichiuInspector::new();
@@ -2071,23 +2107,23 @@ mod tests {
         let mut store = DebugStore::new();
 
         // dbg_tx が None の場合はキューイングされない
-        trace_error!(None, &mut store, || MichiuTrace::Error {
+        trace_error!(None, &store, || MichiuTrace::Error {
             detail: MichiuUiError::RootEntityNotFound,
             add: None,
         });
-        assert!(store.dbg_trace_queue.is_empty());
+        assert!(store.dbg_trace_queue.borrow().is_empty());
 
         // dbg_tx を設定した場合はキューイングされる
         let inspector = MichiuInspector::new();
         DebugStore::set_inspector(&mut store, &inspector);
 
-        trace_error!(None, &mut store, || MichiuTrace::Error {
+        trace_error!(None, &store, || MichiuTrace::Error {
             detail: MichiuUiError::RootEntityNotFound,
             add: None,
         });
-        assert_eq!(store.dbg_trace_queue.len(), 1);
+        assert_eq!(store.dbg_trace_queue.borrow().len(), 1);
         assert!(matches!(
-            store.dbg_trace_queue[0].trace,
+            store.dbg_trace_queue.borrow()[0].trace,
             MichiuTrace::Error {
                 detail: MichiuUiError::RootEntityNotFound,
                 add: None,
@@ -2097,9 +2133,9 @@ mod tests {
 
     #[test]
     fn test_option_unwrap_or_trace_ok() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
         let opt = Some(100);
-        let val = opt.unwrap_or_trace(None, &mut store, || MichiuUiError::RootEntityNotFound);
+        let val = opt.unwrap_or_trace(None, &store, || MichiuUiError::RootEntityNotFound);
         assert_eq!(val, 100);
     }
 
@@ -2108,11 +2144,11 @@ mod tests {
     fn test_option_unwrap_or_trace_panic_and_record() {
         let inspector = MichiuInspector::new();
         let sub = inspector.subscribe(Some(16));
-        let mut store = DebugStore::with_inspector(&inspector);
+        let store = DebugStore::with_inspector(&inspector);
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let opt: Option<i32> = None;
-            opt.unwrap_or_trace(None, &mut store, || MichiuUiError::RootEntityNotFound);
+            opt.unwrap_or_trace(None, &store, || MichiuUiError::RootEntityNotFound);
         }));
 
         assert!(result.is_err());
@@ -2129,37 +2165,37 @@ mod tests {
 
     #[test]
     fn test_option_unwrap_or_default_trace() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
         let opt_some = Some(42);
-        assert_eq!(opt_some.unwrap_or_default_trace(None, &mut store), 42);
+        assert_eq!(opt_some.unwrap_or_default_trace(None, &store), 42);
 
         let opt_none: Option<i32> = None;
-        assert_eq!(opt_none.unwrap_or_default_trace(None, &mut store), 0);
+        assert_eq!(opt_none.unwrap_or_default_trace(None, &store), 0);
     }
 
     #[test]
     fn test_option_unwrap_or_fallback_trace() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
         let opt_some = Some("exists");
         assert_eq!(
-            opt_some.unwrap_or_fallback_trace(None, "fallback", &mut store),
+            opt_some.unwrap_or_fallback_trace(None, "fallback", &store),
             "exists"
         );
 
         let opt_none: Option<&str> = None;
         assert_eq!(
-            opt_none.unwrap_or_fallback_trace(None, "fallback", &mut store),
+            opt_none.unwrap_or_fallback_trace(None, "fallback", &store),
             "fallback"
         );
     }
 
     #[test]
     fn test_option_unwrap_or_else_trace() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
         let mut fallback_called = false;
 
         let opt_some = Some(10);
-        let val1 = opt_some.unwrap_or_else_trace(None, &mut store, || {
+        let val1 = opt_some.unwrap_or_else_trace(None, &store, || {
             fallback_called = true;
             99
         });
@@ -2167,7 +2203,7 @@ mod tests {
         assert!(!fallback_called);
 
         let opt_none: Option<i32> = None;
-        let val2 = opt_none.unwrap_or_else_trace(None, &mut store, || {
+        let val2 = opt_none.unwrap_or_else_trace(None, &store, || {
             fallback_called = true;
             99
         });
@@ -2191,24 +2227,24 @@ mod tests {
 
     #[test]
     fn test_result_unwrap_or_trace() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
 
         let ok_res: MichiuUiResult<i32> = Ok(123);
-        assert_eq!(ok_res.unwrap_or_trace(None, &mut store), 123);
+        assert_eq!(ok_res.unwrap_or_trace(None, &store), 123);
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let err_res: MichiuUiResult<i32> = Err(MichiuUiError::RootEntityNotFound);
-            err_res.unwrap_or_trace(None, &mut store);
+            err_res.unwrap_or_trace(None, &store);
         }));
         assert!(result.is_err());
     }
 
     #[test]
     fn test_taffy_result_unwrap_or_trace() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
 
         let ok_res: taffy::TaffyResult<i32> = Ok(10);
-        assert_eq!(ok_res.unwrap_or_trace(None, &mut store), 10);
+        assert_eq!(ok_res.unwrap_or_trace(None, &store), 10);
 
         let mut tree = taffy::TaffyTree::<()>::new();
         let leaf = tree.new_leaf(taffy::Style::default()).unwrap();
@@ -2216,23 +2252,23 @@ mod tests {
         let err_res = tree.child_at_index(leaf, 0);
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            err_res.unwrap_or_trace(None, &mut store);
+            err_res.unwrap_or_trace(None, &store);
         }));
         assert!(result.is_err());
     }
 
     #[test]
     fn test_windows_result_unwrap_or_trace() {
-        let mut store = DebugStore::new();
+        let store = DebugStore::new();
 
         let ok_res: windows_core::Result<i32> = Ok(20);
-        assert_eq!(ok_res.unwrap_or_trace(None, &mut store), 20);
+        assert_eq!(ok_res.unwrap_or_trace(None, &store), 20);
 
         let err_res: windows_core::Result<i32> =
             Err(windows_core::Error::from_hresult(windows_core::HRESULT(-1)));
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            err_res.unwrap_or_trace(None, &mut store);
+            err_res.unwrap_or_trace(None, &store);
         }));
         assert!(result.is_err());
     }

@@ -494,7 +494,7 @@ impl Pipeline {
             }
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Event {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Event {
                 kinds: Arc::new(event_trace.clone()),
                 add: None,
             });
@@ -547,7 +547,7 @@ impl Pipeline {
                 &cx.renders.rnd_base_visual,
                 &cx.renders.rnd_interaction,
                 &cx.outputs.out_rects,
-                &mut cx.debug,
+                &cx.debug,
             );
 
             // この要素のアクティブレイアウトキャッシュを差分更新
@@ -562,7 +562,7 @@ impl Pipeline {
                 &cx.renders.rnd_visual,
                 &cx.renders.rnd_interaction,
                 &cx.renders.rnd_active_transitions,
-                &mut cx.debug,
+                &cx.debug,
             );
         };
 
@@ -575,7 +575,7 @@ impl Pipeline {
                     &mut cx.layouts.lay_dirty_entities,
                     &mut cx.layouts.lay_taffy_tree,
                     &cx.layouts.lay_taffy_nodes,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             }
             RenderStore::mark_render_dirty(
@@ -680,7 +680,7 @@ impl Pipeline {
         let _context_guard = bind_context(cx);
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::Start,
             add: None,
         });
@@ -692,7 +692,7 @@ impl Pipeline {
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::FirstEffects,
             add: None,
         });
@@ -707,7 +707,7 @@ impl Pipeline {
 
         if no_dirty_entities && no_structure_dirty && !window_resized && not_empty_output_rect {
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
                 stage: LayoutStage::EarlyReturn(DirtyReason {
                     window_resized,
                     has_dirty_entities: no_dirty_entities,
@@ -732,11 +732,11 @@ impl Pipeline {
                 &mut cx.topology.topo_flat_dfs_sequence,
                 &mut cx.topology.topo_is_structure_dirty,
                 &cx.topology.topo_children,
-                &mut cx.debug,
+                &cx.debug,
             );
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
                 stage: LayoutStage::RebuildDfs,
                 add: Some(
                     "The fact that this is recorded means that there has been a change in the tree structure\n\
@@ -768,13 +768,13 @@ impl Pipeline {
                     &cx.renders.rnd_visual,
                     &cx.renders.rnd_interaction,
                     &cx.renders.rnd_active_transitions,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             },
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::ResolveLayout,
             add: None,
         });
@@ -791,11 +791,11 @@ impl Pipeline {
             &cx.layouts.lay_resolved_basic,
             &cx.layouts.lay_resolved_flex,
             &cx.layouts.scrollbar.bar_styles,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::SyncTaffy,
             add: None,
         });
@@ -856,7 +856,7 @@ impl Pipeline {
                 cx.layouts
                     .lay_taffy_tree
                     .set_children(taffy_node, &[])
-                    .unwrap_or_trace(Some(id), &mut cx.debug);
+                    .unwrap_or_trace(Some(id), &cx.debug);
 
                 iter.skip_children();
             } else {
@@ -872,7 +872,7 @@ impl Pipeline {
                 cx.layouts
                     .lay_taffy_tree
                     .set_children(taffy_node, &real_children)
-                    .unwrap_or_trace(Some(id), &mut cx.debug);
+                    .unwrap_or_trace(Some(id), &cx.debug);
             }
         }
 
@@ -886,10 +886,10 @@ impl Pipeline {
                 },
                 measure_func,
             )
-            .unwrap_or_trace(Some(root), &mut cx.debug);
+            .unwrap_or_trace(Some(root), &cx.debug);
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::FirstMeasure,
             add: Some(
                 "The first layout calculation takes time\n\
@@ -928,11 +928,11 @@ impl Pipeline {
             &cx.outputs.out_prev_rects,
             &cx.outputs.out_prev_clip_rects,
             &cx.states.scroll.sc_offsets,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::FirstOutputRect,
             add: Some("The scrollbar layout is not included in the calculations here."),
         });
@@ -968,7 +968,7 @@ impl Pipeline {
                         &cx.renders.rnd_visual,
                         &cx.outputs.out_rects,
                         &cx.states.scroll.sc_offsets,
-                        &mut cx.debug,
+                        &cx.debug,
                     );
                     cx.states.scroll.sc_sizes.insert(id, size);
                 }
@@ -976,7 +976,7 @@ impl Pipeline {
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::ScrollSize,
             add: None,
         });
@@ -1001,11 +1001,11 @@ impl Pipeline {
             &cx.outputs.out_rects,
             &cx.states.scroll.sc_offsets,
             &cx.states.scroll.sc_sizes,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::SyncScrollBar,
             add: None,
         });
@@ -1056,10 +1056,10 @@ impl Pipeline {
                 },
                 measure_func,
             )
-            .unwrap_or_trace(Some(root), &mut cx.debug);
+            .unwrap_or_trace(Some(root), &cx.debug);
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::FinalMeasure,
             add: None,
         });
@@ -1079,11 +1079,11 @@ impl Pipeline {
             &mut cx.outputs.out_rects,
             &mut cx.outputs.out_clip_rects,
             &cx.states.scroll.sc_offsets,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::FinalOutputRect,
             add: Some("Final calculation including scrollbar"),
         });
@@ -1120,12 +1120,12 @@ impl Pipeline {
                 &mut cx.states.edit.edit_selections,
                 &cx.outputs.out_rects,
                 &cx.states.scroll.sc_sizes,
-                &mut cx.debug,
+                &cx.debug,
             );
         }
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
             stage: LayoutStage::UpdateInputContents,
             add: None,
         });
@@ -1153,7 +1153,7 @@ impl Pipeline {
                 &mut cx.states.focus.focus_pending_scroll_into_view,
                 &cx.outputs.out_rects,
                 &cx.states.scroll.sc_sizes,
-                &mut cx.debug,
+                &cx.debug,
             );
         }
 
@@ -1181,7 +1181,7 @@ impl Pipeline {
                         &mut cx.states.scroll.sc_offsets,
                         &cx.outputs.out_rects,
                         &cx.states.scroll.sc_sizes,
-                        &mut cx.debug,
+                        &cx.debug,
                     );
                 }
                 let _ = TopologyStore::skip_content_children_if_needed(
@@ -1202,12 +1202,12 @@ impl Pipeline {
                     &cx.topology.topo_parents,
                     &cx.topology.topo_flat_dfs_sequence,
                 )
-                .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::RootEntityNotFound);
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
                 Pipeline::sync_layout(cx, root, window_size);
             }
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Layout {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
                 stage: LayoutStage::SyncScrollOffsets,
                 add: None,
             });
@@ -1234,11 +1234,11 @@ impl Pipeline {
                 &mut cx.renders.rnd_visual,
                 &mut cx.renders.rnd_active_transitions,
                 &mut cx.renders.rnd_last_tick_time,
-                &mut cx.debug,
+                &cx.debug,
             );
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Animation {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
                 kinds: FrameKinds::Transition,
                 add: None,
             });
@@ -1258,11 +1258,11 @@ impl Pipeline {
                 &mut cx.renders.rnd_dirty_entities,
                 &mut cx.renders.rnd_visual,
                 &mut cx.renders.rnd_active_animations,
-                &mut cx.debug,
+                &cx.debug,
             );
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Animation {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
                 kinds: FrameKinds::Animation,
                 add: None,
             });
@@ -1287,11 +1287,11 @@ impl Pipeline {
                 &cx.outputs.out_rects,
                 &cx.outputs.out_clip_rects,
                 &cx.states.scroll.sc_sizes,
-                &mut cx.debug,
+                &cx.debug,
             );
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::Animation {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
                 kinds: FrameKinds::AutoScroll,
                 add: None,
             });
@@ -1315,7 +1315,7 @@ impl Pipeline {
     #[inline]
     pub(crate) fn collect_render_data(cx: &mut Context, view: &mut RendererView) {
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::PrepareRender {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
             stage: RenderStage::Start,
             data: Some(Arc::new(RendererViewTrace {
                 render_data: view.render_data.clone(),
@@ -1343,11 +1343,11 @@ impl Pipeline {
             &cx.renders.rnd_visual,
             &mut cx.outputs.out_clip_rects,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::PrepareRender {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
             stage: RenderStage::SortedEntities,
             data: None,
             add: Some("The RendererView hasn't changed, so we won't record it here."),
@@ -1369,7 +1369,7 @@ impl Pipeline {
                     buffer,
                     &mut cx.system.sys_text_engine,
                     cx.window.win_scale_factor,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
 
                 if cleared {
@@ -1380,7 +1380,7 @@ impl Pipeline {
         }
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::PrepareRender {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
             stage: RenderStage::FirstGlyphsCache,
             data: Some(Arc::new(RendererViewTrace {
                 render_data: view.render_data.clone(),
@@ -1408,13 +1408,13 @@ impl Pipeline {
                         buffer,
                         &mut cx.system.sys_text_engine,
                         cx.window.win_scale_factor,
-                        &mut cx.debug,
+                        &cx.debug,
                     );
                 }
             }
 
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::PrepareRender {
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
                 stage: RenderStage::FullGlyphsCache,
                 data: Some(Arc::new(RendererViewTrace {
                     render_data: view.render_data.clone(),
@@ -1444,32 +1444,28 @@ impl Pipeline {
         let mut has_caret = false;
 
         for &id in &*cx.topology.topo_sorted_entities {
-            let rect = cx.outputs.out_rects.find_or_default(id, &mut cx.debug);
+            let rect = cx.outputs.out_rects.find_or_default(id, &cx.debug);
             if rect.width <= 0.0 || rect.height <= 0.0 {
                 continue;
             }
-            let clip = cx.outputs.out_clip_rects.find_or_default(id, &mut cx.debug);
+            let clip = cx.outputs.out_clip_rects.find_or_default(id, &cx.debug);
 
             let basic = cx
                 .layouts
                 .lay_resolved_basic
-                .find_or(id, &DEFAULT_BASIC, &mut cx.debug);
+                .find_or(id, &DEFAULT_BASIC, &cx.debug);
             let flex = cx
                 .layouts
                 .lay_resolved_flex
-                .find_or(id, &DEFAULT_FLEX, &mut cx.debug);
+                .find_or(id, &DEFAULT_FLEX, &cx.debug);
             let visual = cx
                 .renders
                 .rnd_visual
-                .find_or(id, &default_visual, &mut cx.debug);
+                .find_or(id, &default_visual, &cx.debug);
 
             let (border, padding) =
                 LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
-            let scroll = cx
-                .states
-                .scroll
-                .sc_offsets
-                .find_or_default(id, &mut cx.debug);
+            let scroll = cx.states.scroll.sc_offsets.find_or_default(id, &cx.debug);
 
             // トランスフォームブランチの場合のみその場で累積を解決
             // それ以外は IDENTITY_MATRIX
@@ -1648,7 +1644,7 @@ impl Pipeline {
                     visual,
                     &cx.contents.cont_external_masks,
                     cx.window.win_scale_factor,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             }
 
@@ -1763,7 +1759,7 @@ impl Pipeline {
                     align_offset,
                     cx.window.win_scale_factor,
                     &mut cx.system.sys_text_engine,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
 
                 Pipeline::push_text_front_instances(
@@ -1811,7 +1807,7 @@ impl Pipeline {
         }
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::PrepareRender {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
             stage: RenderStage::CollectDate(InstanceKinds {
                 has_external_visual_ready,
                 has_external_texture,
@@ -1846,7 +1842,7 @@ impl Pipeline {
         );
 
         #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &mut cx.debug, || MichiuTrace::PrepareRender {
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
             stage: RenderStage::FlushBatch(FlatBufferTrace {
                 instances_len,
                 last_flushed_offset,
@@ -1868,11 +1864,11 @@ impl Pipeline {
         let basic = &cx
             .layouts
             .lay_resolved_basic
-            .find_or(e, &DEFAULT_BASIC, &mut cx.debug);
+            .find_or(e, &DEFAULT_BASIC, &cx.debug);
         let _flex = &cx
             .layouts
             .lay_resolved_flex
-            .find_or(e, &DEFAULT_FLEX, &mut cx.debug);
+            .find_or(e, &DEFAULT_FLEX, &cx.debug);
         let default_visual = VisualProperty::default();
         let visual = cx.renders.rnd_visual.find(e).unwrap_or(&default_visual);
 
@@ -2045,7 +2041,7 @@ impl Pipeline {
                 &cx.layouts.lay_basic,
                 &cx.layouts.lay_resolved_basic,
                 &cx.outputs.out_rects,
-                &mut cx.debug,
+                &cx.debug,
                 &cx.acce.acce_accessibility,
             );
 
@@ -2061,7 +2057,7 @@ impl Pipeline {
 
         let root_id = cx
             .try_find_root()
-            .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::RootEntityNotFound);
+            .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
 
         let focused_id = cx.interacted_entity(InteractionState::Focused);
 
@@ -2165,7 +2161,7 @@ impl Pipeline {
         lay_resolved_basic: &ResolvedBasicSecondary,
         lay_resolved_flex: &ResolvedFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         for &id in lay_dirty_entities {
             if scrollbar_el_ids.contains(&id) {
@@ -2202,7 +2198,7 @@ impl Pipeline {
         out_rects: &mut RectsSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let (abs_rect, parent_clip) = OutputStore::calc_local_rect(
             id,
@@ -2256,7 +2252,7 @@ impl Pipeline {
         out_prev_rects: &PrevRectsSecondary,
         out_prev_clip_rects: &PrevClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         topo_active_entities.clear();
 
@@ -2346,7 +2342,7 @@ impl Pipeline {
         out_rects: &mut RectsSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         topo_active_entities.clear();
 
@@ -2439,7 +2435,7 @@ impl Pipeline {
         buffer: &Buffer,
         sys_text_engine: &mut TextEngine,
         win_scale_factor: f32,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let mut atlas_cleared = false;
 
@@ -2643,7 +2639,7 @@ impl Pipeline {
         visual: &VisualProperty,
         external_masks: &ExternalMaskSparse,
         scale_factor: f32,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let Some(mask_entry) = external_masks.find(id) else {
             return;
@@ -2790,7 +2786,7 @@ impl Pipeline {
         align_offset: LayoutPoint,
         win_scale_factor: f32,
         sys_text_engine: &mut TextEngine,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let rect = params.geom.rect;
         let border = params.geom.border;

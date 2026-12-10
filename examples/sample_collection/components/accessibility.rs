@@ -96,7 +96,7 @@ fn tag_button() -> Entity {
 
 struct UserMichiuButton;
 impl A11yInferenceTag for UserMichiuButton {
-    fn inference(_cx: &mut Context, _id: NodeId, node: &mut Node) {
+    fn inference(_cx: &Context, _id: NodeId, node: &mut Node) {
         node.set_role(Role::Button);
         node.set_label("User Michiu Button");
     }

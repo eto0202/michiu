@@ -328,7 +328,7 @@ impl TextEditStore {
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &RectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
         let auto_wrap = rnd_visual.auto_wrap(id);
@@ -439,7 +439,7 @@ impl TextEditStore {
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let (display_index, is_trailing) = TextEngine::hit_test_point(buffer, local);
 
@@ -540,7 +540,7 @@ impl TextEditStore {
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let auto_wrap = rnd_visual.auto_wrap(id);
         let resolved_geom =
@@ -658,7 +658,7 @@ impl TextEditStore {
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         // 直前までハイライトが描画されていたか
         let has_selection_before = edit_selected_rects.contains_key(id);
@@ -826,7 +826,7 @@ impl TextEditStore {
         edit_selections: &mut TextSelectionsSparse,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let ime_caret_info = TextEditStore::ime_caret_info(
             id,
@@ -942,7 +942,7 @@ impl TextEditStore {
         edit_selections: &mut TextSelectionsSparse,
         out_rects: &RectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> Option<(LayoutRect, f32, bool)> {
         let contents = cont_input_contents.find_mut(id)?;
         // 入力エンジン側の最新カーソル位置を描画SoA側に同期
@@ -1138,7 +1138,7 @@ impl Context {
             &mut self.states.edit.edit_selected_rects,
             &self.outputs.out_rects,
             &self.states.scroll.sc_sizes,
-            &mut self.debug,
+            &self.debug,
         );
     }
 }

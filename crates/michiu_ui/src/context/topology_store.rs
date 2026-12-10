@@ -233,7 +233,7 @@ impl TopologyStore {
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> Entity {
         let id = topo_entities.insert(());
         topo_parents.insert(id, parent_id);
@@ -268,7 +268,7 @@ impl TopologyStore {
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         // 子がすでに別の親に属している場合は、古い親からデタッチ
         if let Some(old_parent) = *topo_parents.at(child)
@@ -358,7 +358,7 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
         acce: &mut AccessibilityStore,
     ) {
         // Taffy ツリー側の同期（古いノードを外し、新しいノードをアタッチ）
@@ -412,7 +412,7 @@ impl TopologyStore {
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
         acce: &mut AccessibilityStore,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         if !topology.topo_entities.contains_key(id) {
             return;
@@ -492,7 +492,7 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
         acce: &mut AccessibilityStore,
     ) {
         // start_marker 以降に生成された要素をスキャン
@@ -587,7 +587,7 @@ impl TopologyStore {
         topo_flat_dfs_sequence: &mut FlatDfsSequence,
         topo_is_structure_dirty: &mut bool,
         topo_children: &ChildrenSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         enum Task {
             Visit(Entity),
@@ -850,7 +850,7 @@ impl TopologyStore {
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         if !*topo_is_sort_dirty {
             return;
@@ -1033,7 +1033,7 @@ impl TopologyStore {
         topo_children: &mut ChildrenSecondary,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         for child_id in topo_children.at(holder).clone() {
             // 子要素の親ポインタを元の要素に書き戻し
@@ -1065,7 +1065,7 @@ impl TopologyStore {
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         LayoutStore::mark_layout_dirty(
             id,
@@ -1100,7 +1100,7 @@ impl TopologyStore {
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> Option<Entity> {
         TopologyStore::prepare_sorted_entities(
             win_last_size,
@@ -1192,8 +1192,8 @@ impl TopologyStore {
     #[track_caller]
     #[inline]
     pub(crate) fn query_first<T: 'static>(
-        topo_tag_registry: &mut MichiuTagRegistry,
-        debug: &mut DebugStore,
+        topo_tag_registry: &MichiuTagRegistry,
+        debug: &DebugStore,
     ) -> Entity {
         topo_tag_registry
             .get_entities::<T>()
@@ -1229,7 +1229,7 @@ impl TopologyStore {
         parent: Entity,
         topo_tag_registry: &MichiuTagRegistry,
         topo_flat_dfs_sequence: &FlatDfsSequence,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> Entity {
         topo_tag_registry
             .query_first_descendant_of_type::<T>(parent, topo_flat_dfs_sequence)
@@ -1404,7 +1404,7 @@ impl Context {
             &mut self.layouts.lay_taffy_tree,
             &mut self.layouts.lay_taffy_nodes,
             &mut self.renders.rnd_dirty_entities,
-            &mut self.debug,
+            &self.debug,
         )
     }
 
@@ -1422,7 +1422,7 @@ impl Context {
             &mut self.layouts.lay_dirty_entities,
             &mut self.layouts.lay_taffy_tree,
             &mut self.layouts.lay_taffy_nodes,
-            &mut self.debug,
+            &self.debug,
         );
     }
 
@@ -1443,7 +1443,7 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &mut self.debug,
+            &self.debug,
             &mut self.acce,
         );
     }
@@ -1476,7 +1476,7 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &mut self.debug,
+            &self.debug,
             &mut self.acce,
         );
     }
@@ -1497,7 +1497,7 @@ impl Context {
             &mut self.renders,
             &mut self.outputs,
             &mut self.acce,
-            &mut self.debug,
+            &self.debug,
         );
     }
 }

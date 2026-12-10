@@ -138,7 +138,7 @@ impl DndStore {
         drag_prop: &DndDragProperty,
         lay_basic: &BasicLayoutsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> PlaceholderAttachment {
         match drag_prop.placeholder_parent {
             DndDragPlaceholderParent::Root => PlaceholderAttachment {
@@ -180,7 +180,7 @@ impl DndStore {
         lay_basic: &BasicLayoutsSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> Entity {
         let placeholder =
             DndStore::resolve_dnd_placeholder_parent(root, drag_prop, lay_basic, out_rects, debug);
@@ -277,7 +277,7 @@ impl DndStore {
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         for child_id in topo_children.at(pressed_id).clone() {
             // 子要素の親ポインタをプレースホルダーに付け替え
@@ -319,10 +319,7 @@ impl DndStore {
     #[track_caller]
     fn start_dnd_drag_session(cx: &mut Context, pressed_id: Entity, logical_pos: LayoutPoint) {
         let drag_prop = *cx.states.dnd.dnd_drag_properties.at(pressed_id);
-        let start_rect = cx
-            .outputs
-            .out_rects
-            .find_or_default(pressed_id, &mut cx.debug);
+        let start_rect = cx.outputs.out_rects.find_or_default(pressed_id, &cx.debug);
 
         // 開始時のクリック位置と要素左上の相対的なズレを計算
         let click_offset =
@@ -334,7 +331,7 @@ impl DndStore {
             &cx.topology.topo_parents,
             &cx.topology.topo_flat_dfs_sequence,
         )
-        .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::RootEntityNotFound);
+        .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
 
         // プレースホルダーをアタッチ先親の直下へ spawn して生成
         let placeholder_id = DndStore::spawn_dnd_placeholder(
@@ -354,7 +351,7 @@ impl DndStore {
             &cx.layouts.lay_basic,
             &mut cx.renders.rnd_dirty_entities,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         // プレースホルダーの初期スタイル・透過・状態情報をセットアップ
@@ -370,7 +367,7 @@ impl DndStore {
             &mut cx.layouts.lay_dirty_entities,
             &mut cx.layouts.lay_taffy_tree,
             &cx.layouts.lay_taffy_nodes,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         // プレースホルダーアタッチ前の、本当の元の親要素のIDを記録
@@ -431,7 +428,7 @@ impl DndStore {
         drag_prop: &DndDragProperty,
         lay_basic: &BasicLayoutsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> (LayoutRect, f32, f32) {
         let p =
             DndStore::resolve_dnd_placeholder_parent(root, drag_prop, lay_basic, out_rects, debug);
@@ -453,7 +450,7 @@ impl DndStore {
         lay_taffy_nodes: &TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従（Inset更新）
         let (parent_rect, b_l, b_t) =
@@ -565,7 +562,7 @@ impl DndStore {
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let Some(src_parent_id) = drag_state.original_parent else {
             return;
@@ -611,7 +608,7 @@ impl DndStore {
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_flex: &FlexLayoutsSecondary,
         out_rects: &RectsSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let basic = lay_basic.at_mut(src_id);
 
@@ -742,7 +739,7 @@ impl DndStore {
                 &mut cx.layouts.lay_dirty_entities,
                 &mut cx.layouts.lay_taffy_tree,
                 &cx.layouts.lay_taffy_nodes,
-                &mut cx.debug,
+                &cx.debug,
             );
             DndStore::dnd_rewrite_tree_topology(
                 src_id,
@@ -762,7 +759,7 @@ impl DndStore {
                 &mut cx.layouts.lay_base_basic,
                 &cx.layouts.lay_flex,
                 &cx.outputs.out_rects,
-                &mut cx.debug,
+                &cx.debug,
             );
             cx.topology.topo_is_structure_dirty = true;
             cx.topology.topo_is_sort_dirty = true;
@@ -776,7 +773,7 @@ impl DndStore {
             &mut cx.topology.topo_children,
             &mut cx.layouts.lay_taffy_tree,
             &mut cx.layouts.lay_taffy_nodes,
-            &mut cx.debug,
+            &cx.debug,
         );
         cx.topology.topo_children.at_mut(holder).clear();
 
@@ -788,7 +785,7 @@ impl DndStore {
                 &mut cx.layouts.lay_dirty_entities,
                 &mut cx.layouts.lay_taffy_tree,
                 &cx.layouts.lay_taffy_nodes,
-                &mut cx.debug,
+                &cx.debug,
             );
         }
 
@@ -815,7 +812,7 @@ impl DndStore {
             &mut cx.renders,
             &mut cx.outputs,
             &mut cx.acce,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         if let Some(pos) = cx.events.evt_current_pointer_position {

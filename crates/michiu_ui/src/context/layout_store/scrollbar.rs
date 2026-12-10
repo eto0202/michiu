@@ -220,7 +220,7 @@ impl ScrollbarStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> bool {
         let Some((c_id, component)) = bar_styles.iter().find_map(|(c_id, sb_state)| {
             if sb_state.v_thumb_id == Some(target_id) {
@@ -462,7 +462,7 @@ impl ScrollbarStore {
         out_rects: &RectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         sc_sizes: &ScrollSizesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let scrollbar_ids: Vec<Entity> = bar_styles.keys().collect();
 
@@ -724,7 +724,7 @@ pub(crate) struct ScrollbarSyncContext<'a> {
     pub rnd_base_visual: &'a mut BaseVisualPropertiesSecondary,
     pub rnd_interaction: &'a InteractionPropertiesSecondary,
     pub rnd_active_transitions: &'a ActiveTransitionsSparse,
-    pub debug: &'a mut DebugStore,
+    pub debug: &'a DebugStore,
 }
 
 impl ScrollbarSyncContext<'_> {
@@ -819,7 +819,7 @@ impl ScrollbarStore {
         rnd_base_visual: &mut BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         ScrollbarStore::update_scrollbar_entity_layout(id, size, inset, lay_basic, lay_base_basic);
         ScrollbarStore::update_scrollbar_entity_opacity(id, opacity, rnd_visual, rnd_base_visual);
@@ -862,7 +862,7 @@ impl ScrollbarStore {
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_taffy_nodes: &TaffyNodesSecondary,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) {
         let layouts = [lay_basic.find_mut(id), lay_base_basic.find_mut(id)];
 

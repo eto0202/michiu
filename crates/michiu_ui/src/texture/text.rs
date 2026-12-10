@@ -389,7 +389,7 @@ impl TextEngine {
         cache_key: CacheKey,
         view: &mut RendererView,
         scale_factor: f32,
-        debug: &mut DebugStore,
+        debug: &DebugStore,
     ) -> (TextCacheValue, bool) {
         let key = TextCacheKey { cache_key };
         if let Some(cached) = view.atlases.text_cache.get(&key) {

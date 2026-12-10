@@ -218,7 +218,7 @@ impl EventStore {
                 &cx.layouts.lay_taffy_nodes,
                 &mut cx.renders.rnd_dirty_entities,
                 &cx.outputs.out_rects,
-                &mut cx.debug,
+                &cx.debug,
             );
             return; // リサイズドラッグ中は、通常のホバーやドラッグ判定を完全にスキップして早期リターン
         }
@@ -237,7 +237,7 @@ impl EventStore {
             &mut cx.states.scroll.sc_offsets,
             &cx.outputs.out_rects,
             &cx.states.scroll.sc_sizes,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         // ヒットテストのキャッシュ
@@ -258,7 +258,7 @@ impl EventStore {
             &cx.renders.rnd_base_visual,
             &mut cx.outputs.out_clip_rects,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         // マウスボタン押し下げ中は、他の要素へのインタラクション漏洩を防ぐためヒット先を押し下げ要素に強制ロック
@@ -277,7 +277,7 @@ impl EventStore {
             &cx.topology.topo_parents,
             &cx.layouts.lay_basic,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         if let Some((id, dir)) = found_resize_hover {
@@ -322,7 +322,7 @@ impl EventStore {
                     &cx.renders.rnd_base_visual,
                     &cx.renders.rnd_interaction,
                     &cx.outputs.out_rects,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
                 RenderStore::mark_render_dirty(
                     prev_id,
@@ -359,14 +359,14 @@ impl EventStore {
                 let flex =
                     cx.layouts
                         .lay_resolved_flex
-                        .find_or(pressed_id, &DEFAULT_FLEX, &mut cx.debug);
+                        .find_or(pressed_id, &DEFAULT_FLEX, &cx.debug);
 
                 let resolved_geom = ResolvedGeometry::resolved(
                     pressed_id,
                     &cx.states.scroll.sc_offsets,
                     &cx.layouts.lay_resolved_basic,
                     &cx.outputs.out_rects,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
 
                 let auto_wrap = cx.renders.rnd_visual.auto_wrap(pressed_id);
@@ -434,7 +434,7 @@ impl EventStore {
                     &mut cx.states.edit.edit_selected_rects,
                     &cx.outputs.out_rects,
                     &cx.states.scroll.sc_sizes,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
             }
         }
@@ -461,7 +461,7 @@ impl EventStore {
             &cx.topology.topo_parents,
             &cx.topology.topo_flat_dfs_sequence,
         )
-        .unwrap_or_trace(None, &mut cx.debug, || MichiuUiError::RootEntityNotFound);
+        .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
 
         let src_id = drag_state.source;
         let placeholder_id = drag_state.placeholder;
@@ -484,7 +484,7 @@ impl EventStore {
             &cx.layouts.lay_taffy_nodes,
             &mut cx.renders.rnd_dirty_entities,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         // 現在ホバー侵入中のドロップターゲット要素を検知
@@ -553,7 +553,7 @@ impl EventStore {
                 &mut cx.layouts.lay_basic,
                 &mut cx.layouts.lay_base_basic,
                 &cx.outputs.out_rects,
-                &mut cx.debug,
+                &cx.debug,
             );
             RenderStore::mark_render_dirty(
                 id,
@@ -583,7 +583,7 @@ impl EventStore {
                 &mut cx.states.scroll.sc_offsets,
                 &cx.outputs.out_rects,
                 &cx.states.scroll.sc_sizes,
-                &mut cx.debug,
+                &cx.debug,
             );
 
             if clicked_scrollbar {
@@ -626,7 +626,7 @@ impl EventStore {
                 &mut cx.states.edit.edit_selected_rects,
                 &cx.outputs.out_rects,
                 &cx.states.scroll.sc_offsets,
-                &mut cx.debug,
+                &cx.debug,
             );
         }
 
@@ -760,7 +760,7 @@ impl EventStore {
             &cx.states.scroll.sc_offsets,
             &cx.layouts.lay_resolved_basic,
             &cx.outputs.out_rects,
-            &mut cx.debug,
+            &cx.debug,
         );
 
         let auto_wrap = cx.renders.rnd_visual.auto_wrap(target_id);
@@ -778,7 +778,7 @@ impl EventStore {
                 let flex =
                     cx.layouts
                         .lay_resolved_flex
-                        .find_or(target_id, &DEFAULT_FLEX, &mut cx.debug);
+                        .find_or(target_id, &DEFAULT_FLEX, &cx.debug);
                 cx.system.sys_text_engine.create_buffer(
                     text,
                     &font,
@@ -848,7 +848,7 @@ impl EventStore {
                 &mut cx.states.edit.edit_selected_rects,
                 &cx.outputs.out_rects,
                 &cx.states.scroll.sc_sizes,
-                &mut cx.debug,
+                &cx.debug,
             );
         } else {
             RenderStore::mark_render_dirty(
@@ -887,7 +887,7 @@ impl EventStore {
                 let basic =
                     cx.layouts
                         .lay_resolved_basic
-                        .find_or(curr_id, &DEFAULT_BASIC, &mut cx.debug);
+                        .find_or(curr_id, &DEFAULT_BASIC, &cx.debug);
 
                 // スクロール可能な軸の移動量
                 let dy = if scroll_y != 0.0
@@ -924,7 +924,7 @@ impl EventStore {
                         &mut cx.states.scroll.sc_offsets,
                         &cx.outputs.out_rects,
                         &cx.states.scroll.sc_sizes,
-                        &mut cx.debug,
+                        &cx.debug,
                     )
                 {
                     break; // スクロールを実行したためバブリングを終了
@@ -997,7 +997,7 @@ impl EventStore {
                     &mut cx.states.edit.edit_selected_rects,
                     &cx.outputs.out_rects,
                     &cx.states.scroll.sc_sizes,
-                    &mut cx.debug,
+                    &cx.debug,
                 );
                 return;
             }
@@ -1169,7 +1169,7 @@ impl EventStore {
             &mut cx.states.edit.edit_selections,
             &cx.outputs.out_rects,
             &cx.states.scroll.sc_sizes,
-            &mut cx.debug,
+            &cx.debug,
         );
         TextEditStore::apply_input_update(
             focused_id,
@@ -1197,7 +1197,7 @@ impl EventStore {
             &mut cx.states.edit.edit_selected_rects,
             &cx.outputs.out_rects,
             &cx.states.scroll.sc_sizes,
-            &mut cx.debug,
+            &cx.debug,
         );
     }
 
@@ -1276,7 +1276,7 @@ impl EventStore {
             &mut cx.states.edit.edit_selected_rects,
             &cx.outputs.out_rects,
             &cx.states.scroll.sc_sizes,
-            &mut cx.debug,
+            &cx.debug,
         );
     }
 
@@ -1352,7 +1352,7 @@ impl EventStore {
             &mut cx.states.edit.edit_selected_rects,
             &cx.outputs.out_rects,
             &cx.states.scroll.sc_sizes,
-            &mut cx.debug,
+            &cx.debug,
         );
     }
 
@@ -1442,7 +1442,7 @@ impl EventStore {
                 &mut cx.states.edit.edit_selected_rects,
                 &cx.outputs.out_rects,
                 &cx.states.scroll.sc_sizes,
-                &mut cx.debug,
+                &cx.debug,
             );
         }
         // Input・非Inputに関わらず切り出されたテキストを返す
