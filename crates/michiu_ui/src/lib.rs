@@ -391,6 +391,7 @@
 
 mod bitmap;
 pub mod context;
+mod convert;
 pub mod entity;
 pub mod external;
 mod modifier;
@@ -405,6 +406,9 @@ mod utils;
 pub use bitmap::*;
 #[doc(inline)]
 pub use context::*;
+#[doc(inline)]
+#[expect(unused)]
+pub use convert::*;
 #[doc(inline)]
 pub use entity::*;
 #[doc(inline)]
