@@ -376,15 +376,16 @@ impl SimpleButton {
     }
 
     #[inline]
-    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32, f32) {
-        let (font_size, padding) = match self.size {
-            ButtonSize::Xs => (theme.body().size, 4.0),
-            ButtonSize::Sm => (theme.body().size, 6.0),
-            ButtonSize::Md => (theme.body_large().size, 8.0),
-            ButtonSize::Lg => (theme.body_large().size, 10.0),
-        };
-        let r = if self.rounded { 9999.0 } else { theme.r_sm() };
-        (font_size, padding, r)
+    fn spec(&self) -> ThemeSpec {
+        ThemeSpec {
+            variant: self.variant,
+            intent: self.intent,
+            size: self.size,
+            disable: self.disable,
+            rounded: self.rounded,
+            motion: self.motion,
+            rtl: self.rtl,
+        }
     }
 }
 
@@ -404,10 +405,165 @@ impl MichiuWidget for SimpleButton {
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
     fn build(&self) -> Entity {
-        let theme = use_r_provided::<ActiveTheme>().get();
-        let (font_size, padding, r) = self.metrics(&theme);
+        let spec = self.spec();
 
-        let (s3, s4, s5, s7, _s8, s9, s10, s11) = match self.intent {
+        let modifier = move |t: &ActiveTheme| {
+            let colors = spec.colors(t);
+            let (_, padding, r) = spec.metrics(t);
+            let (width, offset, ring) = spec.focus(t);
+            let millis = spec.millis(t);
+            let mut modifier = ii()
+                .justify_center()
+                .items_center()
+                .r(r)
+                .p(padding)
+                .gap(6.0)
+                .min_size(24.0)
+                .size_fit()
+                .bg_color(colors.bg)
+                .border_solid(1.0)
+                .border_color(colors.border)
+                .cursor_pointer()
+                .hovered(ii().bg_color(colors.hover))
+                .pressed(ii().bg_color(colors.active))
+                .disabled(
+                    ii().bg_color(colors.disabled_bg)
+                        .border_color(colors.disabled_border)
+                        .cursor_default()
+                        .focusable_none(),
+                )
+                .focusable_self_both()
+                .focused_visible(
+                    ii().border_color(Color::TRANSPARENT)
+                        .outline_solid(width)
+                        .outline_offset(offset)
+                        .outline_color(ring),
+                );
+            if spec.motion {
+                modifier = modifier.transition(Transition::new(
+                    PropertyList::BackgroundColor,
+                    Duration::from_millis(millis),
+                    AnimationCurve::EaseInOutQuad,
+                ));
+            }
+            modifier
+        };
+
+        let label_style = move |t: &ActiveTheme| {
+            let mut m = ii()
+                .font_size(spec.metrics(t).0)
+                .text_color(spec.colors(t).text_color);
+            if spec.rtl {
+                m = m.rtl();
+            }
+            m
+        };
+
+        let child_style = move |t: &ActiveTheme| {
+            let colors = spec.colors(t);
+            ii().hovered_parent(ii().text_color(colors.text_color))
+                .pressed_parent(ii().text_color(colors.text_color))
+                .text_color(colors.text_color)
+        };
+
+        let mut entity = flex(move |t: &ActiveTheme| modifier(t))
+            .tag::<a11y::AButton>()
+            .disable(self.disable);
+
+        if self.rtl {
+            entity = entity.modify(ii().flex_row_reverse());
+        }
+
+        if let Some(mut left) = self.start_child {
+            if self.tint_child {
+                left = left.modify(move |t: &ActiveTheme| child_style(t));
+            }
+            entity = entity.child(left);
+        }
+        if let Some(center) = self.label.clone() {
+            entity = entity.label(center, move |t: &ActiveTheme| label_style(t));
+        }
+        if let Some(mut right) = self.end_child {
+            if self.tint_child {
+                right = right.modify(move |t: &ActiveTheme| child_style(t));
+            }
+            entity = entity.child(right);
+        }
+
+        let mut node = Node::new(Role::Button);
+
+        if let Some(label) = self.label.clone() {
+            node.set_label(label);
+        }
+        if let Some(name) = self.accessible_name.clone() {
+            node.set_label(name);
+        }
+        if let Some(desc) = self.description.clone() {
+            node.set_description(desc);
+        }
+
+        entity.a11y(node)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ThemeSpec {
+    variant: ButtonVariant,
+    intent: ButtonIntent,
+    size: ButtonSize,
+    disable: bool,
+    rounded: bool,
+    motion: bool,
+    rtl: bool,
+}
+impl ThemeSpec {
+    #[inline]
+    fn colors(self, theme: &ActiveTheme) -> ThemeColors {
+        ThemeColors::new(theme, self.intent, self.variant, self.disable)
+    }
+    #[inline]
+    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32, f32) {
+        let (font_size, padding) = match self.size {
+            ButtonSize::Xs => (theme.body().size, 4.0),
+            ButtonSize::Sm => (theme.body().size, 6.0),
+            ButtonSize::Md => (theme.body_large().size, 8.0),
+            ButtonSize::Lg => (theme.body_large().size, 10.0),
+        };
+        let r = if self.rounded { 9999.0 } else { theme.r_sm() };
+        (font_size, padding, r)
+    }
+    #[inline]
+    fn focus(&self, theme: &ActiveTheme) -> (f32, f32, Color) {
+        let width = theme.focus_ring_width();
+        let offset = theme.focus_ring_offset(self.variant == ButtonVariant::Solid);
+        let ring = theme.focus_ring();
+        (width, offset, ring)
+    }
+    #[inline]
+    fn millis(&self, theme: &ActiveTheme) -> u64 {
+        theme.motion_shortish() as u64
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ThemeColors {
+    bg: Color,
+    hover: Color,
+    active: Color,
+    border: Color,
+    disabled_bg: Color,
+    disabled_border: Color,
+    text_color: Color,
+}
+impl ThemeColors {
+    #[inline]
+    fn new(
+        theme: &ActiveTheme,
+        intent: ButtonIntent,
+        variant: ButtonVariant,
+        disable: bool,
+    ) -> Self {
+        let (s3, s4, s5, s7, _s8, s9, s10, s11) = match intent {
             ButtonIntent::Primary => (
                 theme.accent_3(),
                 theme.accent_4(),
@@ -460,15 +616,15 @@ impl MichiuWidget for SimpleButton {
             ),
         };
 
-        let (bg, hover, active, border, text_color) = match self.variant {
+        let (bg, hover, active, border, text_color) = match variant {
             ButtonVariant::Solid => (s9, s10, s11, Color::TRANSPARENT, theme.text_on_solid()),
             ButtonVariant::Soft => (s3, s4, s5, s7, s11),
             ButtonVariant::Outline => (Color::TRANSPARENT, s3, s4, s7, s11),
             ButtonVariant::Ghost => (Color::TRANSPARENT, s3, s4, Color::TRANSPARENT, s11),
         };
 
-        let (disabled_bg, disabled_border, text_color) = if self.disable {
-            match self.variant {
+        let (disabled_bg, disabled_border, text_color) = if disable {
+            match variant {
                 ButtonVariant::Solid => (theme.gray_4(), Color::TRANSPARENT, theme.gray_8()),
                 ButtonVariant::Soft => (theme.gray_3(), Color::TRANSPARENT, theme.gray_8()),
                 ButtonVariant::Outline => (Color::TRANSPARENT, theme.gray_7(), theme.gray_8()),
@@ -478,84 +634,14 @@ impl MichiuWidget for SimpleButton {
             (bg, border, text_color)
         };
 
-        let offset = theme.focus_ring_offset(self.variant == ButtonVariant::Solid);
-        let width = theme.focus_ring_width();
-
-        let mut modifier = ii()
-            .justify_center()
-            .items_center()
-            .r(r)
-            .p(padding)
-            .gap(6.0)
-            .min_size(24.0)
-            .size_fit()
-            .bg_color(bg)
-            .border_solid(1.0)
-            .border_color(border)
-            .cursor_pointer()
-            .hovered(ii().bg_color(hover))
-            .pressed(ii().bg_color(active))
-            .disabled(
-                ii().bg_color(disabled_bg)
-                    .border_color(disabled_border)
-                    .cursor_default()
-                    .focusable_none(),
-            )
-            .focusable_self_both()
-            .focused_visible(
-                ii().border_color(Color::TRANSPARENT)
-                    .outline_solid(width)
-                    .outline_offset(offset)
-                    .outline_color(theme.focus_ring()),
-            );
-
-        if self.motion {
-            modifier = modifier.trans_bg_color(
-                Duration::from_millis(theme.motion_shortish() as u64),
-                AnimationCurve::EaseInOutQuad,
-            )
+        Self {
+            bg,
+            hover,
+            active,
+            border,
+            disabled_bg,
+            disabled_border,
+            text_color,
         }
-
-        let mut entity = flex(modifier).tag::<a11y::AButton>().disable(self.disable);
-        let mut label_style = ii().font_size(font_size).text_color(text_color);
-        let child_style = ii()
-            .hovered_parent(ii().text_color(text_color))
-            .pressed_parent(ii().text_color(text_color))
-            .text_color(text_color);
-
-        if self.rtl {
-            entity = entity.modify(ii().flex_row_reverse());
-            label_style = label_style.rtl();
-        }
-
-        if let Some(mut left) = self.start_child {
-            if self.tint_child {
-                left = left.modify(&child_style);
-            }
-            entity = entity.child(left);
-        }
-        if let Some(center) = self.label.clone() {
-            entity = entity.label(center, label_style);
-        }
-        if let Some(mut right) = self.end_child {
-            if self.tint_child {
-                right = right.modify(&child_style);
-            }
-            entity = entity.child(right);
-        }
-
-        let mut node = Node::new(Role::Button);
-
-        if let Some(label) = self.label.clone() {
-            node.set_label(label);
-        }
-        if let Some(name) = self.accessible_name.clone() {
-            node.set_label(name);
-        }
-        if let Some(desc) = self.description.clone() {
-            node.set_description(desc);
-        }
-
-        entity.a11y(node)
     }
 }

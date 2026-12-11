@@ -33,6 +33,7 @@
     - Removed _d-suffixed methods (e.g., `Entity::modify_d`, `Entity::children_d`, and related _d variants).
     - Pass DI closures directly to the corresponding base methods (e.g., `.modify(...)`, `.children(...)`) instead.
     - Removed the dynamic helper function (`ModValue::dynamic`). Pass reactive closures or DI callbacks directly to `Modifier` methods instead.
+- _(iu_ui)_ Remove `button_group.rs`
 
 ### 🚀 Features
 

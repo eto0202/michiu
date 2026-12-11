@@ -22,7 +22,7 @@ pub fn main_area() -> Entity {
                 ii().hidden()
             }
         })
-        .child(move || create_component_entity(comp_type));
+        .child(create_component_entity(comp_type));
 
         children.push(styled_child);
     }

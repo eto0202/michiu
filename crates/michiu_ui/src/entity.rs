@@ -531,6 +531,25 @@ impl Entity {
         with_context(|cx| f(cx.visual_property(self)))
     }
 
+    /// Get the `BasicLayout`.
+    #[inline]
+    #[must_use]
+    pub fn try_basic_layout(self) -> Option<BasicLayout> {
+        with_context(|cx| cx.try_basic_layout(self).copied())
+    }
+
+    /// Get the `FlexLayout`.
+    #[must_use]
+    pub fn try_flex_layout(self) -> Option<FlexLayout> {
+        with_context(|cx| cx.try_flex_layout(self).copied())
+    }
+
+    /// Get the `VisualProperty`.
+    #[must_use]
+    pub fn try_visual_property(self) -> Option<VisualProperty> {
+        with_context(|cx| cx.try_visual_property(self).cloned())
+    }
+
     /// Provides a context (signal) of type `T`.
     ///
     /// Obtainable in this entity and all its descendant entities via `use_r_provided::<T>()`.

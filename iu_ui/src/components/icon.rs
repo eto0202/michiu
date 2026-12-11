@@ -364,25 +364,13 @@ impl SimpleIcon {
     }
 
     #[inline]
-    fn metrics(&self, theme: &ActiveTheme) -> f32 {
-        if self.comply_font_size {
-            let s = match self.size {
-                IconSize::Xs => theme.body().size,
-                IconSize::Sm => theme.body_large().size,
-                IconSize::Md => theme.header3().size,
-                IconSize::Lg => theme.header2().size,
-                IconSize::Xl => theme.header1().size,
-                IconSize::Custom(s) => s,
-            };
-            return s;
-        }
-        match self.size {
-            IconSize::Xs => 16.0,
-            IconSize::Sm => 24.0,
-            IconSize::Md => 36.0,
-            IconSize::Lg => 48.0,
-            IconSize::Xl => 60.0,
-            IconSize::Custom(s) => s,
+    fn spec(&self) -> ThemeSpec {
+        ThemeSpec {
+            intent: self.intent,
+            size: self.size,
+            disable: self.disable,
+            follow_parent: self.follow_parent,
+            comply_font_size: self.comply_font_size,
         }
     }
 }
@@ -403,45 +391,31 @@ impl MichiuWidget for SimpleIcon {
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
     fn build(&self) -> Entity {
-        let theme = use_r_provided::<ActiveTheme>().get();
-        let size = self.metrics(&theme);
+        let spec = self.spec();
 
-        let (text_color, hover, active) = match self.intent {
-            IconIntent::Primary => (theme.accent_9(), theme.accent_10(), theme.accent_11()),
-            IconIntent::Secondary => (theme.gray_9(), theme.gray_10(), theme.gray_11()),
-            IconIntent::Destructive => (
-                theme.destructive(9),
-                theme.destructive(10),
-                theme.destructive(11),
-            ),
-            IconIntent::Success => (theme.success(9), theme.success(10), theme.success(11)),
-            IconIntent::Warning => (theme.warning(9), theme.warning(10), theme.warning(11)),
+        let modifier = move |t: &ActiveTheme| {
+            let colors = spec.colors(t);
+            let size = spec.metrics(t);
+
+            let mut m = ii()
+                .justify_center()
+                .items_center()
+                .pointer_events_none()
+                .min_size(12.0)
+                .size(size)
+                .text_color(colors.text_color)
+                .disabled(
+                    ii().text_color(colors.disabled_text_color)
+                        .cursor_default()
+                        .focusable_none(),
+                );
+            if spec.follow_parent {
+                m = m
+                    .hovered_parent(ii().text_color(colors.hover))
+                    .pressed_parent(ii().text_color(colors.active));
+            }
+            m
         };
-
-        let disabled_text_color = if self.disable {
-            theme.gray_8()
-        } else {
-            text_color
-        };
-
-        let mut modifier = ii()
-            .justify_center()
-            .items_center()
-            .pointer_events_none()
-            .min_size(12.0)
-            .size(size)
-            .text_color(text_color)
-            .disabled(
-                ii().text_color(disabled_text_color)
-                    .cursor_default()
-                    .focusable_none(),
-            );
-
-        if self.follow_parent {
-            modifier = modifier
-                .hovered_parent(ii().text_color(hover))
-                .pressed_parent(ii().text_color(active));
-        }
 
         let mut node = Node::new(Role::GenericContainer);
         match &self.category {
@@ -456,7 +430,7 @@ impl MichiuWidget for SimpleIcon {
         };
 
         external_mask(self.icon.clone())
-            .modify(modifier)
+            .modify(move |t: &ActiveTheme| modifier(t))
             .a11y(node)
             .disable(self.disable)
     }
@@ -531,4 +505,74 @@ macro_rules! include_simple_icon {
     ($path:expr) => {
         SimpleIcon::from_data(include_bytes!($path))
     };
+}
+
+#[derive(Clone, Copy)]
+struct ThemeSpec {
+    intent: IconIntent,
+    size: IconSize,
+    disable: bool,
+    follow_parent: bool,
+    comply_font_size: bool,
+}
+impl ThemeSpec {
+    #[inline]
+    fn metrics(&self, theme: &ActiveTheme) -> f32 {
+        if self.comply_font_size {
+            let s = match self.size {
+                IconSize::Xs => theme.body().size,
+                IconSize::Sm => theme.body_large().size,
+                IconSize::Md => theme.header3().size,
+                IconSize::Lg => theme.header2().size,
+                IconSize::Xl => theme.header1().size,
+                IconSize::Custom(s) => s,
+            };
+            return s;
+        }
+        match self.size {
+            IconSize::Xs => 16.0,
+            IconSize::Sm => 24.0,
+            IconSize::Md => 36.0,
+            IconSize::Lg => 48.0,
+            IconSize::Xl => 60.0,
+            IconSize::Custom(s) => s,
+        }
+    }
+    #[inline]
+    fn colors(&self, theme: &ActiveTheme) -> ThemeColors {
+        ThemeColors::new(theme, self.intent, self.disable)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ThemeColors {
+    text_color: Color,
+    hover: Color,
+    active: Color,
+    disabled_text_color: Color,
+}
+impl ThemeColors {
+    #[inline]
+    fn new(theme: &ActiveTheme, intent: IconIntent, disable: bool) -> Self {
+        let (text_color, hover, active) = match intent {
+            IconIntent::Primary => (theme.accent_9(), theme.accent_10(), theme.accent_11()),
+            IconIntent::Secondary => (theme.gray_9(), theme.gray_10(), theme.gray_11()),
+            IconIntent::Destructive => (
+                theme.destructive(9),
+                theme.destructive(10),
+                theme.destructive(11),
+            ),
+            IconIntent::Success => (theme.success(9), theme.success(10), theme.success(11)),
+            IconIntent::Warning => (theme.warning(9), theme.warning(10), theme.warning(11)),
+        };
+
+        let disabled_text_color = if disable { theme.gray_8() } else { text_color };
+
+        Self {
+            text_color,
+            hover,
+            active,
+            disabled_text_color,
+        }
+    }
 }

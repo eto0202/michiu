@@ -121,7 +121,7 @@ fn win32_message(app: &mut AppState, hwnd: HWND, event: YourWindowEvent) {
 
 ## State Management
 
-#### 1. Signal Approach (Declarative & Reactive)
+### 1. Signal Approach (Declarative & Reactive)
 
 Value updates automatically propagate to subscribing property closures.
 
@@ -134,7 +134,7 @@ div_n().on_click(move || set_count.set(count.get() + 1))
        .label(move || format!("Signal: {}", count.get()), ii())
 ```
 
-#### 2. Direct Approach (Local Variable Capture)
+### 2. Direct Approach (Local Variable Capture)
 
 Move the `Entity` directly into an event closure (such as `on_click`) to manipulate it imperatively.
 
@@ -152,7 +152,7 @@ e.label(move || format!("Direct: {count}"), ii())
   })
 ```
 
-#### 3. Event Context Approach (Current Entity Manipulation)
+### 3. Event Context Approach (Current Entity Manipulation)
 
 Access the event target (`cx.current()`) directly from the handler argument `cx: &mut Context` (`_with` variants).
 
@@ -170,7 +170,7 @@ h_flex(ii().bg_color(Color::BLUE))
     })
 ```
 
-#### 4. Tag Query Approach (Type-Safe Tree Lookups)
+### 4. Tag Query Approach (Type-Safe Tree Lookups)
 
 The Tag system attaches zero-sized marker types to entities, allowing you to query and mutate them from anywhere in the tree without knowing the hierarchy.
 
@@ -190,7 +190,7 @@ let right = flex(ii()).label("Click", ii()).on_click_with(move |cx| {
 h_flex(ii()).children([left, right])
 ```
 
-#### Additional information
+### Additional Information
 
 Marker types like `a11y::AButton` serve double duty: they convey UI Automation roles (via AccessKit) and act as type-safe query keys. Custom tags can be created using the `A11yInferenceTag` trait.
 
@@ -220,20 +220,20 @@ pub fn create_root() -> Entity {
         ])
 }
 
-// 2. Subscribe from any nested child
+// 2. Subscribe from any nested child via DI closure
 fn some_label() -> Entity {
-    label("Hello", ii().text_color(dynamic(|t: &Theme| t.primary)))
+    label("Hello", ii().text_color(|t: &Theme| t.primary))
 }
 ```
 
 ### Quick Reference
 
-| Scenario                               | Recommended Approach                   |
-| :------------------------------------- | :------------------------------------- |
-| Fully static styles                    | `.modify(ii())`                         |
-| Styles with conditional logic          | `.modify(\|\| ii())`                    |
-| 1–2 dynamic properties                 | `dynamic(\|t: &T\|)`                   |
-| Many dynamic properties                | `.modify_d(\|t: &T\|)`                  |
-| Dynamic properties + conditional logic | `.modify_d`                             |
-| Static layout + few dynamic properties | `modify` + `dynamic`                    |
-| Extensive static + dynamic properties  | `.modify(static)` + `.modify_d(dynamic)` |
+| Scenario                               | Recommended Approach                             |
+| :------------------------------------- | :----------------------------------------------- |
+| Fully static styles                    | `.modify(ii())`                                  |
+| Styles with conditional logic          | `.modify(\|\| ii())`                             |
+| 1–2 dynamic properties                 | `ii().prop(\|t: &T\| ...)` (or `ii().prop(sig)`) |
+| Many dynamic properties                | `.modify(\|t: &T\| ...)`                         |
+| Dynamic properties + conditional logic | `.modify(\|t: &T\| ...)`                         |
+| Static layout + few dynamic properties | `div(ii().w_full().bg_color(\|t: &T\| ...))`     |
+| Extensive static + dynamic properties  | `.modify(static_mod).modify(\|t: &T\| ...)`      |

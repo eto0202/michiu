@@ -467,9 +467,19 @@ impl SimpleText {
     }
 
     #[inline]
-    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32) {
-        let typo = theme.typography(self.size);
-        (typo.size, typo.line)
+    fn spec(&self) -> ThemeSpec {
+        ThemeSpec {
+            intent: self.intent,
+            variant: self.variant,
+            size: self.size,
+            wrap: self.wrap,
+            align: self.align,
+            overflow: self.overflow,
+            selectable: self.selectable,
+            rtl: self.rtl,
+            monospace: self.monospace,
+            weight: self.weight,
+        }
     }
 }
 
@@ -487,23 +497,7 @@ impl MichiuWidget for SimpleText {
     /// Additional styling or event handlers (such as `.on_click(...)`) can be chained
     /// onto the returned `Entity` to overwrite defaults.
     fn build(&self) -> Entity {
-        let theme = use_r_provided::<ActiveTheme>().get();
-        let (font_size, line) = self.metrics(&theme);
-
-        let text_color = if let Some(intent) = self.intent {
-            match intent {
-                TextIntent::Destructive => theme.destructive(11),
-                TextIntent::Success => theme.success(11),
-                TextIntent::Warning => theme.warning(11),
-            }
-        } else {
-            match self.variant {
-                TextVariant::OnSolid => theme.text_on_solid(),
-                TextVariant::Accent => theme.accent_11(),
-                TextVariant::Gray => theme.gray_11(),
-                TextVariant::OnBackground => theme.text_high(),
-            }
-        };
+        let spec = self.spec();
 
         let node = if self.decorative {
             let mut n = Node::new(Role::GenericContainer);
@@ -536,24 +530,88 @@ impl MichiuWidget for SimpleText {
             n
         };
 
-        let selectable = if self.selectable {
+        let modifier = move |t: &ActiveTheme| {
+            let (font_size, line) = spec.metrics(t);
+
+            let mut m = ii()
+                .flex_row()
+                .font_size(font_size)
+                .font_weight(spec.weight())
+                .font_family(spec.family())
+                .text_color(spec.text_color(t))
+                .line_height(LineHeight::Factor(line))
+                .user_select(spec.selectable())
+                .text_align(spec.align())
+                .direction(spec.direction())
+                .auto_wrap(spec.wrap)
+                .disabled(ii().text_color(t.gray_8()));
+
+            if spec.align == TextAlign::Auto {
+                m = m.w_fit();
+            } else {
+                m = m.w_auto();
+            }
+
+            match spec.overflow {
+                Overflow::Visible => m = m.overflow_auto(),
+                Overflow::Hidden => m = m.w_fill().overflow_hidden(),
+                Overflow::Scroll => m = m.w_fill().overflow_scroll(),
+                Overflow::Clip => m = m.w_fill().overflow_clip(),
+            }
+
+            if spec.selectable {
+                m = m.cursor_text();
+            }
+            m
+        };
+
+        text(self.text.clone())
+            .a11y(node)
+            .disable(self.disable)
+            .modify(move |t: &ActiveTheme| modifier(t))
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ThemeSpec {
+    intent: Option<TextIntent>,
+    variant: TextVariant,
+    size: FontSizeScale,
+    wrap: bool,
+    align: TextAlign,
+    overflow: Overflow,
+    selectable: bool,
+    rtl: bool,
+    monospace: bool,
+    weight: FontWeight,
+}
+impl ThemeSpec {
+    #[inline]
+    fn selectable(&self) -> UserSelect {
+        if self.selectable {
             UserSelect::Text
         } else {
             UserSelect::None
-        };
-
-        let direction = if self.rtl {
+        }
+    }
+    #[inline]
+    fn direction(&self) -> Direction {
+        if self.rtl {
             Direction::Rtl
         } else {
             Direction::Ltr
-        };
-
-        let family = if self.monospace {
+        }
+    }
+    #[inline]
+    fn family(&self) -> FontFamily {
+        if self.monospace {
             FontFamily::Monospace
         } else {
             FontFamily::SansSerif
-        };
-
+        }
+    }
+    #[inline]
+    fn weight(&self) -> FontWeight {
         let mut weight = self.weight;
         match self.size {
             FontSizeScale::Header4 | FontSizeScale::Header5
@@ -566,8 +624,11 @@ impl MichiuWidget for SimpleText {
             }
             _ => {}
         };
-
-        let align = if self.rtl {
+        weight
+    }
+    #[inline]
+    fn align(&self) -> TextAlign {
+        if self.rtl {
             match self.align {
                 TextAlign::Auto => TextAlign::Auto,
                 TextAlign::Left => TextAlign::Right,
@@ -576,41 +637,28 @@ impl MichiuWidget for SimpleText {
             }
         } else {
             self.align
-        };
-
-        let mut m = ii()
-            .flex_row()
-            .font_size(font_size)
-            .font_weight(weight)
-            .font_family(family)
-            .text_color(text_color)
-            .line_height(LineHeight::Factor(line))
-            .user_select(selectable)
-            .text_align(align)
-            .direction(direction)
-            .auto_wrap(self.wrap)
-            .disabled(ii().text_color(theme.gray_8()));
-
-        if self.align == TextAlign::Auto {
-            m = m.w_fit();
+        }
+    }
+    #[inline]
+    fn metrics(&self, theme: &ActiveTheme) -> (f32, f32) {
+        let typo = theme.typography(self.size);
+        (typo.size, typo.line)
+    }
+    #[inline]
+    fn text_color(&self, theme: &ActiveTheme) -> Color {
+        if let Some(intent) = self.intent {
+            match intent {
+                TextIntent::Destructive => theme.destructive(11),
+                TextIntent::Success => theme.success(11),
+                TextIntent::Warning => theme.warning(11),
+            }
         } else {
-            m = m.w_auto();
+            match self.variant {
+                TextVariant::OnSolid => theme.text_on_solid(),
+                TextVariant::Accent => theme.accent_11(),
+                TextVariant::Gray => theme.gray_11(),
+                TextVariant::OnBackground => theme.text_high(),
+            }
         }
-
-        match self.overflow {
-            Overflow::Visible => m = m.overflow_auto(),
-            Overflow::Hidden => m = m.w_fill().overflow_hidden(),
-            Overflow::Scroll => m = m.w_fill().overflow_scroll(),
-            Overflow::Clip => m = m.w_fill().overflow_clip(),
-        }
-
-        if self.selectable {
-            m = m.cursor_text()
-        }
-
-        text(self.text.clone())
-            .a11y(node)
-            .disable(self.disable)
-            .modify(m)
     }
 }

@@ -2,7 +2,6 @@ use crate::app::theme::Theme;
 use michiu::{prelude::*, ui::a11y};
 
 pub mod button;
-pub mod button_group;
 pub mod icon;
 pub mod text;
 
@@ -10,7 +9,6 @@ pub mod text;
 #[allow(clippy::enum_variant_names)]
 pub enum ComponentList {
     Button,
-    ButtonGroup,
     Input,
     List,
     Modal,
@@ -24,7 +22,6 @@ pub enum ComponentList {
 pub(crate) fn create_component_entity(c_list: ComponentList) -> Entity {
     match c_list {
         ComponentList::Button => button::container(),
-        ComponentList::ButtonGroup => button_group::container(),
         ComponentList::Icon => icon::container(),
         ComponentList::Text => text::container(),
         ComponentList::Input => wrapper([section("SimpleInput", [text("SimpleInput")])]),

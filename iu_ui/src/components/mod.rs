@@ -2,7 +2,6 @@ pub(crate) use super::core;
 
 pub mod accordion;
 pub mod button;
-pub mod button_group;
 pub mod checkbox;
 pub mod icon;
 pub mod input;
@@ -16,7 +15,6 @@ pub mod toggle;
 
 pub use accordion::*;
 pub use button::*;
-pub use button_group::*;
 pub use checkbox::*;
 pub use icon::*;
 pub use input::*;

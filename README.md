@@ -142,6 +142,33 @@ Run the application:
 cargo run --release
 ```
 
+## Accessibility Components
+
+[iu_ui](https://github.com/eto0202/michiu/blob/main/iu_ui/README.md)
+
+### Example
+
+```rust
+pub fn root() -> Entity {
+    let theme = SimpleBlueTheme::dark().read();
+
+    flex(ii().bg_color(Color::WHITE))
+        .provide(theme)
+        .child(
+            SimpleButton::new("Button")
+                .build()
+                .on_click(|| {
+                    let t = use_r_provided::<ActiveTheme>();
+                    if t.get().is_dark() {
+                        SimpleBlueTheme::light().set();
+                    } else {
+                        SimpleBlueTheme::dark().set();
+                    }
+                })
+        )
+}
+```
+
 ## Screenshots
 
 #### Quick Start Sample
