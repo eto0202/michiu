@@ -411,7 +411,7 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "cargo-iu_ui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "colored",
@@ -1532,7 +1532,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "iu_ui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "michiu",
  "pollster",
@@ -1823,7 +1823,7 @@ dependencies = [
 
 [[package]]
 name = "michiu"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "michiu_guard",
  "michiu_renderer",
@@ -1836,7 +1836,7 @@ dependencies = [
 
 [[package]]
 name = "michiu_guard"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "nutype",
  "serde",
@@ -1846,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "michiu_renderer"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "michiu_ui",
@@ -1860,7 +1860,7 @@ dependencies = [
 
 [[package]]
 name = "michiu_ui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "michiu_window"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "michiu_guard",
  "parking_lot 0.13.0",
@@ -2850,7 +2850,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "registry_builder"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "regex",
  "serde",
@@ -3060,7 +3060,7 @@ dependencies = [
 
 [[package]]
 name = "sample_collection"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "derive_more",
  "dhat",
