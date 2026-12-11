@@ -1,3 +1,9 @@
+## [0.4.1] - 2026-12-11
+
+### 🐛 Bug Fixes
+
+- _(michiu_ui)_ Fix `trace_lifecycle!`
+
 ## [0.4.0] - 2026-12-11
 
 ### BREAKING_CHANGE:
@@ -540,7 +546,8 @@
 
 - Initial release
 
-[unreleased]: https://github.com/eto0202/michiu/compare/v0.4.0...HEAD
+[unreleased]: https://github.com/eto0202/michiu/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/eto0202/michiu/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/eto0202/michiu/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eto0202/michiu/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/eto0202/michiu/compare/v0.2.2...v0.2.3

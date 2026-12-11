@@ -983,7 +983,7 @@ macro_rules! trace_lifecycle {
 
         if debug.dbg_tx.is_some() {
             #[inline(always)]
-            fn call_trace<F: FnMut() -> MichiuTrace>(mut f: F) -> MichiuTrace {
+            fn call_trace<F: FnMut() -> $crate::MichiuTrace>(mut f: F) -> $crate::MichiuTrace {
                 f()
             }
             let record = $crate::_make_record!($e, debug, call_trace($trace_fn));

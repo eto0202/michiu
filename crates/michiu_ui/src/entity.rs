@@ -272,7 +272,7 @@ use crate::{
     VisualProperty, a11y::A11yInferenceTag, div_n,
 };
 #[cfg(feature = "trace-lifecycle")]
-use crate::{ContextState, trace_lifecycle};
+use crate::{ContextState, MichiuTrace, trace_lifecycle};
 use accesskit::{Node, Role};
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
