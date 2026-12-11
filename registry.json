@@ -1,6 +1,6 @@
 {
   "name": "iu_ui",
-  "updated_at": "2026-11-17T06:24:02+09:00",
+  "updated_at": "2026-12-11T16:17:10+09:00",
   "assets": {
     "close.svg": {
       "path": "iu_ui/src/assets/close.svg",
@@ -44,130 +44,121 @@
     }
   },
   "components": {
-    "simple_accordion": {
+    "accordion": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_accordion.rs",
+      "version": "20261208-2f84169",
+      "target_name": "accordion.rs",
       "files": [
-        "iu_ui/src/components/simple_accordion.rs"
+        "iu_ui/src/components/accordion.rs"
       ],
       "assets": []
     },
-    "simple_button": {
+    "button": {
       "type": "file",
-      "version": "20261117-d419bfb",
-      "target_name": "simple_button.rs",
+      "version": "20261211-afd729f",
+      "target_name": "button.rs",
       "files": [
-        "iu_ui/src/components/simple_button.rs"
+        "iu_ui/src/components/button.rs"
       ],
       "assets": []
     },
-    "simple_button_group": {
+    "checkbox": {
       "type": "file",
-      "version": "20261117-d419bfb",
-      "target_name": "simple_button_group.rs",
+      "version": "20261208-2f84169",
+      "target_name": "checkbox.rs",
       "files": [
-        "iu_ui/src/components/simple_button_group.rs"
+        "iu_ui/src/components/checkbox.rs"
       ],
       "assets": []
     },
-    "simple_checkbox": {
+    "icon": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_checkbox.rs",
+      "version": "20261211-afd729f",
+      "target_name": "icon.rs",
       "files": [
-        "iu_ui/src/components/simple_checkbox.rs"
+        "iu_ui/src/components/icon.rs"
       ],
       "assets": []
     },
-    "simple_icon": {
+    "input": {
       "type": "file",
-      "version": "20261116-055296b",
-      "target_name": "simple_icon.rs",
+      "version": "20261208-2f84169",
+      "target_name": "input.rs",
       "files": [
-        "iu_ui/src/components/simple_icon.rs"
+        "iu_ui/src/components/input.rs"
       ],
       "assets": []
     },
-    "simple_input": {
+    "list": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_input.rs",
+      "version": "20261208-2f84169",
+      "target_name": "list.rs",
       "files": [
-        "iu_ui/src/components/simple_input.rs"
+        "iu_ui/src/components/list.rs"
       ],
       "assets": []
     },
-    "simple_list": {
+    "modal": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_list.rs",
+      "version": "20261208-2f84169",
+      "target_name": "modal.rs",
       "files": [
-        "iu_ui/src/components/simple_list.rs"
+        "iu_ui/src/components/modal.rs"
       ],
       "assets": []
     },
-    "simple_modal": {
+    "popover": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_modal.rs",
+      "version": "20261208-2f84169",
+      "target_name": "popover.rs",
       "files": [
-        "iu_ui/src/components/simple_modal.rs"
+        "iu_ui/src/components/popover.rs"
       ],
       "assets": []
     },
-    "simple_popover": {
+    "slider": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_popover.rs",
+      "version": "20261208-2f84169",
+      "target_name": "slider.rs",
       "files": [
-        "iu_ui/src/components/simple_popover.rs"
+        "iu_ui/src/components/slider.rs"
       ],
       "assets": []
     },
-    "simple_slider": {
+    "tab": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_slider.rs",
+      "version": "20261208-2f84169",
+      "target_name": "tab.rs",
       "files": [
-        "iu_ui/src/components/simple_slider.rs"
+        "iu_ui/src/components/tab.rs"
       ],
       "assets": []
     },
-    "simple_tab": {
+    "text": {
       "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_tab.rs",
+      "version": "20261211-afd729f",
+      "target_name": "text.rs",
       "files": [
-        "iu_ui/src/components/simple_tab.rs"
+        "iu_ui/src/components/text.rs"
       ],
       "assets": []
     },
-    "simple_text": {
+    "toggle": {
       "type": "file",
-      "version": "20261117-d419bfb",
-      "target_name": "simple_text.rs",
+      "version": "20261208-2f84169",
+      "target_name": "toggle.rs",
       "files": [
-        "iu_ui/src/components/simple_text.rs"
-      ],
-      "assets": []
-    },
-    "simple_toggle": {
-      "type": "file",
-      "version": "20261109-e3130f5",
-      "target_name": "simple_toggle.rs",
-      "files": [
-        "iu_ui/src/components/simple_toggle.rs"
+        "iu_ui/src/components/toggle.rs"
       ],
       "assets": []
     }
   },
   "themes": {
-    "simple_theme": {
-      "version": "20261109-2f544bb",
-      "target_name": "simple_theme.rs",
+    "blue_theme": {
+      "version": "20261208-9710249",
+      "target_name": "blue_theme.rs",
       "files": [
-        "iu_ui/src/theme/simple_theme.rs"
+        "iu_ui/src/theme/blue_theme.rs"
       ]
     }
   },
