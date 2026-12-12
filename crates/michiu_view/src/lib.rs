@@ -6,12 +6,13 @@ use std::marker::PhantomData;
 mod index;
 mod inner_macro;
 mod narrow;
+mod pair_split;
 mod split;
 mod store;
-mod test_asset;
 
 pub use index::*;
 pub use narrow::*;
+pub use pair_split::*;
 pub use split::*;
 pub use store::*;
 
@@ -244,93 +245,3 @@ __for_each_tuple_tiered!(
         (P95: 95), (P96: 96), (P97: 97), (P98: 98), (P99: 99),
     ],
 );
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_asset::*;
-    use rustc_hash::{FxHashMap, FxHashSet};
-    use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
-    use smallvec::SmallVec;
-    use std::collections::{HashMap, HashSet};
-
-    fn spawn_entity(
-        target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap, TestFxHashMap)>,
-        val: f32,
-    ) -> Key {
-        let (slots, vec, sec, fx) = target.unpack();
-        let k = slots.insert(());
-        vec.push(k);
-        sec.insert(k, val);
-        fx.insert(k, val * 2.0);
-        k
-    }
-
-    fn read_single(deps: ViewRef<'_, TestSecondaryMap>, k: Key) -> f32 {
-        let sec = deps.unpack();
-        sec[k]
-    }
-
-    fn update_reversed(target: ViewMut<'_, (TestFxHashMap, TestSecondaryMap)>, k: Key) {
-        let (fx, sec) = target.unpack();
-        if let Some(v) = fx.get_mut(&k) {
-            *v += sec[k];
-        }
-    }
-
-    #[test]
-    fn test_view_and_narrow() {
-        let mut slots = TestSlotMap(SlotMap::with_key());
-        let mut sec = TestSecondaryMap(SecondaryMap::new());
-        let mut sparse = TestSparseSecondaryMap(SparseSecondaryMap::new());
-        let mut vec = TestVec(Vec::new());
-        let mut small = TestSmallVec(SmallVec::new());
-        let mut hash = TestHashMap(HashMap::new());
-        let mut hset = TestHashSet(HashSet::new());
-        let mut fx = TestFxHashMap(FxHashMap::default());
-        let mut fxset = TestFxHashSet(FxHashSet::default());
-
-        // 9個まとめた大きな ViewMut を構築
-        let mut big_mut = ViewMut::from((
-            &mut slots,
-            &mut sec,
-            &mut sparse,
-            &mut vec,
-            &mut small,
-            &mut hash,
-            &mut hset,
-            &mut fx,
-            &mut fxset,
-        ));
-
-        // narrow() + reborrow() 感覚で順番違いのサブセットを渡す
-        let k1 = spawn_entity(big_mut.narrow(), 10.0);
-        let k2 = spawn_entity(big_mut.narrow(), 20.0);
-
-        // 逆順の narrow()
-        update_reversed(big_mut.narrow(), k1);
-
-        // narrow_ref() で単体（タプルなし）の読み取りビューとして渡す
-        assert_eq!(read_single(big_mut.narrow_ref(), k1), 10.0);
-        assert_eq!(read_single(big_mut.narrow_ref(), k2), 20.0);
-
-        // () 空タプルへの narrow
-        let _: ViewMut<'_, ()> = big_mut.narrow();
-
-        // unpack して最終値確認
-        let (_, _, _, vec_ref, _, _, _, fx_ref, _) = big_mut.unpack();
-        assert_eq!(vec_ref.len(), 2);
-        assert_eq!(fx_ref[&k1], 30.0); // 10*2 + 10 = 30
-    }
-
-    /*
-    // `cargo test`（ビルド時）にコンパイルエラーになれば成功
-    #[test]
-    fn test_duplicate_narrow_must_fail() {
-        let mut vec = TestVec(Vec::new());
-        let mut sec = TestSecondaryMap(SecondaryMap::new());
-        let mut view = ViewMut::from((&mut vec, &mut sec));
-        let _: ViewMut<'_, (TestVec, TestVec)> = view.narrow();
-    }
-    */
-}

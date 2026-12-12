@@ -1,0 +1,80 @@
+error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut::narrow()!
+ --> src/split.rs
+  |
+  |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertSplitValid::<((michiu_view::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::Idx<0>, michiu_view::Idx<0>),))>::OK` failed inside this call
+  |
+note: inside `michiu_view::assert_no_split_conflicts`
+ --> src/split.rs
+  |
+  |             assert_unique_positions(pos_a);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::assert_unique_positions`
+ --> $RUST/core/src/panic.rs
+  |
+  |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/index.rs
+  |
+  |                 panic!("Duplicate mutable borrow detected in ViewMut::narrow()!");
+  |                 ----------------------------------------------------------------- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/split.rs
+  |
+  |         let () = AssertSplitValid::<F::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/run.rs:18:14: 18:50}, (TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::Idx<0>, michiu_view::Idx<0>),), ()>`
+  --> tests/ui/run.rs:18:5
+   |
+18 |     view.run(|_: ViewMut<'_, (TestVec, TestVec)>| {});
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertNoConflict::<common::RootContext, ((michiu_view::TagMut<common::MidStore>, michiu_view::TagRef<common::TestFxHashMap>), (michiu_view::Step<0, michiu_view::Leaf>, michiu_view::Step<0, michiu_view::Step<0, michiu_view::Leaf>>))>::OK` failed inside this call
+  |
+note: inside `michiu_view::assert_no_borrow_conflicts`
+ --> src/store.rs
+  |
+  |                 assert_groups_disjoint(nodes_a, nodes_b);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_groups_disjoint`
+ --> src/store.rs
+  |
+  |             assert_node_vs_node(a[i], b[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/store.rs
+  |
+  |         let () = AssertNoConflict::<Self, F::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn <common::RootContext as michiu_view::DodStoreExt>::run::<{closure@$DIR/tests/ui/run.rs:34:12: 34:69}, (TagMut<common::MidStore>, TagRef<common::TestFxHashMap>), (michiu_view::Step<0, michiu_view::Leaf>, michiu_view::Step<0, michiu_view::Step<0, michiu_view::Leaf>>), ()>`
+  --> tests/ui/run.rs:34:5
+   |
+34 |     cx.run(|_: ViewMut<'_, MidStore>, _: ViewRef<'_, TestFxHashMap>| {});
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

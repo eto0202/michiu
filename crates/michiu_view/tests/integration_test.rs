@@ -1,0 +1,352 @@
+mod common;
+
+use common::*;
+
+use michiu_view::*;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
+use smallvec::SmallVec;
+use std::collections::{HashMap, HashSet};
+
+fn spawn_entity(
+    target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap, TestFxHashMap)>,
+    val: f32,
+) -> Key {
+    let (slots, vec, sec, fx) = target.unpack();
+    let k = slots.insert(());
+    vec.push(k);
+    sec.insert(k, val);
+    fx.insert(k, val * 2.0);
+    k
+}
+
+fn read_single(deps: ViewRef<'_, TestSecondaryMap>, k: Key) -> f32 {
+    let sec = deps.unpack();
+    sec[k]
+}
+
+fn update_reversed(target: ViewMut<'_, (TestFxHashMap, TestSecondaryMap)>, k: Key) {
+    let (fx, sec) = target.unpack();
+    if let Some(v) = fx.get_mut(&k) {
+        *v += sec[k];
+    }
+}
+
+#[test]
+fn test_view_and_narrow() {
+    let mut slots = TestSlotMap(SlotMap::with_key());
+    let mut sec = TestSecondaryMap(SecondaryMap::new());
+    let mut sparse = TestSparseSecondaryMap(SparseSecondaryMap::new());
+    let mut vec = TestVec(Vec::new());
+    let mut small = TestSmallVec(SmallVec::new());
+    let mut hash = TestHashMap(HashMap::new());
+    let mut hset = TestHashSet(HashSet::new());
+    let mut fx = TestFxHashMap(FxHashMap::default());
+    let mut fxset = TestFxHashSet(FxHashSet::default());
+
+    // 9個まとめた大きな ViewMut を構築
+    let mut big_mut = ViewMut::from((
+        &mut slots,
+        &mut sec,
+        &mut sparse,
+        &mut vec,
+        &mut small,
+        &mut hash,
+        &mut hset,
+        &mut fx,
+        &mut fxset,
+    ));
+
+    // narrow() + reborrow() 感覚で順番違いのサブセットを渡す
+    let k1 = spawn_entity(big_mut.narrow(), 10.0);
+    let k2 = spawn_entity(big_mut.narrow(), 20.0);
+
+    // 逆順の narrow()
+    update_reversed(big_mut.narrow(), k1);
+
+    // narrow_ref() で単体（タプルなし）の読み取りビューとして渡す
+    assert_eq!(read_single(big_mut.narrow_ref(), k1), 10.0);
+    assert_eq!(read_single(big_mut.narrow_ref(), k2), 20.0);
+
+    // () 空タプルへの narrow
+    let _: ViewMut<'_, ()> = big_mut.narrow();
+
+    // unpack して最終値確認
+    let (_, _, _, vec_ref, _, _, _, fx_ref, _) = big_mut.unpack();
+    assert_eq!(vec_ref.len(), 2);
+    assert_eq!(fx_ref[&k1], 30.0); // 10*2 + 10 = 30
+}
+
+// ============================================================================
+// ============================================================================
+
+fn sub_mut_and_ref(
+    target: ViewMut<'_, (TestFxHashMap, TestSecondaryMap)>,
+    deps: ViewRef<'_, (TestVec, TestSlotMap)>,
+    bonus: f32,
+) -> usize {
+    let (fx, sec) = target.unpack();
+    let (vec, slots) = deps.unpack();
+
+    for &k in vec.iter() {
+        if let Some(&val) = sec.get(k) {
+            fx.insert(k, val + bonus);
+        }
+    }
+    slots.len()
+}
+
+fn sub_two_muts(m1: ViewMut<'_, TestVec>, m2: ViewMut<'_, TestSmallVec>, k: Key) {
+    m1.unpack().push(k);
+    m2.unpack().push(k);
+}
+
+#[test]
+#[expect(clippy::cast_precision_loss)]
+fn test_view_split_and_run() {
+    let mut slots = TestSlotMap(SlotMap::with_key());
+    let mut sec = TestSecondaryMap(SecondaryMap::new());
+    let mut vec = TestVec(Vec::new());
+    let mut fx = TestFxHashMap(FxHashMap::default());
+    let mut small = TestSmallVec(SmallVec::new());
+
+    let k1 = slots.insert(());
+    let k2 = slots.insert(());
+    vec.push(k1);
+    vec.push(k2);
+    sec.insert(k1, 10.0);
+    sec.insert(k2, 20.0);
+
+    let mut big_mut = ViewMut::from((&mut slots, &mut sec, &mut vec, &mut fx, &mut small));
+
+    // split() で (ViewMut, ViewRef) に分割（型注釈なし・子関数の引数から型推論）
+    {
+        let (sub_mut, sub_ref) = big_mut.split();
+        let count = sub_mut_and_ref(sub_mut, sub_ref, 5.0);
+        assert_eq!(count, 2);
+    }
+    assert_eq!(big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1], 15.0);
+    assert_eq!(big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k2], 25.0);
+
+    // ViewMut::run() でクロージャを直接実行（戻り値あり）
+    let total = big_mut.run(
+        |m: ViewMut<'_, (TestFxHashMap, TestSecondaryMap)>,
+         r: ViewRef<'_, (TestVec, TestSlotMap)>| { sub_mut_and_ref(m, r, 100.0) },
+    );
+    assert_eq!(total, 2);
+    assert_eq!(
+        big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1],
+        110.0
+    );
+
+    // split() で (ViewMut, ViewMut) に互いに素な分割
+    {
+        let k3 = big_mut.narrow::<TestSlotMap, _>().unpack().insert(());
+        let (m1, m2) = big_mut.split();
+        sub_two_muts(m1, m2, k3);
+    }
+    assert_eq!(big_mut.narrow_ref::<TestVec, _>().unpack().len(), 3);
+    assert_eq!(big_mut.narrow_ref::<TestSmallVec, _>().unpack().len(), 1);
+
+    // 3引数 split() & ViewRef 同士の重複
+    // TestVec が outer_ref と inner_deps の両方に存在
+    big_mut.run(
+        |outer_ref: ViewRef<'_, TestVec>,
+         mut inner_mut: ViewMut<'_, TestFxHashMap>,
+         inner_deps: ViewRef<'_, (TestVec, TestSecondaryMap)>| {
+            let (vec_ref, sec_ref) = inner_deps.unpack();
+            for &id in outer_ref.unpack().iter() {
+                if let Some(&v) = sec_ref.get(id) {
+                    inner_mut
+                        .reborrow()
+                        .unpack()
+                        .insert(id, v * (vec_ref.len() as f32));
+                }
+            }
+        },
+    );
+    assert_eq!(big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1], 30.0); // 10.0 * 3
+
+    // 単体カラムや空タプル () を含む split()
+    let (single_mut, empty_ref): (ViewMut<'_, TestVec>, ViewRef<'_, ()>) = big_mut.split();
+    assert_eq!(single_mut.unpack().len(), 3);
+    let () = empty_ref.unpack();
+}
+
+// ============================================================================
+// ============================================================================
+
+fn inner_update(
+    k: Key,
+    target: ViewMut<'_, TestFxHashMap>,
+    deps: ViewRef<'_, (TestVec, TestSecondaryMap)>,
+) {
+    let fx = target.unpack();
+    let (vec, sec) = deps.unpack();
+    if !vec.is_empty() {
+        fx.insert(k, sec[k] * 10.0);
+    }
+}
+
+#[test]
+fn test_nested_context_run() {
+    let mut cx = RootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: MidStore {
+            leaf: LeafStore {
+                vec: TestVec(Vec::new()),
+                fx: TestFxHashMap(FxHashMap::default()),
+            },
+            sec: TestSecondaryMap(SecondaryMap::new()),
+        },
+    };
+
+    // 3階層下まで貫通して初期化
+    let k = cx.run(
+        |target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap)>| {
+            let (slots, vec, sec) = target.unpack();
+            let k = slots.insert(());
+            vec.push(k);
+            sec.insert(k, 5.0);
+            k
+        },
+    );
+
+    // for_each_visibility パターン（3引数 + ViewRef同士の TestVec 重複許可）
+    cx.run(
+        |outer_ref: ViewRef<'_, TestVec>,
+         mut inner_mut: ViewMut<'_, TestFxHashMap>,
+         inner_ref: ViewRef<'_, (TestVec, TestSecondaryMap)>| {
+            for &_id in outer_ref.unpack().iter() {
+                inner_update(k, inner_mut.reborrow(), inner_ref);
+            }
+        },
+    );
+
+    // サブStore (LeafStore) ごと借用
+    cx.run(|leaf_ref: ViewRef<'_, LeafStore>| {
+        let leaf = leaf_ref.unpack();
+        assert_eq!(leaf.fx[&k], 50.0);
+    });
+}
+
+// ============================================================================
+// ============================================================================
+
+fn direct_read(deps: ViewRef<'_, TestSecondaryMap>, k: Key) -> f32 {
+    deps.unpack()[k]
+}
+
+#[test]
+fn test_direct_borrow() {
+    let mut cx = RootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: MidStore {
+            leaf: LeafStore {
+                vec: TestVec(Vec::new()),
+                fx: TestFxHashMap(FxHashMap::default()),
+            },
+            sec: TestSecondaryMap(SecondaryMap::new()),
+        },
+    };
+
+    // 返り値型注釈だけで直接取り出し
+    let init_view: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap)> = cx.borrow();
+    let (slots, vec, sec) = init_view.unpack();
+    let k = slots.insert(());
+    vec.push(k);
+    sec.insert(k, 42.0);
+    // init_view の最後の使用が終わると NLL で cx の借用が即解除される
+
+    // 関数引数に直接 cx.borrow() を渡す
+    assert_eq!(direct_read(cx.borrow(), k), 42.0);
+
+    // 3引数タプルで同時取り出し
+    // 外側ループ内で早期returnや?も自由に書ける
+    let (outer, mut fx_mut, sec_ref): (
+        ViewRef<'_, TestVec>,
+        ViewMut<'_, TestFxHashMap>,
+        ViewRef<'_, TestSecondaryMap>,
+    ) = cx.borrow();
+
+    for &id in outer.unpack().iter() {
+        fx_mut
+            .reborrow()
+            .unpack()
+            .insert(id, sec_ref.unpack()[id] * 2.0);
+    }
+
+    let leaf: ViewRef<'_, LeafStore> = cx.borrow();
+    assert_eq!(leaf.unpack().fx[&k], 84.0);
+}
+
+// ============================================================================
+// ============================================================================
+
+// 1: TestVec と TestSecondaryMap を書き換え、TestSlotMap を読む
+fn step1_write(
+    target: ViewMut<'_, (TestVec, TestSecondaryMap)>,
+    deps: ViewRef<'_, TestSlotMap>,
+    k: Key,
+) {
+    let (vec, sec) = target.unpack();
+    let slots = deps.unpack();
+    if slots.contains_key(k) {
+        vec.push(k);
+        sec.insert(k, 100.0);
+    }
+}
+
+// 2: 1で書き換えた TestSecondaryMap を今度はRef側に混ぜて読み、TestFxHashMap を更新
+#[expect(clippy::cast_precision_loss)]
+fn step2_read_and_write(
+    target: ViewMut<'_, TestFxHashMap>,
+    deps: ViewRef<'_, (TestSecondaryMap, TestSlotMap, TestSmallVec)>,
+    k: Key,
+) {
+    let fx = target.unpack();
+    let (sec, slots, small) = deps.unpack();
+    if slots.contains_key(k) {
+        fx.insert(k, sec[k] + (small.len() as f32));
+    }
+}
+
+fn parent_pipeline(
+    mut m: ViewMut<'_, (TestVec, TestSecondaryMap, TestFxHashMap)>,
+    r: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
+    k: Key,
+) {
+    // split() なら型注釈ゼロで step1_write の引数から自動推論
+    {
+        let (sub_mut, sub_ref) = (&mut m, r).split();
+        step1_write(sub_mut, sub_ref, k);
+    }
+
+    // 続けてフェーズ2もそのまま呼べる
+    // ブロック不要、NLLで即解放される
+    let (fx_mut, mixed_ref) = (&mut m, r).split();
+    step2_read_and_write(fx_mut, mixed_ref, k);
+
+    // もし run() のクロージャで書く場合は、ViewMut / ViewRef だけ明示する
+    (&mut m, r).run(|sub_mut: ViewMut<'_, _>, sub_ref: ViewRef<'_, _>| {
+        step2_read_and_write(sub_mut, sub_ref, k);
+    });
+}
+
+#[test]
+fn test_pair_reorganize() {
+    let mut slots = TestSlotMap(SlotMap::with_key());
+    let mut vec = TestVec(Vec::new());
+    let mut sec = TestSecondaryMap(SecondaryMap::new());
+    let mut fx = TestFxHashMap(FxHashMap::default());
+    let mut small = TestSmallVec(SmallVec::new());
+
+    let k = slots.insert(());
+    small.push(k);
+
+    let m = ViewMut::from((&mut vec, &mut sec, &mut fx));
+    let r = ViewRef::from((&slots, &small));
+
+    parent_pipeline(m, r, k);
+    assert_eq!(fx[&k], 101.0);
+}

@@ -1,0 +1,18 @@
+error[E0277]: the trait bound `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}: ViewTask<michiu_view::MutRefPair<common::TestVec, common::TestSlotMap>, _, _, _>` is not satisfied
+  --> tests/ui/pair_split.rs:19:21
+   |
+19 |     (&mut m, r).run(|_: ViewMut<'_, TestSlotMap>| {});
+   |                 --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |                 |
+   |                 required by a bound introduced by this call
+   |
+   = help: the trait `ViewTask<michiu_view::MutRefPair<common::TestVec, common::TestSlotMap>, _, _, _>` is not implemented for closure `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}`
+note: required by a bound in `michiu_view::ViewPairExt::run`
+  --> src/pair_split.rs
+   |
+   | pub trait ViewPairExt<'b, M: MutTarget, R: RefTarget> {
+...
+   |     fn run<F, Marker, Indices, Out>(self, f: F) -> Out
+   |     where
+   |         F: ViewTask<MutRefPair<M, R>, Marker, Indices, Out>;
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ViewPairExt::run`
