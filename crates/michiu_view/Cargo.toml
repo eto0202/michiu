@@ -11,6 +11,20 @@ categories.workspace = true
 description = "DOD for michiu_ui."
 readme = "README.md"
 
+[features]
+default = ["view-10"]
+
+view-10 = []
+view-20 = ["view-10"]
+view-30 = ["view-20"]
+view-40 = ["view-30"]
+view-50 = ["view-40"]
+view-60 = ["view-50"]
+view-70 = ["view-60"]
+view-80 = ["view-70"]
+view-90 = ["view-80"]
+view-100 = ["view-90"]
+
 [dependencies]
 slotmap = "1.1.1"
 smallvec = "1.16.5"
