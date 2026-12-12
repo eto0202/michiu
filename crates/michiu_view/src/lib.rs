@@ -586,6 +586,372 @@ for_each_tuple_tiered!(
     ],
 );
 
+// ============================================================================
+// 任意階層 Store 借用 & 区間交差検証
+// ============================================================================
+
+// 各Storeに SLOT_COUNT: usize（配下の全スロット数の合計）を持たせる。
+//
+// フィールドやサブStoreを辿るパス Leaf / Step<FIELD_IDX, Tail> に応じて、コンパイル時に (BIT_OFFSET, BIT_LEN)（一次元上の開始位置と幅） を足し算で計算する。
+//
+// 競合チェックはビット配列ではなく区間交差判定（s1 < s2 + l2 && s2 < s1 + l1）で行う。
+
+/// 末端（そのStore自身、または直下のカラムフィールド）を指すパス
+pub struct Leaf;
+
+/// `FIELD_IDX` 番目のサブStoreをさらに辿るパス
+pub struct Step<const FIELD_IDX: usize, Tail>(PhantomData<Tail>);
+
+/// 区間表現のツリー
+/// Stable Rust で配列長を固定せずにネストタプルや () を扱うため
+#[derive(Copy, Clone)]
+pub enum RangeNode {
+    Span(usize, usize),
+    Group(&'static [RangeNode]),
+}
+
+/// コンパイル時競合チェック
+/// `Mut` 同士、または `Mut` と `Ref` の区間が重なっていたら panic
+#[doc(hidden)]
+pub const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]) {
+    // 同一グループ内（特に is_mut == true のグループ内の要素同士）の衝突チェック
+    let mut i = 0;
+    while i < entries.len() {
+        let (nodes_a, mut_a) = entries[i];
+        if mut_a {
+            assert_group_internal_disjoint(nodes_a);
+        }
+        // 異なるグループ間の衝突チェック
+        let mut j = i + 1;
+        while j < entries.len() {
+            let (nodes_b, mut_b) = entries[j];
+            if mut_a || mut_b {
+                assert_groups_disjoint(nodes_a, nodes_b);
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+}
+
+#[doc(hidden)]
+const fn assert_group_internal_disjoint(nodes: &[RangeNode]) {
+    let mut i = 0;
+    while i < nodes.len() {
+        match nodes[i] {
+            RangeNode::Span(s, l) => {
+                // 自分自身の子グループとは当然比較せず、兄弟以降と比較
+                let mut j = i + 1;
+                while j < nodes.len() {
+                    assert_span_vs_node(s, l, nodes[j]);
+                    j += 1;
+                }
+            }
+            RangeNode::Group(inner) => {
+                assert_group_internal_disjoint(inner);
+                let mut j = i + 1;
+                while j < nodes.len() {
+                    assert_node_vs_node(nodes[i], nodes[j]);
+                    j += 1;
+                }
+            }
+        }
+        i += 1;
+    }
+}
+
+#[doc(hidden)]
+const fn assert_groups_disjoint(a: &[RangeNode], b: &[RangeNode]) {
+    let mut i = 0;
+    while i < a.len() {
+        let mut j = 0;
+        while j < b.len() {
+            assert_node_vs_node(a[i], b[j]);
+            j += 1;
+        }
+        i += 1;
+    }
+}
+
+#[doc(hidden)]
+const fn assert_node_vs_node(a: RangeNode, b: RangeNode) {
+    match a {
+        RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+        RangeNode::Group(list) => {
+            let mut i = 0;
+            while i < list.len() {
+                assert_node_vs_node(list[i], b);
+                i += 1;
+            }
+        }
+    }
+}
+
+#[doc(hidden)]
+const fn assert_span_vs_node(s1: usize, l1: usize, node: RangeNode) {
+    match node {
+        RangeNode::Span(s2, l2) => {
+            assert!(
+                !(s1 < s2 + l2 && s2 < s1 + l1),
+                "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably."
+            );
+        }
+        RangeNode::Group(list) => {
+            let mut i = 0;
+            while i < list.len() {
+                assert_span_vs_node(s1, l1, list[i]);
+                i += 1;
+            }
+        }
+    }
+}
+
+// ============================================================================
+// Store トレイト & Fetch トレイト
+// ============================================================================
+
+/// `#[derive(DodStore)]` が実装するマーカートレイト。
+pub trait DodStore: Sized {
+    /// この Store 配下にある全スロット数の合計（ネストしたサブStore分も含む）。
+    const SLOT_COUNT: usize;
+}
+
+/// `Self`（Store）から任意階層の `Col` へのポインタと占有範囲を取り出す。
+///
+/// # Safety
+/// `BIT_OFFSET` と `BIT_LEN` が `Self` のメモリ構造上の排他区間と一致していること。
+pub unsafe trait BorrowStoreCol<Col, Path> {
+    const BIT_OFFSET: usize;
+    const BIT_LEN: usize;
+
+    /// # Safety
+    /// `store` は有効な `*mut Self` であること。中間フィールドに `&mut` を作らずポインタのみ計算すること。
+    unsafe fn col_ptr(store: *mut Self) -> *mut Col;
+}
+
+pub trait FetchRef<Store, Paths>: RefTarget {
+    const RANGES: &'static [RangeNode];
+
+    /// # Safety
+    /// `store` は有効な `*mut Store` であること。
+    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs;
+}
+
+pub trait FetchMut<Store, Paths>: MutTarget {
+    const RANGES: &'static [RangeNode];
+
+    /// # Safety
+    /// `store` は有効な `*mut Store` であること。
+    unsafe fn fetch_mut_ptrs(store: *mut Store) -> Self::MutPtrs;
+}
+
+// () 空タプル用
+impl<Store> FetchRef<Store, ()> for () {
+    const RANGES: &'static [RangeNode] = &[];
+    #[inline(always)]
+    unsafe fn fetch_ref_ptrs(_: *mut Store) -> Self::ConstPtrs {}
+}
+
+impl<Store> FetchMut<Store, ()> for () {
+    const RANGES: &'static [RangeNode] = &[];
+    #[inline(always)]
+    unsafe fn fetch_mut_ptrs(_: *mut Store) -> Self::MutPtrs {}
+}
+
+// タプル用（既存の for_each_tuple_tiered! をそのまま流用）
+macro_rules! impl_fetch_tuple {
+    ($(($T:ident : $idx:tt : $P:ident)),+ $(,)?) => {
+        impl<Store, $($T, $P),+> FetchRef<Store, ($($P,)+)> for ($($T,)+)
+        where
+            $($T: FetchRef<Store, $P>,)+
+        {
+            const RANGES: &'static [RangeNode] = &[$(RangeNode::Group($T::RANGES),)+];
+
+            #[inline(always)]
+            unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+                unsafe { ($($T::fetch_ref_ptrs(store),)+) }
+            }
+        }
+
+        impl<Store, $($T, $P),+> FetchMut<Store, ($($P,)+)> for ($($T,)+)
+        where
+            $($T: FetchMut<Store, $P>,)+
+        {
+            const RANGES: &'static [RangeNode] = &[$(RangeNode::Group($T::RANGES),)+];
+
+            #[inline(always)]
+            unsafe fn fetch_mut_ptrs(store: *mut Store) -> Self::MutPtrs {
+                unsafe { ($($T::fetch_mut_ptrs(store),)+) }
+            }
+        }
+    };
+}
+
+// まずはテスト用に 1〜10 要素分だけ展開（本番では for_each_tuple_tiered! へ）
+for_each_tuple!(
+    impl_fetch_tuple, [];
+    (P0: 0: I0), (P1: 1: I1), (P2: 2: I2), (P3: 3: I3), (P4: 4: I4),
+    (P5: 5: I5), (P6: 6: I6), (P7: 7: I7), (P8: 8: I8), (P9: 9: I9)
+);
+
+// ============================================================================
+// run() 用タスク実行トレイト（複数 ViewMut / ViewRef 同時受け取り）
+// ============================================================================
+
+pub struct TagMut<T>(PhantomData<T>);
+pub struct TagRef<T>(PhantomData<T>);
+
+#[doc(hidden)]
+pub trait BorrowAccessSpec<Store> {
+    const ENTRIES: &'static [(&'static [RangeNode], bool)];
+}
+
+#[doc(hidden)]
+pub struct AssertNoConflict<Store, Spec: ?Sized>(PhantomData<(Store, Spec)>);
+
+impl<Store, Spec: BorrowAccessSpec<Store> + ?Sized> AssertNoConflict<Store, Spec> {
+    pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
+}
+
+pub trait DodTask<Store, Marker, Paths, Out> {
+    type Spec: BorrowAccessSpec<Store>;
+
+    /// # Safety
+    /// 呼び出し元（`DodStoreRun::run`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
+    unsafe fn execute(&mut self, store: &mut Store) -> Out;
+}
+
+pub trait DodStoreRun: DodStore {
+    #[inline(always)]
+    fn run<F, Marker, Paths, Out>(&mut self, mut f: F) -> Out
+    where
+        F: DodTask<Self, Marker, Paths, Out>,
+    {
+        let () = AssertNoConflict::<Self, F::Spec>::OK;
+        unsafe { f.execute(self) }
+    }
+}
+
+impl<S: DodStore> DodStoreRun for S {}
+
+// 1引数（Mut / Ref） & 2引数（4通り） & 3引数（例: outer_ref, inner_mut, inner_ref）
+// 本番はマクロで 1〜4引数（全30通り）を一括生成する
+macro_rules! impl_dod_task {
+    ($(($Kind:ident $T:ident $P:ident)),+ $(,)?) => {
+        impl_dod_task!(
+            @acc
+            ptr: ptr,
+            generics: [],
+            fn_args: [],
+            tags: [],
+            paths: [],
+            bounds: [],
+            ranges: [],
+            fetches: [],
+            rest: [$(($Kind $T $P)),+]
+        );
+    };
+
+    (
+        @acc
+        ptr: $ptr:ident,
+        generics: [$($generics:tt)*],
+        fn_args: [$($fn_args:tt)*],
+        tags: [$($tags:tt)*],
+        paths: [$($paths:tt)*],
+        bounds: [$($bounds:tt)*],
+        ranges: [$($ranges:tt)*],
+        fetches: [$($fetches:tt)*],
+        rest: [(Mut $T:ident $P:ident) $(, $rest:tt)*]
+    ) => {
+        impl_dod_task!(
+            @acc
+            ptr: $ptr,
+            generics: [$($generics)* $T, $P,],
+            fn_args: [$($fn_args)* ViewMut<'a, $T>,],
+            tags: [$($tags)* TagMut<$T>,],
+            paths: [$($paths)* $P,],
+            bounds: [$($bounds)* $T: FetchMut<Store, $P>,],
+            ranges: [$($ranges)* (<$T as FetchMut<Store, $P>>::RANGES, true),],
+            fetches: [$($fetches)* unsafe { ViewMut::from_ptrs(<$T as FetchMut<Store, $P>>::fetch_mut_ptrs($ptr)) },],
+            rest: [$($rest),*]
+        );
+    };
+
+    (
+        @acc
+        ptr: $ptr:ident,
+        generics: [$($generics:tt)*],
+        fn_args: [$($fn_args:tt)*],
+        tags: [$($tags:tt)*],
+        paths: [$($paths:tt)*],
+        bounds: [$($bounds:tt)*],
+        ranges: [$($ranges:tt)*],
+        fetches: [$($fetches:tt)*],
+        rest: [(Ref $T:ident $P:ident) $(, $rest:tt)*]
+    ) => {
+        impl_dod_task!(
+            @acc
+            ptr: $ptr,
+            generics: [$($generics)* $T, $P,],
+            fn_args: [$($fn_args)* ViewRef<'a, $T>,],
+            tags: [$($tags)* TagRef<$T>,],
+            paths: [$($paths)* $P,],
+            bounds: [$($bounds)* $T: FetchRef<Store, $P>,],
+            ranges: [$($ranges)* (<$T as FetchRef<Store, $P>>::RANGES, false),],
+            fetches: [$($fetches)* unsafe { ViewRef::from_ptrs(<$T as FetchRef<Store, $P>>::fetch_ref_ptrs($ptr)) },],
+            rest: [$($rest),*]
+        );
+    };
+
+    (
+        @acc
+        ptr: $ptr:ident,
+        generics: [$($generics:tt)*],
+        fn_args: [$($fn_args:tt)*],
+        tags: [$($tags:tt)*],
+        paths: [$($paths:tt)*],
+        bounds: [$($bounds:tt)*],
+        ranges: [$($ranges:tt)*],
+        fetches: [$($fetches:tt)*],
+        rest: []
+    ) => {
+        impl<Store, $($generics)*> BorrowAccessSpec<Store> for (($($tags)*), ($($paths)*))
+        where
+            $($bounds)*
+        {
+            const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[$($ranges)*];
+        }
+
+        impl<Store, F, Out, $($generics)*> DodTask<Store, ($($tags)*), ($($paths)*), Out> for F
+        where
+            F: for<'a> FnMut($($fn_args)*) -> Out,
+            $($bounds)*
+        {
+            type Spec = (($($tags)*), ($($paths)*));
+
+            #[inline(always)]
+            unsafe fn execute(&mut self, store: &mut Store) -> Out {
+                let $ptr = std::ptr::from_mut(store);
+                self($($fetches)*)
+            }
+        }
+    };
+}
+
+// 1引数
+impl_dod_task!((Mut T0 P0));
+impl_dod_task!((Ref T0 P0));
+// 2引数（全4通り）
+impl_dod_task!((Mut T0 P0), (Mut T1 P1));
+impl_dod_task!((Mut T0 P0), (Ref T1 P1));
+impl_dod_task!((Ref T0 P0), (Mut T1 P1));
+impl_dod_task!((Ref T0 P0), (Ref T1 P1));
+// 3引数
+// テスト用にまず代表的パターン、本番は全8通り
+impl_dod_task!((Ref T0 P0), (Mut T1 P1), (Ref T2 P2));
+impl_dod_task!((Mut T0 P0), (Ref T1 P1), (Ref T2 P2));
+
 // ====================================================
 // テスト用
 // ====================================================
@@ -775,7 +1141,7 @@ mod tests {
         assert_eq!(fx_ref[&k1], 30.0); // 10*2 + 10 = 30
     }
 
-    /* 
+    /*
     // `cargo test`（ビルド時）にコンパイルエラーになれば成功
     #[test]
     fn test_duplicate_narrow_must_fail() {
@@ -785,4 +1151,238 @@ mod tests {
         let _: ViewMut<'_, (TestVec, TestVec)> = view.narrow();
     }
     */
+}
+
+// テスト用
+// 第1段階マクロでカラムにも FetchRef/FetchMut を追加
+macro_rules! impl_dod_col_fetch {
+    ($($Ty:ident),* $(,)?) => {
+        $(
+            impl<Store, Path> FetchRef<Store, Path> for $Ty
+            where
+                Store: BorrowStoreCol<$Ty, Path>,
+            {
+                const RANGES: &'static [RangeNode] = &[RangeNode::Span(
+                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
+                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_LEN,
+                )];
+                #[inline(always)]
+                unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+                    unsafe { <Store as BorrowStoreCol<$Ty, Path>>::col_ptr(store).cast_const() }
+                }
+            }
+
+            impl<Store, Path> FetchMut<Store, Path> for $Ty
+            where
+                Store: BorrowStoreCol<$Ty, Path>,
+            {
+                const RANGES: &'static [RangeNode] = &[RangeNode::Span(
+                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
+                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_LEN,
+                )];
+                #[inline(always)]
+                unsafe fn fetch_mut_ptrs(store: *mut Store) -> Self::MutPtrs {
+                    unsafe { <Store as BorrowStoreCol<$Ty, Path>>::col_ptr(store) }
+                }
+            }
+        )*
+    };
+}
+
+impl_dod_col_fetch!(TestSlotMap, TestSecondaryMap, TestVec, TestFxHashMap);
+
+// 3階層ネスト構造: RootContext -> MidStore -> LeafStore
+pub struct LeafStore {
+    pub vec: TestVec,
+    pub fx: TestFxHashMap,
+}
+pub struct MidStore {
+    pub leaf: LeafStore,
+    pub sec: TestSecondaryMap,
+}
+pub struct RootContext {
+    pub slots: TestSlotMap,
+    pub mid: MidStore,
+}
+
+// ここが将来 #[derive(DodStore)] によって自動生成される部分
+// サブStore自体も ViewRef / ViewMut で丸ごと借りられるよう RefTarget/MutTarget/Fetch を実装する
+impl_dod_col_fetch!(LeafStore, MidStore);
+// 実際は LeafStore/MidStore 用の RefTarget/MutTarget も自動生成される
+macro_rules! impl_store_as_target {
+    ($($Ty:ident),*) => {
+        $(
+            impl RefTarget for $Ty {
+                type ConstPtrs = *const $Ty;
+                type Refs<'a> = &'a $Ty where Self: 'a;
+                unsafe fn ptrs_to_refs<'a>(ptr: Self::ConstPtrs) -> Self::Refs<'a> { unsafe { &*ptr } }
+                fn refs_to_ptrs(refs: Self::Refs<'_>) -> Self::ConstPtrs { std::ptr::from_ref(refs) }
+            }
+            impl MutTarget for $Ty {
+                type MutPtrs = *mut $Ty;
+                type MutRefs<'a> = &'a mut $Ty where Self: 'a;
+                unsafe fn ptrs_to_mut_refs<'a>(ptr: Self::MutPtrs) -> Self::MutRefs<'a> { unsafe { &mut *ptr } }
+                fn mut_refs_to_ptrs(refs: Self::MutRefs<'_>) -> Self::MutPtrs { std::ptr::from_mut(refs) }
+                fn mut_to_const_ptrs(ptr: Self::MutPtrs) -> Self::ConstPtrs { ptr.cast_const() }
+            }
+        )*
+    };
+}
+impl_store_as_target!(LeafStore, MidStore);
+
+// LeafStore の DodStore 実装
+impl DodStore for LeafStore {
+    const SLOT_COUNT: usize = 2;
+}
+unsafe impl BorrowStoreCol<LeafStore, Leaf> for LeafStore {
+    const BIT_OFFSET: usize = 0;
+    const BIT_LEN: usize = Self::SLOT_COUNT;
+    unsafe fn col_ptr(store: *mut Self) -> *mut LeafStore {
+        store
+    }
+}
+unsafe impl BorrowStoreCol<TestVec, Leaf> for LeafStore {
+    const BIT_OFFSET: usize = 0;
+    const BIT_LEN: usize = 1;
+    unsafe fn col_ptr(store: *mut Self) -> *mut TestVec {
+        unsafe { core::ptr::addr_of_mut!((*store).vec) }
+    }
+}
+unsafe impl BorrowStoreCol<TestFxHashMap, Leaf> for LeafStore {
+    const BIT_OFFSET: usize = 1;
+    const BIT_LEN: usize = 1;
+    unsafe fn col_ptr(store: *mut Self) -> *mut TestFxHashMap {
+        unsafe { core::ptr::addr_of_mut!((*store).fx) }
+    }
+}
+
+// MidStore の DodStore 実装（LeafStore の中身を知らなくても SLOT_COUNT だけで計算できる）
+impl DodStore for MidStore {
+    const SLOT_COUNT: usize = LeafStore::SLOT_COUNT + 1;
+}
+unsafe impl BorrowStoreCol<MidStore, Leaf> for MidStore {
+    const BIT_OFFSET: usize = 0;
+    const BIT_LEN: usize = Self::SLOT_COUNT;
+    unsafe fn col_ptr(store: *mut Self) -> *mut MidStore {
+        store
+    }
+}
+unsafe impl<Col, Tail> BorrowStoreCol<Col, Step<0, Tail>> for MidStore
+where
+    LeafStore: BorrowStoreCol<Col, Tail>,
+{
+    const BIT_OFFSET: usize = LeafStore::BIT_OFFSET;
+    const BIT_LEN: usize = LeafStore::BIT_LEN;
+    unsafe fn col_ptr(store: *mut Self) -> *mut Col {
+        let sub = unsafe { core::ptr::addr_of_mut!((*store).leaf) };
+        unsafe { LeafStore::col_ptr(sub) }
+    }
+}
+unsafe impl BorrowStoreCol<TestSecondaryMap, Leaf> for MidStore {
+    const BIT_OFFSET: usize = LeafStore::SLOT_COUNT;
+    const BIT_LEN: usize = 1;
+    unsafe fn col_ptr(store: *mut Self) -> *mut TestSecondaryMap {
+        unsafe { core::ptr::addr_of_mut!((*store).sec) }
+    }
+}
+
+// RootContext の DodStore 実装（MidStore の中だけ見れば LeafStore へ自動貫通する）
+impl DodStore for RootContext {
+    const SLOT_COUNT: usize = 1 + MidStore::SLOT_COUNT;
+}
+unsafe impl BorrowStoreCol<TestSlotMap, Leaf> for RootContext {
+    const BIT_OFFSET: usize = 0;
+    const BIT_LEN: usize = 1;
+    unsafe fn col_ptr(store: *mut Self) -> *mut TestSlotMap {
+        unsafe { core::ptr::addr_of_mut!((*store).slots) }
+    }
+}
+unsafe impl<Col, Tail> BorrowStoreCol<Col, Step<0, Tail>> for RootContext
+where
+    MidStore: BorrowStoreCol<Col, Tail>,
+{
+    const BIT_OFFSET: usize = 1 + MidStore::BIT_OFFSET;
+    const BIT_LEN: usize = MidStore::BIT_LEN;
+    unsafe fn col_ptr(store: *mut Self) -> *mut Col {
+        let sub = unsafe { core::ptr::addr_of_mut!((*store).mid) };
+        unsafe { MidStore::col_ptr(sub) }
+    }
+}
+
+#[cfg(test)]
+mod nested_tests {
+    use super::*;
+
+    fn inner_update(
+        k: Key,
+        target: ViewMut<'_, TestFxHashMap>,
+        deps: ViewRef<'_, (TestVec, TestSecondaryMap)>,
+    ) {
+        let fx = target.unpack();
+        let (vec, sec) = deps.unpack();
+        if !vec.is_empty() {
+            fx.insert(k, sec[k] * 10.0);
+        }
+    }
+
+    #[test]
+    fn test_nested_context_run() {
+        let mut cx = RootContext {
+            slots: TestSlotMap(SlotMap::with_key()),
+            mid: MidStore {
+                leaf: LeafStore {
+                    vec: TestVec(Vec::new()),
+                    fx: TestFxHashMap(FxHashMap::default()),
+                },
+                sec: TestSecondaryMap(SecondaryMap::new()),
+            },
+        };
+
+        // 3階層下まで貫通して初期化
+        let k = cx.run(
+            |target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap)>| {
+                let (slots, vec, sec) = target.unpack();
+                let k = slots.insert(());
+                vec.push(k);
+                sec.insert(k, 5.0);
+                k
+            },
+        );
+
+        // for_each_visibility パターン（3引数 + ViewRef同士の TestVec 重複許可）
+        cx.run(
+            |outer_ref: ViewRef<'_, TestVec>,
+             mut inner_mut: ViewMut<'_, TestFxHashMap>,
+             inner_ref: ViewRef<'_, (TestVec, TestSecondaryMap)>| {
+                for &_id in outer_ref.unpack().iter() {
+                    inner_update(k, inner_mut.reborrow(), inner_ref);
+                }
+            },
+        );
+
+        // サブStore (LeafStore) ごと借用
+        cx.run(|leaf_ref: ViewRef<'_, LeafStore>| {
+            let leaf = leaf_ref.unpack();
+            assert_eq!(leaf.fx[&k], 50.0);
+        });
+    }
+
+    /*
+    // ビルド時にコンパイルエラーになれば成功
+    #[test]
+    fn test_conflict_substore_and_leaf_must_fail() {
+        let mut cx = RootContext {
+            slots: TestSlotMap(SlotMap::with_key()),
+            mid: MidStore {
+                leaf: LeafStore {
+                    vec: TestVec(Vec::new()),
+                    fx: TestFxHashMap(FxHashMap::default()),
+                },
+                sec: TestSecondaryMap(SecondaryMap::new()),
+            },
+        };
+        // MidStore を Mut で借りつつ、配下の TestFxHashMap を Ref で借りようとすると弾かれる
+        cx.run(|_: ViewMut<'_, MidStore>, _: ViewRef<'_, TestFxHashMap>| {});
+    }
+     */
 }
