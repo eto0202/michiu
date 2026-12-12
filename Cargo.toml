@@ -23,7 +23,7 @@ categories = ["gui"]
 [workspace.dependencies]
 michiu = { version = "0.4.1", path = "crates/michiu" }
 michiu_ui = { version = "0.4.1", path = "crates/michiu_ui" }
-michiu_dod = { version = "0.4.1", path = "crates/michiu_dod" }
+michiu_view = { version = "0.4.1", path = "crates/michiu_view" }
 michiu_guard = { version = "0.4.1", path = "crates/michiu_guard" }
 michiu_window = { version = "0.4.1", path = "crates/michiu_window" }
 michiu_renderer = { version = "0.4.1", path = "crates/michiu_renderer" }

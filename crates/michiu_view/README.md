@@ -1,4 +1,4 @@
-# michiu_dod
+# michiu_view
 
 This crate is for `michiu_ui`.
 
