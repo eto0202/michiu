@@ -6,7 +6,7 @@ macro_rules! impl_dod_store {
             $($body:tt)*
         }
     ) => {
-        $crate::impl_dod_store!(
+        $crate::__private::impl_dod_store!(
             @acc
             store: $Store,
             step: [0usize],
@@ -26,7 +26,7 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [, $($rest:tt)*]
     ) => {
-        $crate::impl_dod_store!(
+        $crate::__private::impl_dod_store!(
             @acc
             store: $Store,
             step: [$($step)*],
@@ -45,24 +45,24 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [$fname:ident : sub $SubTy:ty , $($rest:tt)*]
     ) => {
-        $crate::impl_dod_store!(
+        $crate::__private::impl_dod_store!(
             @acc
             store: $Store,
             step: [$($step)* + 1usize],
-            offset: [$($offset)* + <$SubTy as $crate::DodStore>::SLOT_COUNT],
+            offset: [$($offset)* + <$SubTy as $crate::__private::DodStore>::SLOT_COUNT],
             impls: [
                 $($impls)*
-                unsafe impl<Col, Tail> $crate::BorrowStoreCol<Col, $crate::Step<{ $($step)* }, Tail>> for $Store
+                unsafe impl<Col, Tail> $crate::__private::BorrowStoreCol<Col, $crate::__private::Step<{ $($step)* }, Tail>> for $Store
                 where
-                    $SubTy: $crate::BorrowStoreCol<Col, Tail>,
+                    $SubTy: $crate::__private::BorrowStoreCol<Col, Tail>,
                 {
-                    const BIT_OFFSET: usize = ($($offset)*) + <$SubTy as $crate::BorrowStoreCol<Col, Tail>>::BIT_OFFSET;
-                    const BIT_LEN: usize = <$SubTy as $crate::BorrowStoreCol<Col, Tail>>::BIT_LEN;
+                    const BIT_OFFSET: usize = ($($offset)*) + <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::BIT_OFFSET;
+                    const BIT_LEN: usize = <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::BIT_LEN;
 
                     #[inline(always)]
                     unsafe fn col_ptr(store: *mut Self) -> *mut Col {
                         let sub = unsafe { ::core::ptr::addr_of_mut!((*store).$fname) };
-                        unsafe { <$SubTy as $crate::BorrowStoreCol<Col, Tail>>::col_ptr(sub) }
+                        unsafe { <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::col_ptr(sub) }
                     }
                 }
             ],
@@ -80,7 +80,7 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [$fname:ident : opaque $OpaqueTy:ty , $($rest:tt)*]
     ) => {
-        $crate::impl_dod_store!(
+        $crate::__private::impl_dod_store!(
             @acc
             store: $Store,
             step: [$($step)*],
@@ -99,14 +99,14 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [$fname:ident : $ColTy:ty , $($rest:tt)*]
     ) => {
-        $crate::impl_dod_store!(
+        $crate::__private::impl_dod_store!(
             @acc
             store: $Store,
             step: [$($step)*],
             offset: [$($offset)* + 1usize],
             impls: [
                 $($impls)*
-                unsafe impl $crate::BorrowStoreCol<$ColTy, $crate::Leaf> for $Store {
+                unsafe impl $crate::__private::BorrowStoreCol<$ColTy, $crate::__private::Leaf> for $Store {
                     const BIT_OFFSET: usize = $($offset)*;
                     const BIT_LEN: usize = 1;
 
@@ -129,16 +129,16 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: []
     ) => {
-        impl $crate::DodStore for $Store {
+        impl $crate::__private::DodStore for $Store {
             const SLOT_COUNT: usize = {
                 const SUM: usize = $($offset)*;
                 if SUM == 0 { 1 } else { SUM }
             };
         }
 
-        unsafe impl $crate::BorrowStoreCol<$Store, $crate::Leaf> for $Store {
+        unsafe impl $crate::__private::BorrowStoreCol<$Store, $crate::__private::Leaf> for $Store {
             const BIT_OFFSET: usize = 0;
-            const BIT_LEN: usize = <$Store as $crate::DodStore>::SLOT_COUNT;
+            const BIT_LEN: usize = <$Store as $crate::__private::DodStore>::SLOT_COUNT;
 
             #[inline(always)]
             unsafe fn col_ptr(store: *mut Self) -> *mut $Store {
@@ -146,13 +146,17 @@ macro_rules! impl_dod_store {
             }
         }
 
-        $crate::impl_dod_target!($Store);
+        $crate::__private::impl_dod_target!($Store);
         $($impls)*
     };
 }
 
 /// 第2段階（既存型を束ねる）
 /// 第3段階（NewType生成まで一貫して行う）統合Store定義マクロ。
+/// `#[derive(Debug, Default)]` がNewTypeの方につく `: new` パターンでは、
+/// `$(#[$fmeta:meta])*` は構造体のフィールドではなく `dod_cols!` 側にだけ渡しているので、
+/// #[derive(...)] を付けてもコンパイルエラーにならない。
+/// 一方、もし `: new` フィールドに `///` ドキュメント を書いた場合はNewType側にドキュメントが付きます
 #[macro_export]
 macro_rules! dod_store {
     // エントリ1: `in mod <cols_mod>` あり（生成した NewType を専用モジュールに隔離）
@@ -162,7 +166,7 @@ macro_rules! dod_store {
             $($body:tt)*
         }
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$(#[$smeta])*],
             svis: $svis,
@@ -182,7 +186,7 @@ macro_rules! dod_store {
             $($body:tt)*
         }
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$(#[$smeta])*],
             svis: $svis,
@@ -207,7 +211,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [, $($rest:tt)*]
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -232,7 +236,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : new $NewTy:ident ( $InnerTy:ty ) , $($rest:tt)*]
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -267,7 +271,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : new $NewTy:ident ( $InnerTy:ty ) , $($rest:tt)*]
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -302,7 +306,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : sub $SubTy:ty , $($rest:tt)*]
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -334,7 +338,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : opaque $OpaqueTy:ty , $($rest:tt)*]
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -366,7 +370,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : $ColTy:ty , $($rest:tt)*]
     ) => {
-        $crate::dod_store!(
+        $crate::__private::dod_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -402,7 +406,7 @@ macro_rules! dod_store {
             #[allow(unused_imports)]
             use super::*;
 
-            $crate::dod_cols! {
+            $crate::__private::dod_cols! {
                 $($col_defs)*
             }
         }
@@ -412,7 +416,7 @@ macro_rules! dod_store {
             $($struct_fields)*
         }
 
-        $crate::impl_dod_store! {
+        $crate::__private::impl_dod_store! {
             $Store {
                 $($impl_fields)*
             }
@@ -431,7 +435,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: []
     ) => {
-        $crate::dod_cols! {
+        $crate::__private::dod_cols! {
             $($col_defs)*
         }
 
@@ -440,7 +444,7 @@ macro_rules! dod_store {
             $($struct_fields)*
         }
 
-        $crate::impl_dod_store! {
+        $crate::__private::impl_dod_store! {
             $Store {
                 $($impl_fields)*
             }

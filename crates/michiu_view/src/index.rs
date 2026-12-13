@@ -50,5 +50,3 @@ pub const fn assert_unique_positions(positions: &[usize]) {
         i += 1;
     }
 }
-
-

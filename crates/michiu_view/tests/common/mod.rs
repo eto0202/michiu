@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use michiu_view::*;
+use michiu_view::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
 use smallvec::SmallVec;
@@ -145,10 +145,13 @@ where
 
 // NewType生成 + Store定義を一貫して記述（in mod 隔離あり）
 dod_store! {
+    /// ドキュメント0-1
     #[derive(Debug, Default)]
     pub struct AutoLeafStore in mod leaf_cols {
+        /// ドキュメント0-1 (`VecCol`に付く)
         #[derive(Debug, Default)]
         pub vec: new VecCol(Vec<Key>),
+        /// ドキュメント0-1
         #[derive(Debug, Default)]
         pub fx: new FxCol(FxHashMap<Key, f32>),
     }
@@ -156,8 +159,10 @@ dod_store! {
 
 // opaque のみを持つ Store（DebugStore 相当）
 dod_store! {
+    /// ドキュメント1-1
     #[derive(Debug, Default)]
     pub struct OpaqueDebugStore {
+        /// ドキュメント1-2
         pub frame: opaque u64,
         pub enabled: opaque bool,
     }
@@ -165,20 +170,28 @@ dod_store! {
 
 // 既存の型（TestSecondaryMap）とサブStoreをまとめる
 dod_store! {
+    /// ドキュメント2-1
     #[derive(Default)]
     pub struct AutoMidStore {
+        /// ドキュメント2-2
         pub leaf: sub AutoLeafStore,
+        /// ドキュメント2-3
         pub sec: TestSecondaryMap,
     }
 }
 
 // 3階層目のルート（#[new] も混在可能）
 dod_store! {
+    /// ドキュメント3-1
     pub struct AutoRootContext in mod root_cols {
+        /// ドキュメント3-2 (slots に付く)
         pub slots: TestSlotMap,
+        /// ドキュメント3-3
         pub mid: sub AutoMidStore,
+        /// ドキュメント3-4 (`IsIsDirty`に付く)
         #[derive(Debug, Clone, Copy, Default)]
         pub is_dirty: new IsDirty(bool),
+        /// ドキュメント3-5
         pub debug: sub OpaqueDebugStore,
     }
 }

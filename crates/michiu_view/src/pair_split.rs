@@ -1,8 +1,7 @@
-use crate::{
-    AssertSplitValid, FieldIdx, FieldIdxList, HasColMut, HasColRef, MutTarget, RefTarget, ViewMut,
-    ViewRef, ViewSplitOutput, ViewTask,
+use crate::__private::{
+    AssertSplitValid, FieldIdx, FieldIdxList, HasColMut, HasColRef, MutTarget, PhantomData,
+    RefTarget, ViewMut, ViewRef, ViewSplitOutput, ViewTask,
 };
-use std::marker::PhantomData;
 
 // ============================================================================
 // (&mut ViewMut<'a, M>, ViewRef<'a, R>) の統合 split / run

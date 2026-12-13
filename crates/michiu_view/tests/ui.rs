@@ -1,6 +1,8 @@
-//#[path = "ui/compile_fail.rs"]
+//#[path = "ui/pair_split.rs"]
 //#[allow(dead_code)]
 //mod _edit_tmp;
+
+// $env:TRYBUILD="overwrite"; cargo test --test ui; Remove-Item Env:TRYBUILD
 
 #[test]
 fn ui() {

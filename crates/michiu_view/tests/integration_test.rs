@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 
-use michiu_view::*;
+use michiu_view::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use smallvec::SmallVec;

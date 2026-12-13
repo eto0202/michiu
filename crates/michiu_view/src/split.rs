@@ -1,7 +1,7 @@
-use crate::{
-    ExtractMut, ExtractRef, FieldIdxList, MutTarget, ViewMut, ViewRef, assert_unique_positions,
+use crate::__private::{
+    ExtractMut, ExtractRef, FieldIdxList, MutTarget, PhantomData, ViewMut, ViewRef,
+    assert_unique_positions,
 };
-use std::marker::PhantomData;
 
 // ============================================================================
 // ViewMut の分割借用（split / run）

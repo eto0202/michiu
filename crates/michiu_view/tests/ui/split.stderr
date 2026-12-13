@@ -2,9 +2,9 @@ error[E0080]: evaluation panicked: Conflicting borrow detected in ViewMut::split
  --> src/split.rs
   |
   |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertSplitValid::<((michiu_view::TagMut<common::TestVec>, michiu_view::TagRef<(common::TestVec, common::TestSecondaryMap)>), (michiu_view::Idx<0>, (michiu_view::Idx<0>, michiu_view::Idx<1>)))>::OK` failed inside this call
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (michiu_view::prelude::Idx<0>, (michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<1>)))>::OK` failed inside this call
   |
-note: inside `michiu_view::assert_no_split_conflicts`
+note: inside `michiu_view::__private::assert_no_split_conflicts`
  --> src/split.rs
   |
   |                 assert_disjoint_positions(pos_a, pos_b);
@@ -29,7 +29,7 @@ note: erroneous constant encountered
   |         let () = AssertSplitValid::<Out::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (TagMut<common::TestVec>, TagRef<(common::TestVec, common::TestSecondaryMap)>), (Idx<0>, (Idx<0>, Idx<1>))>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (Idx<0>, (Idx<0>, Idx<1>))>`
   --> tests/ui/split.rs:21:9
    |
 21 |     ) = view.split();
@@ -39,9 +39,9 @@ error[E0080]: evaluation panicked: Conflicting borrow detected in ViewMut::split
  --> src/split.rs
   |
   |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertSplitValid::<((michiu_view::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::TagMut<common::TestSecondaryMap>), ((michiu_view::Idx<0>, michiu_view::Idx<1>), michiu_view::Idx<1>))>::OK` failed inside this call
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<1>), michiu_view::prelude::Idx<1>))>::OK` failed inside this call
   |
-note: inside `michiu_view::assert_no_split_conflicts`
+note: inside `michiu_view::__private::assert_no_split_conflicts`
  --> src/split.rs
   |
   |                 assert_disjoint_positions(pos_a, pos_b);
@@ -60,7 +60,7 @@ note: inside `michiu_view::split::assert_disjoint_positions`
   | |             );
   | |_____________- in this macro invocation
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split::<'_, (michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), (TagMut<(common::TestVec, common::TestSecondaryMap)>, TagMut<common::TestSecondaryMap>), ((Idx<0>, Idx<1>), Idx<1>)>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split::<'_, (michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), (michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((Idx<0>, Idx<1>), Idx<1>)>`
   --> tests/ui/split.rs:32:9
    |
 32 |     ) = view.split();
@@ -70,14 +70,14 @@ error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut:
  --> src/split.rs
   |
   |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertSplitValid::<((michiu_view::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::Idx<0>, michiu_view::Idx<0>),))>::OK` failed inside this call
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<0>),))>::OK` failed inside this call
   |
-note: inside `michiu_view::assert_no_split_conflicts`
+note: inside `michiu_view::__private::assert_no_split_conflicts`
  --> src/split.rs
   |
   |             assert_unique_positions(pos_a);
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `michiu_view::assert_unique_positions`
+note: inside `michiu_view::__private::assert_unique_positions`
  --> $RUST/core/src/panic.rs
   |
   |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
@@ -94,7 +94,7 @@ note: erroneous constant encountered
   |         let () = AssertSplitValid::<F::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/split.rs:40:14: 40:50}, (TagMut<(common::TestVec, common::TestVec)>,), ((Idx<0>, Idx<0>),), ()>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/split.rs:40:14: 40:50}, (michiu_view::__private::TagMut<(common::TestVec, common::TestVec)>,), ((Idx<0>, Idx<0>),), ()>`
   --> tests/ui/split.rs:40:5
    |
 40 |     view.run(|_: ViewMut<'_, (TestVec, TestVec)>| {});

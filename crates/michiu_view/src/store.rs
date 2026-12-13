@@ -1,6 +1,5 @@
-use crate::{
-    __for_each_tuple, __for_each_tuple_tiered, MutTarget, PhantomData, RefTarget, TagMut, TagRef,
-    ViewMut, ViewRef,
+use crate::__private::{
+    __for_each_tuple_tiered, MutTarget, PhantomData, RefTarget, TagMut, TagRef, ViewMut, ViewRef,
 };
 
 // ============================================================================

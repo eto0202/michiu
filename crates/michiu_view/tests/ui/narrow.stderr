@@ -2,9 +2,9 @@ error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut:
  --> src/index.rs
   |
   |     pub const OK: () = assert_unique_positions(Indices::POSITIONS);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertUnique::<(michiu_view::Idx<0>, michiu_view::Idx<0>)>::OK` failed inside this call
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertUnique::<(michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<0>)>::OK` failed inside this call
   |
-note: inside `michiu_view::assert_unique_positions`
+note: inside `michiu_view::__private::assert_unique_positions`
  --> $RUST/core/src/panic.rs
   |
   |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));

@@ -2,14 +2,14 @@ error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut:
  --> src/split.rs
   |
   |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertSplitValid::<((michiu_view::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::Idx<0>, michiu_view::Idx<0>),))>::OK` failed inside this call
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<0>),))>::OK` failed inside this call
   |
-note: inside `michiu_view::assert_no_split_conflicts`
+note: inside `michiu_view::__private::assert_no_split_conflicts`
  --> src/split.rs
   |
   |             assert_unique_positions(pos_a);
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `michiu_view::assert_unique_positions`
+note: inside `michiu_view::__private::assert_unique_positions`
  --> $RUST/core/src/panic.rs
   |
   |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
@@ -26,7 +26,7 @@ note: erroneous constant encountered
   |         let () = AssertSplitValid::<F::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/run.rs:18:14: 18:50}, (TagMut<(common::TestVec, common::TestVec)>,), ((Idx<0>, Idx<0>),), ()>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/run.rs:18:14: 18:50}, (michiu_view::__private::TagMut<(common::TestVec, common::TestVec)>,), ((Idx<0>, Idx<0>),), ()>`
   --> tests/ui/run.rs:18:5
    |
 18 |     view.run(|_: ViewMut<'_, (TestVec, TestVec)>| {});
@@ -36,9 +36,9 @@ error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run(
  --> src/store.rs
   |
   |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertNoConflict::<common::RootContext, ((michiu_view::TagMut<common::MidStore>, michiu_view::TagRef<common::TestFxHashMap>), (michiu_view::Step<0, michiu_view::Leaf>, michiu_view::Step<0, michiu_view::Step<0, michiu_view::Leaf>>))>::OK` failed inside this call
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::RootContext, ((michiu_view::__private::TagMut<common::MidStore>, michiu_view::__private::TagRef<common::TestFxHashMap>), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>))>::OK` failed inside this call
   |
-note: inside `michiu_view::assert_no_borrow_conflicts`
+note: inside `michiu_view::__private::assert_no_borrow_conflicts`
  --> src/store.rs
   |
   |                 assert_groups_disjoint(nodes_a, nodes_b);
@@ -73,7 +73,7 @@ note: erroneous constant encountered
   |         let () = AssertNoConflict::<Self, F::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn <common::RootContext as michiu_view::DodStoreExt>::run::<{closure@$DIR/tests/ui/run.rs:34:12: 34:69}, (TagMut<common::MidStore>, TagRef<common::TestFxHashMap>), (michiu_view::Step<0, michiu_view::Leaf>, michiu_view::Step<0, michiu_view::Step<0, michiu_view::Leaf>>), ()>`
+note: the above error was encountered while instantiating `fn <common::RootContext as michiu_view::prelude::DodStoreExt>::run::<{closure@$DIR/tests/ui/run.rs:34:12: 34:69}, (michiu_view::__private::TagMut<common::MidStore>, michiu_view::__private::TagRef<common::TestFxHashMap>), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>), ()>`
   --> tests/ui/run.rs:34:5
    |
 34 |     cx.run(|_: ViewMut<'_, MidStore>, _: ViewRef<'_, TestFxHashMap>| {});

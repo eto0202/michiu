@@ -1,7 +1,5 @@
-#![expect(clippy::inline_always)]
+#![expect(clippy::inline_always, clippy::doc_markdown)]
 #![recursion_limit = "256"]
-
-use std::marker::PhantomData;
 
 mod dod_macros;
 mod index;
@@ -12,11 +10,39 @@ mod split;
 mod store;
 mod store_macros;
 
-pub use index::*;
-pub use narrow::*;
-pub use pair_split::*;
-pub use split::*;
-pub use store::*;
+extern crate self as michiu_view;
+
+#[cfg(feature = "macros")]
+#[expect(unused)]
+pub use michiu_view_macros::*;
+
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::{
+        __for_each_tuple, __for_each_tuple_tiered, __impl_view_target_tuple,
+        index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
+        pair_split::MutRefPair,
+        prelude::*,
+        split::{
+            AssertSplitValid, TagMut, TagRef, ViewSplitOutput, ViewTask, assert_no_split_conflicts,
+        },
+        store::{AssertNoConflict, assert_no_borrow_conflicts},
+    };
+    pub use std::marker::PhantomData;
+}
+
+pub mod prelude {
+    pub use crate::{
+        MutTarget, RefTarget, ViewMut, ViewRef, dod_cols, dod_store, impl_dod_store,
+        impl_dod_target,
+        index::Idx,
+        narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
+        pair_split::ViewPairExt,
+        store::{BorrowStoreCol, DodStore, DodStoreExt, FetchMut, FetchRef, Leaf, RangeNode, Step},
+    };
+}
+
+use std::marker::PhantomData;
 
 /// 読み取り専用ビュー。
 /// `'a` に対して共変（Covariant）であり、中身に関わらず常に `Copy` 。

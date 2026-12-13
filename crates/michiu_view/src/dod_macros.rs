@@ -4,7 +4,7 @@
 macro_rules! impl_dod_target {
     ($($Ty:ty),* $(,)?) => {
         $(
-            impl $crate::RefTarget for $Ty {
+            impl $crate::__private::RefTarget for $Ty {
                 type ConstPtrs = *const $Ty;
                 type Refs<'a> = &'a $Ty where Self: 'a;
 
@@ -18,7 +18,7 @@ macro_rules! impl_dod_target {
                 }
             }
 
-            impl $crate::MutTarget for $Ty {
+            impl $crate::__private::MutTarget for $Ty {
                 type MutPtrs = *mut $Ty;
                 type MutRefs<'a> = &'a mut $Ty where Self: 'a;
 
@@ -36,75 +36,75 @@ macro_rules! impl_dod_target {
                 }
             }
 
-            impl<'a> From<&'a $Ty> for $crate::ViewRef<'a, $Ty> {
+            impl<'a> From<&'a $Ty> for $crate::__private::ViewRef<'a, $Ty> {
                 #[inline(always)]
                 fn from(r: &'a $Ty) -> Self {
                     Self::new(r)
                 }
             }
 
-            impl<'a> From<&'a mut $Ty> for $crate::ViewMut<'a, $Ty> {
+            impl<'a> From<&'a mut $Ty> for $crate::__private::ViewMut<'a, $Ty> {
                 #[inline(always)]
                 fn from(r: &'a mut $Ty) -> Self {
                     Self::new(r)
                 }
             }
 
-            impl $crate::HasColRef<$Ty, $crate::Idx<0>> for $Ty {
+            impl $crate::__private::HasColRef<$Ty, $crate::__private::Idx<0>> for $Ty {
                 #[inline(always)]
                 unsafe fn get_ref_ptrs(ptr: Self::ConstPtrs) -> Self::ConstPtrs {
                     ptr
                 }
             }
 
-            impl $crate::HasColMut<$Ty, $crate::Idx<0>> for $Ty {
+            impl $crate::__private::HasColMut<$Ty, $crate::__private::Idx<0>> for $Ty {
                 #[inline(always)]
                 unsafe fn get_mut_ptrs(ptr: Self::MutPtrs) -> Self::MutPtrs {
                     ptr
                 }
             }
 
-            impl<From: $crate::HasColRef<$Ty, I>, I> $crate::ExtractRef<From, I> for $Ty {
+            impl<From: $crate::__private::HasColRef<$Ty, I>, I> $crate::__private::ExtractRef<From, I> for $Ty {
                 #[inline(always)]
                 unsafe fn extract_ref_ptrs(ptrs: From::ConstPtrs) -> Self::ConstPtrs {
                     unsafe { From::get_ref_ptrs(ptrs) }
                 }
             }
 
-            impl<From: $crate::HasColMut<$Ty, I>, I> $crate::ExtractMut<From, I> for $Ty {
+            impl<From: $crate::__private::HasColMut<$Ty, I>, I> $crate::__private::ExtractMut<From, I> for $Ty {
                 #[inline(always)]
                 unsafe fn extract_mut_ptrs(ptrs: From::MutPtrs) -> Self::MutPtrs {
                     unsafe { From::get_mut_ptrs(ptrs) }
                 }
             }
 
-            impl<Store, Path> $crate::FetchRef<Store, Path> for $Ty
+            impl<Store, Path> $crate::__private::FetchRef<Store, Path> for $Ty
             where
-                Store: $crate::BorrowStoreCol<$Ty, Path>,
+                Store: $crate::__private::BorrowStoreCol<$Ty, Path>,
             {
-                const RANGES: &'static [$crate::RangeNode] = &[$crate::RangeNode::Span(
-                    <Store as $crate::BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
-                    <Store as $crate::BorrowStoreCol<$Ty, Path>>::BIT_LEN,
+                const RANGES: &'static [$crate::__private::RangeNode] = &[$crate::__private::RangeNode::Span(
+                    <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
+                    <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::BIT_LEN,
                 )];
 
                 #[inline(always)]
                 unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
-                    unsafe { <Store as $crate::BorrowStoreCol<$Ty, Path>>::col_ptr(store).cast_const() }
+                    unsafe { <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::col_ptr(store).cast_const() }
                 }
             }
 
-            impl<Store, Path> $crate::FetchMut<Store, Path> for $Ty
+            impl<Store, Path> $crate::__private::FetchMut<Store, Path> for $Ty
             where
-                Store: $crate::BorrowStoreCol<$Ty, Path>,
+                Store: $crate::__private::BorrowStoreCol<$Ty, Path>,
             {
-                const RANGES: &'static [$crate::RangeNode] = &[$crate::RangeNode::Span(
-                    <Store as $crate::BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
-                    <Store as $crate::BorrowStoreCol<$Ty, Path>>::BIT_LEN,
+                const RANGES: &'static [$crate::__private::RangeNode] = &[$crate::__private::RangeNode::Span(
+                    <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
+                    <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::BIT_LEN,
                 )];
 
                 #[inline(always)]
                 unsafe fn fetch_mut_ptrs(store: *mut Store) -> Self::MutPtrs {
-                    unsafe { <Store as $crate::BorrowStoreCol<$Ty, Path>>::col_ptr(store) }
+                    unsafe { <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::col_ptr(store) }
                 }
             }
         )*
@@ -122,8 +122,8 @@ macro_rules! dod_cols {
         $vis:vis $Ty:ident ( $Inner:ty ) ;
         $($rest:tt)*
     ) => {
-        $crate::dod_cols!(@define $(#[$meta])* $vis struct $Ty ( $vis $Inner ));
-        $crate::dod_cols!($($rest)*);
+        $crate::__private::dod_cols!(@define $(#[$meta])* $vis struct $Ty ( $vis $Inner ));
+        $crate::__private::dod_cols!($($rest)*);
     };
 
     // 内部フィールドの可視性を明示した場合
@@ -132,8 +132,8 @@ macro_rules! dod_cols {
         $vis:vis $Ty:ident ( $field_vis:vis $Inner:ty ) ;
         $($rest:tt)*
     ) => {
-        $crate::dod_cols!(@define $(#[$meta])* $vis struct $Ty ( $field_vis $Inner ));
-        $crate::dod_cols!($($rest)*);
+        $crate::__private::dod_cols!(@define $(#[$meta])* $vis struct $Ty ( $field_vis $Inner ));
+        $crate::__private::dod_cols!($($rest)*);
     };
 
     // 実体生成
@@ -167,6 +167,6 @@ macro_rules! dod_cols {
             }
         }
 
-        $crate::impl_dod_target!($Ty);
+        $crate::__private::impl_dod_target!($Ty);
     };
 }
