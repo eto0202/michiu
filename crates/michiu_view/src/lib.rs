@@ -3,8 +3,9 @@
 
 use std::marker::PhantomData;
 
+mod dod_macros;
 mod index;
-mod inner_macro;
+mod inner_macros;
 mod narrow;
 mod pair_split;
 mod split;

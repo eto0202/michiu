@@ -26,7 +26,7 @@ note: erroneous constant encountered
   |         let () = AssertSplitValid::<F::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/run.rs:18:14: 18:50}, (TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::Idx<0>, michiu_view::Idx<0>),), ()>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::run::<{closure@$DIR/tests/ui/run.rs:18:14: 18:50}, (TagMut<(common::TestVec, common::TestVec)>,), ((Idx<0>, Idx<0>),), ()>`
   --> tests/ui/run.rs:18:5
    |
 18 |     view.run(|_: ViewMut<'_, (TestVec, TestVec)>| {});

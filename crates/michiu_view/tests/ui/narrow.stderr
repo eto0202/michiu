@@ -21,7 +21,7 @@ note: erroneous constant encountered
   |         let () = AssertUnique::<Indices>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::narrow::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::narrow::<(common::TestVec, common::TestVec), (michiu_view::Idx<0>, michiu_view::Idx<0>)>`
+note: the above error was encountered while instantiating `fn michiu_view::narrow::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::narrow::<(common::TestVec, common::TestVec), (Idx<0>, Idx<0>)>`
   --> tests/ui/narrow.rs:17:46
    |
 17 |     let _: ViewMut<'_, (TestVec, TestVec)> = view.narrow();

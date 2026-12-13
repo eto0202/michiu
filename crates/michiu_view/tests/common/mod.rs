@@ -6,159 +6,43 @@ use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
 use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 
-// ====================================================
-// テスト用
-// ====================================================
 new_key_type! {
     pub struct Key;
 }
 
-pub struct TestSlotMap(pub SlotMap<Key, ()>);
-pub struct TestSecondaryMap(pub SecondaryMap<Key, f32>);
-pub struct TestSparseSecondaryMap(pub SparseSecondaryMap<Key, f32>);
+dod_cols! {
+    /// エンティティ生存管理マップ
+    #[derive(Debug, Default)]
+    pub TestSlotMap(pub SlotMap<Key, ()>);
 
-pub struct TestVec(pub Vec<Key>);
-pub struct TestSmallVec(pub SmallVec<[Key; 4]>);
+    #[derive(Debug, Default)]
+    pub TestSecondaryMap(pub SecondaryMap<Key, f32>);
 
-pub struct TestHashMap(pub HashMap<Key, f32>);
-pub struct TestHashSet(pub HashSet<Key>);
+    #[derive(Debug, Default)]
+    pub TestSparseSecondaryMap(pub SparseSecondaryMap<Key, f32>);
 
-pub struct TestFxHashMap(pub FxHashMap<Key, f32>);
-pub struct TestFxHashSet(pub FxHashSet<Key>);
+    #[derive(Debug, Default)]
+    pub TestVec(pub Vec<Key>);
 
-// テスト用の第1段階マクロ（dod_cols!）のプロトタイプ
-macro_rules! impl_dod_col {
-    ($($Ty:ident ($Inner:ty)),* $(,)?) => {
-        $(
-            impl core::ops::Deref for $Ty {
-                type Target = $Inner;
-                #[inline(always)]
-                fn deref(&self) -> &Self::Target { &self.0 }
-            }
+    #[derive(Debug, Default)]
+    pub TestSmallVec(pub SmallVec<[Key; 4]>);
 
-            impl core::ops::DerefMut for $Ty {
-                #[inline(always)]
-                fn deref_mut(&mut self) -> &mut Self::Target { &mut self.0 }
-            }
+    #[derive(Debug, Default)]
+    pub TestHashMap(pub HashMap<Key, f32>);
 
-            impl RefTarget for $Ty {
-                type ConstPtrs = *const $Ty;
-                type Refs<'a> = &'a $Ty where Self: 'a;
+    #[derive(Debug, Default)]
+    pub TestHashSet(pub HashSet<Key>);
 
-                #[inline(always)]
-                unsafe fn ptrs_to_refs<'a>(ptr: Self::ConstPtrs) -> Self::Refs<'a> {
-                    unsafe { &*ptr }
-                }
-                #[inline(always)]
-                fn refs_to_ptrs(refs: Self::Refs<'_>) -> Self::ConstPtrs {
-                    std::ptr::from_ref::<$Ty>(refs)
-                }
-            }
+    #[derive(Debug, Default)]
+    pub TestFxHashMap(pub FxHashMap<Key, f32>);
 
-            impl MutTarget for $Ty {
-                type MutPtrs = *mut $Ty;
-                type MutRefs<'a> = &'a mut $Ty where Self: 'a;
+    #[derive(Debug, Default)]
+    pub TestFxHashSet(pub FxHashSet<Key>);
 
-                #[inline(always)]
-                unsafe fn ptrs_to_mut_refs<'a>(ptr: Self::MutPtrs) -> Self::MutRefs<'a> {
-                    unsafe { &mut *ptr }
-                }
-                #[inline(always)]
-                fn mut_refs_to_ptrs(refs: Self::MutRefs<'_>) -> Self::MutPtrs {
-                    std::ptr::from_mut::<$Ty>(refs)
-                }
-                #[inline(always)]
-                fn mut_to_const_ptrs(ptr: Self::MutPtrs) -> Self::ConstPtrs {
-                    ptr.cast_const()
-                }
-            }
-
-            impl<'a> From<&'a $Ty> for ViewRef<'a, $Ty> {
-                #[inline(always)]
-                fn from(r: &'a $Ty) -> Self { Self::new(r) }
-            }
-
-            impl<'a> From<&'a mut $Ty> for ViewMut<'a, $Ty> {
-                #[inline(always)]
-                fn from(r: &'a mut $Ty) -> Self { Self::new(r) }
-            }
-
-            impl HasColRef<$Ty, Idx<0>> for $Ty {
-                #[inline(always)]
-                unsafe fn get_ref_ptrs(ptr: Self::ConstPtrs) -> Self::ConstPtrs { ptr }
-            }
-
-            impl HasColMut<$Ty, Idx<0>> for $Ty {
-                #[inline(always)]
-                unsafe fn get_mut_ptrs(ptr: Self::MutPtrs) -> Self::MutPtrs { ptr }
-            }
-
-            impl<From: HasColRef<$Ty, I>, I> ExtractRef<From, I> for $Ty {
-                #[inline(always)]
-                unsafe fn extract_ref_ptrs(ptrs: From::ConstPtrs) -> Self::ConstPtrs {
-                    unsafe { From::get_ref_ptrs(ptrs) }
-                }
-            }
-
-            impl<From: HasColMut<$Ty, I>, I> ExtractMut<From, I> for $Ty {
-                #[inline(always)]
-                unsafe fn extract_mut_ptrs(ptrs: From::MutPtrs) -> Self::MutPtrs {
-                    unsafe { From::get_mut_ptrs(ptrs) }
-                }
-            }
-        )*
-    };
+    // プリミティブフラグ
+    #[derive(Debug, Clone, Copy, Default)]
+    pub(crate) IsDirty(bool);
 }
-
-impl_dod_col!(
-    TestSlotMap(SlotMap<Key, ()>),
-    TestSecondaryMap(SecondaryMap<Key, f32>),
-    TestSparseSecondaryMap(SparseSecondaryMap<Key, f32>),
-    TestVec(Vec<Key>),
-    TestSmallVec(SmallVec<[Key; 4]>),
-    TestHashMap(HashMap<Key, f32>),
-    TestHashSet(HashSet<Key>),
-    TestFxHashMap(FxHashMap<Key, f32>),
-    TestFxHashSet(FxHashSet<Key>),
-);
-
-// テスト用
-// 第1段階マクロでカラムにも FetchRef/FetchMut を追加
-macro_rules! impl_dod_col_fetch {
-    ($($Ty:ident),* $(,)?) => {
-        $(
-            impl<Store, Path> FetchRef<Store, Path> for $Ty
-            where
-                Store: BorrowStoreCol<$Ty, Path>,
-            {
-                const RANGES: &'static [RangeNode] = &[RangeNode::Span(
-                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
-                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_LEN,
-                )];
-                #[inline(always)]
-                unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
-                    unsafe { <Store as BorrowStoreCol<$Ty, Path>>::col_ptr(store).cast_const() }
-                }
-            }
-
-            impl<Store, Path> FetchMut<Store, Path> for $Ty
-            where
-                Store: BorrowStoreCol<$Ty, Path>,
-            {
-                const RANGES: &'static [RangeNode] = &[RangeNode::Span(
-                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_OFFSET,
-                    <Store as BorrowStoreCol<$Ty, Path>>::BIT_LEN,
-                )];
-                #[inline(always)]
-                unsafe fn fetch_mut_ptrs(store: *mut Store) -> Self::MutPtrs {
-                    unsafe { <Store as BorrowStoreCol<$Ty, Path>>::col_ptr(store) }
-                }
-            }
-        )*
-    };
-}
-
-impl_dod_col_fetch!(TestSlotMap, TestSecondaryMap, TestVec, TestFxHashMap);
 
 // 3階層ネスト構造: RootContext -> MidStore -> LeafStore
 pub struct LeafStore {
@@ -174,30 +58,7 @@ pub struct RootContext {
     pub mid: MidStore,
 }
 
-// ここが将来 #[derive(DodStore)] によって自動生成される部分
-// サブStore自体も ViewRef / ViewMut で丸ごと借りられるよう RefTarget/MutTarget/Fetch を実装する
-impl_dod_col_fetch!(LeafStore, MidStore);
-// 実際は LeafStore/MidStore 用の RefTarget/MutTarget も自動生成される
-macro_rules! impl_store_as_target {
-    ($($Ty:ident),*) => {
-        $(
-            impl RefTarget for $Ty {
-                type ConstPtrs = *const $Ty;
-                type Refs<'a> = &'a $Ty where Self: 'a;
-                unsafe fn ptrs_to_refs<'a>(ptr: Self::ConstPtrs) -> Self::Refs<'a> { unsafe { &*ptr } }
-                fn refs_to_ptrs(refs: Self::Refs<'_>) -> Self::ConstPtrs { std::ptr::from_ref(refs) }
-            }
-            impl MutTarget for $Ty {
-                type MutPtrs = *mut $Ty;
-                type MutRefs<'a> = &'a mut $Ty where Self: 'a;
-                unsafe fn ptrs_to_mut_refs<'a>(ptr: Self::MutPtrs) -> Self::MutRefs<'a> { unsafe { &mut *ptr } }
-                fn mut_refs_to_ptrs(refs: Self::MutRefs<'_>) -> Self::MutPtrs { std::ptr::from_mut(refs) }
-                fn mut_to_const_ptrs(ptr: Self::MutPtrs) -> Self::ConstPtrs { ptr.cast_const() }
-            }
-        )*
-    };
-}
-impl_store_as_target!(LeafStore, MidStore);
+impl_dod_target!(LeafStore, MidStore);
 
 // LeafStore の DodStore 実装
 impl DodStore for LeafStore {
