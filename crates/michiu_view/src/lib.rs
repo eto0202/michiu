@@ -10,6 +10,7 @@ mod narrow;
 mod pair_split;
 mod split;
 mod store;
+mod store_macros;
 
 pub use index::*;
 pub use narrow::*;

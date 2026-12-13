@@ -350,3 +350,50 @@ fn test_pair_reorganize() {
     parent_pipeline(m, r, k);
     assert_eq!(fx[&k], 101.0);
 }
+
+#[test]
+#[expect(clippy::cast_precision_loss)]
+fn test_macro_generated_stores() {
+    let mut cx = AutoRootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: AutoMidStore::default(),
+        is_dirty: root_cols::IsDirty(false),
+        debug: OpaqueDebugStore {
+            frame: 1,
+            enabled: true,
+        },
+    };
+
+    let k = cx.run(
+        |target: ViewMut<
+            '_,
+            (
+                TestSlotMap,
+                leaf_cols::VecCol,
+                TestSecondaryMap,
+                root_cols::IsDirty,
+            ),
+        >,
+         deps: ViewRef<'_, OpaqueDebugStore>| {
+            let (slots, vec, sec, is_dirty) = target.unpack();
+            let debug = deps.unpack();
+
+            let k = slots.insert(());
+            if debug.enabled {
+                vec.push(k);
+                sec.insert(k, debug.frame as f32 * 10.0);
+                is_dirty.0 = true;
+            }
+            k
+        },
+    );
+
+    cx.run(
+        |fx: ViewMut<'_, leaf_cols::FxCol>, sec: ViewRef<'_, TestSecondaryMap>| {
+            fx.unpack().insert(k, sec.unpack()[k] + 5.0);
+        },
+    );
+
+    let leaf_ref: ViewRef<'_, AutoLeafStore> = cx.borrow();
+    assert_eq!(leaf_ref.unpack().fx[&k], 15.0);
+}

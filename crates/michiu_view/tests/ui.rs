@@ -11,4 +11,5 @@ fn ui() {
     t.compile_fail("tests/ui/pair_split.rs");
     t.compile_fail("tests/ui/run.rs");
     t.compile_fail("tests/ui/split.rs");
+    t.compile_fail("tests/ui/store.rs");
 }

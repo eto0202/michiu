@@ -138,3 +138,47 @@ where
         unsafe { MidStore::col_ptr(sub) }
     }
 }
+
+// ===========================================================================
+// Store マクロ
+// ===========================================================================
+
+// NewType生成 + Store定義を一貫して記述（in mod 隔離あり）
+dod_store! {
+    #[derive(Debug, Default)]
+    pub struct AutoLeafStore in mod leaf_cols {
+        #[derive(Debug, Default)]
+        pub vec: new VecCol(Vec<Key>),
+        #[derive(Debug, Default)]
+        pub fx: new FxCol(FxHashMap<Key, f32>),
+    }
+}
+
+// opaque のみを持つ Store（DebugStore 相当）
+dod_store! {
+    #[derive(Debug, Default)]
+    pub struct OpaqueDebugStore {
+        pub frame: opaque u64,
+        pub enabled: opaque bool,
+    }
+}
+
+// 既存の型（TestSecondaryMap）とサブStoreをまとめる
+dod_store! {
+    #[derive(Default)]
+    pub struct AutoMidStore {
+        pub leaf: sub AutoLeafStore,
+        pub sec: TestSecondaryMap,
+    }
+}
+
+// 3階層目のルート（#[new] も混在可能）
+dod_store! {
+    pub struct AutoRootContext in mod root_cols {
+        pub slots: TestSlotMap,
+        pub mid: sub AutoMidStore,
+        #[derive(Debug, Clone, Copy, Default)]
+        pub is_dirty: new IsDirty(bool),
+        pub debug: sub OpaqueDebugStore,
+    }
+}

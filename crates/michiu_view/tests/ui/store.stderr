@@ -1,0 +1,46 @@
+error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::AssertNoConflict::<common::AutoRootContext, ((michiu_view::TagMut<common::OpaqueDebugStore>, michiu_view::TagRef<common::OpaqueDebugStore>), (michiu_view::Step<1, michiu_view::Leaf>, michiu_view::Step<1, michiu_view::Leaf>))>::OK` failed inside this call
+  |
+note: inside `michiu_view::assert_no_borrow_conflicts`
+ --> src/store.rs
+  |
+  |                 assert_groups_disjoint(nodes_a, nodes_b);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_groups_disjoint`
+ --> src/store.rs
+  |
+  |             assert_node_vs_node(a[i], b[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/store.rs
+  |
+  |         let () = AssertNoConflict::<Self, F::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn <common::AutoRootContext as michiu_view::DodStoreExt>::run::<{closure@$DIR/tests/ui/store.rs:25:12: 25:80}, (TagMut<common::OpaqueDebugStore>, TagRef<common::OpaqueDebugStore>), (michiu_view::Step<1, michiu_view::Leaf>, michiu_view::Step<1, michiu_view::Leaf>), ()>`
+  --> tests/ui/store.rs:25:5
+   |
+25 |     cx.run(|_: ViewMut<'_, OpaqueDebugStore>, _: ViewRef<'_, OpaqueDebugStore>| {});
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
