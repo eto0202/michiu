@@ -31,6 +31,7 @@ trybuild = "1.0.127"
 slotmap = "1.1.1"
 smallvec = "1.16.5"
 rustc-hash = "2.1.3"
+derive_more = { version = "2.1.1", features = ["debug", "deref", "deref_mut", "into_iterator"] }
 
 [dependencies]
 michiu_view_macros = { path = "../michiu_view_macros", optional = true }

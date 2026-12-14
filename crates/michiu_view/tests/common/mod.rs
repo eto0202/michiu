@@ -27,22 +27,26 @@ dod_cols! {
     #[derive(Debug, Default)]
     pub TestSmallVec(pub SmallVec<[Key; 4]>);
 
-    #[derive(Debug, Default)]
-    pub TestHashMap(pub HashMap<Key, f32>);
-
-    #[derive(Debug, Default)]
-    pub TestHashSet(pub HashSet<Key>);
-
-    #[derive(Debug, Default)]
-    pub TestFxHashMap(pub FxHashMap<Key, f32>);
-
-    #[derive(Debug, Default)]
-    pub TestFxHashSet(pub FxHashSet<Key>);
-
     // プリミティブフラグ
     #[derive(Debug, Clone, Copy, Default)]
     pub(crate) IsDirty(bool);
 }
+
+// ====================================================================
+// proc-macro 版
+// ====================================================================
+
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+pub struct TestHashMap(pub HashMap<Key, f32>);
+
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+pub struct TestHashSet(pub HashSet<Key>);
+
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+pub struct TestFxHashMap(pub FxHashMap<Key, f32>);
+
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+pub struct TestFxHashSet(pub FxHashSet<Key>);
 
 // 3階層ネスト構造: RootContext -> MidStore -> LeafStore
 pub struct LeafStore {
@@ -194,4 +198,42 @@ dod_store! {
         /// ドキュメント3-5
         pub debug: sub OpaqueDebugStore,
     }
+}
+
+// ====================================================================
+// proc-macro 版
+// ====================================================================
+
+#[derive(michiu_view::DodCol, Default)]
+pub struct PlainBoolFlag(pub bool);
+
+#[derive(michiu_view::DodStore, Default)]
+pub struct DeriveDebugStore {
+    #[dod(opaque)]
+    pub frame: u64,
+    #[dod(opaque)]
+    pub enabled: bool,
+}
+
+#[derive(michiu_view::DodStore, Default)]
+pub struct DeriveLeafStore {
+    pub vec: TestVec,
+    pub fx: TestFxHashMap,
+}
+
+#[derive(michiu_view::DodStore, Default)]
+pub struct DeriveMidStore {
+    #[dod(sub)]
+    pub leaf: DeriveLeafStore,
+    pub sec: TestSecondaryMap,
+}
+
+#[derive(michiu_view::DodStore)]
+pub struct DeriveRootContext {
+    pub slots: TestSlotMap,
+    #[dod(sub)]
+    pub mid: DeriveMidStore,
+    pub flag: PlainBoolFlag,
+    #[dod(sub)]
+    pub debug: DeriveDebugStore,
 }

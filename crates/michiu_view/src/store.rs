@@ -1,6 +1,4 @@
-use crate::__private::{
-    __for_each_tuple_tiered, MutTarget, PhantomData, RefTarget, TagMut, TagRef, ViewMut, ViewRef,
-};
+use crate::__private::{MutTarget, PhantomData, RefTarget, TagMut, TagRef, ViewMut, ViewRef};
 
 // ============================================================================
 // 任意階層 Store 借用 & 区間交差検証

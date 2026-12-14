@@ -1,4 +1,3 @@
-#[macro_export]
 macro_rules! __impl_view_target_tuple {
     ($(($T:ident : $idx:tt)),+ $(,)?) => {
         impl<$($T: $crate::__private::RefTarget),+> $crate::__private::RefTarget for ($($T,)+) {
@@ -52,16 +51,14 @@ macro_rules! __impl_view_target_tuple {
     };
 }
 
-#[macro_export]
 macro_rules! __for_each_tuple {
     ($cb:ident, [ $($acc:tt)* ] ; ) => {};
     ($cb:ident, [ $($acc:tt)* ] ; $head:tt $(, $tail:tt)* $(,)?) => {
         $cb!($($acc)* $head);
-        $crate::__private::__for_each_tuple!($cb, [ $($acc)* $head, ] ; $($tail),*);
+        __for_each_tuple!($cb, [ $($acc)* $head, ] ; $($tail),*);
     };
 }
 
-#[macro_export]
 macro_rules! __for_each_tuple_tiered {
     ($cb:ident, [ $($acc:tt)* ] ; ) => {};
     (
@@ -70,10 +67,10 @@ macro_rules! __for_each_tuple_tiered {
         $(, @tier $rest_feat:tt => [ $($rest_item:tt),+ $(,)? ])* $(,)?
     ) => {
         #[cfg(feature = $feat)]
-        $crate::__private::__for_each_tuple!($cb, [ $($acc)* ] ; $($item),+);
+        __for_each_tuple!($cb, [ $($acc)* ] ; $($item),+);
 
         #[cfg(feature = $feat)]
-        $crate::__private::__for_each_tuple_tiered!(
+        __for_each_tuple_tiered!(
             $cb, [ $($acc)* $($item,)+ ] ;
             $(@tier $rest_feat => [ $($rest_item),+ ]),*
         );

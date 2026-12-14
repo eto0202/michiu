@@ -1,0 +1,23 @@
+error: duplicate column type `bool` in DodStore; wrap it in a NewType (e.g. `dod_cols!`) or mark it with `#[dod(opaque)]`
+  --> tests/ui/derive_store.rs:19:17
+   |
+19 |     pub flag_b: bool,
+   |                 ^^^^
+
+error: duplicate column type `TestVec` in DodStore; wrap it in a NewType (e.g. `dod_cols!`) or mark it with `#[dod(opaque)]`
+  --> tests/ui/derive_store.rs:26:16
+   |
+26 |     pub vec_b: TestVec,
+   |                ^^^^^^^
+
+error: conflicting `dod` attributes on the same field
+  --> tests/ui/derive_store.rs:32:16
+   |
+32 |     #[dod(sub, opaque)]
+   |                ^^^^^^
+
+error: `#[derive(DodStore)]` does not support generic parameters.
+  --> tests/ui/derive_store.rs:38:24
+   |
+38 | pub struct GenericStore<T> {
+   |                        ^^^

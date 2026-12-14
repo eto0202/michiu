@@ -1,4 +1,4 @@
-//#[path = "ui/pair_split.rs"]
+//#[path = "ui/derive_store.rs"]
 //#[allow(dead_code)]
 //mod _edit_tmp;
 
@@ -14,4 +14,6 @@ fn ui() {
     t.compile_fail("tests/ui/run.rs");
     t.compile_fail("tests/ui/split.rs");
     t.compile_fail("tests/ui/store.rs");
+    t.compile_fail("tests/ui/derive_store.rs");
+    t.compile_fail("tests/ui/conflict.rs");
 }

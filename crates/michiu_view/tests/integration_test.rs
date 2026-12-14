@@ -397,3 +397,39 @@ fn test_macro_generated_stores() {
     let leaf_ref: ViewRef<'_, AutoLeafStore> = cx.borrow();
     assert_eq!(leaf_ref.unpack().fx[&k], 15.0);
 }
+
+#[test]
+#[expect(clippy::cast_precision_loss)]
+fn test_derive_store_hierarchy() {
+    let mut cx = DeriveRootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: DeriveMidStore::default(),
+        flag: PlainBoolFlag(false),
+        debug: DeriveDebugStore {
+            frame: 7,
+            enabled: true,
+        },
+    };
+
+    let k = cx.run(
+        |target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap, PlainBoolFlag)>,
+         deps: ViewRef<'_, DeriveDebugStore>| {
+            let (slots, vec, sec, flag) = target.unpack();
+            let debug = deps.unpack();
+            let k = slots.insert(());
+            if debug.enabled {
+                vec.push(k);
+                sec.insert(k, debug.frame as f32);
+                flag.0 = true;
+            }
+            k
+        },
+    );
+
+    let leaf: ViewRef<'_, DeriveLeafStore> = cx.borrow();
+    assert_eq!(leaf.unpack().vec.len(), 1);
+    let flag_ref: ViewRef<'_, PlainBoolFlag> = cx.borrow();
+    assert!(flag_ref.unpack().0);
+    let sec_ref: ViewRef<'_, TestSecondaryMap> = cx.borrow();
+    assert_eq!(sec_ref.unpack()[k], 7.0);
+}

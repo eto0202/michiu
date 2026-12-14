@@ -1,6 +1,5 @@
 use crate::__private::{
-    __for_each_tuple_tiered, AssertUnique, FieldIdx, FieldIdxList, Idx, MutTarget, RefTarget,
-    ViewMut, ViewRef,
+    AssertUnique, FieldIdx, FieldIdxList, Idx, MutTarget, RefTarget, ViewMut, ViewRef,
 };
 
 // ============================================================================

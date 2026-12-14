@@ -1,9 +1,11 @@
 #![expect(clippy::inline_always, clippy::doc_markdown)]
 #![recursion_limit = "256"]
 
+#[macro_use]
+mod inner_macros;
+
 mod dod_macros;
 mod index;
-mod inner_macros;
 mod narrow;
 mod pair_split;
 mod split;
@@ -13,13 +15,11 @@ mod store_macros;
 extern crate self as michiu_view;
 
 #[cfg(feature = "macros")]
-#[expect(unused)]
 pub use michiu_view_macros::*;
 
 #[doc(hidden)]
 pub mod __private {
     pub use crate::{
-        __for_each_tuple, __for_each_tuple_tiered, __impl_view_target_tuple,
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
         pair_split::MutRefPair,
         prelude::*,
