@@ -1,0 +1,56 @@
+error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::FnTestStore, ((michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagRef<(common::TestVec, common::TestSlotMap)>), ((michiu_view::prelude::Leaf, michiu_view::prelude::Leaf), (michiu_view::prelude::Leaf, michiu_view::prelude::Leaf)))>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_borrow_conflicts`
+ --> src/store.rs
+  |
+  |                 assert_groups_disjoint(nodes_a, nodes_b);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_groups_disjoint`
+ --> src/store.rs
+  |
+  |             assert_node_vs_node(a[i], b[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |                 assert_node_vs_node(list[i], b);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> src/store.rs
+  |
+  |                 assert_span_vs_node(s1, l1, list[i]);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/store.rs
+  |
+  |         let () = AssertNoConflict::<Self, F::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn <common::FnTestStore as michiu_view::prelude::DodStoreExt>::run::<for<'a, 'b> fn(michiu_view::ViewMut<'a, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewRef<'b, (common::TestVec, common::TestSlotMap)>) {err_conflict_fn}, (michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagRef<(common::TestVec, common::TestSlotMap)>), ((michiu_view::prelude::Leaf, michiu_view::prelude::Leaf), (michiu_view::prelude::Leaf, michiu_view::prelude::Leaf)), ()>`
+  --> tests/ui/dod_fn_conflict.rs:23:5
+   |
+23 |     store.run(err_conflict_fn);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^

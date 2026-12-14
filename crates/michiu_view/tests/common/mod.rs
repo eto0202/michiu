@@ -36,15 +36,19 @@ dod_cols! {
 // proc-macro 版
 // ====================================================================
 
+/// ドキュメント
 #[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
 pub struct TestHashMap(pub HashMap<Key, f32>);
 
+/// ドキュメント
 #[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
 pub struct TestHashSet(pub HashSet<Key>);
 
+/// ドキュメント
 #[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
 pub struct TestFxHashMap(pub FxHashMap<Key, f32>);
 
+/// ドキュメント
 #[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
 pub struct TestFxHashSet(pub FxHashSet<Key>);
 
@@ -236,4 +240,29 @@ pub struct DeriveRootContext {
     pub flag: PlainBoolFlag,
     #[dod(sub)]
     pub debug: DeriveDebugStore,
+}
+
+// ====================================================================
+// dod_fn 用
+// ====================================================================
+
+pub mod mod_a {
+    #[derive(michiu_view::DodCol, Default)]
+    pub struct Dirty(pub bool);
+}
+pub mod mod_b {
+    #[derive(michiu_view::DodCol, Default)]
+    pub struct Dirty(pub bool);
+}
+
+#[derive(michiu_view::DodStore, Default)]
+pub struct FnTestStore {
+    pub slots: TestSlotMap,
+    pub vec: TestVec,
+    pub sec: TestSecondaryMap,
+    pub fx: TestFxHashMap,
+    #[dod(sub)]
+    pub debug: DeriveDebugStore,
+    pub dirty_a: mod_a::Dirty,
+    pub dirty_b: mod_b::Dirty,
 }

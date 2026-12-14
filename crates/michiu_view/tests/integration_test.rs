@@ -1,3 +1,5 @@
+#![expect(clippy::cast_precision_loss)]
+
 mod common;
 
 use common::*;
@@ -102,7 +104,6 @@ fn sub_two_muts(m1: ViewMut<'_, TestVec>, m2: ViewMut<'_, TestSmallVec>, k: Key)
 }
 
 #[test]
-#[expect(clippy::cast_precision_loss)]
 fn test_view_split_and_run() {
     let mut slots = TestSlotMap(SlotMap::with_key());
     let mut sec = TestSecondaryMap(SecondaryMap::new());
@@ -298,7 +299,6 @@ fn step1_write(
 }
 
 // 2: 1で書き換えた TestSecondaryMap を今度はRef側に混ぜて読み、TestFxHashMap を更新
-#[expect(clippy::cast_precision_loss)]
 fn step2_read_and_write(
     target: ViewMut<'_, TestFxHashMap>,
     deps: ViewRef<'_, (TestSecondaryMap, TestSlotMap, TestSmallVec)>,
@@ -352,7 +352,6 @@ fn test_pair_reorganize() {
 }
 
 #[test]
-#[expect(clippy::cast_precision_loss)]
 fn test_macro_generated_stores() {
     let mut cx = AutoRootContext {
         slots: TestSlotMap(SlotMap::with_key()),
@@ -399,7 +398,6 @@ fn test_macro_generated_stores() {
 }
 
 #[test]
-#[expect(clippy::cast_precision_loss)]
 fn test_derive_store_hierarchy() {
     let mut cx = DeriveRootContext {
         slots: TestSlotMap(SlotMap::with_key()),
@@ -432,4 +430,84 @@ fn test_derive_store_hierarchy() {
     assert!(flag_ref.unpack().0);
     let sec_ref: ViewRef<'_, TestSecondaryMap> = cx.borrow();
     assert_eq!(sec_ref.unpack()[k], 7.0);
+}
+
+// タプル(ローカル構造体) + 単体(直接展開) の基本パターン
+#[michiu_view::dod_fn]
+fn spawn_and_loop(
+    mut target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap)>,
+    deps: ViewRef<'_, DeriveDebugStore>,
+) -> Key {
+    let k = target.test_slot_map.insert(());
+    target.test_vec.push(k);
+
+    // フィールド分割借用なので、vec をイテレートしながら sec を書き換えても完全に通る
+    for &id in target.test_vec.iter() {
+        if deps.enabled {
+            target.test_secondary_map.insert(id, deps.frame as f32);
+        }
+    }
+    k
+}
+
+// 子関数呼び出し
+// 手元のフィールドからそのまま ViewMut / ViewRef を組み立て
+#[michiu_view::dod_fn]
+fn sub_step(
+    mut target: ViewMut<'_, TestFxHashMap>,
+    deps: ViewRef<'_, (TestVec, TestSecondaryMap)>,
+) {
+    for &id in deps.test_vec.iter() {
+        if let Some(&v) = deps.test_secondary_map.get(id) {
+            target.insert(id, v * 10.0);
+        }
+    }
+}
+#[michiu_view::dod_fn]
+fn parent_with_subcall(mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>) {
+    // 手元のフィールドから直接 ViewMut / ViewRef を渡す
+    sub_step(
+        target.test_fx_hash_map.into(),
+        (&*target.test_vec, &*target.test_secondary_map).into(),
+    );
+    sub_step(
+        target.test_fx_hash_map.into(),
+        (&*target.test_vec, &*target.test_secondary_map).into(),
+    );
+}
+
+// 別モジュールの同名型衝突を alias(...) で解決
+#[michiu_view::dod_fn(alias(mod_a::Dirty = dirty_a, mod_b::Dirty = dirty_b))]
+fn toggle_dirties(mut target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {
+    target.dirty_a.0 = true;
+    target.dirty_b.0 = true;
+}
+
+#[test]
+fn test_dod_fn_macro() {
+    let mut store = FnTestStore {
+        slots: TestSlotMap(SlotMap::with_key()),
+        vec: TestVec(Vec::new()),
+        sec: TestSecondaryMap(SecondaryMap::new()),
+        fx: TestFxHashMap(FxHashMap::default()),
+        debug: DeriveDebugStore {
+            frame: 3,
+            enabled: true,
+        },
+        dirty_a: mod_a::Dirty(false),
+        dirty_b: mod_b::Dirty(false),
+    };
+
+    let k = store.run(spawn_and_loop);
+    store.run(parent_with_subcall);
+    store.run(toggle_dirties);
+
+    let (fx_ref, da, db): (
+        ViewRef<'_, TestFxHashMap>,
+        ViewRef<'_, mod_a::Dirty>,
+        ViewRef<'_, mod_b::Dirty>,
+    ) = store.borrow();
+
+    assert_eq!(fx_ref.unpack()[&k], 30.0);
+    assert!(da.unpack().0 && db.unpack().0);
 }

@@ -32,3 +32,11 @@ pub fn derive_dod_store(input: TokenStream) -> TokenStream {
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
+
+#[proc_macro_attribute]
+pub fn dod_fn(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let item_fn = syn::parse_macro_input!(item as syn::ItemFn);
+    dod_fn::expand(attr.into(), item_fn)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}

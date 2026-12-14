@@ -51,6 +51,26 @@ Thank you for your interest in contributing to **michiu**! We welcome all contri
 
 ---
 
+Please follow the guidelines in [`@commitlint/config-conventional`](https://github.com/conventional-changelog/commitlint/tree/master/%40commitlint/config-conventional).
+
+Set the following `type` based on the nature of your changes.
+
+| type       | Details of the change                                                 |
+| ---------- | --------------------------------------------------------------------- |
+| `feat`     | New feature added                                                     |
+| `fix`      | Bug fixes                                                             |
+| `docs`     | Documentation changes                                                 |
+| `style`    | Changes that do not affect the meaning of the code (e.g., formatting) |
+| `perf`     | Performance improvements                                              |
+| `test`     | Adding tests or modifying existing tests                              |
+| `build`    | Changes related to the build system or external dependencies          |
+| `ci`       | Changes to CI configuration files or scripts                          |
+| `revert`   | Changes that undo a previous commit                                   |
+| `refactor` | Code changes that are neither bug fixes nor feature additions         |
+| `chore`    | Other changes                                                         |
+
+---
+
 ## Development Setup
 
 ### Prerequisites
@@ -155,6 +175,28 @@ By participating in this project, you are expected to uphold the following guide
 
 ---
 
+## コミットメッセージと PR のタイトル
+
+[`@commitlint/config-conventional`](https://github.com/conventional-changelog/commitlint/tree/master/%40commitlint/config-conventional) に準拠してください。
+
+変更内容に応じて以下の type を設定してください。
+
+| type       | 変更内容                                           |
+| ---------- | -------------------------------------------------- |
+| `feat`     | 新しい機能追加                                     |
+| `fix`      | バグ修正                                           |
+| `docs`     | ドキュメント変更                                   |
+| `style`    | フォーマット変更などのコードの意味に影響しないもの |
+| `perf`     | パフォーマンス改善                                 |
+| `test`     | テストの追加や既存テストの修正                     |
+| `build`    | ビルドシステムや外部依存関係に関する変更           |
+| `ci`       | CI の設定ファイルやスクリプトの変更                |
+| `revert`   | 以前のコミットを取り消す変更                       |
+| `refactor` | バグ修正でも機能追加でもないコードの変更           |
+| `chore`    | その他の変更                                       |
+
+---
+
 ## 開発環境のセットアップ
 
 ### 前提条件
@@ -222,4 +264,4 @@ By participating in this project, you are expected to uphold the following guide
 
 Created: [2026/10/14]
 
-Last Updated: [2026/10/14]
+Last Updated: [2026/12/14]
