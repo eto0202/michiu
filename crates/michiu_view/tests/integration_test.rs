@@ -122,7 +122,7 @@ fn test_view_split_and_run() {
 
     // split() で (ViewMut, ViewRef) に分割（型注釈なし・子関数の引数から型推論）
     {
-        let (sub_mut, sub_ref) = big_mut.split();
+        let (sub_mut, sub_ref) = big_mut.split_view();
         let count = sub_mut_and_ref(sub_mut, sub_ref, 5.0);
         assert_eq!(count, 2);
     }
@@ -143,7 +143,7 @@ fn test_view_split_and_run() {
     // split() で (ViewMut, ViewMut) に互いに素な分割
     {
         let k3 = big_mut.narrow::<TestSlotMap, _>().unpack().insert(());
-        let (m1, m2) = big_mut.split();
+        let (m1, m2) = big_mut.split_view();
         sub_two_muts(m1, m2, k3);
     }
     assert_eq!(big_mut.narrow_ref::<TestVec, _>().unpack().len(), 3);
@@ -169,7 +169,7 @@ fn test_view_split_and_run() {
     assert_eq!(big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1], 30.0); // 10.0 * 3
 
     // 単体カラムや空タプル () を含む split()
-    let (single_mut, empty_ref): (ViewMut<'_, TestVec>, ViewRef<'_, ()>) = big_mut.split();
+    let (single_mut, empty_ref): (ViewMut<'_, TestVec>, ViewRef<'_, ()>) = big_mut.split_view();
     assert_eq!(single_mut.unpack().len(), 3);
     let () = empty_ref.unpack();
 }

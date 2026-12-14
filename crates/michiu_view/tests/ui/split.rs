@@ -18,7 +18,7 @@ fn test_split_mut_ref_conflict_must_fail() {
     let _: (
         ViewMut<'_, TestVec>,
         ViewRef<'_, (TestVec, TestSecondaryMap)>,
-    ) = view.split();
+    ) = view.split_view();
 }
 
 //  2つの ViewMut の間で同じカラム (TestSec) が衝突
@@ -29,7 +29,7 @@ fn test_split_mut_mut_conflict_must_fail() {
     let _: (
         ViewMut<'_, (TestVec, TestSecondaryMap)>,
         ViewMut<'_, TestSecondaryMap>,
-    ) = view.split();
+    ) = view.split_view();
 }
 
 //  ViewMut::run() 内の 1つの ViewMut で重複

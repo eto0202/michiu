@@ -1,4 +1,4 @@
-//#[path = "ui/dod_fn.rs"]
+//#[path = "ui/split.rs"]
 //#[allow(dead_code)]
 //mod _edit_tmp;
 

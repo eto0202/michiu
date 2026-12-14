@@ -76,7 +76,7 @@ pub trait ViewTask<From: MutTarget, Marker, Indices, Out> {
 impl<T: MutTarget> ViewMut<'_, T> {
     /// `ViewMut` を、重複しない複数の `ViewMut` / `ViewRef` へ安全に分割して返す。
     #[inline(always)]
-    pub fn split<'b, Out, Marker, Indices>(&'b mut self) -> Out
+    pub fn split_view<'b, Out, Marker, Indices>(&'b mut self) -> Out
     where
         Out: ViewSplitOutput<'b, T, Marker, Indices>,
     {

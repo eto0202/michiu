@@ -181,7 +181,7 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
 
     /// 一時的に読み取り専用の `ViewRef` として借りる。
     #[inline(always)]
-    pub fn as_ref(&self) -> ViewRef<'_, T> {
+    pub fn as_view_ref(&self) -> ViewRef<'_, T> {
         ViewRef {
             ptrs: T::mut_to_const_ptrs(self.ptrs),
             _marker: PhantomData,

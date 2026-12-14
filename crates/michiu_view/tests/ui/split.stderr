@@ -29,11 +29,11 @@ note: erroneous constant encountered
   |         let () = AssertSplitValid::<Out::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (Idx<0>, (Idx<0>, Idx<1>))>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split_view::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (Idx<0>, (Idx<0>, Idx<1>))>`
   --> tests/ui/split.rs:21:9
    |
-21 |     ) = view.split();
-   |         ^^^^^^^^^^^^
+21 |     ) = view.split_view();
+   |         ^^^^^^^^^^^^^^^^^
 
 error[E0080]: evaluation panicked: Conflicting borrow detected in ViewMut::split() / ViewMut::run()!
  --> src/split.rs
@@ -60,11 +60,11 @@ note: inside `michiu_view::split::assert_disjoint_positions`
   | |             );
   | |_____________- in this macro invocation
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split::<'_, (michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), (michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((Idx<0>, Idx<1>), Idx<1>)>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split_view::<'_, (michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), (michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((Idx<0>, Idx<1>), Idx<1>)>`
   --> tests/ui/split.rs:32:9
    |
-32 |     ) = view.split();
-   |         ^^^^^^^^^^^^
+32 |     ) = view.split_view();
+   |         ^^^^^^^^^^^^^^^^^
 
 error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut::narrow()!
  --> src/split.rs
