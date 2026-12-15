@@ -21,7 +21,7 @@ pub use michiu_view_macros::*;
 pub mod __private {
     pub use crate::{
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
-        pair_split::MutRefPair,
+        pair_split::{MutRefPair, MutSource, RefSource, ViewRefSplitOutput, ViewRefTask},
         prelude::*,
         split::{
             AssertSplitValid, TagMut, TagRef, ViewSplitOutput, ViewTask, assert_no_split_conflicts,
@@ -37,7 +37,7 @@ pub mod prelude {
         impl_dod_target,
         index::Idx,
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
-        pair_split::ViewPairExt,
+        pair_split::{MutPair, RefPair, ViewGroupExt},
         store::{BorrowStoreCol, DodStore, DodStoreExt, FetchMut, FetchRef, Leaf, RangeNode, Step},
     };
 }
@@ -47,14 +47,14 @@ use std::marker::PhantomData;
 /// 読み取り専用ビュー。
 /// `'a` に対して共変（Covariant）であり、中身に関わらず常に `Copy` 。
 pub struct ViewRef<'a, T: RefTarget> {
-    ptrs: T::ConstPtrs,
+    pub(crate) ptrs: T::ConstPtrs,
     _marker: PhantomData<&'a T>,
 }
 
 /// 可変ビュー。
 /// `'a` に対して共変、`T` に対して不変（`&'a mut T` と同じ）であり、`Copy` ではない。
 pub struct ViewMut<'a, T: MutTarget> {
-    ptrs: T::MutPtrs,
+    pub(crate) ptrs: T::MutPtrs,
     _marker: PhantomData<&'a mut T>,
 }
 

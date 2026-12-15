@@ -322,13 +322,13 @@ fn parent_pipeline(
 ) {
     // split() なら型注釈ゼロで step1_write の引数から自動推論
     {
-        let (sub_mut, sub_ref) = (&mut m, r).split();
+        let (sub_mut, sub_ref) = (&mut m, r).split_view();
         step1_write(sub_mut, sub_ref, k);
     }
 
     // 続けてフェーズ2もそのまま呼べる
     // ブロック不要、NLLで即解放される
-    let (fx_mut, mixed_ref) = (&mut m, r).split();
+    let (fx_mut, mixed_ref) = (&mut m, r).split_view();
     step2_read_and_write(fx_mut, mixed_ref, k);
 
     // もし run() のクロージャで書く場合は、ViewMut / ViewRef だけ明示する
@@ -518,4 +518,102 @@ fn test_dod_fn_macro() {
 
     assert_eq!(fx_ref[&k], 30.0); // assert_eq!(fx_ref.unpack()[&k], 30.0);
     assert!(da.0 && db.0); // assert!(da.unpack().0 && db.unpack().0);
+}
+
+// ============================================================================
+// ViewRef と ViewMut の 結合
+// 入力: 4個まで
+// 出力: 4個まで
+// 1つの ViewRef/ViewMut の中に入れられるカラム数: view-* feature の上限まで
+// たとえば 15カラム持つ r1 と 15カラム持つ r2 を結合して 30カラムの ViewRef を作ることも可能
+// ============================================================================
+
+fn sum_merged(deps: ViewRef<'_, (TestVec, TestSecondaryMap, TestSmallVec)>) -> f32 {
+    let (vec, sec, small) = deps.unpack();
+    let mut sum = small.len() as f32;
+    for &k in vec.iter() {
+        if let Some(&v) = sec.get(k) {
+            sum += v;
+        }
+    }
+    sum
+}
+
+#[test]
+fn test_deref_ergonomics_and_ref_pair() {
+    let mut slots = TestSlotMap(SlotMap::with_key());
+    let mut vec = TestVec(Vec::new());
+    let mut sec = TestSecondaryMap(SecondaryMap::new());
+    let mut fx = TestFxHashMap(FxHashMap::default());
+    let mut small = TestSmallVec(SmallVec::new());
+    let mut hs = TestHashMap(HashMap::new());
+
+    let k = slots.insert(());
+    sec.insert(k, 10.0);
+    small.push(k);
+
+    let mut big = ViewMut::from((&mut vec, &mut fx, &mut sec, &mut small, &mut hs));
+
+    // 単体 ViewMut / ViewRef に対して unpack() も reborrow() も不要で直接メソッドを呼べる
+    big.run(
+        |mut vec_mut: ViewMut<'_, TestVec>,
+         mut fx_mut: ViewMut<'_, TestFxHashMap>,
+         sec_ref: ViewRef<'_, TestSecondaryMap>| {
+            vec_mut.push(k); // unpack() 不要
+            for &id in vec_mut.iter() {
+                // unpack() 不要
+                if let Some(&v) = sec_ref.get(id) {
+                    // unpack() 不要
+                    fx_mut.insert(id, v * (vec_mut.len() as f32)); // reborrow().unpack() 不要
+                }
+            }
+        },
+    );
+
+    assert_eq!(fx[&k], 10.0);
+
+    // 独立した4つの ViewRef を合体して子関数へ渡す
+    let r1 = ViewRef::from((&vec, &fx));
+    let r2 = ViewRef::from((&sec, &small));
+    let r3 = ViewRef::from(&slots);
+    let r4 = ViewRef::from(&hs);
+
+    // 引数位置で直接 split_view() して渡せる
+    assert_eq!(sum_merged((r1, r2, r3, r4).split_view()), 11.0);
+    // run() でもOK
+    assert_eq!((r1, r2).run(sum_merged), 11.0);
+}
+
+fn mut_and_ref_pair(
+    target: ViewMut<'_, (TestVec, TestFxHashMap)>,
+    r1: ViewRef<'_, TestSlotMap>,
+    r2: ViewRef<'_, (TestSecondaryMap, TestSmallVec)>,
+) -> usize {
+    let _ = target.unpack();
+    let _ = r1.unpack();
+    let (sec, _) = r2.unpack();
+    sec.len()
+}
+
+#[test]
+fn test_unordered_4_views_split() {
+    let mut slots = TestSlotMap(SlotMap::with_key());
+    let mut vec = TestVec(Vec::new());
+    let mut sec = TestSecondaryMap(SecondaryMap::new());
+    let mut fx = TestFxHashMap(FxHashMap::default());
+    let mut small = TestSmallVec(SmallVec::new());
+
+    let k = slots.insert(());
+    sec.insert(k, 10.0);
+    small.push(k);
+
+    // 独立した4つの View（順不同で Mut / Ref を用意）
+    let r1 = ViewRef::from((&sec, &small));
+    let mut m1 = ViewMut::from(&mut vec);
+    let r2 = ViewRef::from(&slots);
+    let mut m2 = ViewMut::from(&mut fx);
+
+    // 順不同の4入力（Ref -> Mut -> Ref -> Mut）から組み替え
+    let (m_out, r_out1, r_out2) = (r1, &mut m1, r2, &mut m2).split_view();
+    assert_eq!(mut_and_ref_pair(m_out, r_out1, r_out2), 1);
 }

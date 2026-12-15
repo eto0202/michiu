@@ -1,6 +1,9 @@
-use crate::__private::{
-    ExtractMut, ExtractRef, FieldIdxList, MutTarget, PhantomData, ViewMut, ViewRef,
-    assert_unique_positions,
+use crate::{
+    __private::{
+        ExtractMut, ExtractRef, FieldIdxList, MutTarget, PhantomData, ViewMut, ViewRef,
+        ViewRefSplitOutput, ViewRefTask, assert_unique_positions,
+    },
+    RefTarget,
 };
 
 // ============================================================================
@@ -71,6 +74,25 @@ pub trait ViewTask<From: MutTarget, Marker, Indices, Out> {
     /// # Safety
     /// `AssertSplitValid::<Self::Spec>::OK` が評価済みであり、`ptrs` が有効であること。
     unsafe fn execute_view(&mut self, ptrs: From::MutPtrs) -> Out;
+}
+
+impl<'a, T: RefTarget> ViewRef<'a, T> {
+    #[inline(always)]
+    #[must_use]
+    pub fn split_view<Out, Marker, Indices>(self) -> Out
+    where
+        Out: ViewRefSplitOutput<'a, T, Marker, Indices>,
+    {
+        unsafe { Out::split_ref_output(self.ptrs) }
+    }
+
+    #[inline(always)]
+    pub fn run<F, Marker, Indices, Out>(self, mut f: F) -> Out
+    where
+        F: ViewRefTask<T, Marker, Indices, Out>,
+    {
+        unsafe { f.execute_ref_view(self.ptrs) }
+    }
 }
 
 impl<T: MutTarget> ViewMut<'_, T> {
