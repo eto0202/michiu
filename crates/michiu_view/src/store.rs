@@ -291,6 +291,7 @@ pub trait DodStoreExt: DodStore {
 
     /// 戻り値の型推論を使って、分割借用した View（またはそのタプル）を直接取り出す。
     #[inline(always)]
+    #[must_use]
     fn borrow<'a, Out, Marker, Paths>(&'a mut self) -> Out
     where
         Out: DodBorrowOutput<'a, Self, Marker, Paths>,

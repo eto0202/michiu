@@ -109,6 +109,7 @@ pub trait MutTarget: RefTarget {
 impl<'a, T: RefTarget> ViewRef<'a, T> {
     /// 通常の参照（または参照タプル）から `ViewRef` を構築する。
     #[inline(always)]
+    #[must_use]
     pub fn new(refs: T::Refs<'a>) -> Self {
         Self {
             ptrs: T::refs_to_ptrs(refs),
@@ -121,6 +122,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
     /// # Safety
     /// ポインタ群が `'a` の間有効かつ不変借用ルールを満たしていること。
     #[inline(always)]
+    #[must_use]
     pub unsafe fn from_ptrs(ptrs: T::ConstPtrs) -> Self {
         Self {
             ptrs,
@@ -130,12 +132,14 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
 
     /// 内部ポインタを取り出す（`narrow` や `#[dod_fn]` 内部用）。
     #[inline(always)]
+    #[must_use]
     pub fn as_ptrs(self) -> T::ConstPtrs {
         self.ptrs
     }
 
     /// 参照（または参照タプル）へ展開する。
     #[inline(always)]
+    #[must_use]
     pub fn unpack(self) -> T::Refs<'a> {
         unsafe { T::ptrs_to_refs(self.ptrs) }
     }
@@ -144,6 +148,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
 impl<'a, T: MutTarget> ViewMut<'a, T> {
     /// 可変参照（または可変参照タプル）から `ViewMut` を構築する。
     #[inline(always)]
+    #[must_use]
     pub fn new(refs: T::MutRefs<'a>) -> Self {
         Self {
             ptrs: T::mut_refs_to_ptrs(refs),
@@ -156,6 +161,7 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
     /// # Safety
     /// ポインタ群が `'a` の間有効かつ互いに重複しない排他借用ルールを満たしていること。
     #[inline(always)]
+    #[must_use]
     pub unsafe fn from_ptrs(ptrs: T::MutPtrs) -> Self {
         Self {
             ptrs,
@@ -165,12 +171,14 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
 
     /// 可変参照（または可変参照タプル）へ消費して展開する。
     #[inline(always)]
+    #[must_use]
     pub fn unpack(self) -> T::MutRefs<'a> {
         unsafe { T::ptrs_to_mut_refs(self.ptrs) }
     }
 
     /// ループ内やコールバック内で、消費せずに短いライフタイムで再借用する。
     #[inline(always)]
+    #[must_use]
     pub fn reborrow(&mut self) -> ViewMut<'_, T> {
         // &mut self を借りている間のみ有効な短い寿命の ViewMut を返すため排他性は維持される
         ViewMut {
@@ -181,6 +189,7 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
 
     /// 一時的に読み取り専用の `ViewRef` として借りる。
     #[inline(always)]
+    #[must_use]
     pub fn as_view_ref(&self) -> ViewRef<'_, T> {
         ViewRef {
             ptrs: T::mut_to_const_ptrs(self.ptrs),
@@ -227,6 +236,44 @@ impl MutTarget for () {
 
     #[inline(always)]
     fn mut_to_const_ptrs((): Self::MutPtrs) -> Self::ConstPtrs {}
+}
+
+// =======================================================================
+// Deref / DerefMut
+// =======================================================================
+
+impl<T> ::core::ops::Deref for ViewRef<'_, T>
+where
+    T: RefTarget<ConstPtrs = *const T>,
+{
+    type Target = T;
+
+    #[inline(always)]
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*self.ptrs }
+    }
+}
+
+impl<T> ::core::ops::Deref for ViewMut<'_, T>
+where
+    T: MutTarget<MutPtrs = *mut T>,
+{
+    type Target = T;
+
+    #[inline(always)]
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*self.ptrs.cast_const() }
+    }
+}
+
+impl<T> ::core::ops::DerefMut for ViewMut<'_, T>
+where
+    T: MutTarget<MutPtrs = *mut T>,
+{
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        unsafe { &mut *self.ptrs }
+    }
 }
 
 #[rustfmt::skip]

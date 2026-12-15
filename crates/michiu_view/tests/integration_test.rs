@@ -24,7 +24,7 @@ fn spawn_entity(
 
 fn read_single(deps: ViewRef<'_, TestSecondaryMap>, k: Key) -> f32 {
     let sec = deps.unpack();
-    sec[k]
+    sec[k] // deps[k]
 }
 
 fn update_reversed(target: ViewMut<'_, (TestFxHashMap, TestSecondaryMap)>, k: Key) {
@@ -98,9 +98,9 @@ fn sub_mut_and_ref(
     slots.len()
 }
 
-fn sub_two_muts(m1: ViewMut<'_, TestVec>, m2: ViewMut<'_, TestSmallVec>, k: Key) {
-    m1.unpack().push(k);
-    m2.unpack().push(k);
+fn sub_two_muts(mut m1: ViewMut<'_, TestVec>, mut m2: ViewMut<'_, TestSmallVec>, k: Key) {
+    m1.push(k); // m1.unpack().push(k);
+    m2.push(k); // m2.unpack().push(k);
 }
 
 #[test]
@@ -136,18 +136,21 @@ fn test_view_split_and_run() {
     );
     assert_eq!(total, 2);
     assert_eq!(
-        big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1],
+        // big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1]
+        big_mut.narrow_ref::<TestFxHashMap, _>()[&k1],
         110.0
     );
 
     // split() で (ViewMut, ViewMut) に互いに素な分割
     {
-        let k3 = big_mut.narrow::<TestSlotMap, _>().unpack().insert(());
+        // let k3 = big_mut.narrow::<TestSlotMap, _>().unpack().insert(());
+        let k3 = big_mut.narrow::<TestSlotMap, _>().insert(());
         let (m1, m2) = big_mut.split_view();
         sub_two_muts(m1, m2, k3);
     }
-    assert_eq!(big_mut.narrow_ref::<TestVec, _>().unpack().len(), 3);
-    assert_eq!(big_mut.narrow_ref::<TestSmallVec, _>().unpack().len(), 1);
+    // big_mut.narrow_ref::<TestVec, _>().unpack().len()
+    assert_eq!(big_mut.narrow_ref::<TestVec, _>().len(), 3);
+    assert_eq!(big_mut.narrow_ref::<TestSmallVec, _>().len(), 1);
 
     // 3引数 split() & ViewRef 同士の重複
     // TestVec が outer_ref と inner_deps の両方に存在
@@ -156,21 +159,21 @@ fn test_view_split_and_run() {
          mut inner_mut: ViewMut<'_, TestFxHashMap>,
          inner_deps: ViewRef<'_, (TestVec, TestSecondaryMap)>| {
             let (vec_ref, sec_ref) = inner_deps.unpack();
-            for &id in outer_ref.unpack().iter() {
+            for &id in outer_ref.iter() {
+                // outer_ref.unpack().iter()
                 if let Some(&v) = sec_ref.get(id) {
-                    inner_mut
-                        .reborrow()
-                        .unpack()
-                        .insert(id, v * (vec_ref.len() as f32));
+                    // inner_mut.reborrow().unpack().insert()
+                    inner_mut.insert(id, v * (vec_ref.len() as f32));
                 }
             }
         },
     );
-    assert_eq!(big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1], 30.0); // 10.0 * 3
+    // big_mut.narrow_ref::<TestFxHashMap, _>().unpack()[&k1]
+    assert_eq!(big_mut.narrow_ref::<TestFxHashMap, _>()[&k1], 30.0); // 10.0 * 3
 
     // 単体カラムや空タプル () を含む split()
     let (single_mut, empty_ref): (ViewMut<'_, TestVec>, ViewRef<'_, ()>) = big_mut.split_view();
-    assert_eq!(single_mut.unpack().len(), 3);
+    assert_eq!(single_mut.len(), 3); // single_mut.unpack().len()
     let () = empty_ref.unpack();
 }
 
@@ -218,7 +221,8 @@ fn test_nested_context_run() {
         |outer_ref: ViewRef<'_, TestVec>,
          mut inner_mut: ViewMut<'_, TestFxHashMap>,
          inner_ref: ViewRef<'_, (TestVec, TestSecondaryMap)>| {
-            for &_id in outer_ref.unpack().iter() {
+            for &_id in outer_ref.iter() {
+                // outer_ref.unpack().iter()
                 inner_update(k, inner_mut.reborrow(), inner_ref);
             }
         },
@@ -226,8 +230,9 @@ fn test_nested_context_run() {
 
     // サブStore (LeafStore) ごと借用
     cx.run(|leaf_ref: ViewRef<'_, LeafStore>| {
-        let leaf = leaf_ref.unpack();
-        assert_eq!(leaf.fx[&k], 50.0);
+        // let leaf = leaf_ref.unpack();
+        // assert_eq!(leaf.fx[&k], 50.0);
+        assert_eq!(leaf_ref.fx[&k], 50.0);
     });
 }
 
@@ -235,7 +240,7 @@ fn test_nested_context_run() {
 // ============================================================================
 
 fn direct_read(deps: ViewRef<'_, TestSecondaryMap>, k: Key) -> f32 {
-    deps.unpack()[k]
+    deps[k] // deps.unpack()[k]
 }
 
 #[test]
@@ -271,14 +276,12 @@ fn test_direct_borrow() {
     ) = cx.borrow();
 
     for &id in outer.unpack().iter() {
-        fx_mut
-            .reborrow()
-            .unpack()
-            .insert(id, sec_ref.unpack()[id] * 2.0);
+        // fx_mut.reborrow().unpack().insert(id, sec_ref.unpack()[id] * 2.0);
+        fx_mut.insert(id, sec_ref[id] * 2.0);
     }
 
     let leaf: ViewRef<'_, LeafStore> = cx.borrow();
-    assert_eq!(leaf.unpack().fx[&k], 84.0);
+    assert_eq!(leaf.fx[&k], 84.0); // assert_eq!(leaf.unpack().fx[&k], 84.0);
 }
 
 // ============================================================================
@@ -291,8 +294,9 @@ fn step1_write(
     k: Key,
 ) {
     let (vec, sec) = target.unpack();
-    let slots = deps.unpack();
-    if slots.contains_key(k) {
+    // let slots = deps.unpack();
+    // if slots.contains_key(k) {
+    if deps.contains_key(k) {
         vec.push(k);
         sec.insert(k, 100.0);
     }
@@ -375,12 +379,13 @@ fn test_macro_generated_stores() {
         >,
          deps: ViewRef<'_, OpaqueDebugStore>| {
             let (slots, vec, sec, is_dirty) = target.unpack();
-            let debug = deps.unpack();
 
             let k = slots.insert(());
-            if debug.enabled {
+            // let debug = deps.unpack();
+            if deps.enabled {
+                // debug.enabled
                 vec.push(k);
-                sec.insert(k, debug.frame as f32 * 10.0);
+                sec.insert(k, deps.frame as f32 * 10.0); // debug.frame
                 is_dirty.0 = true;
             }
             k
@@ -388,13 +393,15 @@ fn test_macro_generated_stores() {
     );
 
     cx.run(
-        |fx: ViewMut<'_, leaf_cols::FxCol>, sec: ViewRef<'_, TestSecondaryMap>| {
-            fx.unpack().insert(k, sec.unpack()[k] + 5.0);
+        |mut fx: ViewMut<'_, leaf_cols::FxCol>, sec: ViewRef<'_, TestSecondaryMap>| {
+            // fx.unpack().insert(k, sec.unpack()[k] + 5.0);
+            fx.insert(k, sec[k] + 5.0);
         },
     );
 
     let leaf_ref: ViewRef<'_, AutoLeafStore> = cx.borrow();
-    assert_eq!(leaf_ref.unpack().fx[&k], 15.0);
+    // assert_eq!(leaf_ref.unpack().fx[&k], 15.0);
+    assert_eq!(leaf_ref.fx[&k], 15.0);
 }
 
 #[test]
@@ -413,11 +420,12 @@ fn test_derive_store_hierarchy() {
         |target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap, PlainBoolFlag)>,
          deps: ViewRef<'_, DeriveDebugStore>| {
             let (slots, vec, sec, flag) = target.unpack();
-            let debug = deps.unpack();
             let k = slots.insert(());
-            if debug.enabled {
+            // let debug = deps.unpack();
+            if deps.enabled {
+                // debug.enabled
                 vec.push(k);
-                sec.insert(k, debug.frame as f32);
+                sec.insert(k, deps.frame as f32); // debug.frame
                 flag.0 = true;
             }
             k
@@ -425,11 +433,11 @@ fn test_derive_store_hierarchy() {
     );
 
     let leaf: ViewRef<'_, DeriveLeafStore> = cx.borrow();
-    assert_eq!(leaf.unpack().vec.len(), 1);
+    assert_eq!(leaf.vec.len(), 1); // assert_eq!(leaf.unpack().vec.len(), 1);
     let flag_ref: ViewRef<'_, PlainBoolFlag> = cx.borrow();
-    assert!(flag_ref.unpack().0);
+    assert!(flag_ref.0); // assert!(flag_ref.unpack().0);
     let sec_ref: ViewRef<'_, TestSecondaryMap> = cx.borrow();
-    assert_eq!(sec_ref.unpack()[k], 7.0);
+    assert_eq!(sec_ref[k], 7.0); // assert_eq!(sec_ref.unpack()[k], 7.0);
 }
 
 // タプル(ローカル構造体) + 単体(直接展開) の基本パターン
@@ -508,6 +516,6 @@ fn test_dod_fn_macro() {
         ViewRef<'_, mod_b::Dirty>,
     ) = store.borrow();
 
-    assert_eq!(fx_ref.unpack()[&k], 30.0);
-    assert!(da.unpack().0 && db.unpack().0);
+    assert_eq!(fx_ref[&k], 30.0); // assert_eq!(fx_ref.unpack()[&k], 30.0);
+    assert!(da.0 && db.0); // assert!(da.unpack().0 && db.unpack().0);
 }

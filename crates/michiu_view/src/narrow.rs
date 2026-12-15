@@ -8,6 +8,7 @@ use crate::__private::{
 impl<'a, T: RefTarget> ViewRef<'a, T> {
     /// 親 `ViewRef` から、必要な部分だけの `ViewRef` を切り出す（元の寿命 `'a` を維持）。
     #[inline(always)]
+    #[must_use]
     pub fn narrow<Sub, Indices>(self) -> ViewRef<'a, Sub>
     where
         Sub: ExtractRef<T, Indices>,
@@ -20,6 +21,7 @@ impl<T: MutTarget> ViewMut<'_, T> {
     /// 親 `ViewMut` から、必要な部分だけの `ViewMut` を一時的に切り出す。
     /// 同じ要素を2回指定するとコンパイルエラーになる。
     #[inline(always)]
+    #[must_use]
     pub fn narrow<Sub, Indices>(&mut self) -> ViewMut<'_, Sub>
     where
         Indices: FieldIdxList,
@@ -31,6 +33,7 @@ impl<T: MutTarget> ViewMut<'_, T> {
 
     /// 親 `ViewMut` から、必要な部分だけの読み取り専用 `ViewRef` を一時的に切り出す。
     #[inline(always)]
+    #[must_use]
     pub fn narrow_ref<Sub, Indices>(&self) -> ViewRef<'_, Sub>
     where
         Sub: ExtractRef<T, Indices>,
