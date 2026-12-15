@@ -261,6 +261,7 @@ pub struct FnTestStore {
     pub vec: TestVec,
     pub sec: TestSecondaryMap,
     pub fx: TestFxHashMap,
+    pub small: TestSmallVec,
     #[dod(sub)]
     pub debug: DeriveDebugStore,
     pub dirty_a: mod_a::Dirty,

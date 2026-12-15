@@ -18,4 +18,6 @@ fn ui() {
     t.compile_fail("tests/ui/conflict.rs");
     t.compile_fail("tests/ui/dod_fn.rs");
     t.compile_fail("tests/ui/dod_fn_conflict.rs");
+    t.compile_fail("tests/ui/dod_fn_method.rs");
+    t.compile_fail("tests/ui/dod_fn_type_check.rs");
 }

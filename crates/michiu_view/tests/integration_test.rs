@@ -471,17 +471,48 @@ fn sub_step(
         }
     }
 }
+fn dummy_sub_step_1(
+    target: ViewMut<'_, TestFxHashMap>,
+    deps: ViewRef<'_, (TestVec, TestSecondaryMap)>,
+) {
+    let _ = target.unpack();
+    let _ = deps.unpack();
+}
+fn dummy_sub_step_2(
+    target: ViewMut<'_, (TestFxHashMap, TestVec)>,
+    deps: ViewRef<'_, (TestSlotMap, TestSecondaryMap)>,
+) {
+    let _ = target.unpack();
+    let _ = deps.unpack();
+}
+
 #[michiu_view::dod_fn]
-fn parent_with_subcall(mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>) {
+fn parent_with_subcall(
+    mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>,
+    deps: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
+) {
+    // target 単体内で閉じた呼び出し
+    // そのまま 1行で何回でも呼べる
+    target.run(sub_step);
+    target.run(sub_step);
+
+    // split_view() で分けて渡すこともできる
+    // 追加引数があってもOK
+    let (sub_m, sub_r) = target.split_view();
+    sub_step(sub_m, sub_r);
+
     // 手元のフィールドから直接 ViewMut / ViewRef を渡す
-    sub_step(
-        target.test_fx_hash_map.into(),
+    dummy_sub_step_1(
+        (&mut *target.test_fx_hash_map).into(),
         (&*target.test_vec, &*target.test_secondary_map).into(),
     );
-    sub_step(
-        target.test_fx_hash_map.into(),
-        (&*target.test_vec, &*target.test_secondary_map).into(),
-    );
+
+    // target と deps の両方を混ぜて渡したいとき
+    let (m2, r2) = target.with_ref(deps.as_view()).into_split_view();
+    dummy_sub_step_2(m2, r2);
+
+    // run() で1発呼び出し
+    (&mut target.as_view(), deps.as_view()).run(dummy_sub_step_2);
 }
 
 // 別モジュールの同名型衝突を alias(...) で解決
@@ -498,6 +529,7 @@ fn test_dod_fn_macro() {
         vec: TestVec(Vec::new()),
         sec: TestSecondaryMap(SecondaryMap::new()),
         fx: TestFxHashMap(FxHashMap::default()),
+        small: TestSmallVec(SmallVec::new()),
         debug: DeriveDebugStore {
             frame: 3,
             enabled: true,

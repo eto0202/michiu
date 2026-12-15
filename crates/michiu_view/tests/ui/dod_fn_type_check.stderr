@@ -1,0 +1,66 @@
+error[E0277]: the trait bound `(michiu_view::ViewMut<'_, (common::TestSmallVec, common::TestVec)>, _): michiu_view::__private::ViewSplitOutput<'_, michiu_view::__private::MutRefPair<(common::TestFxHashMap, common::TestVec, common::TestSecondaryMap), (common::TestSlotMap, common::TestSmallVec)>, _, _>` is not satisfied
+  --> tests/ui/dod_fn_type_check.rs:26:52
+   |
+26 |     let (m2, r2) = target.with_ref(deps.as_view()).into_split_view();
+   |                                                    ^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `michiu_view::__private::ViewSplitOutput<'_, michiu_view::__private::MutRefPair<(common::TestFxHashMap, common::TestVec, common::TestSecondaryMap), (common::TestSlotMap, common::TestSmallVec)>, _, _>` is not implemented for `(michiu_view::ViewMut<'_, (common::TestSmallVec, common::TestVec)>, _)`
+   = help: the following other types implement trait `michiu_view::__private::ViewSplitOutput<'a, From, Marker, Indices>`:
+             `(michiu_view::ViewMut<'_, T0>, michiu_view::ViewMut<'_, T1>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagMut<T0>, michiu_view::__private::TagMut<T1>), (I0, I1)>`
+             `(michiu_view::ViewMut<'_, T0>, michiu_view::ViewRef<'_, T1>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagMut<T0>, michiu_view::__private::TagRef<T1>), (I0, I1)>`
+             `(michiu_view::ViewRef<'_, T0>, michiu_view::ViewMut<'_, T1>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagRef<T0>, michiu_view::__private::TagMut<T1>), (I0, I1)>`
+             `(michiu_view::ViewRef<'_, T0>, michiu_view::ViewRef<'_, T1>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagRef<T0>, michiu_view::__private::TagRef<T1>), (I0, I1)>`
+             `(michiu_view::ViewMut<'_, T0>, michiu_view::ViewMut<'_, T1>, michiu_view::ViewMut<'_, T2>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagMut<T0>, michiu_view::__private::TagMut<T1>, michiu_view::__private::TagMut<T2>), (I0, I1, I2)>`
+             `(michiu_view::ViewMut<'_, T0>, michiu_view::ViewMut<'_, T1>, michiu_view::ViewRef<'_, T2>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagMut<T0>, michiu_view::__private::TagMut<T1>, michiu_view::__private::TagRef<T2>), (I0, I1, I2)>`
+             `(michiu_view::ViewMut<'_, T0>, michiu_view::ViewRef<'_, T1>, michiu_view::ViewMut<'_, T2>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagMut<T0>, michiu_view::__private::TagRef<T1>, michiu_view::__private::TagMut<T2>), (I0, I1, I2)>`
+             `(michiu_view::ViewMut<'_, T0>, michiu_view::ViewRef<'_, T1>, michiu_view::ViewRef<'_, T2>)` implements `michiu_view::__private::ViewSplitOutput<'_, From, (michiu_view::__private::TagMut<T0>, michiu_view::__private::TagRef<T1>, michiu_view::__private::TagRef<T2>), (I0, I1, I2)>`
+           and $N others
+note: required by a bound in `michiu_view::split::<impl michiu_view::ViewMut<'a, T>>::into_split_view`
+  --> src/split.rs
+   |
+   | impl<'a, T: MutTarget> ViewMut<'a, T> {
+...
+   |     pub fn into_split_view<Out, Marker, Indices>(self) -> Out
+   |     where
+   |         Out: ViewSplitOutput<'a, T, Marker, Indices>,
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `michiu_view::split::<impl ViewMut<'a, T>>::into_split_view`
+
+error[E0277]: the trait bound `for<'a, 'b> fn(michiu_view::ViewMut<'a, (common::TestSmallVec, common::TestVec)>, michiu_view::ViewRef<'b, (common::TestSlotMap, common::TestSecondaryMap)>) {sub_step_2}: michiu_view::pair_split::GroupTask<michiu_view::__private::MutSource<michiu_view::__private::MutRefPair<(common::TestFxHashMap, common::TestVec, common::TestSecondaryMap), (common::TestSlotMap, common::TestSmallVec)>>, _, _, _>` is not satisfied
+  --> tests/ui/dod_fn_type_check.rs:29:49
+   |
+29 |     (&mut target.as_view(), deps.as_view()).run(sub_step_2);
+   |                                             --- ^^^^^^^^^^ unsatisfied trait bound
+   |                                             |
+   |                                             required by a bound introduced by this call
+   |
+   = help: the trait `michiu_view::__private::ViewTask<michiu_view::__private::MutRefPair<(common::TestFxHashMap, common::TestVec, common::TestSecondaryMap), (common::TestSlotMap, common::TestSmallVec)>, _, _, _>` is not implemented for fn item `for<'a, 'b> fn(michiu_view::ViewMut<'a, (common::TestSmallVec, common::TestVec)>, michiu_view::ViewRef<'b, (common::TestSlotMap, common::TestSecondaryMap)>) {sub_step_2}`
+   = note: required for `for<'a, 'b> fn(michiu_view::ViewMut<'a, (common::TestSmallVec, common::TestVec)>, michiu_view::ViewRef<'b, (common::TestSlotMap, common::TestSecondaryMap)>) {sub_step_2}` to implement `michiu_view::pair_split::GroupTask<michiu_view::__private::MutSource<michiu_view::__private::MutRefPair<(common::TestFxHashMap, common::TestVec, common::TestSecondaryMap), (common::TestSlotMap, common::TestSmallVec)>>, _, _, _>`
+note: required by a bound in `michiu_view::prelude::ViewGroupExt::run`
+  --> src/pair_split.rs
+   |
+   | pub trait ViewGroupExt<'out, Src: GroupSource> {
+...
+   |     fn run<F, Marker, Indices, Out>(self, f: F) -> Out
+   |     where
+   |         F: GroupTask<Src, Marker, Indices, Out>;
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ViewGroupExt::run`
+
+error[E0061]: this function takes 2 arguments but 0 arguments were supplied
+  --> tests/ui/dod_fn_type_check.rs:33:5
+   |
+33 |     test_dod_fn_mut_and_ref_pair_must_fai();
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-- two arguments of type `michiu_view::ViewMut<'_, (common::TestFxHashMap, common::TestVec, common::TestSecondaryMap)>` and `michiu_view::ViewRef<'_, (common::TestSlotMap, common::TestSmallVec)>` are missing
+   |
+note: function defined here
+  --> tests/ui/dod_fn_type_check.rs:22:4
+   |
+22 | fn test_dod_fn_mut_and_ref_pair_must_fai(
+   |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+23 |     mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>,
+   |         ---------------------------------------------------------------
+24 |     deps: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
+   |     ----------------------------------------------
+help: provide the arguments
+   |
+33 |     test_dod_fn_mut_and_ref_pair_must_fai(/* ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)> */, /* ViewRef<'_, (TestSlotMap, TestSmallVec)> */);
+   |                                           +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++

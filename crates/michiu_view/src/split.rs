@@ -1,7 +1,7 @@
 use crate::{
     __private::{
-        ExtractMut, ExtractRef, FieldIdxList, MutTarget, PhantomData, ViewMut, ViewRef,
-        ViewRefSplitOutput, ViewRefTask, assert_unique_positions,
+        ExtractMut, ExtractRef, FieldIdxList, MutPair, MutRefPair, MutTarget, PhantomData, ViewMut,
+        ViewRef, ViewRefSplitOutput, ViewRefTask, assert_unique_positions,
     },
     RefTarget,
 };
@@ -95,7 +95,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
     }
 }
 
-impl<T: MutTarget> ViewMut<'_, T> {
+impl<'a, T: MutTarget> ViewMut<'a, T> {
     /// `ViewMut` を、重複しない複数の `ViewMut` / `ViewRef` へ安全に分割して返す。
     #[inline(always)]
     #[must_use]
@@ -115,6 +115,44 @@ impl<T: MutTarget> ViewMut<'_, T> {
     {
         let () = AssertSplitValid::<F::Spec>::OK;
         unsafe { f.execute_view(self.ptrs) }
+    }
+
+    /// `self` を消費して、元の寿命 `'a` のままサブビューを切り出す。
+    #[inline(always)]
+    #[must_use]
+    pub fn into_narrow<Sub, Indices>(self) -> ViewMut<'a, Sub>
+    where
+        Indices: crate::__private::FieldIdxList,
+        Sub: crate::__private::ExtractMut<T, Indices>,
+    {
+        let () = crate::__private::AssertUnique::<Indices>::OK;
+        unsafe { ViewMut::from_ptrs(Sub::extract_mut_ptrs(self.ptrs)) }
+    }
+
+    /// `self` を消費して、元の寿命 `'a` のまま複数の `ViewMut` / `ViewRef` に分割する。
+    #[inline(always)]
+    #[must_use]
+    pub fn into_split_view<Out, Marker, Indices>(self) -> Out
+    where
+        Out: ViewSplitOutput<'a, T, Marker, Indices>,
+    {
+        let () = AssertSplitValid::<Out::Spec>::OK;
+        unsafe { Out::split_output(self.ptrs) }
+    }
+
+    /// 別の `ViewRef` を合成した新しい `ViewMut` を返す（値消費チェーン用）。
+    #[inline(always)]
+    #[must_use]
+    pub fn with_ref<R: RefTarget>(self, other: ViewRef<'a, R>) -> ViewMut<'a, MutRefPair<T, R>> {
+        unsafe { ViewMut::from_ptrs((self.ptrs, other.ptrs)) }
+    }
+
+    /// 別の `ViewMut` を合成した新しい `ViewMut` を返す（値消費チェーン用）。
+    #[inline(always)]
+    #[must_use]
+    #[expect(clippy::needless_pass_by_value)]
+    pub fn with_mut<M2: MutTarget>(self, other: ViewMut<'a, M2>) -> ViewMut<'a, MutPair<T, M2>> {
+        unsafe { ViewMut::from_ptrs((self.ptrs, other.ptrs)) }
     }
 }
 

@@ -12,8 +12,10 @@ enum ViewKind {
     Ref,
 }
 
+#[expect(clippy::too_many_lines)]
 pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     let aliases = parse_aliases(attr)?;
+    let root = crate::private_root();
     let outer_generics = collect_outer_generic_names(&item_fn.sig.generics);
     let mut prelude_tokens: Vec<TokenStream> = Vec::new();
 
@@ -55,6 +57,8 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                 let struct_ident = format_ident!("__DodView_{arg_ident}");
                 let mut used_names: HashSet<String> = HashSet::new();
                 let mut ty_params: Vec<Ident> = Vec::new();
+                let mut field_base_tys: Vec<TokenStream> = Vec::new();
+                let mut field_idents: Vec<Ident> = Vec::new();
                 let mut field_defs: Vec<TokenStream> = Vec::new();
                 let mut unpack_vars: Vec<Ident> = Vec::new();
                 let mut field_inits: Vec<TokenStream> = Vec::new();
@@ -83,6 +87,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                     } else {
                         elem_tokens
                     };
+                    field_base_tys.push(field_base_ty.clone());
 
                     let field_ty = match kind {
                         ViewKind::Mut => quote!(&'__dod mut #field_base_ty),
@@ -92,8 +97,37 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                     let unpack_var = format_ident!("__dod_{arg_ident}_{idx}");
                     field_defs.push(quote!(#field_ident: #field_ty));
                     field_inits.push(quote!(#field_ident: #unpack_var));
+                    field_idents.push(field_ident);
                     unpack_vars.push(unpack_var);
                 }
+
+                let methods = gen_local_view_methods(
+                    kind,
+                    &struct_ident,
+                    &ty_params,
+                    &field_base_tys,
+                    &field_idents,
+                    &root,
+                );
+
+                let binding = match kind {
+                    ViewKind::Mut => quote! {
+                        #[allow(unused_mut)]
+                        let mut #arg_ident = #struct_ident {
+                            #(#field_inits,)*
+                        };
+                    },
+                    ViewKind::Ref => quote! {
+                        let #arg_ident = #struct_ident {
+                            #(#field_inits,)*
+                        };
+                    },
+                };
+
+                let derive_copy = match kind {
+                    ViewKind::Mut => quote!(),
+                    ViewKind::Ref => quote!(#[derive(Clone, Copy)]),
+                };
 
                 let struct_generics = if ty_params.is_empty() {
                     quote!(<'__dod>)
@@ -103,13 +137,13 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
 
                 prelude_tokens.push(quote! {
                     #[allow(non_camel_case_types, dead_code)]
+                    #derive_copy
                     struct #struct_ident #struct_generics {
                         #(#field_defs,)*
                     }
+                    #methods
                     let (#(#unpack_vars,)*) = #arg_ident.unpack();
-                    let #arg_ident = #struct_ident {
-                        #(#field_inits,)*
-                    };
+                    #binding
                 });
             }
             _ => {
@@ -129,6 +163,202 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     }
 
     Ok(quote!(#item_fn))
+}
+
+#[expect(clippy::too_many_lines)]
+fn gen_local_view_methods(
+    kind: ViewKind,
+    struct_ident: &Ident,
+    ty_params: &[Ident],
+    field_base_tys: &[TokenStream],
+    field_idents: &[Ident],
+    root: &TokenStream,
+) -> TokenStream {
+    let tuple_ty = quote!((#(#field_base_tys,)*));
+
+    let impl_generics = if ty_params.is_empty() {
+        quote!(<'__dod>)
+    } else {
+        quote!(<'__dod, #(#ty_params),*>)
+    };
+
+    let struct_ty_args = if ty_params.is_empty() {
+        quote!(<'__dod>)
+    } else {
+        quote!(<'__dod, #(#ty_params),*>)
+    };
+
+    match kind {
+        ViewKind::Mut => {
+            let mut_bounds_vec: Vec<_> = ty_params
+                .iter()
+                .map(|t| quote!(#t: #root::MutTarget<MutPtrs = *mut #t>))
+                .collect();
+            let ref_bounds_vec: Vec<_> = ty_params
+                .iter()
+                .map(|t| quote!(#t: #root::RefTarget<ConstPtrs = *const #t>))
+                .collect();
+
+            let mut_ptrs_vec: Vec<_> = field_base_tys
+                .iter()
+                .zip(field_idents)
+                .map(|(t, f)| quote!(::core::ptr::from_mut::<#t>(self.#f)))
+                .collect();
+            let const_ptrs_vec: Vec<_> = field_base_tys
+                .iter()
+                .zip(field_idents)
+                .map(|(t, f)| quote!(::core::ptr::from_ref::<#t>(self.#f)))
+                .collect();
+
+            quote! {
+                #[allow(dead_code)]
+                impl #impl_generics #struct_ident #struct_ty_args {
+                    #[inline(always)]
+                    fn as_view(&mut self) -> #root::ViewMut<'_, #tuple_ty>
+                    where
+                        #(#mut_bounds_vec,)*
+                    {
+                        unsafe { #root::ViewMut::from_ptrs((#(#mut_ptrs_vec,)*)) }
+                    }
+
+                    #[inline(always)]
+                    fn as_view_ref(&self) -> #root::ViewRef<'_, #tuple_ty>
+                    where
+                        #(#ref_bounds_vec,)*
+                    {
+                        unsafe { #root::ViewRef::from_ptrs((#(#const_ptrs_vec,)*)) }
+                    }
+
+                    #[inline(always)]
+                    fn into_view(self) -> #root::ViewMut<'__dod, #tuple_ty>
+                    where
+                        #(#mut_bounds_vec,)*
+                    {
+                        unsafe { #root::ViewMut::from_ptrs((#(::core::ptr::from_mut::<#field_base_tys>(self.#field_idents),)*)) }
+                    }
+
+                    #[inline(always)]
+                    fn narrow<Sub, Indices>(&mut self) -> #root::ViewMut<'_, Sub>
+                    where
+                        #(#mut_bounds_vec,)*
+                        Sub: #root::ExtractMut<#tuple_ty, Indices>,
+                        Indices: #root::FieldIdxList,
+                    {
+                        let () = #root::AssertUnique::<Indices>::OK;
+                        let ptrs = (#(#mut_ptrs_vec,)*);
+                        unsafe { #root::ViewMut::from_ptrs(Sub::extract_mut_ptrs(ptrs)) }
+                    }
+
+                    #[inline(always)]
+                    fn narrow_ref<Sub, Indices>(&self) -> #root::ViewRef<'_, Sub>
+                    where
+                        #(#ref_bounds_vec,)*
+                        Sub: #root::ExtractRef<#tuple_ty, Indices>,
+                    {
+                        let ptrs = (#(#const_ptrs_vec,)*);
+                        unsafe { #root::ViewRef::from_ptrs(Sub::extract_ref_ptrs(ptrs)) }
+                    }
+
+                    #[inline(always)]
+                    fn split_view<'__out, Out, Marker, Indices>(&'__out mut self) -> Out
+                    where
+                        #(#mut_bounds_vec,)*
+                        Out: #root::ViewSplitOutput<'__out, #tuple_ty, Marker, Indices>,
+                    {
+                        let () = #root::AssertSplitValid::<Out::Spec>::OK;
+                        let ptrs = (#(#mut_ptrs_vec,)*);
+                        unsafe { Out::split_output(ptrs) }
+                    }
+
+                    #[inline(always)]
+                    fn run<F, Marker, Indices, Out>(&mut self, mut f: F) -> Out
+                    where
+                        #(#mut_bounds_vec,)*
+                        F: #root::ViewTask<#tuple_ty, Marker, Indices, Out>,
+                    {
+                        let () = #root::AssertSplitValid::<F::Spec>::OK;
+                        let ptrs = (#(#mut_ptrs_vec,)*);
+                        unsafe { f.execute_view(ptrs) }
+                    }
+                    #[inline(always)]
+                    fn with_ref<'__out, R: #root::RefTarget>(
+                        &'__out mut self,
+                        other: #root::ViewRef<'__out, R>,
+                    ) -> #root::ViewMut<'__out, #root::MutRefPair<#tuple_ty, R>>
+                    where
+                        #(#mut_bounds_vec,)*
+                    {
+                        let ptrs = (#(#mut_ptrs_vec,)*);
+                        unsafe { #root::ViewMut::from_ptrs((ptrs, other.as_ptrs())) }
+                    }
+                    #[inline(always)]
+                    fn with_mut<'__out, M2: #root::MutTarget>(
+                        &'__out mut self,
+                        other: #root::ViewMut<'__out, M2>,
+                    ) -> #root::ViewMut<'__out, #root::MutPair<#tuple_ty, M2>>
+                    where
+                        #(#mut_bounds_vec,)*
+                    {
+                        self.as_view().with_mut(other)
+                    }
+                }
+            }
+        }
+        ViewKind::Ref => {
+            let ref_bounds: Vec<_> = ty_params
+                .iter()
+                .map(|t| quote!(#t: #root::RefTarget<ConstPtrs = *const #t>))
+                .collect();
+            let const_ptrs: Vec<_> = field_base_tys
+                .iter()
+                .zip(field_idents)
+                .map(|(t, f)| quote!(::core::ptr::from_ref::<#t>(self.#f)))
+                .collect();
+
+            quote! {
+                #[allow(dead_code)]
+                impl #impl_generics #struct_ident #struct_ty_args {
+                    #[inline(always)]
+                    fn as_view(&self) -> #root::ViewRef<'__dod, #tuple_ty>
+                    where
+                        #(#ref_bounds,)*
+                    {
+                        unsafe { #root::ViewRef::from_ptrs((#(#const_ptrs,)*)) }
+                    }
+
+                    #[inline(always)]
+                    fn narrow<Sub, Indices>(&self) -> #root::ViewRef<'__dod, Sub>
+                    where
+                        #(#ref_bounds,)*
+                        Sub: #root::ExtractRef<#tuple_ty, Indices>,
+                    {
+                        let ptrs = (#(#const_ptrs,)*);
+                        unsafe { #root::ViewRef::from_ptrs(Sub::extract_ref_ptrs(ptrs)) }
+                    }
+
+                    #[inline(always)]
+                    fn split_view<Out, Marker, Indices>(&self) -> Out
+                    where
+                        #(#ref_bounds,)*
+                        Out: #root::ViewRefSplitOutput<'__dod, #tuple_ty, Marker, Indices>,
+                    {
+                        let ptrs = (#(#const_ptrs,)*);
+                        unsafe { Out::split_ref_output(ptrs) }
+                    }
+
+                    #[inline(always)]
+                    fn run<F, Marker, Indices, Out>(&self, mut f: F) -> Out
+                    where
+                        #(#ref_bounds,)*
+                        F: #root::ViewRefTask<#tuple_ty, Marker, Indices, Out>,
+                    {
+                        let ptrs = (#(#const_ptrs,)*);
+                        unsafe { f.execute_ref_view(ptrs) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn collect_outer_generic_names(generics: &syn::Generics) -> HashSet<String> {

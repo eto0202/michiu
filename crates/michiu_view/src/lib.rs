@@ -42,7 +42,7 @@ pub mod prelude {
     };
 }
 
-use std::marker::PhantomData;
+use std::{fmt, marker::PhantomData};
 
 /// 読み取り専用ビュー。
 /// `'a` に対して共変（Covariant）であり、中身に関わらず常に `Copy` 。
@@ -278,6 +278,64 @@ where
         unsafe { &mut *self.ptrs }
     }
 }
+
+// =======================================================================
+// Debug
+// =======================================================================
+
+#[inline]
+pub(crate) fn short_type_name<T: ?Sized>() -> &'static str {
+    let full = core::any::type_name::<T>();
+    let prefix = full.split('<').next().unwrap_or(full);
+    match prefix.rfind("::") {
+        Some(idx) => &full[idx + 2..],
+        None => full,
+    }
+}
+
+#[doc(hidden)]
+pub trait DumpFields {
+    fn fmt_fields(&self, ds: &mut fmt::DebugStruct<'_, '_>);
+}
+
+impl DumpFields for () {
+    #[inline(always)]
+    fn fmt_fields(&self, _ds: &mut fmt::DebugStruct<'_, '_>) {}
+}
+
+impl<T: fmt::Debug> DumpFields for &T {
+    #[inline]
+    fn fmt_fields(&self, ds: &mut fmt::DebugStruct<'_, '_>) {
+        ds.field(short_type_name::<T>(), self);
+    }
+}
+
+impl<'a, T: RefTarget> fmt::Debug for ViewRef<'a, T>
+where
+    T::Refs<'a>: DumpFields,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut ds = f.debug_struct("ViewRef");
+        self.unpack().fmt_fields(&mut ds);
+        ds.finish()
+    }
+}
+
+impl<'a, T: MutTarget> fmt::Debug for ViewMut<'a, T>
+where
+    T::Refs<'a>: DumpFields,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut ds = f.debug_struct("ViewMut");
+        let refs = unsafe { T::ptrs_to_refs(T::mut_to_const_ptrs(self.ptrs)) };
+        refs.fmt_fields(&mut ds);
+        ds.finish()
+    }
+}
+
+// =======================================================================
+//
+// =======================================================================
 
 #[rustfmt::skip]
 __for_each_tuple_tiered!(
