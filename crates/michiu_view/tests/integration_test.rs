@@ -320,7 +320,7 @@ fn parent_pipeline(
     r: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
     k: Key,
 ) {
-    // split() なら型注釈ゼロで step1_write の引数から自動推論
+    // split_view() なら型注釈ゼロで step1_write の引数から自動推論
     {
         let (sub_mut, sub_ref) = (&mut m, r).split_view();
         step1_write(sub_mut, sub_ref, k);
@@ -590,9 +590,8 @@ fn mut_and_ref_pair(
     r2: ViewRef<'_, (TestSecondaryMap, TestSmallVec)>,
 ) -> usize {
     let _ = target.unpack();
-    let _ = r1.unpack();
-    let (sec, _) = r2.unpack();
-    sec.len()
+    let _ = r2.unpack();
+    r1.len()
 }
 
 #[test]

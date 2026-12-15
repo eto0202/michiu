@@ -242,6 +242,7 @@ impl MutTarget for () {
 // Deref / DerefMut
 // =======================================================================
 
+#[cfg(feature = "from_deref")]
 impl<T> ::core::ops::Deref for ViewRef<'_, T>
 where
     T: RefTarget<ConstPtrs = *const T>,
@@ -254,6 +255,7 @@ where
     }
 }
 
+#[cfg(feature = "from_deref")]
 impl<T> ::core::ops::Deref for ViewMut<'_, T>
 where
     T: MutTarget<MutPtrs = *mut T>,
@@ -266,6 +268,7 @@ where
     }
 }
 
+#[cfg(feature = "from_deref_mut")]
 impl<T> ::core::ops::DerefMut for ViewMut<'_, T>
 where
     T: MutTarget<MutPtrs = *mut T>,
