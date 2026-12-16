@@ -1,0 +1,162 @@
+error[E0599]: no method named `visit_mut` found for struct `michiu_view::ViewRef<'a, T>` in the current scope
+  --> tests/ui/visit_fail.rs:20:10
+   |
+20 |     view.visit_mut(&mut Despawn(k));
+   |          ^^^^^^^^^
+   |
+help: there is a method `visit` with a similar name
+   |
+20 -     view.visit_mut(&mut Despawn(k));
+20 +     view.visit(&mut Despawn(k));
+   |
+
+error[E0599]: no method named `visit_mut` found for struct `__DodView_deps<'__dod>` in the current scope
+  --> tests/ui/visit_fail.rs:26:10
+   |
+24 | #[michiu_view::dod_fn]
+   | ---------------------- method `visit_mut` not found for this struct
+25 | fn err_dod_fn_visit_mut_on_view_ref(deps: ViewRef<'_, (TestSecondaryMap, TestFxHashMap)>, k: Key) {
+26 |     deps.visit_mut(&mut Despawn(k));
+   |          ^^^^^^^^^
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `visit_mut`, perhaps you need to implement it:
+           candidate #1: `michiu_view::prelude::ViewMutVisitor`
+help: there is a method `visit` with a similar name
+   |
+26 -     deps.visit_mut(&mut Despawn(k));
+26 +     deps.visit(&mut Despawn(k));
+   |
+
+error[E0277]: the trait bound `common::TestSlotMap: RemoveKey` is not satisfied
+  --> tests/ui/visit_fail.rs:35:20
+   |
+35 |     view.visit_mut(&mut Despawn(k));
+   |          --------- ^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `RemoveKey` is not implemented for `common::TestSlotMap`
+  --> tests/ui/../common/mod.rs
+   |
+   | / dod_cols! {
+   | |     /// エンティティ生存管理マップ
+   | |     #[derive(Debug, Default)]
+   | |     pub TestSlotMap(pub SlotMap<Key, ()>);
+...  |
+   | |     pub(crate) IsDirty(bool);
+   | | }
+   | |_^
+help: the following other types implement trait `RemoveKey`
+  --> tests/ui/../common/mod.rs
+   |
+   | impl RemoveKey for TestSecondaryMap {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `common::TestSecondaryMap`
+...
+   | impl RemoveKey for TestSparseSecondaryMap {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `TestSparseSecondaryMap`
+...
+   | impl RemoveKey for TestFxHashMap {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `common::TestFxHashMap`
+...
+   | impl RemoveKey for TestHashSet {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `TestHashSet`
+note: required for `common::Despawn` to implement `michiu_view::prelude::ViewMutVisitor<common::TestSlotMap>`
+  --> tests/ui/../common/mod.rs
+   |
+   | impl<T: RemoveKey> ViewMutVisitor<T> for Despawn {
+   |         ---------  ^^^^^^^^^^^^^^^^^     ^^^^^^^
+   |         |
+   |         unsatisfied trait bound introduced here
+   = note: required for `*mut common::TestSlotMap` to implement `michiu_view::__private::VisitMutPtrs<common::Despawn>`
+   = note: 1 redundant requirement hidden
+   = note: required for `(*mut common::TestSlotMap, *mut common::TestSecondaryMap)` to implement `michiu_view::__private::VisitMutPtrs<common::Despawn>`
+note: required by a bound in `michiu_view::visit::<impl michiu_view::ViewMut<'_, T>>::visit_mut`
+  --> src/visit.rs
+   |
+   | impl<T: MutTarget> ViewMut<'_, T> {
+...
+   |     pub fn visit_mut<V>(&mut self, visitor: &mut V)
+   |     where
+   |         T::MutPtrs: VisitMutPtrs<V>,
+   |                     ^^^^^^^^^^^^^^^ required by this bound in `michiu_view::visit::<impl ViewMut<'_, T>>::visit_mut`
+   = note: this error originates in the macro `$crate::__private::dod_cols` which comes from the expansion of the macro `dod_cols` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `common::TestSlotMap: RemoveKey` is not satisfied
+  --> tests/ui/visit_fail.rs:44:22
+   |
+44 |     target.visit_mut(&mut Despawn(k));
+   |            --------- ^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |            |
+   |            required by a bound introduced by this call
+   |
+help: the trait `RemoveKey` is not implemented for `common::TestSlotMap`
+  --> tests/ui/../common/mod.rs
+   |
+   | / dod_cols! {
+   | |     /// エンティティ生存管理マップ
+   | |     #[derive(Debug, Default)]
+   | |     pub TestSlotMap(pub SlotMap<Key, ()>);
+...  |
+   | |     pub(crate) IsDirty(bool);
+   | | }
+   | |_^
+help: the following other types implement trait `RemoveKey`
+  --> tests/ui/../common/mod.rs
+   |
+   | impl RemoveKey for TestSecondaryMap {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `common::TestSecondaryMap`
+...
+   | impl RemoveKey for TestSparseSecondaryMap {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `TestSparseSecondaryMap`
+...
+   | impl RemoveKey for TestFxHashMap {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `common::TestFxHashMap`
+...
+   | impl RemoveKey for TestHashSet {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `TestHashSet`
+note: required for `common::Despawn` to implement `michiu_view::prelude::ViewMutVisitor<common::TestSlotMap>`
+  --> tests/ui/../common/mod.rs
+   |
+   | impl<T: RemoveKey> ViewMutVisitor<T> for Despawn {
+   |         ---------  ^^^^^^^^^^^^^^^^^     ^^^^^^^
+   |         |
+   |         unsatisfied trait bound introduced here
+   = note: required for `*mut common::TestSlotMap` to implement `michiu_view::__private::VisitMutPtrs<common::Despawn>`
+   = note: 1 redundant requirement hidden
+   = note: required for `(*mut common::TestSlotMap, *mut common::TestSecondaryMap)` to implement `michiu_view::__private::VisitMutPtrs<common::Despawn>`
+note: required by a bound in `__DodView_target::<'__dod>::visit_mut`
+  --> tests/ui/visit_fail.rs:39:1
+   |
+39 | #[michiu_view::dod_fn]
+   | ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__DodView_target::<'__dod>::visit_mut`
+   = note: this error originates in the macro `$crate::__private::dod_cols` which comes from the expansion of the attribute macro `michiu_view::dod_fn` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `*const common::TestFxHashMap: michiu_view::__private::VisitMutPtrs<_>` is not satisfied
+  --> tests/ui/visit_fail.rs:56:24
+   |
+56 |     combined.visit_mut(&mut Despawn(k));
+   |              --------- ^^^^^^^^^^^^^^^ the trait `michiu_view::__private::VisitMutPtrs<_>` is not implemented for `*const common::TestFxHashMap`
+   |              |
+   |              required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `michiu_view::__private::VisitMutPtrs<V>`:
+             ()
+             (P0,)
+             (P0, P1)
+             (P0, P1, P2)
+             (P0, P1, P2, P3)
+             (P0, P1, P2, P3, P4)
+             (P0, P1, P2, P3, P4, P5)
+             (P0, P1, P2, P3, P4, P5, P6)
+           and $N others
+   = note: required for `(*mut common::TestSecondaryMap, *const common::TestFxHashMap)` to implement `michiu_view::__private::VisitMutPtrs<_>`
+note: required by a bound in `michiu_view::visit::<impl michiu_view::ViewMut<'_, T>>::visit_mut`
+  --> src/visit.rs
+   |
+   | impl<T: MutTarget> ViewMut<'_, T> {
+...
+   |     pub fn visit_mut<V>(&mut self, visitor: &mut V)
+   |     where
+   |         T::MutPtrs: VisitMutPtrs<V>,
+   |                     ^^^^^^^^^^^^^^^ required by this bound in `michiu_view::visit::<impl ViewMut<'_, T>>::visit_mut`

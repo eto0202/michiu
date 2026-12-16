@@ -1,4 +1,4 @@
-//#[path = "ui/dod_fn.rs"]
+//#[path = "ui/visit_fail.rs"]
 //#[allow(dead_code)]
 //mod _edit_tmp;
 
@@ -20,4 +20,5 @@ fn ui() {
     t.compile_fail("tests/ui/dod_fn_conflict.rs");
     t.compile_fail("tests/ui/dod_fn_method.rs");
     t.compile_fail("tests/ui/dod_fn_type_check.rs");
+    t.compile_fail("tests/ui/visit_fail.rs");
 }

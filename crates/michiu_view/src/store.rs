@@ -172,7 +172,7 @@ impl<Store> FetchMut<Store, ()> for () {
     unsafe fn fetch_mut_ptrs(_: *mut Store) -> Self::MutPtrs {}
 }
 
-// タプル用（既存の __for_each_tuple_tiered! をそのまま流用）
+// タプル用（既存の for_each_tuple_tiered! をそのまま流用）
 macro_rules! impl_fetch_tuple {
     ($(($T:ident : $idx:tt : $P:ident)),+ $(,)?) => {
         impl<Store, $($T, $P),+> FetchRef<Store, ($($P,)+)> for ($($T,)+)
@@ -202,7 +202,7 @@ macro_rules! impl_fetch_tuple {
 }
 
 #[rustfmt::skip]
-__for_each_tuple_tiered!(
+for_each_tuple_tiered!(
     impl_fetch_tuple, [];
     @tier "view-10" => [
         (P0: 0: I0), (P1: 1: I1), (P2: 2: I2), (P3: 3: I3), (P4: 4: I4),

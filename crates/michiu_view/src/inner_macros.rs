@@ -1,4 +1,4 @@
-macro_rules! __impl_view_target_tuple {
+macro_rules! impl_view_target_tuple {
     ($(($T:ident : $idx:tt)),+ $(,)?) => {
         impl<$($T: $crate::__private::RefTarget),+> $crate::__private::RefTarget for ($($T,)+) {
             type ConstPtrs = ($($T::ConstPtrs,)+);
@@ -51,15 +51,15 @@ macro_rules! __impl_view_target_tuple {
     };
 }
 
-macro_rules! __for_each_tuple {
+macro_rules! for_each_tuple {
     ($cb:ident, [ $($acc:tt)* ] ; ) => {};
     ($cb:ident, [ $($acc:tt)* ] ; $head:tt $(, $tail:tt)* $(,)?) => {
         $cb!($($acc)* $head);
-        __for_each_tuple!($cb, [ $($acc)* $head, ] ; $($tail),*);
+        for_each_tuple!($cb, [ $($acc)* $head, ] ; $($tail),*);
     };
 }
 
-macro_rules! __for_each_tuple_tiered {
+macro_rules! for_each_tuple_tiered {
     ($cb:ident, [ $($acc:tt)* ] ; ) => {};
     (
         $cb:ident, [ $($acc:tt)* ] ;
@@ -67,10 +67,10 @@ macro_rules! __for_each_tuple_tiered {
         $(, @tier $rest_feat:tt => [ $($rest_item:tt),+ $(,)? ])* $(,)?
     ) => {
         #[cfg(feature = $feat)]
-        __for_each_tuple!($cb, [ $($acc)* ] ; $($item),+);
+        for_each_tuple!($cb, [ $($acc)* ] ; $($item),+);
 
         #[cfg(feature = $feat)]
-        __for_each_tuple_tiered!(
+        for_each_tuple_tiered!(
             $cb, [ $($acc)* $($item,)+ ] ;
             $(@tier $rest_feat => [ $($rest_item),+ ]),*
         );

@@ -4,7 +4,10 @@ use michiu_view::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
 use smallvec::SmallVec;
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::ControlFlow,
+};
 
 new_key_type! {
     pub struct Key;
@@ -266,4 +269,68 @@ pub struct FnTestStore {
     pub debug: DeriveDebugStore,
     pub dirty_a: mod_a::Dirty,
     pub dirty_b: mod_b::Dirty,
+}
+
+// ====================================================================
+// visit 用
+// ====================================================================
+
+// ユーザー側で定義する任意の共通トレイト1
+// エンティティ削除
+trait RemoveKey {
+    fn remove_key(&mut self, k: Key);
+}
+impl RemoveKey for TestSecondaryMap {
+    fn remove_key(&mut self, k: Key) {
+        self.remove(k);
+    }
+}
+impl RemoveKey for TestSparseSecondaryMap {
+    fn remove_key(&mut self, k: Key) {
+        self.remove(k);
+    }
+}
+impl RemoveKey for TestFxHashMap {
+    fn remove_key(&mut self, k: Key) {
+        self.remove(&k);
+    }
+}
+impl RemoveKey for TestHashSet {
+    fn remove_key(&mut self, k: Key) {
+        self.remove(&k);
+    }
+}
+
+pub struct Despawn(pub Key);
+impl<T: RemoveKey> ViewMutVisitor<T> for Despawn {
+    fn visit_mut(&mut self, item: &mut T) {
+        item.remove_key(self.0);
+    }
+}
+
+// ユーザー側で定義する任意の共通トレイト2
+// 存在チェック（早期中断）
+trait ContainsKey {
+    fn has_key(&self, k: Key) -> bool;
+}
+impl ContainsKey for TestSecondaryMap {
+    fn has_key(&self, k: Key) -> bool {
+        self.contains_key(k)
+    }
+}
+impl ContainsKey for TestFxHashMap {
+    fn has_key(&self, k: Key) -> bool {
+        self.contains_key(&k)
+    }
+}
+
+pub struct FindFirstHolder(pub Key);
+impl<T: ContainsKey> TryViewRefVisitor<T, &'static str> for FindFirstHolder {
+    fn try_visit(&mut self, item: &T) -> ControlFlow<&'static str> {
+        if item.has_key(self.0) {
+            ControlFlow::Break(core::any::type_name::<T>())
+        } else {
+            ControlFlow::Continue(())
+        }
+    }
 }

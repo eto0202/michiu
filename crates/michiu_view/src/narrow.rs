@@ -153,7 +153,7 @@ macro_rules! impl_narrow_tuple {
 }
 
 #[rustfmt::skip]
-__for_each_tuple_tiered!(
+for_each_tuple_tiered!(
     impl_narrow_tuple, [];
     @tier "view-10" => [
         (P0: 0: I0), (P1: 1: I1), (P2: 2: I2), (P3: 3: I3), (P4: 4: I4),

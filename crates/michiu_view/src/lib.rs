@@ -11,6 +11,7 @@ mod pair_split;
 mod split;
 mod store;
 mod store_macros;
+mod visit;
 
 extern crate self as michiu_view;
 
@@ -27,6 +28,7 @@ pub mod __private {
             AssertSplitValid, TagMut, TagRef, ViewSplitOutput, ViewTask, assert_no_split_conflicts,
         },
         store::{AssertNoConflict, assert_no_borrow_conflicts},
+        visit::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs},
     };
     pub use std::marker::PhantomData;
 }
@@ -39,6 +41,7 @@ pub mod prelude {
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
         pair_split::{MutPair, RefPair, ViewGroupExt},
         store::{BorrowStoreCol, DodStore, DodStoreExt, FetchMut, FetchRef, Leaf, RangeNode, Step},
+        visit::{TryViewMutVisitor, TryViewRefVisitor, ViewMutVisitor, ViewRefVisitor},
     };
 }
 
@@ -338,8 +341,8 @@ where
 // =======================================================================
 
 #[rustfmt::skip]
-__for_each_tuple_tiered!(
-    __impl_view_target_tuple, [];
+for_each_tuple_tiered!(
+    impl_view_target_tuple, [];
     @tier "view-10" => [
         (P0: 0), (P1: 1), (P2: 2), (P3: 3), (P4: 4),
         (P5: 5), (P6: 6), (P7: 7), (P8: 8), (P9: 9),
