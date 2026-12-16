@@ -2,22 +2,70 @@ use crate::__private::{MutTarget, PhantomData, RefTarget};
 
 // ============================================================================
 // 任意階層 Store 借用 & 区間交差検証
-// ============================================================================
-
+//
 // 各Storeに SLOT_COUNT: usize（配下の全スロット数の合計）を持たせる。
 //
 // フィールドやサブStoreを辿るパス Leaf / Step<FIELD_IDX, Tail> に応じて、コンパイル時に (BIT_OFFSET, BIT_LEN)（一次元上の開始位置と幅） を足し算で計算する。
 //
 // 競合チェックはビット配列ではなく区間交差判定（s1 < s2 + l2 && s2 < s1 + l1）で行う。
+//
+// たとえば以下のような入れ子の Store があったとする。
+//
+// ```ignore
+// struct PhysicsStore {
+//     pos: Vec<Pos>,
+//     vel: Vec<Vel>,
+// }
+//
+// struct WorldStore {
+//     physics: PhysicsStore, // tore の中に Store がある
+//     hp: Vec<Hp>,
+// }
+// ```
+//
+// このとき、`world.run(...)` では
+// - `physics` の中の `Vec<Pos>` だけを借りられる
+// - `PhysicsStore` 全体を丸ごと借りられる
+// - `hp` と `pos` を同時に借りられる
+//
+// もし単なる番号 (0, 1, 2) だと、`PhysicsStore` 全体とその中身の `Vec<Pos>` が親子関係で被っていることを判定できない。
+//
+// そこで、各 Store に配下の全フィールド数 `SLOT_COUNT` を持たせて1本の数直線に割り振ります。
+//
+// - `WorldStore` (全体: 幅 3) -> `[0, 3)`
+//   - `physics`: `PhysicsStore` (幅 2) -> `[0, 2)`
+//     - `pos`: `Vec<Pos>` (幅 1) -> `[0, 1)`
+//     - `vel`: `Vec<Vel>` (幅 1) -> `[1, 2)`
+//   - `hp`: `Vec<Hp>` (幅 1) -> `[2, 3)`
+//
+// こうすると、2つの区間 `[s1, s1 + l1)` と `[s2, s2 + l2)` が重なるかどうかが以下の数式で判定できる。
+//
+// `s1 < s2 + l2 && s2 < s1 + l1`
+//
+// - `PhysicsStore` と `Vec<Pos>` を同時に借りようとすると `0 < 1 && 0 < 2` が真のためコンパイルエラー
+// - `PhysicsStore` と `Vec<Hp>` なら `2 < 2` が偽のため問題なし
+// ============================================================================
+
+// ============================================================================
+// Store の中から目的のカラムまで辿る型レベルのパス
+// - 直下のカラムや自分自身なら `Leaf`
+// - 0 番目のサブ Store physics の奥にある `pos` なら `Step<0, Leaf>`
+// - さらにその奥なら `Step<0, Step<1, Leaf>>`
+//
+// という形でコンパイラが `_` からパスを推論。
+//
+// そして `BorrowStoreCol` が、そのパスを辿った先の `BIT_OFFSET`（開始位置）と `BIT_LEN`（幅）をコンパイル時に足し算で計算する。
+// ============================================================================
 
 /// 末端（そのStore自身、または直下のカラムフィールド）を指すパス
 pub struct Leaf;
-
 /// `FIELD_IDX` 番目のサブStoreをさらに辿るパス
 pub struct Step<const FIELD_IDX: usize, Tail>(PhantomData<Tail>);
 
 /// 区間表現のツリー
 /// Stable Rust で配列長を固定せずにネストタプルや () を扱うため
+///
+/// 連結できないならそのまま入れ子の配列にして、チェックする関数側で再帰的に潜って調べればいいじゃん。
 #[derive(Copy, Clone)]
 pub enum RangeNode {
     Span(usize, usize),
@@ -141,6 +189,20 @@ pub unsafe trait BorrowStoreCol<Col, Path> {
     /// # Safety
     /// `store` は有効な `*mut Self` であること。中間フィールドに `&mut` を作らずポインタのみ計算すること。
     unsafe fn col_ptr(store: *mut Self) -> *mut Col;
+    // たとえば `world` から `world.physics.pos` のポインタを取るとき、以下のようなコードを書くと未定義動作になる。
+    //
+    // ```
+    // let phys_mut: &mut PhysicsStore = &mut (*store).physics;
+    // let pos_ptr = &raw mut phys_mut.pos;
+    // ```
+    //
+    // `&mut PhysicsStore` を作った瞬間、Rust のメモリ規約上、
+    // `PhysicsStore` 全体が独占され他のポインタは無効という宣言になってしまう。
+    //
+    // そうすると、隣の `vel` のポインタも同時に取り出して使おうとした瞬間に未定義動作になる。
+    //
+    // そのため、途中を絶対に `&mut` にせず、`&raw mut (*store).physics` のように、
+    // 生ポインタのオフセット計算だけで目的のフィールドまで直行する必要がある。
 }
 
 pub trait FetchRef<Store, Paths>: RefTarget {
@@ -203,6 +265,10 @@ pub trait DodBorrowOutput<'a, Store, Marker, Paths>: Sized {
     /// 呼び出し元（`DodStoreExt::borrow`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
     unsafe fn fetch_output(store: *mut Store) -> Self;
 }
+
+// ============================================================================
+// ユーザー向け DodStoreExt トレイト
+// ============================================================================
 
 pub trait DodStoreExt: DodStore {
     /// クロージャや関数に分割借用した View 群を渡して実行する。

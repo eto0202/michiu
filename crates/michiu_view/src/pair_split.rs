@@ -5,7 +5,24 @@ use crate::__private::{
 
 // ============================================================================
 // 位置
-// 偶数 / 奇数による完全単射
+// 偶数 / 奇数による全単射
+//
+// 2つのビューを合体させると位置番号が被ってしまう。
+//
+// - 左のビュー `L`: `ViewMut<(Pos, Vel)>` -> `Pos` は 0番目、`Vel` は 1番目
+// - 右のビュー `R`: `ViewMut<(Hp, Mp)>` -> `Hp` は 0番目、`Mp` は 1番目
+//
+// これを合体させて `run(|pos, hp| ...)` と呼んだとする。
+// もしそのまま位置番号を使うと、左の `Pos` と右の `Hp` がどちらも0番目になってしまい、`AssertSplitValid` がコンパイルエラーにする。
+// そこで、左から来たものは `x 2`（偶数） に、右から来たものは `x 2 + 1`（奇数） に変換する。これで左と右の要素は絶対に衝突しない。
+//
+// - 左の `L` から来た要素: 0 -> 0、1 -> 2、2 -> 4...（必ず偶数）
+// - 右の `R` から来た要素: 0 -> 1、1 -> 3、2 -> 5...（必ず奇数）
+//
+// これを木構造で3段、4段とネストさせても絶対に1つも被らない。
+//
+// 左のさらに左は `4i`、左の右は `4j+2`、右の左は `4k+1`、右の右は `4m+3` となり、どの葉から来た番号も絶対に混ざらない。
+// 一方で、同じ葉の同じ位置から2回取ろうとしたときだけ同じ値になるのでコンパイルエラーで止まる。
 // ============================================================================
 
 #[doc(hidden)]
@@ -30,6 +47,21 @@ impl<I: FieldIdx> FieldIdxList for PairRight<I> {
 
 // ============================================================================
 // 4種類のペア合成型（MutPair / MutRefPair / RefMutPair / RefPair）
+//
+// タプルや `with_ref` / `with_mut` で2つのビューを合体させるとき、左と右がそれぞれ `Mut` か `Ref` かで4パターンある。
+//
+// | ペア型 | 左 (`L`) | 右 (`R`) | 読み取り (`HasColRef`) | 可変 (`HasColMut`) |
+// | :--- | :---: | :---: | :--- | :--- |
+// | `MutPair` | Mut | Mut | 左右どちらもOK | 左右どちらもOK |
+// | `MutRefPair` | Mut | Ref | 左右どちらもOK | 左（`PairLeft`）だけOK |
+// | `RefMutPair` | Ref | Mut | 左右どちらもOK | 右（`PairRight`）だけOK |
+// | `RefPair` | Ref | Ref | 左右どちらもOK | 実装なし = 不可 |
+//
+// たとえば `MutRefPair` では、`R` 側は読み取り専用（`RefTarget`）なのに、
+// ペア全体としては `MutTarget` を実装している（`MutPtrs = (L::MutPtrs, R::ConstPtrs)` と裏で混合にしている）。
+//
+// そのうえで、`HasColMut`（可変で抜き出す権利）を `PairLeft`（L側）だけに実装し、`PairRight`（R側）には実装しないことで、
+// `ViewRef` として混ぜたはずの `R` を間違って `ViewMut` として抜き出すのを型レベルで不可能にしている。
 // ============================================================================
 
 #[doc(hidden)]
@@ -41,7 +73,10 @@ pub struct RefMutPair<L, R>(PhantomData<(L, R)>);
 #[doc(hidden)]
 pub struct RefPair<L, R>(PhantomData<(L, R)>);
 
+// ============================================================================
 // MutPair (L: Mut, R: Mut)
+// ============================================================================
+
 impl<L: MutTarget, R: MutTarget> RefTarget for MutPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
@@ -109,7 +144,10 @@ impl<L: MutTarget, R: MutTarget + HasColMut<Col, I>, Col: MutTarget, I> HasColMu
     }
 }
 
+// ============================================================================
 // MutRefPair (L: Mut, R: Ref)
+// ============================================================================
+
 impl<L: MutTarget, R: RefTarget> RefTarget for MutRefPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
@@ -169,7 +207,10 @@ impl<L: MutTarget + HasColMut<Col, I>, R: RefTarget, Col: MutTarget, I> HasColMu
     }
 }
 
+// ============================================================================
 // RefMutPair (L: Ref, R: Mut)
+// ============================================================================
+
 impl<L: RefTarget, R: MutTarget> RefTarget for RefMutPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
@@ -229,7 +270,10 @@ impl<L: RefTarget, R: MutTarget + HasColMut<Col, I>, Col: MutTarget, I> HasColMu
     }
 }
 
+// ============================================================================
 // RefPair (L: Ref, R: Ref)
+// ============================================================================
+
 impl<L: RefTarget, R: RefTarget> RefTarget for RefPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
@@ -266,6 +310,14 @@ impl<L: RefTarget, R: RefTarget + HasColRef<Col, I>, Col: RefTarget, I> HasColRe
 // 統合 (MutSource / RefSource) と ViewGroupExt（2〜4入力・全順不同）
 // ============================================================================
 
+// `ViewMut` が1つでも混ざっているグループと全部 `ViewRef` だけのグループを、
+// 同じ `.split_view()` / `.run()` メソッドで呼べるように統合するアダプター
+//
+// - 合体させたタプルの中に `ViewMut` が1つでも含まれているとき:
+// `Src = MutSource<合成されたペア>` になり、`GroupSplitOutput` / `GroupTask` の中で `let () = AssertSplitValid::<...::Spec>::OK;` で借用チェック。
+//
+// - 合体させたタプルが すべて `ViewRef` のとき:
+// `Src = RefSource<合成されたペア>` になり、チェックなしで `ViewRefSplitOutput` / `ViewRefTask` へ流れる。
 #[doc(hidden)]
 pub struct MutSource<S>(PhantomData<S>);
 #[doc(hidden)]

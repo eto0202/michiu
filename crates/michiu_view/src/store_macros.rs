@@ -1,3 +1,23 @@
+// 宣言マクロには変数を +1 するような計算機能は無いため、足し算の式そのものをトークン列として継ぎ足していく。
+//
+// ```
+// step: [0usize],
+// offset: [0usize],
+// ```
+//
+// と初期状態を用意して、フィールドを1つ読むたびに後ろに + ... をくっつけていく。
+//
+// - 通常カラムを読んだら `offset` に `+ 1usize` を継ぎ足す
+// - サブStore（sub）を読んだら `step` に `+ 1usize`、`offset` に `+ <SubTy as DodStore>::SLOT_COUNT` を継ぎ足す
+//
+// 最終的に、`BIT_OFFSET` は以下のようになる。
+//
+// ```
+// const BIT_OFFSET: usize = 0usize + 1usize + <PhysicsStore as DodStore>::SLOT_COUNT + 1usize;
+// ```
+//
+// `Step<{ $($step)* }, Tail>` のように囲んでいるのも Const Generics の引数に計算式をそのまま突っ込むため。
+//
 /// 既存のStore構造体に `DodStore` / `BorrowStoreCol` / `impl_dod_target!` を実装するマクロ。
 #[macro_export]
 macro_rules! impl_dod_store {
@@ -151,12 +171,67 @@ macro_rules! impl_dod_store {
     };
 }
 
-/// 第2段階（既存型を束ねる）
-/// 第3段階（NewType生成まで一貫して行う）統合Store定義マクロ。
-/// `#[derive(Debug, Default)]` がNewTypeの方につく `: new` パターンでは、
-/// `$(#[$fmeta:meta])*` は構造体のフィールドではなく `dod_cols!` 側にだけ渡しているので、
-/// #[derive(...)] を付けてもコンパイルエラーにならない。
-/// 一方、もし `: new` フィールドに `///` ドキュメント を書いた場合はNewType側にドキュメントが付きます
+// 第2段階（既存型を束ねる）
+// 第3段階（NewType生成まで一貫して行う）統合Store定義マクロ。
+// `#[derive(Debug, Default)]` がNewTypeの方につく `: new` パターンでは、
+// `$(#[$fmeta:meta])*` は構造体のフィールドではなく `dod_cols!` 側にだけ渡しているので、
+// #[derive(...)] を付けてもコンパイルエラーにならない。
+// 一方、もし `: new` フィールドに `///` ドキュメント を書いた場合はNewType側にドキュメントが付く。
+/// DOD Store トレイト実装を一括生成するマクロ
+///
+/// # Examples
+///
+/// ```ignore
+/// dod_store! {
+///     #[derive(Default, Debug)]
+///     pub struct WorldStore in mod cols {
+///         /// 位置データ（自動で cols::Positions 型が作られる）
+///         #[derive(Default, Debug)]
+///         pub positions: new Positions(Vec<Pos>),
+///         pub physics: sub PhysicsStore,       // 入れ子のサブStore
+///         pub cache: opaque HashMap<u64, u64>, // 借用チェック対象外の生データ
+///         pub hp: Healths,                     // 既存のカラム型
+///     }
+/// }
+/// ```
+///
+/// ## フィールド: 通常 / `sub` / `opaque`:
+///
+/// 1: 通常カラム (`hp: Healths`)
+///   - `BorrowStoreCol<Healths, Leaf>` を実装
+///   - 自分の位置 (`offset`) に 幅 1 (`BIT_LEN = 1`) の区間を確保
+///   - ポインタ取得には `::core::ptr::addr_of_mut!((*store).$fname)` (`=&raw mut` と同等) を使い、
+///     途中に `&mut` 参照を作らない
+///
+/// 2: サブStore (`physics: sub PhysicsStore`)
+///   - `BorrowStoreCol<Col, Step<N, Tail>>` を実装し、探索を下位の `PhysicsStore` にバケツリレー
+///   - `PhysicsStore` 自身も終端で `BorrowStoreCol<PhysicsStore, Leaf>` (幅 = `SLOT_COUNT`) を実装しているため、親の `WorldStore` からは自動的に:
+///     - `WorldStore` から `PhysicsStore` 丸ごとを借りることもできる
+///       (`Path = Step<0, Leaf>`、区間 `[offset, offset + SLOT_COUNT)`)
+///     - `PhysicsStore` の中身のカラムをピンポイントで借りることもできる
+///       (`Path = Step<0, Leaf>` や `Step<0, Step<0, Leaf>>`)
+///     - 両方同時に借りようとすると、区間が被っているのをコンパイル時に検知してコンパイルエラー
+///
+/// 3: 不透明フィールド (`cache: opaque HashMap<...>`)
+///   - 個別の `run` / `borrow` には一切公開しないフィールド用 (`step` も `offset` も増やさない)
+///   - もしフィールド全部が `opaque` の Store だった場合、合計 SUM が 0 になってしまうが、終端で `if SUM == 0 { 1 } else { SUM }` として幅を最低 1 確保しているため、空の Store なのに幅 0 で衝突判定をすり抜けるという抜け道は塞いでいる。
+///
+/// ## 流れ:
+///
+/// 1: `dod_cols!` で `: new ...` の NewType を一括生成 (`in mod cols` を付ければ専用モジュールに隔離)
+///
+/// 2: `struct $Store` の本体を生成
+///
+/// 3: `impl_dod_store!` を呼び出してコアトレイトを実装
+///
+/// ## **Note**:
+///
+/// `: new NewTy(...)` のフィールドに `#[derive(Default)]` や `/// ドキュメント` を書いた場合、
+/// それは構造体のフィールド側ではなく、生成される `NewType` (cols::NewTy) 側につく。
+///
+/// また、`impl_dod_store!` の通常カラムは型だけをキーに `Leaf` で登録するため、
+/// 同じ Store の直下に同じ型 (たとえば `a: Vec<f32>, b: Vec<f32>`) を並べることはできない。
+/// そのために `: new` で別々の NewType を作る。
 #[macro_export]
 macro_rules! dod_store {
     // エントリ1: `in mod <cols_mod>` あり（生成した NewType を専用モジュールに隔離）

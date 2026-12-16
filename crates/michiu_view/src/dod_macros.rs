@@ -1,5 +1,33 @@
 /// 既存の型（NewTypeや丸ごと借用したいサブStore等）に、
 /// `ViewRef` / `ViewMut` / `narrow` / `Fetch` に必要なコアトレイトを一括実装するマクロ。
+///
+/// 実装内容:
+///
+/// 1: `RefTarget` / `MutTarget`
+///
+/// `ConstPtrs = *const $Ty`, `MutPtrs = *mut $Ty` に設定。
+///
+/// 2: `From<&'a $Ty>` / `From<&'a mut $Ty>`
+///
+/// 普通の参照 `&pos` から `ViewRef::from(&pos)` でビューを作れるようにする。
+///
+/// 3: 自分自身に対する `HasColRef<$Ty, Idx<0>>` / `HasColMut<$Ty, Idx<0>>`
+///
+/// 単体の `ViewMut<Pos>` でも、
+/// タプルのときと同じように `.narrow::<Pos, _>()` や `.run(|p: ViewMut<Pos>| ...)` が動くようにするため。
+///
+/// 自分自身を長さ1のビューの0番目とみなす。
+///
+/// 4: 単体用の `ExtractRef<From, I>` / `ExtractMut<From, I>`
+///
+/// 親 `From`（タプルでも `MutPair` でもOK）が `$Ty` を位置 `I` に持っていれば、単体 `$Ty` として切り出せるようになる。
+///
+/// 5: `FetchRef<Store, Path>` / `FetchMut<Store, Path>`
+///
+/// `Store` の中の `Path` の位置にある `$Ty` について、
+/// `BIT_OFFSET` と `BIT_LEN` から `RangeNode::Span(offset, len)` を作り、ポインタ `col_ptr` で引っ張ってくる実装。
+///
+/// サブStore自身にも `impl_dod_target!` を当てれば、サブStore丸ごとも 1つの `Span` として安全に借りらる。
 #[macro_export]
 macro_rules! impl_dod_target {
     ($($Ty:ty),* $(,)?) => {
@@ -112,6 +140,24 @@ macro_rules! impl_dod_target {
 }
 
 /// NewType定義、干渉しない最小限のトレイト、DODコアトレイト実装を一括生成するマクロ
+///
+/// # Examples
+///
+/// ```ignore
+/// dod_cols! {
+///     pub Positions(Vec<f32>);
+///     pub Velocities(Vec<f32>);
+///     pub Healths(pub(crate) Vec<i32>); // 内側の公開範囲も指定できる
+/// }
+/// ```
+///
+/// 実装内容:
+///
+/// 1: `Deref` / `DerefMut`
+///
+/// 2: `From<Inner>`
+///
+/// 3: [`impl_dod_target!($Ty)`](crate::impl_dod_target)
 #[macro_export]
 macro_rules! dod_cols {
     () => {};

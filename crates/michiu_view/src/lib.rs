@@ -57,7 +57,9 @@ mod visit;
 /// - `(Pos, Vel, Hp)` は `Idx<2>` に `Hp` を持っている -> `I0` = `Idx<2>`
 /// - `(Pos, Vel, Hp)` は `Idx<0>` に `Pos` を持っている -> `I1` = `Idx<0>`
 ///
-/// **Note**: もし親に `Pos` が含まれていなければ、該当する `HasColMut` が見つからずコンパイルエラー。
+/// **Note**:
+///
+/// もし親に `Pos` が含まれていなければ、該当する `HasColMut` が見つからずコンパイルエラー。
 /// また、親が `(Pos, Pos, Hp)` のように同じ型が2個あると、`Idx<0>` か `Idx<1>` か一意に決まらないためコンパイルエラー。
 ///
 /// 3: インデックスに重複はないか。
@@ -86,11 +88,13 @@ mod visit;
 ///
 /// 結果、`(ptrs.2, ptrs.0)` だけが入った新しい `ViewMut<'_, (Hp, Pos)>` が完成する。
 ///
-/// **Note**: `From::get_ref_ptrs(ptrs)`
+/// **Note**:
+///
+/// `From::get_ref_ptrs(ptrs)`:
 ///
 /// 将来、`From` が別のトレイトで同名のメソッドを持っていても衝突しないようにするため、完全修飾構文で `<From as HasColRef<S0, I0>>::get_ref_ptrs(ptrs)` と書く。
 ///
-/// **Note**: 入れ子タプルが入っていても安全が保たれる理由
+/// 入れ子タプルが入っていても安全が保たれる理由:
 ///
 /// `HasColMut<P0, Idx<0>>` は、親タプルの1階層目の要素だけを見ている (`P0` の内側までは潜らない) 。
 ///
@@ -102,14 +106,131 @@ mod visit;
 ///
 /// `view_split.rs`
 ///
-/// `dod_task.rs`
+/// 1要素は2パターン、、2要素は4パターン、3要素は8パターン... と、すべての組み合わせを総当たりで事前生成。
 ///
-/// `fetch_*.rs`
+/// もし間に共通のジェネリックトレイトを挟むと、利用者が `view.run(|pos: ViewMut<Pos>, vel: ViewRef<Vel>| { ... })` と書いたとき、コンパイラが `pos` や `vel` から `T0` や `T1` を逆算出来ない可能性がある (型注釈が必要になる)。
 ///
-/// `view_groups.rs`
+/// `SplitAccessSpec` はコンパイル時定数 (`const ENTRIES: &'static [...]`)。
+/// 事前生成してしまえば、1つ1つに直接 `&[(I0::POSITIONS, true), (I1::POSITIONS, false)]` とリテラル配列をベタ書きできるので楽。
+///
+/// どのブロックも必ず次の3つが1セットになっている (`(Mut, Ref)` のパターンの場合) 。
+///
+/// 1: `SplitAccessSpec`
+///
+/// ```ignore
+/// const ENTRIES: &'static [(&'static [usize], bool)] = &[
+///     (<I0 as FieldIdxList>::POSITIONS, true),  // TagMut なので true
+///     (<I1 as FieldIdxList>::POSITIONS, false), // TagRef なので false
+/// ];
+/// ```
+/// `TagMut` なら `true`、`TagRef` なら `false` を並べた配列を作る。
+///
+/// 2: `ViewTask` (run 用)
+///
+/// `ptrs` から 0番目を `ViewMut` として、1番目を `ViewRef` として切り出し、渡されたクロージャ `self(arg0, arg1)` を呼ぶ。
+///
+/// 3: `ViewSplitOutput` (split_view 用)
+///
+/// 同じように `ptrs` から切り出した `(ViewMut, ViewRef)` をタプルに詰めて返す。
+///
+/// **Note**:
+///
+/// 1要素版だけは `for (ViewMut<'a, T0>,)` (1要素タプル) ではなく `for ViewMut<'a, T0>` (素のビュー単体) に対して実装しているので、`let pos: ViewMut<Pos> = view_mut.split_view();` のようにタプルなしでも受け取れる。
+///
+/// `ViewTask` の `where` について:
+///
+/// ```ignore
+/// F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>) -> Out
+/// ```
+///
+/// 渡される関数 `F` は、どんなに短いライフタイム `'a` の `ViewMut<'a, T0>` と `ViewRef<'a, T1>` を渡されても動く関数でなければならない。
+///
+/// - クロージャの中で受け取った `ViewMut<'a, T0>` を、クロージャの外の変数にこっそり保存して持ち逃げしようとすると、`'a` は一瞬しか生きない可能性があるから外に出せないとコンパイラが止めてくれる。
+/// - `fn update(pos: ViewMut<Pos>, vel: ViewRef<Vel>)` のようにライフタイムを一切書かずに定義した関数でも、そのまま `view_mut.run(update)` に渡せる。
+///
+/// `TagMut<T0>` の中に T0 が入っている理由:
+///
+/// `SplitAccessSpec` の中では `T0` や `T1` を使っていない（使っているのは `I0` と `I1` だけ）。
+///
+/// `TagMut<T0>` に `T0` が入っているのは必須。
+///
+/// `ViewTask<From, (TagMut<T0>,), (I0,), Out>` の `impl` 宣言において、`T0` がトレイトの引数リストの中に登場していないと、使われていない型パラメータ `T0` があるとしてコンパイルエラーになる。
+///
+/// `Marker` の中に `(TagMut<T0>, TagRef<T1>)` として `T0`, `T1` を入れることでこの制約をクリアしている。
+///
+/// ---
 ///
 /// `view_ref_split.rs`
 ///
+/// 読み取り専用（不変参照）同士は、同じデータを何度借りても100%安全。
+///
+/// `ViewRef` から切り出すものはすべて `ViewRef` なので、重複チェック (`FieldIdxList` や `assert_no_split_conflicts`) をする必要がない。
+///
+/// そのため、`(ViewRef<Pos>, ViewRef<Pos>)` のように同じ型を2回受け取ってもコンパイルが通る。
+///
+/// また `TagMut` と混ぜる必要がないので、要素数Nに対して2のN乗通り展開しなくて済み、1個, 2個, 3個, 4個... と1パターンずつしかない。
+///
+/// **Note**:
+///
+/// `TagRef<T0>` は `ViewMut` 版と同じ理由。
+///
+/// 実は `ViewRef` は `Copy` なので、`narrow` を2回呼ぶだけでも同じことができる。わざわざ `ViewRef` に同じ `split_view` と `run` を用意しているのは、`ViewMut` と操作感を揃えるため。
+///
+/// `view_mut.run(my_readonly_fn)` と書いていた処理の元データを `ViewRef` に変えても、呼び出し側の `view_ref.run(my_readonly_fn)` を書き直さずにそのまま動かせるようになる。
+///
+/// ---
+///
+/// `view_groups.rs`
+///
+/// 実際の呼び出し方
+///
+/// ```ignore
+/// // ViewMut には &mut を付ける（消費しないので終わった後も使い回せる）
+/// // ViewRef は Copy なのでそのまま渡せる
+/// (&mut view_mut_a, view_ref_b).run(|mut a, b| {
+///     ...
+/// });
+///
+/// // 終わったあとも view_mut_a と view_ref_b はまだ生きているので続けて使える
+/// let (x, y): (ViewMut<Pos>, ViewRef<Vel>) = (&mut view_mut_a, view_ref_b).split_view();
+/// ```
+///
+/// **Note**:
+///
+/// もし `ViewMut` まで値渡しにしてしまうと、1回 `.run()` を呼んだだけで `view_mut_a` が消滅してしまう。
+///
+/// かといって `ViewRef` にまで毎回 `&` を付けさせるのも面倒。
+///
+/// だから `ViewMut` は借用で `ViewRef` はコピーで受け取れるようにして書きやすくしている。
+///
+/// また、間違って `(&mut view_mut_a, &mut view_mut_a)` と同じ変数を2回タプルに入れようとしても、借用チェッカーが即座に止めてくれる。
+///
+/// `'out`, `'l0`, `'l1` について:
+///
+/// - `'l0`: 1番目のビュー（`v0`）がもともと持っている寿命
+/// - `'l1`: 2番目のビュー（`v1`）がもともと持っている寿命
+///   - 別々のストアから借りてきた場合、寿命が違う可能性があるので `'l0` と `'l1` に分けている。
+/// - `'out`: `.split_view()` で新しく切り出されて返ってくるビューの寿命
+///
+/// | パターン | タプルの型 | `where` 句の寿命制約 | 理由 |
+/// | :--- | :--- | :--- | :--- |
+/// | `(Mut, Mut)` | `(&'out mut ViewMut<'l0, T0>, &'out mut ViewMut<'l1, T1>)` | なし | `&'out mut ViewMut<'l0, ...>` と書いた時点で、Rustが自動で `'l0: 'out`（元の方が長生き）を保証してくれるから |
+/// | `(Mut, Ref)` | `(&'out mut ViewMut<'l0, T0>, ViewRef<'l1, T1>)` | `'l1: 'out` | `ViewRef` は `&'out` が付いてないので、明示的に`'l1` は `'out` より長生きと書かないと、返り値が寿命切れの参照になる危険がある |
+/// | `(Ref, Mut)` | `(ViewRef<'l0, T0>, &'out mut ViewMut<'l1, T1>)` | `'l0: 'out` | 同上（左側が `ViewRef` なので `'l0: 'out` が必要） |
+/// | `(Ref, Ref)` | `(ViewRef<'l0, T0>, ViewRef<'l1, T1>)` | `'l0: 'out, 'l1: 'out` | 両方 `ViewRef` なので、切り出した結果 `'out` は `'l0` と `'l1` の短い方までに制限される |
+///
+/// もし `&mut` で一時借りするのではなく、元の `ViewMut` を消費して元の寿命のまま合体させたいときは、
+/// `view_mut_a.with_ref(view_ref_b).into_split_view()` を使う。
+///
+/// ---
+///
+/// `dod_task.rs`
+///
+/// ---
+///
+/// `fetch_*.rs`
+///
+/// ---
 ///
 /// `visit_*.rs`
 mod generated;
@@ -287,6 +408,10 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
     }
 }
 
+// ============================================================================
+// ViewMut
+// ============================================================================
+
 impl<'a, T: MutTarget> ViewMut<'a, T> {
     /// 通常の可変参照（または可変参照タプル）からポインタに変換して `ViewMut` を構築する。
     #[inline(always)]
@@ -354,6 +479,10 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
     }
 }
 
+// ============================================================================
+// Copy / Clone
+// ============================================================================
+
 // ViewRef は参照（ポインタ）のみを持つため無条件で Copy / Clone
 impl<T: RefTarget> Copy for ViewRef<'_, T> {}
 impl<T: RefTarget> Clone for ViewRef<'_, T> {
@@ -363,7 +492,10 @@ impl<T: RefTarget> Clone for ViewRef<'_, T> {
     }
 }
 
+// ============================================================================
 // タプル
+// ============================================================================
+
 impl RefTarget for () {
     type ConstPtrs = ();
     type Refs<'a>
