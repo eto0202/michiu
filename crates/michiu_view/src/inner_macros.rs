@@ -1,3 +1,5 @@
+#![expect(unused)]
+
 macro_rules! impl_view_target_tuple {
     ($(($T:ident : $idx:tt)),+ $(,)?) => {
         impl<$($T: $crate::__private::RefTarget),+> $crate::__private::RefTarget for ($($T,)+) {
