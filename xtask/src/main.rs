@@ -509,7 +509,7 @@ impl<{tvmut_b}, V: ?Sized, B> TryVisitMutPtrs<V, B> for {tup_p} {{
 
 fn gen_view_ref_split() -> String {
     let mut s = header(
-        "use crate::{\n    RefTarget, ViewRef,\n    narrow::ExtractRef,\n    pair_split::{ViewRefSplitOutput, ViewRefTask},\n    split::TagRef,\n};\n",
+        "use crate::{\n    RefTarget, ViewRef,\n    narrow::ExtractRef,\n    split::{TagRef, ViewRefSplitOutput, ViewRefTask},\n};\n",
     );
 
     for n in 1..=4 {

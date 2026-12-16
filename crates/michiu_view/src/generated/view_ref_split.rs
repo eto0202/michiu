@@ -3,8 +3,7 @@
 use crate::{
     RefTarget, ViewRef,
     narrow::ExtractRef,
-    pair_split::{ViewRefSplitOutput, ViewRefTask},
-    split::TagRef,
+    split::{TagRef, ViewRefSplitOutput, ViewRefTask},
 };
 
 impl<From, F, Out, T0, I0> ViewRefTask<From, (TagRef<T0>,), (I0,), Out> for F

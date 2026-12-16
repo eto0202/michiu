@@ -1,6 +1,6 @@
 use crate::__private::{
     AssertSplitValid, FieldIdx, FieldIdxList, HasColMut, HasColRef, MutTarget, PhantomData,
-    RefTarget, ViewSplitOutput, ViewTask,
+    RefTarget, ViewRefSplitOutput, ViewRefTask, ViewSplitOutput, ViewTask,
 };
 
 // ============================================================================
@@ -260,22 +260,6 @@ impl<L: RefTarget, R: RefTarget + HasColRef<Col, I>, Col: RefTarget, I> HasColRe
     unsafe fn get_ref_ptrs(ptrs: Self::ConstPtrs) -> Col::ConstPtrs {
         unsafe { R::get_ref_ptrs(ptrs.1) }
     }
-}
-
-// ============================================================================
-// ViewRefSplitOutput / ViewRefTask（出力 1〜4個用）
-// ============================================================================
-
-pub trait ViewRefSplitOutput<'a, From: RefTarget, Marker, Indices>: Sized {
-    /// # Safety
-    /// `ptrs` が `'a` の間有効であること。
-    unsafe fn split_ref_output(ptrs: From::ConstPtrs) -> Self;
-}
-
-pub trait ViewRefTask<From: RefTarget, Marker, Indices, Out> {
-    /// # Safety
-    /// `ptrs` が有効であること。
-    unsafe fn execute_ref_view(&mut self, ptrs: From::ConstPtrs) -> Out;
 }
 
 // ============================================================================

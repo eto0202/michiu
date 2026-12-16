@@ -16,8 +16,102 @@ mod split;
 mod store;
 mod store_macros;
 mod visit;
+
 // cargo xtask codegen で全ファイルを生成
 // cargo xtask codegen --check で差分がないかのチェック
+/// ## `view_target_*.rs`
+///
+/// - タプルへの [`RefTarget`], [`MutTarget`] の実装。
+/// - [`RefTarget`], [`MutTarget`] は入れ子可。
+/// - [`ViewRef::new`], [`ViewMut::new`] は逆推論が失敗しやすいため `From` を実装する。ただし、`From` は入れ子は許可せず、フラットなタプルから作る専用ルートとする。
+/// - `unsafe { Self::from_ptrs(...) }`
+///   - トレイト境界で `ConstPtrs = *const P0` とは縛っているものの、`P0::Refs<'a> が &'a P0` であることまではトレイト境界で縛っていない。もし `new` を呼ぶと型が一致するか保証できないと怒られる。
+///   - [`ViewMut`] の方で `From<(&'a mut P0, &'a mut P1)>` を受け取るとき、`refs.0` と `refs.1` が同じ変数への可変参照ではないことは、関数に渡される時点で借用チェッカーがすでに保証済みなので、この unsafe は安全が保証されている。
+///
+/// ---
+///
+/// ## `narrow_*.rs`
+///
+/// 親の可変ビューが `ViewMut<'a, (Pos, Vel, Hp)>` だとして、そこから `narrow::<(Hp, Pos), _>()` を呼んだとする。
+///
+/// 1: `(Hp, Pos)` は2要素タプル。
+///
+/// `ExtractMut<From, Indices> for (S0, S1)` の実装にマッチする。
+///
+/// ```ignore
+/// impl<From, S0, S1, I0, I1> ExtractMut<From, (I0, I1)> for (S0, S1)
+/// where
+///     From: MutTarget + HasColMut<S0, I0> + HasColMut<S1, I1>,
+///     ...
+/// ```
+///
+/// これにより当てはめるべき変数が決まる。
+/// - `From` = `(Pos, Vel, Hp)`
+/// - `S0` = `Hp`
+/// - `S1` = `Pos`
+/// - `Indices` = `(I0, I1)`
+///
+/// 2: 親 `(Pos, Vel, Hp)` の中で `Hp` と `Pos` は何番目か。
+///
+/// `where` 句の `From: HasColMut<Hp, I0> + HasColMut<Pos, I1>` を解くために、3要素タプル用の `HasColMut` を探す。
+/// - `(Pos, Vel, Hp)` は `Idx<2>` に `Hp` を持っている -> `I0` = `Idx<2>`
+/// - `(Pos, Vel, Hp)` は `Idx<0>` に `Pos` を持っている -> `I1` = `Idx<0>`
+///
+/// **Note**: もし親に `Pos` が含まれていなければ、該当する `HasColMut` が見つからずコンパイルエラー。
+/// また、親が `(Pos, Pos, Hp)` のように同じ型が2個あると、`Idx<0>` か `Idx<1>` か一意に決まらないためコンパイルエラー。
+///
+/// 3: インデックスに重複はないか。
+///
+/// `Indices` が `(Idx<2>, Idx<0>)` と確定したので次にこの実装が呼ばれる。
+///
+/// ```ignore
+/// impl<I0: FieldIdx, I1: FieldIdx> FieldIdxList for (I0, I1) {
+///     const POSITIONS: &'static [usize] = &[I0::POS, I1::POS];
+/// }
+/// ```
+///
+/// `POSITIONS` = `&[2, 0]` が出来上がり、
+/// [`AssertUnique`](crate::index::AssertUnique) がコンパイル時に走って重複をチェック。
+///
+/// 4: ポインタを取り出して合体
+///
+/// 最後に `extract_mut_ptrs` が呼ばれる。
+///
+/// ```ignore
+/// (
+///     <From as HasColMut<Hp, Idx<2>>>::get_mut_ptrs(ptrs),  // -> ptrs.2
+///     <From as HasColMut<Pos, Idx<0>>>::get_mut_ptrs(ptrs), // -> ptrs.0
+/// )
+/// ```
+///
+/// 結果、`(ptrs.2, ptrs.0)` だけが入った新しい `ViewMut<'_, (Hp, Pos)>` が完成する。
+///
+/// **Note**: `From::get_ref_ptrs(ptrs)`
+///
+/// 将来、`From` が別のトレイトで同名のメソッドを持っていても衝突しないようにするため、完全修飾構文で `<From as HasColRef<S0, I0>>::get_ref_ptrs(ptrs)` と書く。
+///
+/// **Note**: 入れ子タプルが入っていても安全が保たれる理由
+///
+/// `HasColMut<P0, Idx<0>>` は、親タプルの1階層目の要素だけを見ている (`P0` の内側までは潜らない) 。
+///
+/// `((A, B), C)` のような入れ子から `A` 単体を抜き出すことはできず、抜き出せるのはトップレベルの `(A, B)` 塊か `C` だけ。
+///
+/// これにより、外側の `(A, B)` と内側の `A` を同時に抜き出してしまい、 `usize` の位置比較をすり抜けるといった抜け道も構造上防がれている。
+///
+/// ---
+///
+/// `view_split.rs`
+///
+/// `dod_task.rs`
+///
+/// `fetch_*.rs`
+///
+/// `view_groups.rs`
+///
+/// `view_ref_split.rs`
+///
+///
+/// `visit_*.rs`
 mod generated;
 
 extern crate self as michiu_view;
@@ -29,10 +123,11 @@ pub use michiu_view_macros::*;
 pub mod __private {
     pub use crate::{
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
-        pair_split::{MutRefPair, MutSource, RefSource, ViewRefSplitOutput, ViewRefTask},
+        pair_split::{MutRefPair, MutSource, RefSource},
         prelude::*,
         split::{
-            AssertSplitValid, TagMut, TagRef, ViewSplitOutput, ViewTask, assert_no_split_conflicts,
+            AssertSplitValid, TagMut, TagRef, ViewRefSplitOutput, ViewRefTask, ViewSplitOutput,
+            ViewTask, assert_no_split_conflicts,
         },
         store::{AssertNoConflict, assert_no_borrow_conflicts},
         visit::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs},
@@ -54,21 +149,33 @@ pub mod prelude {
 
 use std::{fmt, marker::PhantomData};
 
-/// 読み取り専用ビュー。
-/// `'a` に対して共変（Covariant）であり、中身に関わらず常に `Copy` 。
+/// 読み取り専用ビュー。[`RefTarget`] を実装している型しか入れられない。
+/// `'a` に対して共変であり、中身に関わらず常に `Copy`
+///
+/// 長いライフタイムの `ViewRef<'long, T>` を、
+/// 短いライフタイムの `ViewRef<'short, T>` が欲しい場所にそのまま渡せる（普通の `&'a T` と同じ）
+///
+///` ViewRef<'a, (A, B, C)>` ＝ 実質 `(&'a A, &'a B, &'a C)` のこと
 pub struct ViewRef<'a, T: RefTarget> {
     pub(crate) ptrs: T::ConstPtrs,
+    // あたかも `&'a T` を実際に持っているかのように扱う。
+    // `'a` の管理は `PhantomData` に任せ、使う瞬間だけ生ポインタを本物の参照タプルに戻して取り出す。
     _marker: PhantomData<&'a T>,
 }
 
-/// 可変ビュー。
-/// `'a` に対して共変、`T` に対して不変（`&'a mut T` と同じ）であり、`Copy` ではない。
+/// 可変ビュー。[`MutTarget`] を実装している型しか入れられない。
+/// `'a` に対して共変、`T` に対して不変（`&'a mut T` と同じ）であり、`Copy` ではない。もし `T` の中にライフタイムが含まれていても勝手な伸縮を許さない。
+///
+/// `ViewMut<'a, (A, B)>` ＝ 実質 `(&'a mut A, &'a mut B)` のこと
 pub struct ViewMut<'a, T: MutTarget> {
     pub(crate) ptrs: T::MutPtrs,
+    // あたかも `&'a mut T` を実際に持っているかのように扱う
+    // `'a` の管理は `PhantomData` に任せ、使う瞬間だけ生ポインタを本物の可変参照タプルに戻して取り出す。
     _marker: PhantomData<&'a mut T>,
 }
 
 // 標準の &'a T と &'a mut T と同じ Send / Sync ルール
+// 中身の `T` がスレッドセーフなら、`&T` や `&mut T` と同じルールでスレッドを跨げる
 unsafe impl<T: RefTarget + Sync> Send for ViewRef<'_, T> {}
 unsafe impl<T: RefTarget + Sync> Sync for ViewRef<'_, T> {}
 unsafe impl<T: MutTarget + Send> Send for ViewMut<'_, T> {}
@@ -78,14 +185,21 @@ unsafe impl<T: MutTarget + Sync> Sync for ViewMut<'_, T> {}
 // ターゲットトレイト
 // 単体カラム、およびタプルに対して実装される
 // ============================================================================
+
 /// `ViewRef` の型パラメータとして指定可能なターゲット。
+///
+/// | `T`（論理上の型） | `T::ConstPtrs`（内部ポインタ） | `T::Refs<'a>`（表に出る参照） |
+/// | :---: | :---: | :---: |
+/// | `Position`（単体） | `*const Position` | `&'a Position` |
+/// | `(Position, Velocity)` | `(*const Position, *const Velocity)` | `(&'a Position, &'a Velocity)` |
+/// | `()`（空タプル） | `()` | `()` |
 pub trait RefTarget: Sized {
     /// 内部で保持する `*const` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type ConstPtrs: Copy;
     /// `unpack()` で返される実際の参照（またはそのタプル）。
     type Refs<'a>
     where
-        Self: 'a;
+        Self: 'a; // 元の型 `T` 自身が `'a` より長生きでないとダメ
 
     /// # Safety
     /// 渡されるポインタ群が有効であり、`'a` の期間中エイリアス規約（Shared）を満たすこと。
@@ -96,6 +210,12 @@ pub trait RefTarget: Sized {
 
 /// `ViewMut` の型パラメータとして指定可能なターゲット。
 /// 可変アクセスできるものは不変アクセスも可能なため `RefTarget` を継承する。
+///
+/// | `T`（論理上の型） | `T::MutPtrs`（内部ポインタ） | `T::MutRefs<'a>`（表に出る可変参照） |
+/// | :---: | :---: | :---: |
+/// | `Position`（単体） | `*mut Position` | `&'a mut Position` |
+/// | `(Position, Velocity)` | `(*mut Position, *mut Velocity)` | `(&'a mut Position, &'a mut Velocity)` |
+/// | `()`（空タプル） | `()` | `()` |
 pub trait MutTarget: RefTarget {
     /// 内部で保持する `*mut` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type MutPtrs: Copy;
@@ -110,6 +230,7 @@ pub trait MutTarget: RefTarget {
 
     fn mut_refs_to_ptrs(refs: Self::MutRefs<'_>) -> Self::MutPtrs;
 
+    // `(*mut A, *mut B)` を `(*const A, *const B)` に変換する
     fn mut_to_const_ptrs(ptrs: Self::MutPtrs) -> Self::ConstPtrs;
 }
 
@@ -117,7 +238,7 @@ pub trait MutTarget: RefTarget {
 // ViewRef / ViewMut のメソッド群
 // ============================================================================
 impl<'a, T: RefTarget> ViewRef<'a, T> {
-    /// 通常の参照（または参照タプル）から `ViewRef` を構築する。
+    /// 通常の参照（または参照タプル）からポインタに変換して `ViewRef` を構築する。
     #[inline(always)]
     #[must_use]
     pub fn new(refs: T::Refs<'a>) -> Self {
@@ -147,7 +268,18 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
         self.ptrs
     }
 
-    /// 参照（または参照タプル）へ展開する。
+    /// ポインタを参照 `(&a, &b)`（または参照タプル） へ展開する。
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let vec = TestVec(Vec::new());
+    /// let hset = TestHashSet(HashSet::new());
+    ///
+    /// let ref = ViewRef::from((&vec, &hset));
+    ///
+    /// let (vec_ref, hset_ref) = ref.unpack();
+    /// ```
     #[inline(always)]
     #[must_use]
     pub fn unpack(self) -> T::Refs<'a> {
@@ -156,7 +288,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
 }
 
 impl<'a, T: MutTarget> ViewMut<'a, T> {
-    /// 可変参照（または可変参照タプル）から `ViewMut` を構築する。
+    /// 通常の可変参照（または可変参照タプル）からポインタに変換して `ViewMut` を構築する。
     #[inline(always)]
     #[must_use]
     pub fn new(refs: T::MutRefs<'a>) -> Self {
@@ -179,7 +311,17 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
         }
     }
 
-    /// 可変参照（または可変参照タプル）へ消費して展開する。
+    /// ポインタを可変参照 `(&mut a, &mut b)`（または可変参照タプル） へ消費して展開する。
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let mut vec = TestVec(Vec::new());
+    /// let mut hset = TestHashSet(HashSet::new());
+    ///
+    /// let target = ViewMut::from((&mut vec, &mut hset));
+    ///
+    /// let (vec_mut, hset_mut) = target.unpack();
     #[inline(always)]
     #[must_use]
     pub fn unpack(self) -> T::MutRefs<'a> {
@@ -187,6 +329,10 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
     }
 
     /// ループ内やコールバック内で、消費せずに短いライフタイムで再借用する。
+    ///
+    /// `&mut self` を受け取り、その借用が続いている短い期間（`'_`）だけ有効な新しい `ViewMut` を作る。
+    ///
+    /// 元の `ViewMut` は `&mut self` でロックされているので、新しい `ViewMut` が使い終わるまで元の `ViewMut` には触れない。
     #[inline(always)]
     #[must_use]
     pub fn reborrow(&mut self) -> ViewMut<'_, T> {
@@ -197,7 +343,7 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
         }
     }
 
-    /// 一時的に読み取り専用の `ViewRef` として借りる。
+    /// `&self` で借りている間だけ読み取り専用の `ViewRef` に変換する。
     #[inline(always)]
     #[must_use]
     pub fn as_view_ref(&self) -> ViewRef<'_, T> {
@@ -208,7 +354,7 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
     }
 }
 
-// ViewRef は参照のみを持つため無条件で Copy / Clone
+// ViewRef は参照（ポインタ）のみを持つため無条件で Copy / Clone
 impl<T: RefTarget> Copy for ViewRef<'_, T> {}
 impl<T: RefTarget> Clone for ViewRef<'_, T> {
     #[inline(always)]
@@ -250,6 +396,11 @@ impl MutTarget for () {
 
 // =======================================================================
 // Deref / DerefMut
+//
+// `T` が 単体カラムのときだけ、`ConstPtrs` が `*const T` になって一致し `Deref` が実装される。
+//
+// `T` が `(A, B)` のようなタプルのとき、
+// `ConstPtrs` は `(*const A, *const B)` なので `*const T` とは一致せず `Deref` は実装されない。
 // =======================================================================
 
 #[cfg(feature = "from_deref")]
@@ -291,6 +442,9 @@ where
 
 // =======================================================================
 // Debug
+//
+// `ViewRef<'a, (Pos, Vel)>` を `{:?}` で表示したとき、
+// ただ (`&Pos(.`..), &Vel(...)`) と出すのではなく、ViewRef { Pos: ..., Vel: ... }` と型名付きで綺麗に出力する。
 // =======================================================================
 
 #[inline]
