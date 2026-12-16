@@ -6,6 +6,7 @@ members = [
     "iu_ui",
     "tools/registry_builder",
     "tools/cargo-iu_ui",
+    "xtask",
 ]
 default-members = ["examples"]
 
