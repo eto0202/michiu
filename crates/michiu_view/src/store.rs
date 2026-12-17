@@ -96,6 +96,19 @@ pub const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]
     }
 }
 
+/// `assert_group_internal_disjoint`:
+///
+/// 同じグループ内の要素同士も再帰で衝突チェックする関数。
+/// 
+/// `let v: ViewMut<(Pos, Pos)> = store.borrow();` のように1つの `ViewMut` タプルの中に同じ要素を2つ入れてしまったときを捕まえるため。
+///
+/// 1: `ViewMut<(Pos, Pos)>` なので `mut_a = true` になる
+///
+/// 2: `ENTRIES` には [Group(&[Span(0,` 1)]), Group(&[Span(0, 1)])]` が入る
+///
+/// 3: `assert_group_internal_disjoint` がグループ内の `i=0` と `j=1` の `Group` 同士を比較し、奥の `Span(0, 1)` 同士の衝突を検知してコンパイルエラーで止める
+///
+/// 4: `ViewRef<(Pos, Pos)>` なら `mut_a = false` なので内部チェックはスキップされ問題なく通る
 #[doc(hidden)]
 const fn assert_group_internal_disjoint(nodes: &[RangeNode]) {
     let mut i = 0;

@@ -134,7 +134,7 @@ pub trait ViewSplitOutput<'a, From: MutTarget, Marker, Indices>: Sized {
 
 /// `run(f)` の引数 `f` として渡して実行できる関数・クロージャ (`Self`) ということを表すトレイト。
 ///
-/// FnMut(ViewMut<Pos>, `ViewRef<Vel>) -> Out` のような関数やクロージャそのものに実装される。
+/// `FnMut(ViewMut<Pos>, ViewRef<Vel>) -> Out` のような関数やクロージャそのものに実装される。
 ///
 /// 1: `type Spec`: この関数を実行するのにどの要素を可変・不変で使うかという申請書を定義する。
 ///
