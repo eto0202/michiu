@@ -1875,6 +1875,7 @@ dependencies = [
  "cosmic-text",
  "derive_more",
  "dhat",
+ "michiu_view",
  "notify",
  "parking_lot 0.13.0",
  "rustc-hash 2.1.3",
