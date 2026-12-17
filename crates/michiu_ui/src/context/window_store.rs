@@ -65,7 +65,7 @@ impl WindowStore {
     #[inline]
     pub(crate) fn calc_visible_size(
         container_rect: LayoutRect,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
     ) -> LayoutSize {
         let window_size = win_last_size.unwrap_or_default();
 

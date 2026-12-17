@@ -1,11 +1,12 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
     DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
-    FocusScrollRequest, InputContentsSparse, LayoutPoint, LayoutSize, LayoutStore, MichiuSoA,
-    OutputStore, ParentsSecondary, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
-    ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
-    TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextContentsSparse, TextEngine,
-    TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
+    FocusScrollRequest, InputContentsSparse, LastWindowSize, LayoutPoint, LayoutSize, LayoutStore,
+    MichiuSoA, OutputStore, ParentsSecondary, Position, RectsSecondary, RenderStore,
+    ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment,
+    ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse,
+    TextContentsSparse, TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary,
+    WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -66,7 +67,7 @@ impl ScrollStore {
         id: Entity,
         mut x: f32,
         mut y: f32,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
@@ -172,7 +173,7 @@ impl ScrollStore {
     }
 
     pub(crate) fn resolve_pending_scroll_into_view(
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
@@ -280,7 +281,7 @@ impl ScrollStore {
     #[track_caller]
     pub(crate) fn sync_scrollbar_drag(
         logical_pos: LayoutPoint,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
@@ -436,7 +437,7 @@ impl ScrollStore {
         id: Entity,
         dx: f32,
         dy: f32,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
@@ -472,7 +473,7 @@ impl ScrollStore {
     #[track_caller]
     pub(crate) fn autoscroll_occurred(
         id: Entity,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         evt_current_pointer_position: Option<LayoutPoint>,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,

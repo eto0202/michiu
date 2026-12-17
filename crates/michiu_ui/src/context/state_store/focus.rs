@@ -260,7 +260,7 @@ impl FocusStore {
             let contents = cx.contents.cont_input_contents.at(id);
             SystemStore::unassociate_ime(contents, &mut cx.window.win_default_himc);
         } else {
-            SystemStore::reset_ime_default_state(cx.window.win_default_himc.as_ref());
+            SystemStore::reset_ime_default_state(&cx.window.win_default_himc);
         }
 
         cx.events.evt_interaction_states.focused = Some(id);
@@ -304,7 +304,7 @@ impl FocusStore {
         SystemStore::force_complete_ime_composition();
 
         // IME をデフォルトの有効化状態に戻す
-        SystemStore::reset_ime_default_state(cx.window.win_default_himc.as_ref());
+        SystemStore::reset_ime_default_state(&cx.window.win_default_himc);
 
         // キャレットの表示状態を初期化
         ContentStore::clear_caret_state(old_focus_e, &mut cx.contents.cont_input_contents);

@@ -3,7 +3,7 @@ use crate::{
     BaseBasicLayoutsSecondary, BaseVisualPropertiesSecondary, BasicLayoutsSecondary,
     CapacityConfig, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec,
     DirtyRenderEntitiesVec, Display, Entity, FlexLayoutsSecondary, InteractionPropertiesSecondary,
-    LayoutPoint, LayoutSize, LayoutStore, Length, MichiuSoA, Modifier, ParentsSecondary, Rect,
+    LastWindowSize, LayoutPoint, LayoutStore, Length, MichiuSoA, Modifier, ParentsSecondary, Rect,
     RectsSecondary, RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
     ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore, Size, TaffyNodesSecondary,
     TaffyResultTraceExt, TaffyTreeEntity, Val, VisualPropertiesSecondary, WindowStore,
@@ -209,7 +209,7 @@ impl ScrollbarStore {
     pub(crate) fn hit_decision_entity_scrollbar(
         target_id: Entity,
         pointer_pos: LayoutPoint,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         evt_interaction_states: &mut ActiveInteractionStates,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
@@ -446,7 +446,7 @@ impl ScrollbarStore {
 
     #[track_caller]
     pub(crate) fn sync_bar_styles(
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &mut TaffyTreeEntity,

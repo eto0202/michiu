@@ -941,7 +941,7 @@ impl Context {
             e,
             dx,
             dy,
-            self.window.win_last_size.0,
+            self.window.win_last_size,
             &mut self.topology.topo_active_masks,
             &self.topology.topo_parents,
             &mut self.layouts.lay_dirty_entities,

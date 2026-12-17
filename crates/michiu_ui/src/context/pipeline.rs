@@ -984,7 +984,7 @@ impl Pipeline {
 
         // スクロールバー要素（Track & Thumb）のサイズ・配置・不透明度を一括同期更新
         ScrollbarStore::sync_bar_styles(
-            cx.window.win_last_size.0,
+            cx.window.win_last_size,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_parents,
             &mut cx.layouts.lay_taffy_tree,
@@ -1101,7 +1101,7 @@ impl Pipeline {
             TextEditStore::update_input_caret_position(
                 focused_id,
                 cx.window.win_scale_factor.0,
-                cx.window.win_last_size.0,
+                cx.window.win_last_size,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,
                 &mut cx.contents.cont_text_contents,
@@ -1142,7 +1142,7 @@ impl Pipeline {
         if cx.states.focus.focus_pending_scroll_into_view.is_some() {
             // フォーカス対象が画面外にあるなら自動でスクロール
             need_resync |= ScrollStore::resolve_pending_scroll_into_view(
-                cx.window.win_last_size.0,
+                cx.window.win_last_size,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_dirty_entities,
@@ -1171,7 +1171,7 @@ impl Pipeline {
                         id,
                         current.x,
                         current.y,
-                        cx.window.win_last_size.0,
+                        cx.window.win_last_size,
                         &mut cx.topology.topo_active_masks,
                         &cx.topology.topo_parents,
                         &mut cx.layouts.lay_dirty_entities,
@@ -1274,7 +1274,7 @@ impl Pipeline {
             };
             let (autoscroll_occurred, active_pos) = ScrollStore::autoscroll_occurred(
                 id,
-                cx.window.win_last_size.0,
+                cx.window.win_last_size,
                 cx.events.evt_current_pointer_position.0,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,

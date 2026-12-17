@@ -1,6 +1,6 @@
 use crate::{
-    CapacityConfig, Context, Entity, InputContents, LayoutPoint, LayoutRect, MichiuSoA,
-    MichiuUiError, ResolvedGeometry, TextEngine, define_sparse_secondary,
+    CapacityConfig, Context, DefaultWindowHimc, Entity, InputContents, LayoutPoint, LayoutRect,
+    MichiuSoA, MichiuUiError, ResolvedGeometry, TextEngine, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
 use michiu_view::{DodCol, DodStore, dod_cols};
@@ -252,7 +252,10 @@ impl SystemStore {
     }
 
     #[inline]
-    pub(crate) fn unassociate_ime(contents: &InputContents, win_default_himc: &mut Option<HIMC>) {
+    pub(crate) fn unassociate_ime(
+        contents: &InputContents,
+        win_default_himc: &mut DefaultWindowHimc,
+    ) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
             return;
@@ -260,8 +263,8 @@ impl SystemStore {
 
         // IMEが有効な場合、コンテキストを元に戻して早期リターン
         if contents.is_ime {
-            if let Some(win_default_himc) = win_default_himc {
-                let _ = unsafe { ImmAssociateContext(hwnd, *win_default_himc) };
+            if let Some(win_default_himc) = win_default_himc.0 {
+                let _ = unsafe { ImmAssociateContext(hwnd, win_default_himc) };
             }
             return;
         }
@@ -275,21 +278,21 @@ impl SystemStore {
         }
 
         // デフォルト値が未保存の場合のみ、ここで新しく保存
-        *win_default_himc = Some(old_himc);
+        *win_default_himc = Some(old_himc).into();
     }
 
     #[inline]
-    pub(crate) fn reset_ime_default_state(win_default_himc: Option<&HIMC>) {
+    pub(crate) fn reset_ime_default_state(win_default_himc: &DefaultWindowHimc) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
             return;
         }
 
-        let Some(win_default_himc) = win_default_himc else {
+        let Some(win_default_himc) = win_default_himc.0 else {
             return;
         };
 
-        let _ = unsafe { ImmAssociateContext(hwnd, *win_default_himc) };
+        let _ = unsafe { ImmAssociateContext(hwnd, win_default_himc) };
     }
 
     #[inline]
