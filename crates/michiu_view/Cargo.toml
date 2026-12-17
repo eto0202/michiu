@@ -46,5 +46,4 @@ michiu_view_macros = { path = "../michiu_view_macros", optional = true }
 workspace = true
 
 [package.metadata.docs.rs]
-all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
