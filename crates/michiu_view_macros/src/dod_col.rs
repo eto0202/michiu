@@ -3,6 +3,8 @@ use quote::quote;
 use syn::{DeriveInput, Error, Result};
 
 pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
+    // ジェネリクスに対応しようとすると `impl<T> ... for MyCol<T>` のようにジェネリクス分割・合成が必要になり、
+    // さらにトレイト衝突リスクも増えるため禁止する
     if !input.generics.params.is_empty() {
         return Err(Error::new_spanned(
             &input.generics,
@@ -15,6 +17,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
     Ok(gen_dod_target_impls(&quote!(#ident), &root))
 }
 
+// impl_dod_target! と同じ
 /// 指定された型 `ty` に対して `RefTarget` 〜 `FetchMut` のコアトレイトを生成する
 /// `#[derive(DodStore)]` からも共通で利用する
 pub fn gen_dod_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStream {

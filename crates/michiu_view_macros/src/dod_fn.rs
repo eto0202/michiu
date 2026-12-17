@@ -12,6 +12,14 @@ enum ViewKind {
     Ref,
 }
 
+// - `ViewMut<()>`:
+// `let _ = arg;` で未使用警告を消すだけ。
+//
+// - `ViewMut<Positions>` や `ViewMut<(Positions,)>`:
+// 構造体を作る意味がないため、`let arg = arg.unpack();` して素の  `&mut Positions` (または `&Positions`) にする。
+//
+// - `ViewMut<(A, B)>` でフィールド名が被った場合 (別モジュールの `mod_a::Data` と `mod_b::Data` が両方 `data` になる等):
+//  エラーを出して `#[dod_fn(alias(mod_a::Data = data_a))]` で別名を付けるよう案内する。
 #[expect(clippy::too_many_lines)]
 pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     let aliases = parse_aliases(attr)?;
@@ -165,6 +173,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     Ok(quote!(#item_fn))
 }
 
+// `core::ptr::from_mut` でポインタを取り直して `ViewMut::from_ptrs` に流し込むため安全
 #[expect(clippy::too_many_lines)]
 fn gen_local_view_methods(
     kind: ViewKind,
@@ -442,6 +451,7 @@ fn collect_outer_generic_names(generics: &syn::Generics) -> HashSet<String> {
     set
 }
 
+// エディタの補完を機能させるため、外側のジェネリック型や `Self` やライフタイムが含まれているときだけ `__DodT0` に逃がし、普通の型はそのまま書く
 fn uses_any_ident(tokens: &TokenStream, names: &HashSet<String>) -> bool {
     for tt in tokens.clone() {
         match tt {
@@ -571,6 +581,8 @@ fn to_snake_case(input: &str) -> String {
     out
 }
 
+// Rustの予約語にぶつかったら `r#type` に変換
+// `r#self` / `r#super` / `r#crate` / `r#Self` は仕様上 Raw Identifier にできないため、末尾に `_` を付ける
 fn make_safe_ident(name: &str, span: Span) -> Ident {
     const KEYWORDS: &[&str] = &[
         "as", "break", "const", "continue", "else", "enum", "extern", "false", "fn", "for", "if",

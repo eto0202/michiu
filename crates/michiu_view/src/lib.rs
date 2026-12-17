@@ -5,7 +5,141 @@
     clippy::too_many_lines
 )]
 
-//! # `michiu_view`
+//! # michiu_view
+//!
+//! 古典的な Data-Oriented Design を採用するGUIライブラリ（主に michiu_ui）向けの、分割借用・ビュー管理クレート。
+//!
+//! `SlotMap`・`SecondaryMap`・`Vec`・`bool` フラグ・外部ツリー（`TaffyTree` 等）などの
+//! 異種データが混在する階層的な `Store` から、関数が必要とするフィールドだけを `ViewMut`（可変） と `ViewRef`（読み取り専用） に分けて安全に取り出す。
+//!
+//! ## 特徴
+//! - **副作用の明示**: `ViewMut` と `ViewRef` を意図的に分離し、シグネチャから変更対象を一目で判別できるようにする。
+//! - **コンパイル時安全性**: `Store` や親ビューからの複数ビュー同時切り出し時に、`Mut` 同士および `Mut` と `Ref` の競合を `const` 評価によってコンパイルエラーとして弾く（`Ref` 同士の重複は許可）。
+//! - **任意階層の Store 貫通**: `#[dod(sub)]` でネストされたサブ Store の最深部までフラットに借用でき、サブ Store 丸ごとの借用との競合も自動で検証される。
+//! - **IDE フレンドリー**: `#[dod_fn]` は関数シグネチャを書き換えず、内部にローカル構造体を展開して通常のフィールド分割借用を可能にする。
+//!
+//! ---
+//!
+//! ## API クイックリファレンス
+//!
+//! ### Store からの取り出し（[`DodStoreExt`](crate::store::DodStoreExt)）
+//! | メソッド | 概要 |
+//! | :--- | :--- |
+//! | `store.run(fn)` | Store から関数の引数（`ViewMut` / `ViewRef` 1〜4個）を静的検証付きで解決して実行 |
+//! | `store.borrow()` | 戻り値の型推論を用いて `ViewMut` / `ViewRef`（またはそのタプル）を直接取得 |
+//!
+//! ### ビューの操作（[`ViewMut`] / [`ViewRef`]）
+//! | メソッド | 概要 |
+//! | :--- | :--- |
+//! | `Deref` / `DerefMut` | 単体ビュー時、`unpack()` なしで中身のフィールド・メソッドへ直接アクセス |
+//! | `view.unpack()` | 通常の Rust 参照（`&T` / `&mut T` またはそのタプル）へ消費して展開 |
+//! | `view_mut.reborrow()` | ループやコールバック内で消費せず短いライフタイムの `ViewMut` として再借用 |
+//! | `view_mut.as_view_ref()` | `ViewMut` から一時的な読み取り専用 [`ViewRef`] を取得 |
+//!
+//! ### 絞り込み・分割・合成（`narrow` / `split_view` / [`ViewGroupExt`](crate::pair_split::ViewGroupExt)）
+//! | メソッド | 概要 |
+//! | :--- | :--- |
+//! | `view.narrow()` | 親ビューから必要なカラム群だけへ型推論で絞り込み（任意順・重複はエラー） |
+//! | `view_mut.narrow_ref()` | `ViewMut` から読み取り専用サブビュー [`ViewRef`] を切り出し |
+//! | `view.split_view()` | 1つのビュー、または複数ビューのタプル（2〜4個・`Mut`/`Ref` 順不同）を別の `ViewMut` / `ViewRef` 群へ再配分 |
+//! | `view.run(fn)` | `ViewMut` / `ViewRef` / 複数ビューのタプルから直接サブビューを切り出して関数を実行 |
+//! | `view_mut.with_ref(r)` / `with_mut(m)` | 値消費チェーンで別ビューを合成（`into_split_view()` / `into_narrow()` と併用して一時値エラーを回避） |
+//!
+//! ### 一括処理（Visitor）
+//! | メソッド | 概要 |
+//! | :--- | :--- |
+//! | `view.visit(&mut v)` / `visit_mut(&mut v)` | [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) を実装した共通トレイト経由で全要素へ一括適用 |
+//! | `view.try_visit(&mut v)` / `try_visit_mut(&mut v)` | [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor) を使い `ControlFlow::Break` で早期中断可能な一括適用 |
+//!
+//! ---
+//!
+//! ## 主要トレイト一覧
+//! - [`RefTarget`] / [`MutTarget`]: `ViewRef` / `ViewMut` のターゲットとなる単体カラム・タプル用トレイト
+//! - [`DodStore`] / [`DodStoreExt`](crate::store::DodStoreExt): Store 構造体のスロット定義と `run` / `borrow` 提供
+//! - [`ViewGroupExt`](crate::pair_split::ViewGroupExt): 複数ビューのタプル（`(&mut m, r)`, `(r1, r2, &mut m)` 等 2〜4個・順不同）に対する `split_view` / `run` 提供
+//! - [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) / [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor): 異種型タプルへの一括ディスパッチ用ビジター
+//!
+//! ---
+//!
+//! ## マクロ一覧
+//!
+//! ### 1. カラム定義・ターゲット化
+//! - [`dod_cols!`]: NewType 定義 ＋ `Deref` / `DerefMut` / `From` ＋ コアトレイトを一括生成
+//! - [`impl_dod_target!`] / [`#[derive(DodCol)]`](crate::DodCol): 既存型・手書き NewType に最小限のコアトレイトのみ実装
+//!
+//! ### 2. Store 構築
+//! - [`#[derive(DodStore)]`](crate::DodStore): 既存 Store 構造体に貼り、`DodStore`・`BorrowStoreCol`・`DodCol` 一式を生成
+//!   - `#[dod(sub)]`: ネストしたサブ Store として階層貫通を有効化
+//!   - `#[dod(opaque)]`: 個別借用対象外（Store 丸ごと借用時のみアクセス。スロット消費 0、最小合計 1 保証）
+//! - [`impl_dod_store!`] / [`dod_store!`]: 宣言マクロ版の Store 構築（`in mod cols` による NewType 一貫生成対応）
+//!
+//! ### 3. 関数内展開
+//! - [`#[dod_fn]`](crate::dod_fn): 引数シグネチャ（`ViewMut` / `ViewRef`）は保ったまま、関数先頭にローカル構造体を展開
+//!   - タプル引数: `target.field_name` で通常のフィールド分割借用が可能（`as_view` / `narrow` / `split_view` / `run` / `with_ref` / `visit` も実装）
+//!   - 単体引数: 自動的に `unpack()` され直接アクセス可能
+//!   - `#[dod_fn(alias(mod_a::Dirty = a_dirty, ...))]`: 同名型衝突時の別名指定
+//!
+//! ---
+//!
+//! ## Examples
+//!
+//! ```rust
+//! use michiu_view::{DodCol, DodStore, dod_fn, prelude::*};
+//!
+//! dod_cols! {
+//!     #[derive(Default)]
+//!     pub Entities(Vec<u32>);
+//!     #[derive(Default)]
+//!     pub Positions(Vec<f32>);
+//!     #[derive(Default)]
+//!     pub Velocities(Vec<f32>);
+//! }
+//!
+//! #[derive(DodCol, Default)]
+//! pub struct DebugInfo {
+//!     pub frame: u64,
+//! }
+//!
+//! #[derive(DodStore, Default)]
+//! pub struct SubStore {
+//!     pub positions: Positions,
+//!     pub velocities: Velocities,
+//! }
+//!
+//! #[derive(DodStore, Default)]
+//! pub struct Context {
+//!     pub entities: Entities,
+//!     #[dod(sub)]
+//!     pub sub: SubStore,
+//!     pub debug: DebugInfo,
+//! }
+//!
+//! #[dod_fn]
+//! fn update(
+//!     mut target: ViewMut<'_, (Positions, Velocities)>,
+//!     deps: ViewRef<'_, (Entities, DebugInfo)>,
+//! ) {
+//!     if deps.entities.is_empty() && deps.debug_info.frame == 0 {
+//!         target.positions.push(1.0);
+//!         target.velocities.push(1.0);
+//!     }
+//! }
+//!
+//! fn main() {
+//!     let mut cx = Context::default();
+//!     cx.run(update);
+//!     assert_eq!(cx.sub.positions[0], 1.0);
+//! }
+//! ```
+//!
+//! ---
+//!
+//! ## Feature Flags
+//! - `macros`（デフォルト有効）: `DodCol`, `DodStore`, `dod_fn` の proc-macro を有効化
+//! - `view-10` 〜 `view-100`（デフォルト `view-30`）: タプルの最大要素数を 10 個刻みで段階的に有効化
+//! - `from_deref` / `from_deref_mut`: `ViewRef` / `ViewMut` への `Deref` / `Deref` の実装を有効化
+//!
+//! ---
 //!
 //! ## 全体像
 //!
@@ -44,11 +178,15 @@
 //!
 //! NewType 生成・構造体定義・`BIT_OFFSET` 計算・全コアトレイト実装を一括生成
 //!
+//! ##### proc-macro 版
+//!
+//! `#[derive(DodCol)]` / `#[derive(DodStore)]` / `[dod_fn]`
+//!
 //! ---
 //!
 //! ユーザーの手元でどういう順番で呼び出されるのか
 //!
-//! ## 1: 型とStoreを定義する (proc-macro は未使用)
+//! ## 1: 型とStoreを定義する
 //!
 //! ```ignore
 //! // A: NewType生成、構造体定義、トレイト実装を一括でやる場合
@@ -69,6 +207,58 @@
 //! ```
 //!
 //! `RefTarget` / `MutTarget` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) / `FetchRef` / `FetchMut` が実装される。
+//!
+//! ### proc-macro 版
+//!
+//! ```ignore
+//! // カラム型 (NewType等、ジェネリクスなし) にコアトレイトを付与
+//! #[derive(DodCol, Default)]
+//! pub struct Positions(pub Vec<f32>);
+//!
+//! #[derive(DodCol, Default)]
+//! pub struct Velocities(pub Vec<f32>);
+//!
+//! // Store構造体 (名前付きフィールド、ジェネリクスなし) に `DodStore` 等を一括実装
+//! #[derive(DodStore, Default)]
+//! pub struct WorldStore {
+//!     pub pos: Positions,              // 通常カラム（`#[dod(col)]` の明示も可）
+//!     pub vel: Velocities,
+//!     #[dod(sub)]
+//!     pub physics: PhysicsStore,       // 入れ子のサブ Store
+//!     #[dod(opaque)]
+//!     pub cache: HashMap<u64, u64>,    // 個別借用に出さない内部データ
+//! }
+//! ```
+//!
+//! `#[derive(DodStore)]` は `DodStore` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) に加え、Store 自身を丸ごと借用可能にする `RefTarget` 〜 `FetchMut` も同時に実装する。
+//!
+//! また、同一 Store 内での通常カラム型の重複はマクロ展開時に検知され、`DodCol` 化や `#[dod(opaque)]` の案内付きでエラーになる。
+//!
+//! ### `#[dod_fn]` でビュー引数を構造体風に扱う
+//!
+//! ```ignore
+//! #[dod_fn]
+//! // #[dod_fn(alias(mod_a::Data = data_a))] // フィールド名が衝突する場合や非パス型用
+//! fn update_physics(view: ViewMut<(Positions, Velocities)>, dt: f32) {
+//!     // 2要素以上のタプルは型名のスネークケースでフィールドアクセス可能 (分割借用も有効)
+//!     for i in 0..view.positions.0.len() {
+//!         view.positions.0[i] += view.velocities.0[i] * dt;
+//!     }
+//!
+//!     // `narrow` / `split_view` / `run` / `visit` / `as_view` / `into_view` 等もそのまま呼べる
+//!     view.run(|v: ViewRef<Velocities>| {
+//!         let _ = v.unpack();
+//!     });
+//! }
+//!
+//! // 単体・1要素タプルは直接 `&mut T` / `&T` へ `unpack()` される
+//! #[dod_fn]
+//! fn clear_positions(pos: ViewMut<Positions>) {
+//!     pos.0.clear();
+//! }
+//! ```
+//!
+//! 関数シグネチャ自体は変更しないため、`store.run(update_physics)` 等へそのまま渡せる。
 //!
 //! ## 2: Store (または参照) からビューを取り出す
 //!

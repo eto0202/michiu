@@ -10,8 +10,23 @@ enum FieldKind {
     Opaque,
 }
 
+// impl_dod_store! と同じ
+//
+// `offset_terms` で足し算の式を組み立てている理由:
+//
+// `step_idx` (サブStoreの番号) は同じ構造体の中で数えるだけなので、
+// proc-macro 側の変数 `step_idx += 1` で直接数えて、`Literal::usize_unsuffixed(step_idx)` で `Step<0, Tail>` を吐き出している。
+//
+// サブStore `PhysicsStore` の `SLOT_COUNT` は、別ファイルや別クレートにあるかもしれないため、proc-macro が動く段階ではまだ数値が分からない。
+// そのため、`BIT_OFFSET` (位置オフセット) の計算では、`offset_terms` に式を貯めて `quote!(#(#offset_terms)+*)` で足し算の式を作っている。
+//
+// 型の重複は生成前に `HashSet` で型名 (空白を除去して正規化) をチェックしエラー表示。
+//
+// `crate::dod_col::gen_dod_target_impls(&quote!(#store_ident), &root)` を呼んで、`WorldStore` 自身にも RefTarget 〜 FetchMut の10トレイトを自動付与。
+// これにより、他のさらに大きな Store から `#[dod(sub)]` として丸ごと借りられるようになる。
 #[expect(clippy::expect_used)]
 pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
+    // dod_col と同じくジェネリクス禁止
     if !input.generics.params.is_empty() {
         return Err(Error::new_spanned(
             &input.generics,

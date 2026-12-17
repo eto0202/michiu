@@ -99,7 +99,7 @@ pub const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]
 /// `assert_group_internal_disjoint`:
 ///
 /// 同じグループ内の要素同士も再帰で衝突チェックする関数。
-/// 
+///
 /// `let v: ViewMut<(Pos, Pos)> = store.borrow();` のように1つの `ViewMut` タプルの中に同じ要素を2つ入れてしまったときを捕まえるため。
 ///
 /// 1: `ViewMut<(Pos, Pos)>` なので `mut_a = true` になる
