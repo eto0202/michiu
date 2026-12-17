@@ -3,6 +3,8 @@ use crate::{
     ExternalMask, ExternalTexture, ExternalVisual, InputContents, LayoutRect, MichiuString,
     TextLayoutSize, TextSpan, VisualPropertiesSecondary, define_sparse_secondary, soa::MichiuSoA,
 };
+use derive_more::{Deref, DerefMut, IntoIterator};
+use michiu_view::{DodCol, DodStore, dod_cols};
 use slotmap::SparseSecondaryMap;
 use std::sync::Arc;
 
@@ -112,7 +114,7 @@ impl TextSpansSparse {
     }
 }
 
-#[derive(Default, Clone, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
+#[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct ExternalTextureSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalTexture>>);
 
@@ -144,7 +146,7 @@ impl std::fmt::Debug for ExternalTextureSparse {
     }
 }
 
-#[derive(Default, Clone, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
+#[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct ExternalVisualSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalVisual>>);
 
@@ -176,7 +178,7 @@ impl std::fmt::Debug for ExternalVisualSparse {
     }
 }
 
-#[derive(Default, Clone, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
+#[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct ExternalMaskSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalMask>>);
 
@@ -208,6 +210,12 @@ impl std::fmt::Debug for ExternalMaskSparse {
     }
 }
 
+dod_cols! {
+    #[derive(Debug, Default, Clone)]
+    pub ContentCutText(pub Option<MichiuString>);
+}
+
+#[derive(DodStore)]
 pub struct ContentStore {
     pub(crate) cont_text_contents: TextContentsSparse,
     pub(crate) cont_text_spans: TextSpansSparse,
@@ -215,7 +223,7 @@ pub struct ContentStore {
     pub(crate) cont_external_textures: ExternalTextureSparse,
     pub(crate) cont_external_visual: ExternalVisualSparse,
     pub(crate) cont_external_masks: ExternalMaskSparse,
-    pub(crate) cont_cut_text: Option<MichiuString>,
+    pub(crate) cont_cut_text: ContentCutText,
 }
 
 impl Default for ContentStore {
@@ -235,7 +243,7 @@ impl ContentStore {
             cont_external_textures: ExternalTextureSparse(SparseSecondaryMap::new()),
             cont_external_visual: ExternalVisualSparse(SparseSecondaryMap::new()),
             cont_external_masks: ExternalMaskSparse(SparseSecondaryMap::new()),
-            cont_cut_text: None,
+            cont_cut_text: None.into(),
         }
     }
 
@@ -271,7 +279,7 @@ impl ContentStore {
         self.cont_external_textures.clear();
         self.cont_external_visual.clear();
         self.cont_external_masks.clear();
-        self.cont_cut_text = None;
+        self.cont_cut_text.0 = None;
     }
 
     #[inline]
@@ -282,7 +290,7 @@ impl ContentStore {
         self.cont_external_textures.remove(id);
         self.cont_external_visual.remove(id);
         self.cont_external_masks.remove(id);
-        self.cont_cut_text = None;
+        self.cont_cut_text.0 = None;
     }
 
     #[inline]

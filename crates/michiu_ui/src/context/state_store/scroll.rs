@@ -7,12 +7,14 @@ use crate::{
     TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextContentsSparse, TextEngine,
     TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
 };
+use michiu_view::DodStore;
 use slotmap::SecondaryMap;
 use std::time::Instant;
 
 define_secondary!(pub struct ScrollOffsetsSecondary(LayoutPoint));
 define_secondary!(pub struct ScrollSizesSecondary(LayoutSize));
 
+#[derive(DodStore)]
 pub(crate) struct ScrollStore {
     pub(crate) sc_offsets: ScrollOffsetsSecondary,
     pub(crate) sc_sizes: ScrollSizesSecondary,

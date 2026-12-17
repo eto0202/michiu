@@ -7,16 +7,23 @@ pub mod scroll;
 pub use dnd::*;
 pub use edit::*;
 pub use focus::*;
+use michiu_view::DodStore;
 pub use resize::*;
 pub use scroll::*;
 
 use crate::{CapacityConfig, Entity};
 
+#[derive(DodStore)]
 pub struct StateStore {
+    #[dod(sub)]
     pub(crate) dnd: DndStore,
+    #[dod(sub)]
     pub(crate) resize: ResizeStore,
+    #[dod(sub)]
     pub(crate) scroll: ScrollStore,
+    #[dod(sub)]
     pub(crate) edit: TextEditStore,
+    #[dod(sub)]
     pub(crate) focus: FocusStore,
 }
 
@@ -99,7 +106,7 @@ impl StateStore {
     #[inline]
     #[must_use]
     pub fn active_resize_hover(&self) -> Option<(Entity, ResizeDirection)> {
-        self.resize.res_active_resize_hover
+        self.resize.res_active_resize_hover.0
     }
     #[inline]
     #[must_use]

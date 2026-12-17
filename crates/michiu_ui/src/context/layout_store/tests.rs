@@ -21,7 +21,7 @@ impl TestFixture {
     fn new() -> Self {
         Self {
             entities: SlotMap::with_key(),
-            taffy_tree: TaffyTreeEntity::new(),
+            taffy_tree: taffy::TaffyTree::new().into(),
             taffy_nodes: TaffyNodesSecondary::default(),
             active_masks: ActiveMasksSecondary::default(),
             parents: ParentsSecondary::default(),
@@ -468,11 +468,11 @@ fn test_set_taffy_style_and_local_rect() {
     let (_sm, e) = setup_entity();
     let debug = DebugStore::new();
 
-    let mut tree = TaffyTreeEntity::new();
+    let mut tree: TaffyTreeEntity = taffy::TaffyTree::new().into();
     let mut taffy_nodes = TaffyNodesSecondary::default();
     let bar_styles = ScrollbarStylesSparse::default();
 
-    let node = tree.new_leaf(taffy::Style::default()).unwrap();
+    let node = tree.0.new_leaf(taffy::Style::default()).unwrap();
     taffy_nodes.insert(e, node);
 
     let basic = BasicLayout {

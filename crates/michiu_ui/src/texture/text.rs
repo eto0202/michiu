@@ -5,6 +5,7 @@ use crate::{
 use cosmic_text::{
     Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, Style, SwashCache, Weight, Wrap,
 };
+use michiu_view::DodCol;
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut, Range};
 
@@ -38,6 +39,7 @@ impl TextLayoutSize {
     }
 }
 
+#[derive(DodCol)]
 pub struct TextEngine {
     pub font_system: FontSystem,
     pub swash_cache: SwashCache,

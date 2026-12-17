@@ -473,7 +473,7 @@ impl Pipeline {
                         event_trace = TraceEventList::Cut { text: text.0 };
                     }
 
-                    cx.contents.cont_cut_text = cut;
+                    cx.contents.cont_cut_text.0 = cut;
                 }
                 EventAction::Undo => {
                     EventStore::inject_undo(cx);
@@ -526,7 +526,7 @@ impl Pipeline {
             RenderStore::resolve_entity_style_state(
                 id,
                 true,
-                cx.window.win_last_size,
+                cx.window.win_last_size.0,
                 &cx.system.sys_text_buffers,
                 &cx.reactive.react_entity_effects,
                 &cx.contents.cont_input_contents,
@@ -699,10 +699,10 @@ impl Pipeline {
 
         // ウィンドウサイズの変更検知
         let window_resized = cx.window.win_last_size.replace(window_size) != Some(window_size);
-        cx.window.win_is_resized = window_resized;
+        cx.window.win_is_resized.0 = window_resized;
 
         let no_dirty_entities = cx.layouts.lay_dirty_entities.is_empty();
-        let no_structure_dirty = !cx.topology.topo_is_structure_dirty;
+        let no_structure_dirty = !cx.topology.topo_is_structure_dirty.0;
         let not_empty_output_rect = !cx.outputs.out_rects.is_empty();
 
         if no_dirty_entities && no_structure_dirty && !window_resized && not_empty_output_rect {
@@ -723,10 +723,10 @@ impl Pipeline {
         // 実際にレイアウト再計算が発生する時だけマーク。それ以外はキャッシュされたカリング結果を使用。
         // スクロール時はレイアウト汚染が発生する
         // トランスフォームはtick_の方でフラグを立てている
-        cx.topology.topo_is_sort_dirty = true;
+        cx.topology.topo_is_sort_dirty.0 = true;
 
         // DFSツリーシーケンスの再構築
-        if cx.topology.topo_is_structure_dirty {
+        if cx.topology.topo_is_structure_dirty.0 {
             TopologyStore::rebuild_dfs_sequence(
                 root,
                 &mut cx.topology.topo_flat_dfs_sequence,
@@ -751,7 +751,7 @@ impl Pipeline {
 
         TopologyStore::for_each_visibility(
             Some(window_size),
-            cx.window.win_visibility_margin,
+            cx.window.win_visibility_margin.0,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_flat_dfs_sequence,
             &cx.layouts.lay_basic,
@@ -848,7 +848,7 @@ impl Pipeline {
                 id,
                 &mut iter,
                 Some(window_size),
-                cx.window.win_visibility_margin,
+                cx.window.win_visibility_margin.0,
                 &cx.topology.topo_active_masks,
                 &cx.layouts.lay_basic,
                 &cx.outputs.out_rects,
@@ -914,7 +914,7 @@ impl Pipeline {
             &scrollbar_el_ids,
             window_size,
             window_resized,
-            cx.window.win_visibility_margin,
+            cx.window.win_visibility_margin.0,
             &mut cx.contents.cont_input_contents,
             &mut cx.topology.topo_active_entities,
             &cx.topology.topo_active_masks,
@@ -941,7 +941,7 @@ impl Pipeline {
         cx.states.scroll.sc_sizes.clear();
         TopologyStore::for_each_visibility(
             Some(window_size),
-            cx.window.win_visibility_margin,
+            cx.window.win_visibility_margin.0,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_flat_dfs_sequence,
             &cx.layouts.lay_basic,
@@ -983,7 +983,7 @@ impl Pipeline {
 
         // スクロールバー要素（Track & Thumb）のサイズ・配置・不透明度を一括同期更新
         ScrollbarStore::sync_bar_styles(
-            cx.window.win_last_size,
+            cx.window.win_last_size.0,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_parents,
             &mut cx.layouts.lay_taffy_tree,
@@ -1067,7 +1067,7 @@ impl Pipeline {
         // スクロールバーも加えた、最終的な出力座標の決定
         Pipeline::resolve_final_pass_rects(
             window_size,
-            cx.window.win_visibility_margin,
+            cx.window.win_visibility_margin.0,
             &mut cx.contents.cont_input_contents,
             &mut cx.topology.topo_active_entities,
             &cx.topology.topo_active_masks,
@@ -1099,8 +1099,8 @@ impl Pipeline {
         {
             TextEditStore::update_input_caret_position(
                 focused_id,
-                cx.window.win_scale_factor,
-                cx.window.win_last_size,
+                cx.window.win_scale_factor.0,
+                cx.window.win_last_size.0,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,
                 &mut cx.contents.cont_text_contents,
@@ -1141,7 +1141,7 @@ impl Pipeline {
         if cx.states.focus.focus_pending_scroll_into_view.is_some() {
             // フォーカス対象が画面外にあるなら自動でスクロール
             need_resync |= ScrollStore::resolve_pending_scroll_into_view(
-                cx.window.win_last_size,
+                cx.window.win_last_size.0,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_dirty_entities,
@@ -1170,7 +1170,7 @@ impl Pipeline {
                         id,
                         current.x,
                         current.y,
-                        cx.window.win_last_size,
+                        cx.window.win_last_size.0,
                         &mut cx.topology.topo_active_masks,
                         &cx.topology.topo_parents,
                         &mut cx.layouts.lay_dirty_entities,
@@ -1187,8 +1187,8 @@ impl Pipeline {
                 let _ = TopologyStore::skip_content_children_if_needed(
                     id,
                     &mut iter,
-                    cx.window.win_last_size,
-                    cx.window.win_visibility_margin,
+                    cx.window.win_last_size.0,
+                    cx.window.win_visibility_margin.0,
                     &cx.topology.topo_active_masks,
                     &cx.layouts.lay_basic,
                     &cx.outputs.out_rects,
@@ -1273,8 +1273,8 @@ impl Pipeline {
             };
             let (autoscroll_occurred, active_pos) = ScrollStore::autoscroll_occurred(
                 id,
-                cx.window.win_last_size,
-                cx.events.evt_current_pointer_position,
+                cx.window.win_last_size.0,
+                cx.events.evt_current_pointer_position.0,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_dirty_entities,
@@ -1330,7 +1330,7 @@ impl Pipeline {
 
         let default_visual = VisualProperty::default();
         TopologyStore::prepare_sorted_entities(
-            cx.window.win_last_size,
+            cx.window.win_last_size.0,
             &cx.topology.topo_entities,
             &mut cx.topology.topo_active_masks,
             &mut cx.topology.topo_effective_z_indices,
@@ -1368,7 +1368,7 @@ impl Pipeline {
                     view,
                     buffer,
                     &mut cx.system.sys_text_engine,
-                    cx.window.win_scale_factor,
+                    cx.window.win_scale_factor.0,
                     &cx.debug,
                 );
 
@@ -1407,7 +1407,7 @@ impl Pipeline {
                         view,
                         buffer,
                         &mut cx.system.sys_text_engine,
-                        cx.window.win_scale_factor,
+                        cx.window.win_scale_factor.0,
                         &cx.debug,
                     );
                 }
@@ -1643,7 +1643,7 @@ impl Pipeline {
                     &params,
                     visual,
                     &cx.contents.cont_external_masks,
-                    cx.window.win_scale_factor,
+                    cx.window.win_scale_factor.0,
                     &cx.debug,
                 );
             }
@@ -1757,7 +1757,7 @@ impl Pipeline {
                     &buffer,
                     resolved_color,
                     align_offset,
-                    cx.window.win_scale_factor,
+                    cx.window.win_scale_factor.0,
                     &mut cx.system.sys_text_engine,
                     &cx.debug,
                 );
@@ -1789,7 +1789,7 @@ impl Pipeline {
                     &params,
                     flex,
                     visual,
-                    cx.window.win_scale_factor,
+                    cx.window.win_scale_factor.0,
                     &cx.contents.cont_input_contents,
                     &cx.renders.rnd_base_visual,
                 );
@@ -2051,7 +2051,7 @@ impl Pipeline {
 
         // バッファが空ならワーカーへ送らずに保持して抜ける
         if buffer.is_empty() {
-            cx.acce.acce_buffer = Some(buffer);
+            cx.acce.acce_buffer.0 = Some(buffer);
             return;
         }
 

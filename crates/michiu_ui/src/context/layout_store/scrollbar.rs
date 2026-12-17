@@ -9,6 +9,7 @@ use crate::{
     TaffyResultTraceExt, TaffyTreeEntity, Val, VisualPropertiesSecondary, WindowStore,
     define_sparse_secondary,
 };
+use michiu_view::DodStore;
 use slotmap::SparseSecondaryMap;
 use smallvec::SmallVec;
 use std::time::{Duration, Instant};
@@ -148,6 +149,7 @@ pub struct ScrollBarState {
 
 define_sparse_secondary!(pub struct ScrollbarStylesSparse(ScrollBarState));
 
+#[derive(DodStore)]
 pub(crate) struct ScrollbarStore {
     pub(crate) bar_styles: ScrollbarStylesSparse,
 }

@@ -3,14 +3,13 @@ use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProp
 #[allow(unused)]
 use crate::{
     ActiveAnimationsSparse, ActiveDragState, ActiveEntitiesVec, ActiveExternalVisualHashSet,
-    ActiveInteractionStates, ActiveMasksSecondary, ActiveResizeHoverOption,
-    ActiveTransitionsSparse, Backdrop, BaseBasicLayoutsSecondary, BaseFlexLayoutsSecondary,
-    BaseVisualPropertiesSecondary, BasicLayoutsSecondary, BatchType, CapacityConfig,
-    ChildrenSecondary, ClipRectsSecondary, ComponentMask, Context, DespawnedQueueVec,
-    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, DndDragPropertiesSparse,
-    DndDropPropertiesSparse, EffectId, EffectToEntitySecondary, EffectiveZindicesSecondary,
-    ElementState, EntitiesSlot, Entity, EntityEffectsSecondary, ExternalTextureSparse,
-    ExternalVisualSparse, FlexLayoutsSecondary, InputContentsSparse,
+    ActiveInteractionStates, ActiveMasksSecondary, ActiveResizeHover, ActiveTransitionsSparse,
+    Backdrop, BaseBasicLayoutsSecondary, BaseFlexLayoutsSecondary, BaseVisualPropertiesSecondary,
+    BasicLayoutsSecondary, BatchType, CapacityConfig, ChildrenSecondary, ClipRectsSecondary,
+    ComponentMask, Context, DespawnedQueueVec, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec,
+    DndDragPropertiesSparse, DndDropPropertiesSparse, EffectId, EffectToEntitySecondary,
+    EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity, EntityEffectsSecondary,
+    ExternalTextureSparse, ExternalVisualSparse, FlexLayoutsSecondary, InputContentsSparse,
     InteractionPropertiesSecondary, LayoutPoint, LayoutRect, LayoutSize, MichiuString,
     MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingActions,
     PendingEntityEffectsVec, PrevClipRectsSecondary, PrevRectsSecondary, ProvidersSparseSecondary,
@@ -23,6 +22,8 @@ use crate::{
 };
 use crate::{ExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
+use derive_more::IntoIterator;
+use michiu_view::{DodStore, dod_cols};
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 use std::{
@@ -43,29 +44,47 @@ use thiserror::Error;
 // ================================================================
 // ================================================================
 
-#[cfg(feature = "trace-error")]
-#[derive(Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
-#[into_iterator(owned, ref, ref_mut)]
-pub(crate) struct InspecterSecondary(SecondaryMap<Entity, MichiuTraceRecord>);
+dod_cols! {
+    #[cfg(feature = "trace-error")]
+    #[derive(Clone, Default, IntoIterator)]
+    #[into_iterator(owned, ref, ref_mut)]
+    pub InspecterSecondary(pub SecondaryMap<Entity, MichiuTraceRecord>);
 
-#[cfg(feature = "trace-error")]
-#[derive(Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
-#[into_iterator(owned, ref, ref_mut)]
-pub struct MichiuTraceVec(Vec<MichiuTraceRecord>);
+    #[cfg(feature = "trace-error")]
+    #[derive(Clone, Default, IntoIterator)]
+    #[into_iterator(owned, ref, ref_mut)]
+    pub MichiuTraceVec(pub Vec<MichiuTraceRecord>);
+
+    #[derive(Debug, Clone, Copy)]
+    pub DebugBootTime(pub Instant);
+
+    #[derive(Debug, Clone, Copy)]
+    pub DebugFrame(pub u64);
+
+    #[derive(Debug, Clone, Copy)]
+    pub DebugRoot(pub Option<Entity>);
+
+    #[derive(Debug, Clone)]
+    pub DebugSender(pub Option<InspectorSender>);
+
+    #[derive(Clone)]
+    pub DebugTraceQueue(pub RefCell<MichiuTraceVec>);
+}
 
 // ================================================================
 // ================================================================
 
 #[cfg(feature = "trace-error")]
+#[derive(DodStore)]
 pub struct DebugStore {
     // Context が起動した時間を0秒とする
-    pub(crate) boot_time: Instant,
-    pub(crate) frame: u64,
+    pub(crate) boot_time: DebugBootTime,
+    pub(crate) frame: DebugFrame,
     // グローバルなエラー用にルート要素のIDを持っておく。
-    pub(crate) dbg_root: Option<Entity>,
-    pub(crate) dbg_tx: Option<InspectorSender>,
+    pub(crate) dbg_root: DebugRoot,
+    pub(crate) dbg_tx: DebugSender,
     // メインスレッドでループ中に溜めておく一時キュー
-    pub(crate) dbg_trace_queue: RefCell<MichiuTraceVec>,
+    pub(crate) dbg_trace_queue: DebugTraceQueue,
 }
 
 #[cfg(not(feature = "trace-error"))]
@@ -92,11 +111,11 @@ impl DebugStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            boot_time: Instant::now(),
-            frame: 0,
-            dbg_root: None,
-            dbg_tx: None,
-            dbg_trace_queue: RefCell::new(MichiuTraceVec(Vec::new())),
+            boot_time: Instant::now().into(),
+            frame: 0.into(),
+            dbg_root: None.into(),
+            dbg_tx: None.into(),
+            dbg_trace_queue: RefCell::new(MichiuTraceVec(Vec::new())).into(),
         }
     }
 
@@ -105,17 +124,17 @@ impl DebugStore {
     #[must_use]
     pub(crate) fn with_inspector(inspector: &MichiuInspector) -> Self {
         Self {
-            boot_time: Instant::now(),
-            frame: 0,
-            dbg_root: None,
-            dbg_tx: Some(inspector.sender()),
-            dbg_trace_queue: RefCell::new(MichiuTraceVec(Vec::new())),
+            boot_time: Instant::now().into(),
+            frame: 0.into(),
+            dbg_root: None.into(),
+            dbg_tx: Some(inspector.sender()).into(),
+            dbg_trace_queue: RefCell::new(MichiuTraceVec(Vec::new())).into(),
         }
     }
 
     #[inline]
     pub(crate) fn set_inspector(debug: &mut DebugStore, inspector: &MichiuInspector) {
-        debug.dbg_tx = Some(inspector.sender());
+        debug.dbg_tx.0 = Some(inspector.sender());
     }
 
     /// 起動時からの経過時間を取得
@@ -143,12 +162,12 @@ impl DebugStore {
     #[inline]
     #[must_use]
     pub fn boot_time(&self) -> Instant {
-        self.boot_time
+        self.boot_time.0
     }
     #[inline]
     #[must_use]
     pub fn dbg_root(&self) -> Option<Entity> {
-        self.dbg_root
+        self.dbg_root.0
     }
     #[inline]
     #[must_use]
@@ -163,7 +182,7 @@ impl DebugStore {
     #[inline]
     #[must_use]
     pub fn frame(&self) -> u64 {
-        self.frame
+        self.frame.0
     }
 
     #[inline]
@@ -921,7 +940,7 @@ macro_rules! _make_record {
     ($e:expr, $debug:expr, $trace:expr) => {
         $crate::MichiuTraceRecord {
             e: $e,
-            frame: $debug.frame,
+            frame: $debug.frame.0,
             time: $debug.since_boot(),
             func: $crate::current_fn!(),
             loc: $crate::caller_location(),
@@ -1043,11 +1062,11 @@ macro_rules! flush_trace {
     ($cx:expr) => {
         let _: &Context = $cx;
 
-        if let Some(ref tx) = $cx.debug.dbg_tx.clone() {
-            $cx.debug.frame += 1;
+        if let Some(ref tx) = $cx.debug.dbg_tx.0.clone() {
+            $cx.debug.frame.0 += 1;
             let record = $crate::MichiuTraceRecord {
                 e: None,
-                frame: $cx.debug.frame,
+                frame: $cx.debug.frame.0,
                 time: $cx.debug.since_boot(),
                 func: $crate::current_fn!(),
                 loc: $crate::caller_location(),
@@ -1068,8 +1087,8 @@ macro_rules! flush_trace {
     ($cx:expr) => {
         let _: &$crate::Context = $cx;
 
-        if let Some(tx) = $cx.debug.dbg_tx.clone() {
-            $cx.debug.frame += 1;
+        if let Some(tx) = $cx.debug.dbg_tx.0.clone() {
+            $cx.debug.frame.0 += 1;
             if let Some(batch) = $cx.debug.take_trace_queue() {
                 tx.send_batch(batch);
             }
@@ -1181,7 +1200,7 @@ pub struct DndStoreSnapshot {
 #[derive(Clone)]
 pub struct ResizeStoreSnapshot {
     pub res_resizing_state: Option<ResizingState>,
-    pub res_active_resize_hover: ActiveResizeHoverOption,
+    pub res_active_resize_hover: ActiveResizeHover,
 }
 
 #[derive(Clone)]
@@ -1258,11 +1277,11 @@ impl ContextSnapshot {
     #[inline]
     pub(crate) fn flush(cx: &Context) -> Self {
         Self {
-            frame: cx.debug.frame,
+            frame: cx.debug.frame.0,
             window: WindowStoreSnapshot {
-                win_scale_factor: cx.window.win_scale_factor,
-                win_is_resized: cx.window.win_is_resized,
-                win_last_size: cx.window.win_last_size,
+                win_scale_factor: cx.window.win_scale_factor.0,
+                win_is_resized: cx.window.win_is_resized.0,
+                win_last_size: cx.window.win_last_size.0,
                 win_default_himc: cx.window.win_default_himc.map(|h| h.0 as usize),
             },
             system: SystemStoreSnapshot {
@@ -1283,7 +1302,7 @@ impl ContextSnapshot {
             },
             events: EventStoreSnapshot {
                 evt_interaction_states: cx.events.evt_interaction_states,
-                evt_current_pointer_position: cx.events.evt_current_pointer_position,
+                evt_current_pointer_position: cx.events.evt_current_pointer_position.0,
                 evt_pending_actions: cx.events.evt_pending_actions.clone(),
             },
             contents: ContentStoreSnapshot {
@@ -1293,7 +1312,7 @@ impl ContextSnapshot {
                 cont_external_textures: cx.contents.cont_external_textures.clone(),
                 cont_external_visual: cx.contents.cont_external_visual.clone(),
                 cont_external_masks: cx.contents.cont_external_masks.clone(),
-                cont_cut_text: cx.contents.cont_cut_text.clone(),
+                cont_cut_text: cx.contents.cont_cut_text.0.clone(),
             },
             topology: TopologyStoreSnapshot {
                 topo_entities: cx.topology.topo_entities.clone(),
@@ -1307,8 +1326,8 @@ impl ContextSnapshot {
                 topo_effective_z_indices: cx.topology.topo_effective_z_indices.clone(),
                 topo_sorted_entities: cx.topology.topo_sorted_entities.clone(),
                 topo_sort_cache: cx.topology.topo_sort_cache.clone(),
-                topo_is_structure_dirty: cx.topology.topo_is_structure_dirty,
-                topo_is_sort_dirty: cx.topology.topo_is_sort_dirty,
+                topo_is_structure_dirty: cx.topology.topo_is_structure_dirty.0,
+                topo_is_sort_dirty: cx.topology.topo_is_sort_dirty.0,
                 topo_despawned_queue: cx.topology.topo_despawned_queue.clone(),
                 topo_tag_registry: cx.topology.topo_tag_registry.clone(),
             },
@@ -1316,10 +1335,10 @@ impl ContextSnapshot {
                 dnd: DndStoreSnapshot {
                     dnd_drag_properties: cx.states.dnd.dnd_drag_properties.clone(),
                     dnd_drop_properties: cx.states.dnd.dnd_drop_properties.clone(),
-                    dnd_active_drag_state: cx.states.dnd.dnd_active_drag_state.clone(),
+                    dnd_active_drag_state: cx.states.dnd.dnd_active_drag_state.0.clone(),
                 },
                 resize: ResizeStoreSnapshot {
-                    res_resizing_state: cx.states.resize.res_resizing_state.clone(),
+                    res_resizing_state: cx.states.resize.res_resizing_state.0.clone(),
                     res_active_resize_hover: cx.states.resize.res_active_resize_hover,
                 },
                 scroll: ScrollStoreSnapshot {
@@ -1337,7 +1356,7 @@ impl ContextSnapshot {
                     bar_styles: cx.layouts.scrollbar.bar_styles.clone(),
                 },
                 lay_dirty_entities: cx.layouts.lay_dirty_entities.clone(),
-                lay_taffy_tree: cx.layouts.lay_taffy_tree.clone().into(),
+                lay_taffy_tree: cx.layouts.lay_taffy_tree.0.clone().into(),
                 lay_taffy_nodes: cx.layouts.lay_taffy_nodes.clone(),
                 lay_basic: cx.layouts.lay_basic.clone(),
                 lay_flex: cx.layouts.lay_flex.clone(),
@@ -1354,7 +1373,7 @@ impl ContextSnapshot {
                 rnd_active_transitions: cx.renders.rnd_active_transitions.clone(),
                 rnd_active_animations: cx.renders.rnd_active_animations.clone(),
                 rnd_active_external_visual: cx.renders.rnd_active_external_visual.clone(),
-                rnd_last_tick_time: cx.renders.rnd_last_tick_time,
+                rnd_last_tick_time: cx.renders.rnd_last_tick_time.0,
             },
             outputs: OutputStoreSnapshot {
                 out_rects: cx.outputs.out_rects.clone(),
@@ -1601,7 +1620,7 @@ impl<T> OptionTraceExt<T> for Option<T> {
                     add: None,
                 });
 
-                if let Some(ref tx) = debug.dbg_tx {
+                if let Some(ref tx) = debug.dbg_tx.0 {
                     let batch = debug.dbg_trace_queue.take();
                     tx.send_batch(batch);
                 }
@@ -1713,7 +1732,7 @@ impl<T> ResultTraceExt<T> for MichiuUiResult<T> {
                         add: None,
                     });
 
-                    if let Some(ref tx) = debug.dbg_tx {
+                    if let Some(ref tx) = debug.dbg_tx.0 {
                         let batch = debug.dbg_trace_queue.take();
                         tx.send_batch(batch);
                     }
@@ -1748,7 +1767,7 @@ impl<T> TaffyResultTraceExt<T> for taffy::TaffyResult<T> {
                         add: None,
                     });
 
-                    if let Some(ref tx) = debug.dbg_tx {
+                    if let Some(ref tx) = debug.dbg_tx.0 {
                         let batch = debug.dbg_trace_queue.take();
                         tx.send_batch(batch);
                     }
@@ -1783,7 +1802,7 @@ impl<T> WindowsResultTraceExt<T> for windows_core::Result<T> {
                         add: None,
                     });
 
-                    if let Some(ref tx) = debug.dbg_tx {
+                    if let Some(ref tx) = debug.dbg_tx.0 {
                         let batch = debug.dbg_trace_queue.take();
                         tx.send_batch(batch);
                     }
@@ -1804,7 +1823,7 @@ mod tests {
     fn create_dummy_record(debug: &DebugStore) -> MichiuTraceRecord {
         MichiuTraceRecord {
             e: None,
-            frame: debug.frame,
+            frame: debug.frame.0,
             time: debug.since_boot(),
             func: "test_fn",
             loc: caller_location(),
@@ -1858,13 +1877,13 @@ mod tests {
     #[cfg(feature = "trace-error")]
     fn test_debug_store_new_and_default() {
         let store1 = DebugStore::new();
-        assert_eq!(store1.frame, 0);
+        assert_eq!(store1.frame.0, 0);
         assert!(store1.dbg_root.is_none());
         assert!(store1.dbg_tx.is_none());
         assert!(store1.dbg_trace_queue.borrow().is_empty());
 
         let store2 = DebugStore::default();
-        assert_eq!(store2.frame, 0);
+        assert_eq!(store2.frame.0, 0);
         assert!(store2.dbg_root.is_none());
         assert!(store2.dbg_tx.is_none());
         assert!(store2.dbg_trace_queue.borrow().is_empty());
@@ -1876,7 +1895,7 @@ mod tests {
         let inspector = MichiuInspector::new();
         let store = DebugStore::with_inspector(&inspector);
         assert!(store.dbg_tx.is_some());
-        assert_eq!(store.frame, 0);
+        assert_eq!(store.frame.0, 0);
         assert!(store.dbg_trace_queue.borrow().is_empty());
     }
 
@@ -1983,7 +2002,7 @@ mod tests {
 
         // frame_mut
         *store.frame_mut() = 42;
-        assert_eq!(store.frame, 42);
+        assert_eq!(store.frame.0, 42);
 
         // trace_queue_mut
         let record = create_dummy_record(&store);

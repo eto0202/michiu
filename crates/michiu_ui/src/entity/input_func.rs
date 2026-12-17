@@ -119,7 +119,7 @@ impl Entity {
         if btn != MouseButton::Left || state != ElementState::Pressed {
             return;
         }
-        let Some(pointer_pos) = cx.events.evt_current_pointer_position else {
+        let Some(pointer_pos) = cx.events.evt_current_pointer_position.0 else {
             return;
         };
 

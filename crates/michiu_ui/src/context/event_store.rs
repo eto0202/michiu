@@ -10,11 +10,13 @@ use crate::{
     handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
+use derive_more::{Deref, DerefMut, IntoIterator};
+use michiu_view::{DodCol, DodStore, dod_cols};
 use slotmap::SparseSecondaryMap;
 use std::ops::Range;
 
 /// 実行時にウィンドウ内で現在アクティブになっている各状態の `Entity` を管理。
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, DodCol)]
 pub struct ActiveInteractionStates {
     pub hovered: Option<Entity>,
     pub focused: Option<Entity>,
@@ -46,7 +48,7 @@ impl ActiveInteractionStates {
 
 define_vec!(pub struct PendingActions(EventAction));
 
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
+#[derive(Debug, Default, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct EventListenersSparse(SparseSecondaryMap<Entity, EventListeners>);
 
@@ -62,11 +64,16 @@ impl MichiuSoA for EventListenersSparse {
     }
 }
 
+dod_cols! {
+    #[derive(Debug, Clone, Copy, Default)]
+    pub CurrentPointerPosition(pub Option<LayoutPoint>);
+}
+
+#[derive(DodStore)]
 pub struct EventStore {
     pub(crate) evt_listeners: EventListenersSparse,
     pub(crate) evt_interaction_states: ActiveInteractionStates,
-    pub(crate) evt_current_pointer_position: Option<LayoutPoint>,
-    // OSイベント受信でガンガン push されるバッファ
+    pub(crate) evt_current_pointer_position: CurrentPointerPosition,
     pub(crate) evt_pending_actions: PendingActions,
 }
 
@@ -83,7 +90,7 @@ impl EventStore {
         Self {
             evt_listeners: EventListenersSparse(SparseSecondaryMap::new()),
             evt_interaction_states: ActiveInteractionStates::new(),
-            evt_current_pointer_position: None,
+            evt_current_pointer_position: None.into(),
             evt_pending_actions: PendingActions(Vec::new()),
         }
     }
@@ -102,7 +109,7 @@ impl EventStore {
     pub(crate) fn clear(&mut self) {
         self.evt_listeners.clear();
         self.evt_interaction_states = ActiveInteractionStates::new();
-        self.evt_current_pointer_position = None;
+        self.evt_current_pointer_position.0 = None;
     }
 
     #[inline]
@@ -114,7 +121,7 @@ impl EventStore {
     #[inline]
     #[must_use]
     pub fn current_pointer_position(&self) -> Option<LayoutPoint> {
-        self.evt_current_pointer_position
+        self.evt_current_pointer_position.0
     }
     #[inline]
     #[must_use]
@@ -201,14 +208,14 @@ impl EventStore {
     #[track_caller]
     pub(crate) fn inject_pointer_move(cx: &mut Context, logical_pos: LayoutPoint) {
         let prev_pos = cx.events.evt_current_pointer_position;
-        cx.events.evt_current_pointer_position = Some(logical_pos);
+        cx.events.evt_current_pointer_position.0 = Some(logical_pos);
 
         // リサイズ中のドラッグ同期処理
-        if let Some(ref state) = cx.states.resize.res_resizing_state {
+        if let Some(ref state) = cx.states.resize.res_resizing_state.0 {
             ResizeStore::sync_resizing_drag(
                 logical_pos,
                 state,
-                cx.window.win_last_size,
+                cx.window.win_last_size.0,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_dirty_entities,
@@ -225,7 +232,7 @@ impl EventStore {
 
         ScrollStore::sync_scrollbar_drag(
             logical_pos,
-            cx.window.win_last_size,
+            cx.window.win_last_size.0,
             &mut cx.topology.topo_active_masks,
             &cx.topology.topo_parents,
             &mut cx.layouts.lay_dirty_entities,
@@ -243,7 +250,7 @@ impl EventStore {
         // ヒットテストのキャッシュ
         let hit_id = TopologyStore::hit_test(
             logical_pos,
-            cx.window.win_last_size,
+            cx.window.win_last_size.0,
             &cx.events.evt_interaction_states,
             &cx.topology.topo_entities,
             &mut cx.topology.topo_active_masks,
@@ -267,7 +274,7 @@ impl EventStore {
         // 直前のリサイズホバー対象を退避
         let prev_resize_hover = cx.states.resize.res_active_resize_hover;
         // リサイズホバー情報を一旦リセット
-        cx.states.resize.res_active_resize_hover = None;
+        cx.states.resize.res_active_resize_hover.0 = None;
 
         // ヒットした要素、およびその親先祖に向かってツリーを遡上
         let (_, found_resize_hover) = ResizeStore::found_resize_hover(
@@ -281,7 +288,7 @@ impl EventStore {
         );
 
         if let Some((id, dir)) = found_resize_hover {
-            cx.states.resize.res_active_resize_hover = Some((id, dir));
+            cx.states.resize.res_active_resize_hover.0 = Some((id, dir));
             ResizeStore::apply_resizable_cursor_style(id, dir, &mut cx.renders.rnd_visual);
 
             RenderStore::mark_render_dirty(
@@ -292,7 +299,7 @@ impl EventStore {
         }
 
         // 枠線から外れた、または異なる要素に変わった場合
-        if let Some((prev_id, _)) = prev_resize_hover {
+        if let Some((prev_id, _)) = prev_resize_hover.0 {
             let now_id = cx.states.resize.res_active_resize_hover.map(|(id, _)| id);
 
             // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
@@ -301,7 +308,7 @@ impl EventStore {
                 RenderStore::resolve_entity_style_state(
                     prev_id,
                     false,
-                    cx.window.win_last_size,
+                    cx.window.win_last_size.0,
                     &cx.system.sys_text_buffers,
                     &cx.reactive.react_entity_effects,
                     &cx.contents.cont_input_contents,
@@ -411,8 +418,8 @@ impl EventStore {
                     start_pos,
                     local,
                     &buffer,
-                    cx.window.win_scale_factor,
-                    cx.window.win_last_size,
+                    cx.window.win_scale_factor.0,
+                    cx.window.win_last_size.0,
                     &mut cx.system.sys_text_engine,
                     &cx.system.sys_text_buffers,
                     &mut cx.contents.cont_text_contents,
@@ -448,10 +455,10 @@ impl EventStore {
         EventStore::propagate_cursor_move_events(cx, hit_id, logical_pos);
 
         // ドラッグイベントの伝播
-        DndStore::propagate_dnd_drag_events(cx, prev_pos, logical_pos);
+        DndStore::propagate_dnd_drag_events(cx, *prev_pos, logical_pos);
 
         // D&D プレースホルダーの移動とドロップ先ホバー検知
-        let Some(ref drag_state) = cx.states.dnd.dnd_active_drag_state else {
+        let Some(ref drag_state) = cx.states.dnd.dnd_active_drag_state.0 else {
             return;
         };
 
@@ -541,14 +548,14 @@ impl EventStore {
 
         // リサイズドラッグの開始判定（左クリック時のみ）
         if button == MouseButton::Left
-            && let Some((id, dir)) = cx.states.resize.res_active_resize_hover
+            && let Some((id, dir)) = cx.states.resize.res_active_resize_hover.0
         {
             ResizeStore::state_pressed_resize_drag(
                 id,
                 dir,
                 &mut cx.events.evt_interaction_states,
                 &mut cx.states.resize.res_resizing_state,
-                cx.events.evt_current_pointer_position,
+                cx.events.evt_current_pointer_position.0,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_basic,
                 &mut cx.layouts.lay_base_basic,
@@ -564,13 +571,13 @@ impl EventStore {
         }
 
         // スクロールバーのクリック判定
-        if let Some(pointer_pos) = cx.events.evt_current_pointer_position
+        if let Some(pointer_pos) = cx.events.evt_current_pointer_position.0
             && let Some(cur) = current
         {
             let clicked_scrollbar = ScrollbarStore::hit_decision_entity_scrollbar(
                 cur,
                 pointer_pos,
-                cx.window.win_last_size,
+                cx.window.win_last_size.0,
                 &mut cx.events.evt_interaction_states,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
@@ -605,7 +612,7 @@ impl EventStore {
 
         if user_select == UserSelect::Text
             && !is_input
-            && let Some(pointer_pos) = cx.events.evt_current_pointer_position
+            && let Some(pointer_pos) = cx.events.evt_current_pointer_position.0
         {
             TextEditStore::handle_user_select_text(
                 cur,
@@ -649,7 +656,7 @@ impl EventStore {
             let id = state.entity_id;
             cx.events.evt_interaction_states.pressed = None;
 
-            if let Some(pos) = cx.events.evt_current_pointer_position {
+            if let Some(pos) = cx.events.evt_current_pointer_position.0 {
                 EventStore::inject_pointer_move(cx, pos);
             }
             RenderStore::mark_render_dirty(
@@ -739,7 +746,7 @@ impl EventStore {
             return;
         }
 
-        let Some(pointer_pos) = cx.events.evt_current_pointer_position else {
+        let Some(pointer_pos) = cx.events.evt_current_pointer_position.0 else {
             return;
         };
 
@@ -825,8 +832,8 @@ impl EventStore {
             TextEditStore::apply_input_update(
                 target_id,
                 InputOp::MousePress,
-                cx.window.win_scale_factor,
-                cx.window.win_last_size,
+                cx.window.win_scale_factor.0,
+                cx.window.win_last_size.0,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,
                 &mut cx.contents.cont_text_contents,
@@ -913,7 +920,7 @@ impl EventStore {
                         curr_id,
                         dx,
                         dy,
-                        cx.window.win_last_size,
+                        cx.window.win_last_size.0,
                         &mut cx.topology.topo_active_masks,
                         &cx.topology.topo_parents,
                         &mut cx.layouts.lay_dirty_entities,
@@ -974,8 +981,8 @@ impl EventStore {
             if user_select == UserSelect::Text {
                 TextEditStore::handle_select_all(
                     focused_id,
-                    cx.window.win_scale_factor,
-                    cx.window.win_last_size,
+                    cx.window.win_scale_factor.0,
+                    cx.window.win_last_size.0,
                     &mut cx.system.sys_text_engine,
                     &cx.system.sys_text_buffers,
                     &mut cx.contents.cont_text_contents,
@@ -1148,8 +1155,8 @@ impl EventStore {
         );
         TextEditStore::update_input_caret_position(
             focused_id,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
+            cx.window.win_scale_factor.0,
+            cx.window.win_last_size.0,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
             &mut cx.contents.cont_text_contents,
@@ -1174,8 +1181,8 @@ impl EventStore {
         TextEditStore::apply_input_update(
             focused_id,
             InputOp::Paste,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
+            cx.window.win_scale_factor.0,
+            cx.window.win_last_size.0,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
             &mut cx.contents.cont_text_contents,
@@ -1253,8 +1260,8 @@ impl EventStore {
         TextEditStore::apply_input_update(
             focused_id,
             InputOp::Undo,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
+            cx.window.win_scale_factor.0,
+            cx.window.win_last_size.0,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
             &mut cx.contents.cont_text_contents,
@@ -1329,8 +1336,8 @@ impl EventStore {
         TextEditStore::apply_input_update(
             focused_id,
             InputOp::Redo,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
+            cx.window.win_scale_factor.0,
+            cx.window.win_last_size.0,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
             &mut cx.contents.cont_text_contents,
@@ -1419,8 +1426,8 @@ impl EventStore {
             TextEditStore::apply_input_update(
                 focused_id,
                 InputOp::Cut,
-                cx.window.win_scale_factor,
-                cx.window.win_last_size,
+                cx.window.win_scale_factor.0,
+                cx.window.win_last_size.0,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,
                 &mut cx.contents.cont_text_contents,

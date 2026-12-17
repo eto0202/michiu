@@ -9,6 +9,7 @@ use crate::{
     handle_on_dnd_drag_start, handle_on_dnd_drop_interactive, handle_on_dnd_drop_passive,
     handle_on_drag,
 };
+use michiu_view::{DodStore, dod_cols};
 use slotmap::SparseSecondaryMap;
 
 /// プレースホルダーを挿入してマウントする親先祖の制御方法
@@ -74,10 +75,16 @@ pub(crate) struct PlaceholderAttachment {
 define_sparse_secondary!(pub struct DndDragPropertiesSparse(DndDragProperty));
 define_sparse_secondary!(pub struct DndDropPropertiesSparse(DndDropProperty));
 
+dod_cols! {
+    #[derive(Debug, Clone)]
+    pub CurrentActiveDragState(pub Option<ActiveDragState>);
+}
+
+#[derive(DodStore)]
 pub(crate) struct DndStore {
     pub(crate) dnd_drag_properties: DndDragPropertiesSparse,
     pub(crate) dnd_drop_properties: DndDropPropertiesSparse,
-    pub(crate) dnd_active_drag_state: Option<ActiveDragState>,
+    pub(crate) dnd_active_drag_state: CurrentActiveDragState,
 }
 
 impl Default for DndStore {
@@ -93,7 +100,7 @@ impl DndStore {
         Self {
             dnd_drag_properties: DndDragPropertiesSparse(SparseSecondaryMap::new()),
             dnd_drop_properties: DndDropPropertiesSparse(SparseSecondaryMap::new()),
-            dnd_active_drag_state: None,
+            dnd_active_drag_state: None.into(),
         }
     }
 
@@ -115,7 +122,7 @@ impl DndStore {
     pub(crate) fn clear(&mut self) {
         self.dnd_drag_properties.clear();
         self.dnd_drop_properties.clear();
-        self.dnd_active_drag_state = None;
+        self.dnd_active_drag_state.0 = None;
     }
 
     #[inline]
@@ -123,10 +130,10 @@ impl DndStore {
         self.dnd_drag_properties.remove(id);
         self.dnd_drop_properties.remove(id);
 
-        if let Some(ref state) = self.dnd_active_drag_state
+        if let Some(ref state) = self.dnd_active_drag_state.0
             && (state.source == id || state.placeholder == id)
         {
-            self.dnd_active_drag_state = None;
+            self.dnd_active_drag_state.0 = None;
         }
     }
 }
@@ -374,7 +381,7 @@ impl DndStore {
         let original_parent = *cx.topology.topo_parents.at(pressed_id);
 
         // セッション開始
-        cx.states.dnd.dnd_active_drag_state = Some(ActiveDragState {
+        cx.states.dnd.dnd_active_drag_state.0 = Some(ActiveDragState {
             source: pressed_id,
             placeholder: placeholder_id,
             current_drop_target: None,
@@ -521,7 +528,7 @@ impl DndStore {
         };
 
         if found_drop_target == drag_state.current_drop_target {
-            cx.states.dnd.dnd_active_drag_state = Some(drag_state);
+            cx.states.dnd.dnd_active_drag_state.0 = Some(drag_state);
             return;
         }
 
@@ -533,7 +540,7 @@ impl DndStore {
         }
 
         drag_state.current_drop_target = found_drop_target;
-        cx.states.dnd.dnd_active_drag_state = Some(drag_state);
+        cx.states.dnd.dnd_active_drag_state.0 = Some(drag_state);
     }
 
     pub(crate) fn callback_drag_prop(
@@ -746,7 +753,7 @@ impl DndStore {
                 target_id,
                 holder,
                 &drag_prop,
-                cx.events.evt_current_pointer_position,
+                cx.events.evt_current_pointer_position.0,
                 &mut cx.topology.topo_active_masks,
                 &mut cx.topology.topo_parents,
                 &mut cx.topology.topo_children,
@@ -761,8 +768,8 @@ impl DndStore {
                 &cx.outputs.out_rects,
                 &cx.debug,
             );
-            cx.topology.topo_is_structure_dirty = true;
-            cx.topology.topo_is_sort_dirty = true;
+            cx.topology.topo_is_structure_dirty.0 = true;
+            cx.topology.topo_is_sort_dirty.0 = true;
         }
 
         // 子要素のツリー構造復元
@@ -815,7 +822,7 @@ impl DndStore {
             &cx.debug,
         );
 
-        if let Some(pos) = cx.events.evt_current_pointer_position {
+        if let Some(pos) = cx.events.evt_current_pointer_position.0 {
             EventStore::inject_pointer_move(cx, pos);
         }
 

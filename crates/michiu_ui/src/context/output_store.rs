@@ -5,6 +5,7 @@ use crate::{
     ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity, TextAlign, TextLayoutSize,
     UserSelect, Val, VisualPropertiesSecondary, define_secondary,
 };
+use michiu_view::DodStore;
 use slotmap::SecondaryMap;
 
 define_secondary!(pub struct RectsSecondary(LayoutRect));
@@ -12,6 +13,7 @@ define_secondary!(pub struct ClipRectsSecondary(LayoutRect));
 define_secondary!(pub struct PrevRectsSecondary(LayoutRect));
 define_secondary!(pub struct PrevClipRectsSecondary(LayoutRect));
 
+#[derive(DodStore)]
 pub struct OutputStore {
     pub(crate) out_rects: RectsSecondary,
     pub(crate) out_clip_rects: ClipRectsSecondary,

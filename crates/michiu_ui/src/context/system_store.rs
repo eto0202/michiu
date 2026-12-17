@@ -3,6 +3,7 @@ use crate::{
     MichiuUiError, ResolvedGeometry, TextEngine, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
+use michiu_view::{DodCol, DodStore, dod_cols};
 use slotmap::SparseSecondaryMap;
 use std::{cell::RefCell, rc::Rc, sync::mpsc::Receiver};
 use windows::Win32::UI::Input::{
@@ -17,7 +18,7 @@ use windows::Win32::UI::Input::{
 pub(crate) type TaskSenderType =
     std::sync::mpsc::Sender<Box<dyn FnOnce(&mut Context) + Send + 'static>>;
 /// メインスレッド（UIスレッド）に対して、スレッドセーフに任意のタスクを送信する送信端。
-#[derive(Clone)]
+#[derive(Clone, DodCol)]
 pub struct MichiuTaskSender {
     pub(crate) inner: TaskSenderType,
     // コアから Win32 を隠蔽するためのウェイクアップコールバック
@@ -58,14 +59,22 @@ impl MichiuTaskSender {
 
 define_sparse_secondary!(pub struct TextBufferSparseInner(Rc<Buffer>));
 
-pub type TextBufferSparse = RefCell<TextBufferSparseInner>;
 pub(crate) type TaskRecv = Box<dyn FnOnce(&mut Context) + Send + 'static>;
 
+dod_cols! {
+    #[derive(Debug, Clone, Default)]
+    pub TextBufferSparse(pub RefCell<TextBufferSparseInner>);
+
+    #[derive(Debug)]
+    pub TaskReceiver(pub Receiver<TaskRecv>);
+}
+
+#[derive(DodStore)]
 pub struct SystemStore {
     pub(crate) sys_text_engine: TextEngine,
     pub(crate) sys_text_buffers: TextBufferSparse,
     pub(crate) sys_task_sender: MichiuTaskSender,
-    pub(crate) sys_task_receiver: Receiver<TaskRecv>,
+    pub(crate) sys_task_receiver: TaskReceiver,
 }
 
 impl Default for SystemStore {
@@ -76,7 +85,7 @@ impl Default for SystemStore {
                 inner: tx,
                 waker: None,
             },
-            rx,
+            rx.into(),
         )
     }
 }
@@ -84,13 +93,10 @@ impl Default for SystemStore {
 impl SystemStore {
     #[inline]
     #[must_use]
-    pub(crate) fn new(
-        sys_task_sender: MichiuTaskSender,
-        sys_task_receiver: Receiver<TaskRecv>,
-    ) -> Self {
+    pub(crate) fn new(sys_task_sender: MichiuTaskSender, sys_task_receiver: TaskReceiver) -> Self {
         Self {
             sys_text_engine: TextEngine::new(),
-            sys_text_buffers: RefCell::new(TextBufferSparseInner(SparseSecondaryMap::new())),
+            sys_text_buffers: RefCell::new(TextBufferSparseInner(SparseSecondaryMap::new())).into(),
             sys_task_sender,
             sys_task_receiver,
         }
@@ -100,14 +106,15 @@ impl SystemStore {
     #[must_use]
     pub(crate) fn with_capacity(
         sys_task_sender: MichiuTaskSender,
-        sys_task_receiver: Receiver<TaskRecv>,
+        sys_task_receiver: TaskReceiver,
         c: &CapacityConfig,
     ) -> Self {
         Self {
             sys_text_engine: TextEngine::new(),
             sys_text_buffers: RefCell::new(TextBufferSparseInner(
                 SparseSecondaryMap::with_capacity(c.sys_text_buffers),
-            )),
+            ))
+            .into(),
             sys_task_sender,
             sys_task_receiver,
         }
@@ -287,7 +294,7 @@ impl SystemStore {
 
     #[inline]
     pub fn task_receiver(&self) -> &Receiver<TaskRecv> {
-        &self.sys_task_receiver
+        &self.sys_task_receiver.0
     }
     #[inline]
     pub fn task_sender(&self) -> &MichiuTaskSender {

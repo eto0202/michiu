@@ -1,3 +1,5 @@
+use michiu_view::{DodStore, dod_cols};
+
 use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout,
     BasicLayoutsSecondary, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore,
@@ -27,11 +29,18 @@ pub struct ResizingState {
     pub start_inset: Rect<Val>,
 }
 
-pub type ActiveResizeHoverOption = Option<(Entity, ResizeDirection)>;
+dod_cols! {
+    #[derive(Debug, Clone)]
+    pub CurrentResizingState(pub Option<ResizingState>);
 
+    #[derive(Debug, Clone, Copy)]
+    pub ActiveResizeHover(pub Option<(Entity, ResizeDirection)>);
+}
+
+#[derive(DodStore)]
 pub(crate) struct ResizeStore {
-    pub(crate) res_resizing_state: Option<ResizingState>,
-    pub(crate) res_active_resize_hover: ActiveResizeHoverOption,
+    pub(crate) res_resizing_state: CurrentResizingState,
+    pub(crate) res_active_resize_hover: ActiveResizeHover,
 }
 
 impl Default for ResizeStore {
@@ -45,15 +54,15 @@ impl ResizeStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            res_resizing_state: None,
-            res_active_resize_hover: None,
+            res_resizing_state: None.into(),
+            res_active_resize_hover: None.into(),
         }
     }
 
     #[inline]
     pub(crate) fn clear(&mut self) {
-        self.res_resizing_state = None;
-        self.res_active_resize_hover = None;
+        self.res_resizing_state = None.into();
+        self.res_active_resize_hover = None.into();
     }
 }
 

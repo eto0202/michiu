@@ -12,6 +12,8 @@ use crate::{
     TopologyStore, TransitionValue, UserSelect, Val, VisualProperty, define_secondary,
     define_sparse_secondary, define_vec,
 };
+use derive_more::IntoIterator;
+use michiu_view::{DodStore, dod_cols};
 use rustc_hash::{FxBuildHasher, FxHashSet};
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 use std::{
@@ -77,8 +79,16 @@ impl VisualPropertiesSecondary {
     }
 }
 
-pub type ActiveExternalVisualHashSet = FxHashSet<Entity>;
+dod_cols! {
+    #[derive(Debug, Clone, Default, IntoIterator)]
+    #[into_iterator(owned, ref, ref_mut)]
+    pub ActiveExternalVisualHashSet(pub FxHashSet<Entity>);
 
+    #[derive(Debug, Clone, Default)]
+    pub LastTickTime(pub Option<Instant>);
+}
+
+#[derive(DodStore)]
 pub struct RenderStore {
     pub(crate) rnd_dirty_entities: DirtyRenderEntitiesVec,
     pub(crate) rnd_visual: VisualPropertiesSecondary,
@@ -87,7 +97,7 @@ pub struct RenderStore {
     pub(crate) rnd_active_transitions: ActiveTransitionsSparse,
     pub(crate) rnd_active_animations: ActiveAnimationsSparse,
     pub(crate) rnd_active_external_visual: ActiveExternalVisualHashSet,
-    pub(crate) rnd_last_tick_time: Option<Instant>,
+    pub(crate) rnd_last_tick_time: LastTickTime,
 }
 
 impl Default for RenderStore {
@@ -107,8 +117,8 @@ impl RenderStore {
             rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::new()),
             rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::new()),
             rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::new()),
-            rnd_active_external_visual: FxHashSet::default(),
-            rnd_last_tick_time: None,
+            rnd_active_external_visual: FxHashSet::default().into(),
+            rnd_last_tick_time: None.into(),
         }
     }
 
@@ -133,7 +143,8 @@ impl RenderStore {
             rnd_active_external_visual: FxHashSet::with_capacity_and_hasher(
                 c.rnd_active_external_visual,
                 FxBuildHasher,
-            ),
+            )
+            .into(),
             ..Default::default()
         }
     }
@@ -147,7 +158,7 @@ impl RenderStore {
         self.rnd_active_transitions.clear();
         self.rnd_active_animations.clear();
         self.rnd_active_external_visual.clear();
-        self.rnd_last_tick_time = None;
+        self.rnd_last_tick_time.0 = None;
     }
 
     #[inline]
@@ -1691,7 +1702,7 @@ impl RenderStore {
     #[inline]
     #[must_use]
     pub fn last_tick_time(&self) -> Option<Instant> {
-        self.rnd_last_tick_time
+        self.rnd_last_tick_time.0
     }
     #[inline]
     #[must_use]
@@ -1754,7 +1765,7 @@ impl Context {
         RenderStore::resolve_entity_style_state(
             id,
             allow_transition,
-            self.window.win_last_size,
+            self.window.win_last_size.0,
             &self.system.sys_text_buffers,
             &self.reactive.react_entity_effects,
             &self.contents.cont_input_contents,

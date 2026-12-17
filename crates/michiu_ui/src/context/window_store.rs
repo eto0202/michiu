@@ -1,13 +1,31 @@
 use crate::{Entity, LayoutRect, LayoutSize};
+use michiu_view::{DodStore, dod_cols};
 use windows::Win32::UI::Input::Ime::HIMC;
 
-#[derive(Clone)]
+dod_cols! {
+    #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd)]
+    pub WindowScaleFactor(pub f32);
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd)]
+    pub IsWindowResized(pub bool);
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq)]
+    pub LastWindowSize(pub Option<LayoutSize>);
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq)]
+    pub DefaultWindowHimc(pub Option<HIMC>);
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq)]
+    pub WindowVisibilityMargin(pub Option<LayoutSize>);
+}
+
+#[derive(Clone, DodStore)]
 pub struct WindowStore {
-    pub(crate) win_scale_factor: f32,
-    pub(crate) win_is_resized: bool,
-    pub(crate) win_last_size: Option<LayoutSize>,
-    pub(crate) win_default_himc: Option<HIMC>,
-    pub(crate) win_visibility_margin: Option<LayoutSize>,
+    pub(crate) win_scale_factor: WindowScaleFactor,
+    pub(crate) win_is_resized: IsWindowResized,
+    pub(crate) win_last_size: LastWindowSize,
+    pub(crate) win_default_himc: DefaultWindowHimc,
+    pub(crate) win_visibility_margin: WindowVisibilityMargin,
 }
 
 impl Default for WindowStore {
@@ -21,20 +39,20 @@ impl WindowStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            win_scale_factor: 1.0,
-            win_is_resized: false,
-            win_last_size: None,
-            win_default_himc: None,
-            win_visibility_margin: Some(LayoutSize::all(200.0)),
+            win_scale_factor: 1.0.into(),
+            win_is_resized: false.into(),
+            win_last_size: None.into(),
+            win_default_himc: None.into(),
+            win_visibility_margin: Some(LayoutSize::all(200.0)).into(),
         }
     }
 
     #[inline]
     pub(crate) fn clear(&mut self) {
-        self.win_scale_factor = 1.0;
-        self.win_is_resized = false;
-        self.win_last_size = None;
-        self.win_default_himc = None;
+        self.win_scale_factor.0 = 1.0;
+        self.win_is_resized.0 = false;
+        self.win_last_size.0 = None;
+        self.win_default_himc.0 = None;
     }
 
     #[expect(clippy::unused_self)]
@@ -71,22 +89,22 @@ impl WindowStore {
     #[inline]
     #[must_use]
     pub fn scale_factor(&self) -> f32 {
-        self.win_scale_factor
+        self.win_scale_factor.0
     }
     #[inline]
     #[must_use]
     pub fn default_himc(&self) -> Option<HIMC> {
-        self.win_default_himc
+        self.win_default_himc.0
     }
     #[inline]
     #[must_use]
     pub fn is_resized(&self) -> bool {
-        self.win_is_resized
+        self.win_is_resized.0
     }
     #[inline]
     #[must_use]
     pub fn last_size(&self) -> Option<LayoutSize> {
-        self.win_last_size
+        self.win_last_size.0
     }
 
     #[inline]

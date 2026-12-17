@@ -11,6 +11,8 @@ use crate::{
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{MichiuTrace, trace_lifecycle};
+use derive_more::{Deref, DerefMut, IntoIterator};
+use michiu_view::{DodCol, DodStore, dod_cols};
 use slotmap::{SecondaryMap, SlotMap};
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
@@ -23,9 +25,7 @@ struct StackFrame {
     matrix: [[f32; 4]; 4],
 }
 
-#[derive(
-    Debug, Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator,
-)]
+#[derive(Debug, Clone, Default, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct EntitiesSlot(pub(crate) SlotMap<Entity, ()>);
 
@@ -45,7 +45,15 @@ define_smallvec!(pub struct SessionRootsVec(Entity, 4));
 define_smallvec!(pub struct WebviewEntitiesVec(Entity, 4));
 define_smallvec!(pub struct DespawnedQueueVec(Entity, 4));
 
-#[derive(Debug, Clone, Default)]
+dod_cols! {
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+    pub IsStructureDirty(pub bool);
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+    pub IsSortDirty(pub bool);
+}
+
+#[derive(Debug, Clone, Default, DodStore)]
 pub struct FlatDfsSequence {
     pub(crate) entities: FlatDfsSequenceVec,
     pub(crate) subtree_sizes: SubtreeSizesVec,
@@ -98,6 +106,7 @@ impl DfsSkippableIter<'_> {
     }
 }
 
+#[derive(DodStore)]
 pub struct TopologyStore {
     /// 全要素の生存期間を管理するプライマリマップ
     pub(crate) topo_entities: EntitiesSlot,
@@ -119,12 +128,11 @@ pub struct TopologyStore {
     pub(crate) topo_effective_z_indices: EffectiveZindicesSecondary,
     pub(crate) topo_sorted_entities: SortedEntitiesVec,
     pub(crate) topo_sort_cache: SortCacheVec,
-    pub(crate) topo_is_structure_dirty: bool,
-    pub(crate) topo_is_sort_dirty: bool,
+    pub(crate) topo_is_structure_dirty: IsStructureDirty,
+    pub(crate) topo_is_sort_dirty: IsSortDirty,
     pub(crate) topo_despawned_queue: DespawnedQueueVec,
     pub(crate) topo_tag_registry: MichiuTagRegistry,
 }
-
 impl Default for TopologyStore {
     fn default() -> Self {
         TopologyStore::new()
@@ -150,8 +158,8 @@ impl TopologyStore {
             topo_effective_z_indices: EffectiveZindicesSecondary(SecondaryMap::new()),
             topo_sorted_entities: SortedEntitiesVec(Vec::new()),
             topo_sort_cache: SortCacheVec(Vec::new()),
-            topo_is_structure_dirty: true,
-            topo_is_sort_dirty: true,
+            topo_is_structure_dirty: IsStructureDirty(true),
+            topo_is_sort_dirty: IsSortDirty(true),
             topo_despawned_queue: DespawnedQueueVec(SmallVec::new()),
             topo_tag_registry: MichiuTagRegistry::new(),
         }
@@ -198,8 +206,8 @@ impl TopologyStore {
         self.topo_effective_z_indices.clear();
         self.topo_sorted_entities.clear();
         self.topo_sort_cache.clear();
-        self.topo_is_structure_dirty = true;
-        self.topo_is_sort_dirty = true;
+        self.topo_is_structure_dirty.0 = true;
+        self.topo_is_sort_dirty.0 = true;
         self.topo_despawned_queue.clear();
     }
 
@@ -421,8 +429,8 @@ impl TopologyStore {
         // キャッシュクリアの遅延処理用にキューに記録
         topology.topo_despawned_queue.push(id);
 
-        topology.topo_is_structure_dirty = true;
-        topology.topo_is_sort_dirty = true;
+        topology.topo_is_structure_dirty.0 = true;
+        topology.topo_is_sort_dirty.0 = true;
 
         // 親トポロジーおよび Taffy ツリーからのデタッチ
         // 自身がルート要素の場合親は None
@@ -1285,12 +1293,12 @@ impl TopologyStore {
     #[inline]
     #[must_use]
     pub fn is_sort_dirty(&self) -> bool {
-        self.topo_is_sort_dirty
+        self.topo_is_sort_dirty.0
     }
     #[inline]
     #[must_use]
     pub fn is_structure_dirty(&self) -> bool {
-        self.topo_is_structure_dirty
+        self.topo_is_structure_dirty.0
     }
     #[inline]
     #[must_use]
@@ -1458,7 +1466,7 @@ impl Context {
     #[inline]
     pub(crate) fn register_root(&mut self, id: Entity) {
         self.topology.topo_session_roots.push(id);
-        self.debug.dbg_root = Some(id);
+        self.debug.dbg_root.0 = Some(id);
     }
 
     // セッションのクリーンアップを実行

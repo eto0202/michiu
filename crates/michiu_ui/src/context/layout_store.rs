@@ -1,5 +1,6 @@
 pub mod scrollbar;
 
+use michiu_view::{DodStore, dod_cols};
 pub use scrollbar::*;
 
 use crate::{
@@ -37,9 +38,14 @@ impl ResolvedFlexSecondary {
 
 define_vec!(pub struct DirtyLayoutEntitiesVec(Entity));
 
-pub type TaffyTreeEntity = taffy::TaffyTree<Entity>;
+dod_cols! {
+    #[derive(Debug, Clone)]
+    pub TaffyTreeEntity(pub taffy::TaffyTree<Entity>);
+}
 
+#[derive(DodStore)]
 pub struct LayoutStore {
+    #[dod(sub)]
     pub(crate) scrollbar: ScrollbarStore,
     pub(crate) lay_dirty_entities: DirtyLayoutEntitiesVec,
     pub(crate) lay_taffy_tree: TaffyTreeEntity,
@@ -65,7 +71,7 @@ impl LayoutStore {
         Self {
             scrollbar: ScrollbarStore::new(),
             lay_dirty_entities: DirtyLayoutEntitiesVec(Vec::new()),
-            lay_taffy_tree: TaffyTree::new(),
+            lay_taffy_tree: TaffyTree::new().into(),
             lay_taffy_nodes: TaffyNodesSecondary(SecondaryMap::new()),
             lay_basic: BasicLayoutsSecondary(SecondaryMap::new()),
             lay_flex: FlexLayoutsSecondary(SecondaryMap::new()),
@@ -82,7 +88,7 @@ impl LayoutStore {
         Self {
             scrollbar: ScrollbarStore::with_capacity(c),
             lay_dirty_entities: DirtyLayoutEntitiesVec(Vec::with_capacity(c.lay_dirty_entities)),
-            lay_taffy_tree: TaffyTree::with_capacity(c.lay_taffy_tree),
+            lay_taffy_tree: TaffyTree::with_capacity(c.lay_taffy_tree).into(),
             lay_taffy_nodes: TaffyNodesSecondary(SecondaryMap::with_capacity(c.lay_taffy_nodes)),
             lay_basic: BasicLayoutsSecondary(SecondaryMap::with_capacity(c.lay_basic)),
             lay_flex: FlexLayoutsSecondary(SecondaryMap::with_capacity(c.lay_flex)),
@@ -103,7 +109,7 @@ impl LayoutStore {
     pub(crate) fn clear(&mut self) {
         self.scrollbar.clear();
         self.lay_dirty_entities.clear();
-        self.lay_taffy_tree = TaffyTree::new();
+        self.lay_taffy_tree = TaffyTree::new().into();
         self.lay_taffy_nodes.clear();
         self.lay_basic.clear();
         self.lay_flex.clear();

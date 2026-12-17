@@ -31,7 +31,7 @@ impl TopologyFixture {
             topo_is_structure_dirty: false,
             topo_is_sort_dirty: false,
             lay_dirty_entities: DirtyLayoutEntitiesVec::default(),
-            lay_taffy_tree: TaffyTreeEntity::new(),
+            lay_taffy_tree: taffy::TaffyTree::new().into(),
             lay_taffy_nodes: TaffyNodesSecondary::default(),
             rnd_dirty_entities: DirtyRenderEntitiesVec::default(),
             debug: DebugStore::new(),

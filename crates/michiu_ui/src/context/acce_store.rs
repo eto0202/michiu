@@ -9,6 +9,7 @@ use accesskit::{
     TreeInfo, TreeUpdate,
 };
 use accesskit_windows::SubclassingAdapter;
+use michiu_view::{DodStore, dod_cols};
 use slotmap::SparseSecondaryMap;
 use std::{
     borrow::Cow,
@@ -110,11 +111,26 @@ impl ActivationHandler for MichiuActivationHandler {
 
 define_sparse_secondary!(pub struct AccessibilitySparse(Option<Node>));
 
+dod_cols! {
+    #[derive(Debug, Clone, Default)]
+    pub A11yWorkerSender(pub Option<Sender<AccessibilitySnapshot>>);
+
+    #[derive(Default)]
+    pub A11yBuffer(pub Option<Vec<NodeSnapshot>>);
+
+    #[derive(Default)]
+    pub A11yAdapter(pub Option<SubclassingAdapter>);
+
+    #[derive(Debug, Clone, Default)]
+    pub A11yIsActive(pub Arc<AtomicBool>);
+}
+
+#[derive(DodStore)]
 pub struct AccessibilityStore {
-    pub(crate) acce_worker_sender: Option<Sender<AccessibilitySnapshot>>,
-    pub(crate) acce_buffer: Option<Vec<NodeSnapshot>>,
-    pub(crate) acce_adapter: Option<SubclassingAdapter>,
-    pub(crate) acce_is_active: Arc<AtomicBool>,
+    pub(crate) acce_worker_sender: A11yWorkerSender,
+    pub(crate) acce_buffer: A11yBuffer,
+    pub(crate) acce_adapter: A11yAdapter,
+    pub(crate) acce_is_active: A11yIsActive,
     pub(crate) acce_accessibility: AccessibilitySparse,
 }
 
@@ -123,10 +139,10 @@ impl AccessibilityStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            acce_worker_sender: None,
-            acce_buffer: None,
-            acce_adapter: None,
-            acce_is_active: Arc::new(AtomicBool::new(false)),
+            acce_worker_sender: None.into(),
+            acce_buffer: None.into(),
+            acce_adapter: None.into(),
+            acce_is_active: Arc::new(AtomicBool::new(false)).into(),
             acce_accessibility: AccessibilitySparse(SparseSecondaryMap::new()),
         }
     }
@@ -159,14 +175,14 @@ impl AccessibilityStore {
         let activation_handler = MichiuActivationHandler(Arc::clone(&is_active));
 
         Self {
-            acce_worker_sender: None,
-            acce_buffer: Some(Vec::with_capacity(128)),
-            acce_adapter: Some(SubclassingAdapter::new(
+            acce_worker_sender: A11yWorkerSender(None),
+            acce_buffer: A11yBuffer(Some(Vec::with_capacity(128))),
+            acce_adapter: A11yAdapter(Some(SubclassingAdapter::new(
                 hwnd,
                 activation_handler,
                 MichiuActionHandler::new(sys_task_sender),
-            )),
-            acce_is_active: is_active,
+            ))),
+            acce_is_active: A11yIsActive(is_active),
             acce_accessibility: AccessibilitySparse(SparseSecondaryMap::new()),
         }
     }
@@ -193,7 +209,7 @@ impl AccessibilityStore {
             })
             .ok();
 
-        self.acce_worker_sender = Some(to_worker_tx);
+        self.acce_worker_sender.0 = Some(to_worker_tx);
     }
 
     /// `TreeUpdate` の構築とタスク送信
@@ -204,7 +220,7 @@ impl AccessibilityStore {
             if snapshot.nodes.is_empty() {
                 let buffer = snapshot.nodes;
                 let _ = task_sender.send(move |context| {
-                    context.acce.acce_buffer = Some(buffer);
+                    context.acce.acce_buffer.0 = Some(buffer);
                 });
                 continue;
             }
@@ -352,13 +368,13 @@ impl AccessibilityStore {
 
             // メインスレッドへタスクとして送信
             let _ = task_sender.send(move |cx| {
-                if let Some(ref mut adapter) = cx.acce.acce_adapter
+                if let Some(ref mut adapter) = cx.acce.acce_adapter.0
                     && let Some(events) = adapter.update_if_active(|| update)
                 {
                     events.raise();
                 }
                 // 空バッファを返却して次回フレームで再利用
-                cx.acce.acce_buffer = Some(buffer);
+                cx.acce.acce_buffer.0 = Some(buffer);
             });
         }
     }
@@ -374,7 +390,7 @@ impl AccessibilityStore {
     /// スナップショットをワーカーへ送信
     #[inline]
     pub(crate) fn send_snapshot(&mut self, snapshot: AccessibilitySnapshot) {
-        if let Some(ref sender) = self.acce_worker_sender {
+        if let Some(ref sender) = self.acce_worker_sender.0 {
             let _ = sender.send(snapshot);
         }
     }

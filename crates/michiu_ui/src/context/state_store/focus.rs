@@ -1,3 +1,5 @@
+use michiu_view::{DodStore, dod_cols};
+
 use crate::{
     ActiveMasksSecondary, BasicLayoutsSecondary, ComponentMask, ContentStore, ContentVisibility,
     Context, Display, EntitiesSlot, Entity, LayoutSize, MichiuSoA, OutputStore, ParentsSecondary,
@@ -29,7 +31,7 @@ pub enum Focusable {
     Inherit(FocusTrigger), // フォーカス可能。自身に focused スタイルが無い場合、親先祖の focused スタイルを自動継承
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FocusScrollRequest {
     pub target: Entity,
     pub margin: f32,
@@ -103,13 +105,19 @@ pub enum ScrollAlignment {
     End,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FocusOptions {
     pub scroll_into_view: bool,
 }
 
+dod_cols! {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub PendingScrollIntoView(pub Option<FocusScrollRequest>);
+}
+
+#[derive(DodStore)]
 pub(crate) struct FocusStore {
-    pub(crate) focus_pending_scroll_into_view: Option<FocusScrollRequest>,
+    pub(crate) focus_pending_scroll_into_view: PendingScrollIntoView,
 }
 impl Default for FocusStore {
     fn default() -> Self {
@@ -120,12 +128,12 @@ impl FocusStore {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
-            focus_pending_scroll_into_view: None,
+            focus_pending_scroll_into_view: None.into(),
         }
     }
     #[inline]
     pub(crate) fn clear(&mut self) {
-        self.focus_pending_scroll_into_view = None;
+        self.focus_pending_scroll_into_view = None.into();
     }
 }
 
@@ -213,7 +221,7 @@ impl FocusStore {
             FocusStore::set_focused_by_trigger(cx, id, true, trigger);
             // 同一要素でもプログラムや明示指定で画面内に持ってくる場合はリクエストを積む
             if options.scroll_into_view {
-                cx.states.focus.focus_pending_scroll_into_view =
+                cx.states.focus.focus_pending_scroll_into_view.0 =
                     Some(FocusScrollRequest::new(id).margin(8.0));
             }
             return;
@@ -264,7 +272,7 @@ impl FocusStore {
         );
 
         if options.scroll_into_view {
-            cx.states.focus.focus_pending_scroll_into_view =
+            cx.states.focus.focus_pending_scroll_into_view.0 =
                 Some(FocusScrollRequest::new(id).margin(8.0));
         }
 

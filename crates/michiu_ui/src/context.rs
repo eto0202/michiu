@@ -145,6 +145,7 @@ pub use content_store::*;
 pub use debug_store::*;
 pub use event_store::*;
 pub use layout_store::*;
+use michiu_view::DodStore;
 pub use output_store::*;
 pub use pipeline::*;
 pub use reactive_store::*;
@@ -184,41 +185,54 @@ use windows::Win32::Foundation::HWND;
 /// | | `outputs` | Absolute coordinate caches across current and previous frames |
 /// | | `acce` | Node tree synchronized with AccessKit |
 /// | **Diagnostics** | `debug` | Logs, profiling traces, and snapshot data for MichiuInspector |
+#[derive(DodStore)]
 pub struct Context {
     /// Responsibilities & Stored Data: Window properties
+    #[dod(sub)]
     pub(crate) window: WindowStore,
 
     /// Responsibilities & Stored Data: Text layout engine and task messaging subsystem
+    #[dod(sub)]
     pub(crate) system: SystemStore,
 
     /// Responsibilities & Stored Data: Signals, reactive dependencies, and effect runtimes
+    #[dod(sub)]
     pub(crate) reactive: ReactiveStore,
 
     /// Responsibilities & Stored Data: Event listeners and active interaction states (hover, focus, etc.)
+    #[dod(sub)]
     pub(crate) events: EventStore,
 
     /// Responsibilities & Stored Data: Text strings and dynamic input content
+    #[dod(sub)]
     pub(crate) contents: ContentStore,
 
     /// Responsibilities & Stored Data: Primary entity lifecycle map and structural tree hierarchies
+    #[dod(sub)]
     pub(crate) topology: TopologyStore,
 
     /// Responsibilities & Stored Data: Drag-and-drop, resize, scrolling, and text selection state
+    #[dod(sub)]
     pub(crate) states: StateStore,
 
     /// Responsibilities & Stored Data: Base, current, and resolved layout measurements
+    #[dod(sub)]
     pub(crate) layouts: LayoutStore,
 
     /// Responsibilities & Stored Data: Non-layout visual properties and animation states
+    #[dod(sub)]
     pub(crate) renders: RenderStore,
 
     /// Responsibilities & Stored Data: Absolute coordinate caches across current and previous frames
+    #[dod(sub)]
     pub(crate) outputs: OutputStore,
 
     /// Responsibilities & Stored Data: Node tree synchronized with AccessKit
+    #[dod(sub)]
     pub(crate) acce: AccessibilityStore,
 
     /// Responsibilities & Stored Data: Logs, profiling traces, and snapshot data for MichiuInspector
+    #[dod(sub)]
     pub(crate) debug: DebugStore,
 }
 
@@ -249,7 +263,7 @@ impl Context {
                     inner: tx,
                     waker: None,
                 },
-                rx,
+                rx.into(),
             ),
             acce: AccessibilityStore::new(),
             debug: DebugStore::new(),
@@ -268,7 +282,7 @@ impl Context {
                     inner: tx,
                     waker: None,
                 },
-                rx,
+                rx.into(),
                 capacity,
             ),
             reactive: ReactiveStore::with_capacity(capacity),
@@ -435,7 +449,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn with_visibility_margin(mut self, m: LayoutSize) -> Self {
-        self.window.win_visibility_margin = Some(m);
+        self.window.win_visibility_margin.0 = Some(m);
         self
     }
 
@@ -444,7 +458,7 @@ impl Context {
     /// For details, see [`with_visibility_margin`](Self::with_visibility_margin).
     #[inline]
     pub fn set_visibility_margin(&mut self, m: LayoutSize) {
-        self.window.win_visibility_margin = Some(m);
+        self.window.win_visibility_margin.0 = Some(m);
     }
 
     /// Retrieves the parent entity of the specified entity.
@@ -554,7 +568,7 @@ impl Context {
     /// Sets whether the window has been resized.
     #[inline]
     pub fn set_window_resized(&mut self, resized: bool) {
-        self.window.win_is_resized = resized;
+        self.window.win_is_resized.0 = resized;
     }
 
     /// Determines whether the specified entity is currently being hovered over.
@@ -632,7 +646,7 @@ impl Context {
     pub fn has_dirty(&self) -> bool {
         !self.renders.rnd_dirty_entities.is_empty()
             || !self.layouts.lay_dirty_entities.is_empty()
-            || self.topology.topo_is_structure_dirty
+            || self.topology.topo_is_structure_dirty.0
     }
 
     #[inline]
@@ -919,7 +933,7 @@ impl Context {
             e,
             dx,
             dy,
-            self.window.win_last_size,
+            self.window.win_last_size.0,
             &mut self.topology.topo_active_masks,
             &self.topology.topo_parents,
             &mut self.layouts.lay_dirty_entities,
@@ -937,7 +951,7 @@ impl Context {
     /// Get the cut text
     #[inline]
     pub fn cut_text(&self) -> Option<Cow<'_, str>> {
-        self.contents.cont_cut_text.clone().map(|f| f.0)
+        self.contents.cont_cut_text.0.clone().map(|f| f.0)
     }
 
     /// Generates signals directly from the `Context`.
@@ -1359,7 +1373,7 @@ impl Context {
 
     #[inline]
     pub fn scroll_into_view(&mut self, req: FocusScrollRequest) {
-        self.states.focus.focus_pending_scroll_into_view = Some(req);
+        self.states.focus.focus_pending_scroll_into_view.0 = Some(req);
     }
 
     #[inline]
@@ -1482,13 +1496,13 @@ impl Context {
     /// Whether the window is currently being resized
     #[inline]
     pub fn window_is_resized(&self) -> bool {
-        self.window.win_is_resized
+        self.window.win_is_resized.0
     }
 
     /// Retrieves the final window size.
     #[inline]
     pub fn window_last_size(&self) -> Option<LayoutSize> {
-        self.window.win_last_size
+        self.window.win_last_size.0
     }
 
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
@@ -1515,7 +1529,7 @@ impl Context {
     /// Retrieves the coordinates of the current pointer.
     #[inline]
     pub fn pointer_position(&self) -> Option<LayoutPoint> {
-        self.events.evt_current_pointer_position
+        self.events.evt_current_pointer_position.0
     }
 
     /// Retrieves the first valid entity found at the specified coordinates.
@@ -1523,7 +1537,7 @@ impl Context {
     pub fn hit_test(&mut self, point: LayoutPoint) -> Option<Entity> {
         TopologyStore::hit_test(
             point,
-            self.window.win_last_size,
+            self.window.win_last_size.0,
             &self.events.evt_interaction_states,
             &self.topology.topo_entities,
             &mut self.topology.topo_active_masks,

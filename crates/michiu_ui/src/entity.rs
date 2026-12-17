@@ -1374,8 +1374,8 @@ impl Entity {
 
         if changed {
             *cx.layouts.scrollbar.bar_styles.at_mut(id) = state;
-            cx.topology.topo_is_structure_dirty = true;
-            cx.topology.topo_is_sort_dirty = true;
+            cx.topology.topo_is_structure_dirty.0 = true;
+            cx.topology.topo_is_sort_dirty.0 = true;
         }
     }
 }

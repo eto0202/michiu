@@ -3,6 +3,7 @@ use crate::{
     MichiuSoA, ParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal,
     define_secondary, define_slotmap, define_sparse_secondary, define_vec, execute_effect,
 };
+use michiu_view::DodStore;
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use smallvec::SmallVec;
@@ -41,6 +42,7 @@ define_sparse_secondary!(pub struct ProvidersSparseSecondary(FxHashMap<std::any:
 
 define_vec!(pub struct PendingEntityEffectsVec(EffectId));
 
+#[derive(DodStore)]
 pub struct ReactiveStore {
     pub(crate) react_signals: SignalsSlot,
     pub(crate) react_effects: EffectsSlot,

@@ -10,6 +10,7 @@ use crate::{
     define_sparse_secondary,
 };
 use cosmic_text::Buffer;
+use michiu_view::DodStore;
 use slotmap::SparseSecondaryMap;
 use std::{ops::Range, rc::Rc};
 
@@ -36,6 +37,7 @@ define_sparse_secondary!(pub struct SelectedRectsSparse(Vec<LayoutRect>));
 define_sparse_secondary!(pub struct TextSelectionsSparse(Range<ByteIndex>));
 define_sparse_secondary!(pub struct SelectionStartIndexSparse(ByteIndex));
 
+#[derive(DodStore)]
 pub(crate) struct TextEditStore {
     pub(crate) edit_selections: TextSelectionsSparse,
     pub(crate) edit_selection_start_index: SelectionStartIndexSparse,
@@ -1115,8 +1117,8 @@ impl Context {
         TextEditStore::apply_input_update(
             id,
             op,
-            self.window.win_scale_factor,
-            self.window.win_last_size,
+            self.window.win_scale_factor.0,
+            self.window.win_last_size.0,
             &mut self.system.sys_text_engine,
             &self.system.sys_text_buffers,
             &mut self.contents.cont_text_contents,
