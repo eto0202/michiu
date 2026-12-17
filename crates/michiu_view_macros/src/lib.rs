@@ -52,17 +52,17 @@ pub fn derive_dod_store(input: TokenStream) -> TokenStream {
 
 /// `ViewMut<(Positions, Velocities)>` のようなタプルビューを受け取る関数の中で、
 /// 中身を名前付きフィールドの構造体として関数先頭に差し込んでシャドーイングする。
-/// 
+///
 /// フィールド名は元の型名のスネークケース、あるいは `alias` で指定した名前が使用される。
-/// 
+///
 /// ```ignore
 /// #[dod_fn(alias(Positions = pos))]
 /// ```
-/// 
+///
 /// `__DodView_view` に対しても `narrow`, `narrow_ref`, `split_view`, `run`, `with_ref`, `with_mut`, `visit`, `try_visit`, `visit_mut`, `try_visit_mut`, `as_view`, `into_view` を自動実装している。
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```ignore
 /// #[dod_fn]
 /// fn update_physics(view: ViewMut<(Positions, Velocities)>, dt: f32) {
@@ -71,14 +71,14 @@ pub fn derive_dod_store(input: TokenStream) -> TokenStream {
 ///     for i in 0..view.positions.len() {
 ///         view.positions[i] += view.velocities[i] * dt;
 ///     }
-/// 
+///
 ///     // view.narrow() や view.split_view() や view.visit() も使用可能。
 ///     view.run(|v: ViewRef<Velocities>| { ... });
 /// }
 /// ```
-/// 
+///
 /// 差し込まれるコード:
-/// 
+///
 /// 1. 関数ローカルな構造体 `struct __DodView_view<'__dod> { positions: &'__dod mut Positions, velocities: &'__dod mut Velocities }` を定義。
 /// 2. `let (__dod_view_0, __dod_view_1) = view.unpack();` で一度分解する。
 /// 3. `let mut view = __DodView_view { positions: __dod_view_0, velocities: __dod_view_1 };` で元の引数名 `view` を上書きする。
