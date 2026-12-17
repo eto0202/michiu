@@ -2,9 +2,9 @@ use michiu_view::{DodStore, dod_cols};
 
 use crate::{
     ActiveMasksSecondary, BasicLayoutsSecondary, ComponentMask, ContentStore, ContentVisibility,
-    Context, Display, EntitiesSlot, Entity, LayoutSize, MichiuSoA, OutputStore, ParentsSecondary,
-    Pipeline, RectsSecondary, RenderStore, SystemStore, TextEditStore, VisualPropertiesSecondary,
-    handle_on_blur, handle_on_focus,
+    Context, Display, EntitiesSlot, Entity, LastWindowSize, MichiuSoA, OutputStore,
+    ParentsSecondary, Pipeline, RectsSecondary, RenderStore, SystemStore, TextEditStore,
+    VisualPropertiesSecondary, handle_on_blur, handle_on_focus,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
@@ -316,7 +316,7 @@ impl FocusStore {
     #[track_caller]
     pub(crate) fn is_keyboard_focusable(
         id: Entity,
-        window_size: LayoutSize,
+        win_last_size: LastWindowSize,
         topo_entities: &EntitiesSlot,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
@@ -365,8 +365,8 @@ impl FocusStore {
                     ContentVisibility::Auto => {
                         let is_visible = OutputStore::intersects_window(
                             curr_id,
-                            None, // 厳密に画面内か判定
-                            window_size,
+                            win_last_size,
+                            None.into(), // 厳密に画面内か判定
                             out_rects,
                         );
                         if !is_visible {

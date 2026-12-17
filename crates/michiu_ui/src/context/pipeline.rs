@@ -209,8 +209,9 @@ use crate::{
     ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse, StrikethroughStyle,
     SystemStore, TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity, TextEditStore,
     TextEngine, TextLayoutSize, TextSpan, TopologyStore, TraceEventList, UnderlineStyle,
-    VirtualKey, VisualProperty, bind_context, handle_on_active, handle_on_char_input,
-    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
+    VirtualKey, VisualProperty, WindowVisibilityMargin, bind_context, handle_on_active,
+    handle_on_char_input, handle_on_disable, handle_on_file_dropped, handle_on_ime,
+    handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -750,8 +751,8 @@ impl Pipeline {
         cx.layouts.lay_resolved_flex.clear();
 
         TopologyStore::for_each_visibility(
-            Some(window_size),
-            cx.window.win_visibility_margin.0,
+            Some(window_size).into(),
+            cx.window.win_visibility_margin,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_flat_dfs_sequence,
             &cx.layouts.lay_basic,
@@ -847,8 +848,8 @@ impl Pipeline {
             if TopologyStore::skip_content_children_if_needed(
                 id,
                 &mut iter,
-                Some(window_size),
-                cx.window.win_visibility_margin.0,
+                Some(window_size).into(),
+                cx.window.win_visibility_margin,
                 &cx.topology.topo_active_masks,
                 &cx.layouts.lay_basic,
                 &cx.outputs.out_rects,
@@ -914,7 +915,7 @@ impl Pipeline {
             &scrollbar_el_ids,
             window_size,
             window_resized,
-            cx.window.win_visibility_margin.0,
+            cx.window.win_visibility_margin,
             &mut cx.contents.cont_input_contents,
             &mut cx.topology.topo_active_entities,
             &cx.topology.topo_active_masks,
@@ -940,8 +941,8 @@ impl Pipeline {
         // 全スクロールコンテナの scroll_size を事前計算
         cx.states.scroll.sc_sizes.clear();
         TopologyStore::for_each_visibility(
-            Some(window_size),
-            cx.window.win_visibility_margin.0,
+            Some(window_size).into(),
+            cx.window.win_visibility_margin,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_flat_dfs_sequence,
             &cx.layouts.lay_basic,
@@ -1067,7 +1068,7 @@ impl Pipeline {
         // スクロールバーも加えた、最終的な出力座標の決定
         Pipeline::resolve_final_pass_rects(
             window_size,
-            cx.window.win_visibility_margin.0,
+            cx.window.win_visibility_margin,
             &mut cx.contents.cont_input_contents,
             &mut cx.topology.topo_active_entities,
             &cx.topology.topo_active_masks,
@@ -1187,8 +1188,8 @@ impl Pipeline {
                 let _ = TopologyStore::skip_content_children_if_needed(
                     id,
                     &mut iter,
-                    cx.window.win_last_size.0,
-                    cx.window.win_visibility_margin.0,
+                    cx.window.win_last_size,
+                    cx.window.win_visibility_margin,
                     &cx.topology.topo_active_masks,
                     &cx.layouts.lay_basic,
                     &cx.outputs.out_rects,
@@ -1330,7 +1331,7 @@ impl Pipeline {
 
         let default_visual = VisualProperty::default();
         TopologyStore::prepare_sorted_entities(
-            cx.window.win_last_size.0,
+            cx.window.win_last_size,
             &cx.topology.topo_entities,
             &mut cx.topology.topo_active_masks,
             &mut cx.topology.topo_effective_z_indices,
@@ -2238,7 +2239,7 @@ impl Pipeline {
         scrollbar_el_ids: &HashSet<Entity>,
         window_size: LayoutSize,
         window_resized: bool,
-        win_visibility_margin: Option<LayoutSize>,
+        win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut InputContentsSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
@@ -2289,7 +2290,7 @@ impl Pipeline {
                 let _ = TopologyStore::skip_content_children_if_needed(
                     id,
                     &mut iter,
-                    Some(window_size),
+                    Some(window_size).into(),
                     win_visibility_margin,
                     topo_active_masks,
                     lay_basic,
@@ -2318,7 +2319,7 @@ impl Pipeline {
             let _ = TopologyStore::skip_content_children_if_needed(
                 id,
                 &mut iter,
-                Some(window_size),
+                Some(window_size).into(),
                 win_visibility_margin,
                 topo_active_masks,
                 lay_basic,
@@ -2330,7 +2331,7 @@ impl Pipeline {
     /// 最終的な出力領域とアクセシビリティ用のバッファの構築
     fn resolve_final_pass_rects(
         window_size: LayoutSize,
-        win_visibility_margin: Option<LayoutSize>,
+        win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut InputContentsSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
@@ -2368,7 +2369,7 @@ impl Pipeline {
             let _ = TopologyStore::skip_content_children_if_needed(
                 id,
                 &mut iter,
-                Some(window_size),
+                Some(window_size).into(),
                 win_visibility_margin,
                 topo_active_masks,
                 lay_basic,

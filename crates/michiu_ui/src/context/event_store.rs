@@ -250,7 +250,7 @@ impl EventStore {
         // ヒットテストのキャッシュ
         let hit_id = TopologyStore::hit_test(
             logical_pos,
-            cx.window.win_last_size.0,
+            cx.window.win_last_size,
             &cx.events.evt_interaction_states,
             &cx.topology.topo_entities,
             &mut cx.topology.topo_active_masks,
@@ -1047,7 +1047,7 @@ impl EventStore {
 
             if FocusStore::is_keyboard_focusable(
                 candidate_id,
-                cx.window.win_last_size.unwrap_or_default(),
+                cx.window.win_last_size,
                 &cx.topology.topo_entities,
                 &cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,

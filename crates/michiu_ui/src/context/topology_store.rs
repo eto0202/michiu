@@ -2,12 +2,12 @@ use crate::{
     AccessibilityStore, ActiveInteractionStates, BaseVisualPropertiesSecondary,
     BasicLayoutsSecondary, CapacityConfig, ClipRectsSecondary, ComponentMask, ContentStore,
     ContentVisibility, Context, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
-    EventStore, FlexLayoutsSecondary, IDENTITY_MATRIX, LayoutPoint, LayoutRect, LayoutSize,
+    EventStore, FlexLayoutsSecondary, IDENTITY_MATRIX, LastWindowSize, LayoutPoint, LayoutRect,
     LayoutStore, MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt, OutputStore,
     PointerEvents, ReactiveStore, RectsSecondary, RenderStore, ResultTraceExt, StateStore,
     SystemStore, TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity,
-    VisualPropertiesSecondary, WindowStore, a11y::A11yInferenceTag, define_secondary,
-    define_smallvec, define_vec,
+    VisualPropertiesSecondary, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
+    define_secondary, define_smallvec, define_vec,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{MichiuTrace, trace_lifecycle};
@@ -236,8 +236,8 @@ impl TopologyStore {
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_session_spawned: &mut SessionSpawnedVec,
-        topo_is_structure_dirty: &mut bool,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_sort_dirty: &mut IsSortDirty,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
@@ -255,8 +255,8 @@ impl TopologyStore {
             .unwrap_or_trace(Some(id), debug);
         lay_taffy_nodes.insert(id, node);
 
-        *topo_is_structure_dirty = true;
-        *topo_is_sort_dirty = true;
+        *topo_is_structure_dirty = true.into();
+        *topo_is_sort_dirty = true.into();
         RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
 
         id
@@ -271,8 +271,8 @@ impl TopologyStore {
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
-        topo_is_structure_dirty: &mut bool,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_sort_dirty: &mut IsSortDirty,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
@@ -366,8 +366,8 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        debug: &DebugStore,
         acce: &mut AccessibilityStore,
+        debug: &DebugStore,
     ) {
         // Taffy ツリー側の同期（古いノードを外し、新しいノードをアタッチ）
         let parent_node = *layouts.lay_taffy_nodes.at(parent);
@@ -500,8 +500,8 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        debug: &DebugStore,
         acce: &mut AccessibilityStore,
+        debug: &DebugStore,
     ) {
         // start_marker 以降に生成された要素をスキャン
         let spawned_in_session: Vec<Entity> = topology
@@ -533,14 +533,14 @@ impl TopologyStore {
         child: Entity,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
-        topo_is_structure_dirty: &mut bool,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_sort_dirty: &mut IsSortDirty,
     ) -> Option<Entity> {
         let parent_id = (*topo_parents.at(child))?;
         topo_children.at_mut(parent_id).retain(|x| *x != child);
         topo_parents.insert(child, None);
-        *topo_is_structure_dirty = true;
-        *topo_is_sort_dirty = true;
+        *topo_is_structure_dirty = true.into();
+        *topo_is_sort_dirty = true.into();
         Some(parent_id)
     }
 
@@ -551,16 +551,16 @@ impl TopologyStore {
         child: Entity,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
-        topo_is_structure_dirty: &mut bool,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_sort_dirty: &mut IsSortDirty,
     ) {
         topo_parents.insert(child, Some(parent));
         let children_list = topo_children.at_mut(parent);
         if !children_list.contains(&child) {
             children_list.push(child);
         }
-        *topo_is_structure_dirty = true;
-        *topo_is_sort_dirty = true;
+        *topo_is_structure_dirty = true.into();
+        *topo_is_sort_dirty = true.into();
     }
 
     /// 親要素の特定の古い子要素を、順序を維持したまま新しい子要素へ直接差し替える
@@ -571,8 +571,8 @@ impl TopologyStore {
         new_child: Entity,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
-        topo_is_structure_dirty: &mut bool,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_sort_dirty: &mut IsSortDirty,
     ) {
         if let Some(child) = topo_children
             .at_mut(parent)
@@ -582,8 +582,8 @@ impl TopologyStore {
             *child = new_child;
         }
         topo_parents.insert(new_child, Some(parent));
-        *topo_is_structure_dirty = true;
-        *topo_is_sort_dirty = true;
+        *topo_is_structure_dirty = true.into();
+        *topo_is_sort_dirty = true.into();
     }
 
     /// DFS配列の高速再構築
@@ -593,7 +593,7 @@ impl TopologyStore {
     pub(crate) fn rebuild_dfs_sequence(
         root: Entity,
         topo_flat_dfs_sequence: &mut FlatDfsSequence,
-        topo_is_structure_dirty: &mut bool,
+        topo_is_structure_dirty: &mut IsStructureDirty,
         topo_children: &ChildrenSecondary,
         debug: &DebugStore,
     ) {
@@ -638,7 +638,7 @@ impl TopologyStore {
                 }
             }
         }
-        *topo_is_structure_dirty = false;
+        *topo_is_structure_dirty = false.into();
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, debug, || MichiuTrace::Dfs {
@@ -651,8 +651,8 @@ impl TopologyStore {
     pub(crate) fn skip_content_children_if_needed(
         id: Entity,
         iter: &mut DfsSkippableIter,
-        win_last_size: Option<LayoutSize>,
-        win_visibility_margin: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
+        win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &ActiveMasksSecondary,
         lay_basic: &BasicLayoutsSecondary,
         out_rects: &RectsSecondary,
@@ -674,8 +674,8 @@ impl TopologyStore {
                 if out_rects.find(id).is_some() {
                     !OutputStore::intersects_window(
                         id,
+                        win_last_size,
                         win_visibility_margin,
-                        win_last_size.unwrap_or_default(),
                         out_rects,
                     )
                 } else {
@@ -693,8 +693,8 @@ impl TopologyStore {
 
     #[inline]
     pub(crate) fn for_each_visibility(
-        win_last_size: Option<LayoutSize>,
-        win_visibility_margin: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
+        win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &ActiveMasksSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &BasicLayoutsSecondary,
@@ -845,13 +845,13 @@ impl TopologyStore {
     #[track_caller]
     #[inline]
     pub(crate) fn prepare_sorted_entities(
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_entities: &EntitiesSlot,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &BasicLayoutsSecondary,
@@ -860,7 +860,7 @@ impl TopologyStore {
         out_rects: &RectsSecondary,
         debug: &DebugStore,
     ) {
-        if !*topo_is_sort_dirty {
+        if !topo_is_sort_dirty.0 {
             return;
         }
 
@@ -1023,7 +1023,7 @@ impl TopologyStore {
         topo_sorted_entities.clear();
         topo_sorted_entities.extend(topo_sort_cache.iter().map(|&(id, _, _)| id));
 
-        *topo_is_sort_dirty = false;
+        *topo_is_sort_dirty = false.into();
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, debug, || MichiuTrace::Sorted {
@@ -1093,14 +1093,14 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn hit_test(
         point: LayoutPoint,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         evt_interaction_states: &ActiveInteractionStates,
         topo_entities: &EntitiesSlot,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &BasicLayoutsSecondary,
@@ -1451,8 +1451,8 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &self.debug,
             &mut self.acce,
+            &self.debug,
         );
     }
 
@@ -1484,8 +1484,8 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &self.debug,
             &mut self.acce,
+            &self.debug,
         );
     }
 

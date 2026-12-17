@@ -1,9 +1,10 @@
 use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary,
-    CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, LayoutPoint, LayoutRect,
-    LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary, Position, ResolvedBasicSecondary,
-    ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity, TextAlign, TextLayoutSize,
-    UserSelect, Val, VisualPropertiesSecondary, define_secondary,
+    CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, LastWindowSize, LayoutPoint,
+    LayoutRect, LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary, Position,
+    ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity,
+    TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
+    define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -92,13 +93,15 @@ impl OutputStore {
     /// ウィンドウ範囲内に要素の可視領域が一部でも重なっているか（可視かどうか）
     pub(crate) fn intersects_window(
         id: Entity,
-        margin: Option<LayoutSize>,
-        window_size: LayoutSize,
+        win_last_size: LastWindowSize,
+        win_visibility_margin: WindowVisibilityMargin,
         out_rects: &RectsSecondary,
     ) -> bool {
         let Some(self_rect) = out_rects.find(id) else {
             return false;
         };
+
+        let window_size = win_last_size.unwrap_or_default();
 
         // 幅・高さが0以下ならそもそも見えない
         if self_rect.width <= 0.0
@@ -109,7 +112,7 @@ impl OutputStore {
             return false;
         }
 
-        let m = margin.unwrap_or_default();
+        let m = win_visibility_margin.unwrap_or_default();
 
         let window_rect = LayoutRect {
             x: 0.0,

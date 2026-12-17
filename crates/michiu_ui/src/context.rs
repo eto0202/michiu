@@ -879,15 +879,23 @@ impl Context {
     /// Whether any part of the `Entity`'s visible area overlaps with the window area (i.e., whether it is visible).
     #[inline]
     pub fn intersects_window_with_margin(&self, id: Entity, margin: LayoutSize) -> bool {
-        let window_size = self.window.win_last_size.unwrap_or_default();
-        OutputStore::intersects_window(id, Some(margin), window_size, &self.outputs.out_rects)
+        OutputStore::intersects_window(
+            id,
+            self.window.win_last_size,
+            Some(margin).into(),
+            &self.outputs.out_rects,
+        )
     }
 
     /// Whether any part of the `Entity`'s visible area overlaps with the window area (i.e., whether it is visible).
     #[inline]
     pub fn intersects_window(&self, id: Entity) -> bool {
-        let window_size = self.window.win_last_size.unwrap_or_default();
-        OutputStore::intersects_window(id, None, window_size, &self.outputs.out_rects)
+        OutputStore::intersects_window(
+            id,
+            self.window.win_last_size,
+            None.into(),
+            &self.outputs.out_rects,
+        )
     }
 
     /// Whether the visible area of the specified `Entity` (`target`) overlaps with the window area, even partially.
@@ -1537,7 +1545,7 @@ impl Context {
     pub fn hit_test(&mut self, point: LayoutPoint) -> Option<Entity> {
         TopologyStore::hit_test(
             point,
-            self.window.win_last_size.0,
+            self.window.win_last_size,
             &self.events.evt_interaction_states,
             &self.topology.topo_entities,
             &mut self.topology.topo_active_masks,
