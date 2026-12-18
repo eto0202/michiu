@@ -32,7 +32,7 @@ pub struct TopoEntitiesSlot(pub(crate) SlotMap<Entity, ()>);
 define_secondary!(pub struct TopoParentsSecondary(Option<Entity>));
 define_secondary!(pub struct TopoChildrenSecondary(SmallVec<[Entity; 8]>));
 define_secondary!(pub struct TopoMasksSecondary(ComponentMask));
-define_secondary!(pub struct EffectiveZindicesSecondary(i32));
+define_secondary!(pub struct TopoEffectiveZindicesSecondary(i32));
 
 define_vec!(pub struct TopoActiveEntitiesVec(Entity));
 define_vec!(pub struct TopoSessionSpawnedVec(Entity));
@@ -125,7 +125,7 @@ pub struct TopologyStore {
     pub(crate) topo_session_roots: TopoSessionRootsVec,
     pub(crate) topo_flat_dfs_sequence: TopoFlatDfsSequence,
     // 実効 z-index の作業用マップ
-    pub(crate) topo_effective_z_indices: EffectiveZindicesSecondary,
+    pub(crate) topo_effective_z_indices: TopoEffectiveZindicesSecondary,
     pub(crate) topo_sorted_entities: SortedEntitiesVec,
     pub(crate) topo_sort_cache: SortCacheVec,
     pub(crate) topo_is_structure_dirty: IsStructureDirty,
@@ -155,7 +155,7 @@ impl TopologyStore {
                 entities: FlatDfsSequenceVec(Vec::new()),
                 subtree_sizes: SubtreeSizesVec(Vec::new()),
             },
-            topo_effective_z_indices: EffectiveZindicesSecondary(SecondaryMap::new()),
+            topo_effective_z_indices: TopoEffectiveZindicesSecondary(SecondaryMap::new()),
             topo_sorted_entities: SortedEntitiesVec(Vec::new()),
             topo_sort_cache: SortCacheVec(Vec::new()),
             topo_is_structure_dirty: IsStructureDirty(true),
@@ -182,7 +182,7 @@ impl TopologyStore {
                 entities: FlatDfsSequenceVec(Vec::with_capacity(c.topo_flat_dfs_sequence)),
                 subtree_sizes: SubtreeSizesVec(Vec::with_capacity(c.topo_children)),
             },
-            topo_effective_z_indices: EffectiveZindicesSecondary(SecondaryMap::with_capacity(
+            topo_effective_z_indices: TopoEffectiveZindicesSecondary(SecondaryMap::with_capacity(
                 c.topo_effective_z_indices,
             )),
             topo_sorted_entities: SortedEntitiesVec(Vec::with_capacity(c.topo_sorted_entities)),
@@ -848,7 +848,7 @@ impl TopologyStore {
         win_last_size: LastWindowSize,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_effective_z_indices: &mut EffectiveZindicesSecondary,
+        topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
@@ -1097,7 +1097,7 @@ impl TopologyStore {
         evt_interaction_states: &EventInteractionStates,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_effective_z_indices: &mut EffectiveZindicesSecondary,
+        topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
@@ -1277,7 +1277,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn effective_z_indices(&self) -> &EffectiveZindicesSecondary {
+    pub fn effective_z_indices(&self) -> &TopoEffectiveZindicesSecondary {
         &self.topo_effective_z_indices
     }
     #[inline]
@@ -1348,7 +1348,7 @@ impl TopologyStore {
         &mut self.topo_despawned_queue
     }
     #[inline]
-    pub fn effective_z_indices_mut(&mut self) -> &mut EffectiveZindicesSecondary {
+    pub fn effective_z_indices_mut(&mut self) -> &mut TopoEffectiveZindicesSecondary {
         &mut self.topo_effective_z_indices
     }
     #[inline]
