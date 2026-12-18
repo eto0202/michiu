@@ -2,7 +2,7 @@
 use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
 #[allow(unused)]
 use crate::{
-    ActiveDragState, ActiveEntitiesVec, ActiveMasksSecondary, ActiveResizeHover, Backdrop,
+    ActiveDragState, ActiveEntitiesVec, ActiveMasksSecondary, ResizeActiveHover, Backdrop,
     BatchType, CapacityConfig, ChildrenSecondary, ComponentMask, ContExternalTextureSparse,
     ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse, ContTextSparse, Context,
     DespawnedQueueVec, DndDragSparse, DndDropSparse, EditSelectedRectsSparse,
@@ -1201,7 +1201,7 @@ pub struct DndStoreSnapshot {
 #[derive(Clone)]
 pub struct ResizeStoreSnapshot {
     pub res_resizing_state: Option<ResizingState>,
-    pub res_active_resize_hover: ActiveResizeHover,
+    pub res_active_resize_hover: ResizeActiveHover,
 }
 
 #[derive(Clone)]

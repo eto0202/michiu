@@ -35,13 +35,13 @@ dod_cols! {
     pub ResizeCurrentState(pub Option<ResizingState>);
 
     #[derive(Debug, Clone, Copy)]
-    pub ActiveResizeHover(pub Option<(Entity, ResizeDirection)>);
+    pub ResizeActiveHover(pub Option<(Entity, ResizeDirection)>);
 }
 
 #[derive(DodStore)]
 pub(crate) struct ResizeStore {
     pub(crate) res_resizing_state: ResizeCurrentState,
-    pub(crate) res_active_resize_hover: ActiveResizeHover,
+    pub(crate) res_active_resize_hover: ResizeActiveHover,
 }
 
 impl Default for ResizeStore {
