@@ -39,7 +39,7 @@ define_secondary!(pub struct RenderVisualSecondary(VisualProperty));
 define_secondary!(pub struct RenderBaseVisualSecondary(VisualProperty));
 define_secondary!(pub struct RenderInteractionSecondary(InteractionStyles));
 
-define_sparse_secondary!(pub struct ActiveTransitionsSparse(Vec<ActiveTransition>));
+define_sparse_secondary!(pub struct RenderActiveTransitionsSparse(Vec<ActiveTransition>));
 define_sparse_secondary!(pub struct ActiveAnimationsSparse(Vec<ActiveAnimation>));
 
 define_vec!(pub struct RenderDirtyEntitiesVec(Entity));
@@ -94,7 +94,7 @@ pub struct RenderStore {
     pub(crate) rnd_visual: RenderVisualSecondary,
     pub(crate) rnd_base_visual: RenderBaseVisualSecondary,
     pub(crate) rnd_interaction: RenderInteractionSecondary,
-    pub(crate) rnd_active_transitions: ActiveTransitionsSparse,
+    pub(crate) rnd_active_transitions: RenderActiveTransitionsSparse,
     pub(crate) rnd_active_animations: ActiveAnimationsSparse,
     pub(crate) rnd_active_external_visual: ActiveExternalVisualHashSet,
     pub(crate) rnd_last_tick_time: LastTickTime,
@@ -115,7 +115,7 @@ impl RenderStore {
             rnd_visual: RenderVisualSecondary(SecondaryMap::new()),
             rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::new()),
             rnd_interaction: RenderInteractionSecondary(SecondaryMap::new()),
-            rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::new()),
+            rnd_active_transitions: RenderActiveTransitionsSparse(SparseSecondaryMap::new()),
             rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::new()),
             rnd_active_external_visual: FxHashSet::default().into(),
             rnd_last_tick_time: None.into(),
@@ -134,7 +134,7 @@ impl RenderStore {
             rnd_interaction: RenderInteractionSecondary(SecondaryMap::with_capacity(
                 c.rnd_interaction,
             )),
-            rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::with_capacity(
+            rnd_active_transitions: RenderActiveTransitionsSparse(SparseSecondaryMap::with_capacity(
                 c.rnd_active_transitions,
             )),
             rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::with_capacity(
@@ -226,7 +226,7 @@ impl RenderStore {
     }
 
     #[inline]
-    pub(crate) fn has_transitions(rnd_active_transitions: &ActiveTransitionsSparse) -> bool {
+    pub(crate) fn has_transitions(rnd_active_transitions: &RenderActiveTransitionsSparse) -> bool {
         !rnd_active_transitions.is_empty()
             && rnd_active_transitions.values().any(|list| !list.is_empty())
     }
@@ -266,7 +266,7 @@ impl RenderStore {
         cont_input_contents: &ContInputSparse,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &RenderVisualSecondary,
-        rnd_active_transitions: &ActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
         rnd_active_animations: &ActiveAnimationsSparse,
         out_clip_rects: &OutClipRectsSecondary,
         debug: &DebugStore,
@@ -711,7 +711,7 @@ impl RenderStore {
         lay_base_basic: &LayoutBaseBasicSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_transitions: &mut ActiveTransitionsSparse,
+        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
         rnd_active_animations: &mut ActiveAnimationsSparse,
         rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
@@ -782,7 +782,7 @@ impl RenderStore {
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_base_basic: &LayoutBaseBasicSecondary,
-        rnd_active_transitions: &mut ActiveTransitionsSparse,
+        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
         rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
@@ -943,7 +943,7 @@ impl RenderStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_transitions: &mut ActiveTransitionsSparse,
+        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
         rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
         debug: &DebugStore,
@@ -1237,7 +1237,7 @@ impl RenderStore {
         start_value: TransitionValue,
         end_value: TransitionValue,
         react_entity_effects: &ReactEntityEffectsSecondary,
-        rnd_active_transitions: &mut ActiveTransitionsSparse,
+        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
         rnd_base_visual: &RenderBaseVisualSecondary,
     ) -> bool {
         // スタイルの再評価エフェクトの実行中であるか
@@ -1562,7 +1562,7 @@ impl RenderStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_transitions: &mut ActiveTransitionsSparse,
+        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
         rnd_last_tick_time: &mut LastTickTime,
         debug: &DebugStore,
     ) {
@@ -1676,7 +1676,7 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn active_transitions(&self) -> &ActiveTransitionsSparse {
+    pub fn active_transitions(&self) -> &RenderActiveTransitionsSparse {
         &self.rnd_active_transitions
     }
     #[inline]
@@ -1715,7 +1715,7 @@ impl RenderStore {
         &mut self.rnd_active_animations
     }
     #[inline]
-    pub fn active_transitions_mut(&mut self) -> &mut ActiveTransitionsSparse {
+    pub fn active_transitions_mut(&mut self) -> &mut RenderActiveTransitionsSparse {
         &mut self.rnd_active_transitions
     }
     #[inline]

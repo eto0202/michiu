@@ -1,5 +1,5 @@
 use crate::{
-    ActiveMasksSecondary, ActiveTransitionsSparse, RenderBaseVisualSecondary, CapacityConfig,
+    ActiveMasksSecondary, RenderActiveTransitionsSparse, RenderBaseVisualSecondary, CapacityConfig,
     DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, RenderDirtyEntitiesVec, Display, Entity,
     EventInteractionStates, RenderInteractionSecondary, LastWindowSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
@@ -460,7 +460,7 @@ impl ScrollbarStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut RenderBaseVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &ActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
         out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         sc_sizes: &ScrollSizesSecondary,
@@ -725,7 +725,7 @@ pub(crate) struct ScrollbarSyncContext<'a> {
     pub rnd_visual: &'a mut RenderVisualSecondary,
     pub rnd_base_visual: &'a mut RenderBaseVisualSecondary,
     pub rnd_interaction: &'a RenderInteractionSecondary,
-    pub rnd_active_transitions: &'a ActiveTransitionsSparse,
+    pub rnd_active_transitions: &'a RenderActiveTransitionsSparse,
     pub debug: &'a DebugStore,
 }
 
@@ -820,7 +820,7 @@ impl ScrollbarStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut RenderBaseVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &ActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
         debug: &DebugStore,
     ) {
         ScrollbarStore::update_scrollbar_entity_layout(id, size, inset, lay_basic, lay_base_basic);

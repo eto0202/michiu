@@ -347,7 +347,7 @@ fn test_get_layout_mut_base_vs_interaction() {
 #[test]
 fn test_is_transition_currently_running() {
     let (_sm, e) = setup_entity();
-    let mut rnd_active_transitions = ActiveTransitionsSparse::default();
+    let mut rnd_active_transitions = RenderActiveTransitionsSparse::default();
 
     // 未登録時
     assert_eq!(

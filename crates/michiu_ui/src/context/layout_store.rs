@@ -4,7 +4,7 @@ use michiu_view::{DodStore, dod_cols};
 pub use scrollbar::*;
 
 use crate::{
-    ActiveMasksSecondary, ActiveTransitionsSparse, BasicLayout, CapacityConfig, ChildrenSecondary,
+    ActiveMasksSecondary, RenderActiveTransitionsSparse, BasicLayout, CapacityConfig, ChildrenSecondary,
     ComponentMask, Context, DebugStore, EdgeInsets, Entity, FlexDirection, FlexLayout,
     RenderInteractionSecondary, InteractionStyles, LayoutRect, Length, MichiuSoA, ModTarget,
     Modifier, ParentsSecondary, PropertyList, Rect, RenderStore, TaffyResultTraceExt, TextAlign,
@@ -145,7 +145,7 @@ impl LayoutStore {
         lay_flex: &LayoutFlexSecondary,
         rnd_visual: &RenderVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &ActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
         debug: &DebugStore,
     ) -> (BasicLayout, FlexLayout) {
         let mut basic = lay_basic.find_or_default(id, debug);
@@ -198,7 +198,7 @@ impl LayoutStore {
         lay_flex: &LayoutFlexSecondary,
         rnd_visual: &RenderVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &ActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
         debug: &DebugStore,
     ) {
         let (basic, flex) = LayoutStore::resolve_active_layouts(
@@ -257,7 +257,7 @@ impl LayoutStore {
 
     pub(crate) fn is_transition_currently_running(
         id: Entity,
-        rnd_active_transitions: &ActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
     ) -> (bool, bool) {
         let Some(list) = rnd_active_transitions.find(id) else {
             return (false, false);
