@@ -1,5 +1,5 @@
 use crate::{
-    CapacityConfig, Context, EffectId, EntitiesSlot, Entity, FlatDfsSequence, IntoEffectProp,
+    CapacityConfig, Context, EffectId, TopoEntitiesSlot, Entity, FlatDfsSequence, IntoEffectProp,
     MichiuSoA, ParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal,
     define_secondary, define_slotmap, define_sparse_secondary, define_vec, execute_effect,
 };
@@ -265,7 +265,7 @@ impl ReactiveStore {
         id: Option<Entity>,
         read_signal: ReadSignal<T>,
         react_providers: &mut ReactProvidersSparse,
-        topo_entities: &EntitiesSlot,
+        topo_entities: &TopoEntitiesSlot,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
     ) {

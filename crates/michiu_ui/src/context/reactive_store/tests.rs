@@ -51,8 +51,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 //  - 紐づいていた全エフェクトが `react_effects`, `react_effect_to_entity`, `react_pending_entity_effects` から除去されること。
 //  - `react_providers` から対象エンティティのエントリが削除されること。
 
-fn setup_entities(count: usize) -> (EntitiesSlot, Vec<Entity>) {
-    let mut es = EntitiesSlot::default();
+fn setup_entities(count: usize) -> (TopoEntitiesSlot, Vec<Entity>) {
+    let mut es = TopoEntitiesSlot::default();
     let entities = (0..count).map(|_| es.insert(())).collect();
     (es, entities)
 }
@@ -90,7 +90,7 @@ fn test_provide_and_use_r_provided_hierarchical() {
         &mut store.react_subscribers,
     );
 
-    let topo_entities = EntitiesSlot::default();
+    let topo_entities = TopoEntitiesSlot::default();
     let dfs_seq = FlatDfsSequence::default();
 
     // 親に provide
@@ -143,7 +143,7 @@ fn test_provide_shadowing() {
         &mut store.react_subscribers,
     );
 
-    let topo_entities = EntitiesSlot::default();
+    let topo_entities = TopoEntitiesSlot::default();
     let dfs_seq = FlatDfsSequence::default();
 
     ReactiveStore::provide(
@@ -378,7 +378,7 @@ fn test_reactive_despawn() {
 
     let (read_sig, _) =
         ReactiveStore::create_signal(1, &mut store.react_signals, &mut store.react_subscribers);
-    let topo_entities = EntitiesSlot::default();
+    let topo_entities = TopoEntitiesSlot::default();
     let parents = ParentsSecondary::default();
     let dfs_seq = FlatDfsSequence::default();
 

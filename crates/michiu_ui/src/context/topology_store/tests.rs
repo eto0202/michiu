@@ -4,7 +4,7 @@ use super::*;
 use crate::{LayoutSize, VisualProperty};
 
 struct TopologyFixture {
-    topo_entities: EntitiesSlot,
+    topo_entities: TopoEntitiesSlot,
     topo_active_entities: ActiveEntitiesVec,
     topo_active_masks: ActiveMasksSecondary,
     topo_parents: ParentsSecondary,
@@ -22,7 +22,7 @@ struct TopologyFixture {
 impl TopologyFixture {
     fn new() -> Self {
         Self {
-            topo_entities: EntitiesSlot::default(),
+            topo_entities: TopoEntitiesSlot::default(),
             topo_active_entities: ActiveEntitiesVec::default(),
             topo_active_masks: ActiveMasksSecondary::default(),
             topo_parents: ParentsSecondary::default(),
@@ -472,7 +472,7 @@ fn test_find_root() {
     assert_eq!(found_from_dfs, Some(root));
 
     // 生存ノードが存在しないとき
-    let empty_entities = EntitiesSlot::default();
+    let empty_entities = TopoEntitiesSlot::default();
     let empty_parents = ParentsSecondary::default();
     let empty_dfs = FlatDfsSequence::default();
     assert_eq!(

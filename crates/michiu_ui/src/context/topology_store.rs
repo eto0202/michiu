@@ -27,7 +27,7 @@ struct StackFrame {
 
 #[derive(Debug, Clone, Default, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
-pub struct EntitiesSlot(pub(crate) SlotMap<Entity, ()>);
+pub struct TopoEntitiesSlot(pub(crate) SlotMap<Entity, ()>);
 
 define_secondary!(pub struct ParentsSecondary(Option<Entity>));
 define_secondary!(pub struct ChildrenSecondary(SmallVec<[Entity; 8]>));
@@ -109,7 +109,7 @@ impl DfsSkippableIter<'_> {
 #[derive(DodStore)]
 pub struct TopologyStore {
     /// 全要素の生存期間を管理するプライマリマップ
-    pub(crate) topo_entities: EntitiesSlot,
+    pub(crate) topo_entities: TopoEntitiesSlot,
     /// 画面に表示されているアクティブな全要素のIDを詰め込んだ1次元配列。
     /// 描画やイベント走査はこの1つの配列のみを回す。
     pub(crate) topo_active_entities: ActiveEntitiesVec,
@@ -144,7 +144,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
-            topo_entities: EntitiesSlot(SlotMap::with_key()),
+            topo_entities: TopoEntitiesSlot(SlotMap::with_key()),
             topo_active_entities: ActiveEntitiesVec(Vec::new()),
             topo_active_masks: ActiveMasksSecondary(SecondaryMap::new()),
             topo_parents: ParentsSecondary(SecondaryMap::new()),
@@ -169,7 +169,7 @@ impl TopologyStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            topo_entities: EntitiesSlot(SlotMap::with_capacity_and_key(c.topo_entities)),
+            topo_entities: TopoEntitiesSlot(SlotMap::with_capacity_and_key(c.topo_entities)),
             topo_active_entities: ActiveEntitiesVec(Vec::with_capacity(c.topo_active_entities)),
             topo_active_masks: ActiveMasksSecondary(SecondaryMap::with_capacity(
                 c.topo_active_masks,
@@ -230,7 +230,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn spawn(
         parent_id: Option<Entity>,
-        topo_entities: &mut EntitiesSlot,
+        topo_entities: &mut TopoEntitiesSlot,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &mut ParentsSecondary,
@@ -725,7 +725,7 @@ impl TopologyStore {
     pub(crate) fn has_descendant_with_state(
         parent: Entity,
         state_flag: u128,
-        topo_entities: &EntitiesSlot,
+        topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &ActiveMasksSecondary,
         topo_children: &ChildrenSecondary,
     ) -> bool {
@@ -750,7 +750,7 @@ impl TopologyStore {
     /// ウィンドウ内の最上位ルート要素の `Entity` を自律解決して返します。
     #[inline]
     pub(crate) fn find_root(
-        topo_entities: &EntitiesSlot,
+        topo_entities: &TopoEntitiesSlot,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
     ) -> Option<Entity> {
@@ -773,7 +773,7 @@ impl TopologyStore {
     pub(crate) fn has_parent_with_state(
         id: Entity,
         state_flag: u128,
-        topo_entities: &EntitiesSlot,
+        topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
     ) -> bool {
@@ -846,7 +846,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn prepare_sorted_entities(
         win_last_size: LastWindowSize,
-        topo_entities: &EntitiesSlot,
+        topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
@@ -1095,7 +1095,7 @@ impl TopologyStore {
         point: LayoutPoint,
         win_last_size: LastWindowSize,
         evt_interaction_states: &EventInteractionStates,
-        topo_entities: &EntitiesSlot,
+        topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
@@ -1282,7 +1282,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn entities(&self) -> &EntitiesSlot {
+    pub fn entities(&self) -> &TopoEntitiesSlot {
         &self.topo_entities
     }
     #[inline]
@@ -1352,7 +1352,7 @@ impl TopologyStore {
         &mut self.topo_effective_z_indices
     }
     #[inline]
-    pub fn entities_mut(&mut self) -> &mut EntitiesSlot {
+    pub fn entities_mut(&mut self) -> &mut TopoEntitiesSlot {
         &mut self.topo_entities
     }
     #[inline]

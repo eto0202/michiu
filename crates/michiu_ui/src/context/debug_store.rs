@@ -6,7 +6,7 @@ use crate::{
     ChildrenSecondary, ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse,
     ContInputSparse, ContTextSpansSparse, ContTextSparse, Context, DespawnedQueueVec,
     DndDragSparse, DndDropSparse, EditSelectedRectsSparse, EditSelectionStartIdxSparse,
-    EditTextSelectionsSparse, EffectId, EffectiveZindicesSecondary, ElementState, EntitiesSlot,
+    EditTextSelectionsSparse, EffectId, EffectiveZindicesSecondary, ElementState, TopoEntitiesSlot,
     Entity, EventInteractionStates, EventPendingActionsVec, LayoutBaseBasicSecondary,
     LayoutBaseFlexSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
@@ -1165,7 +1165,7 @@ pub struct ContentStoreSnapshot {
 
 #[derive(Clone)]
 pub struct TopologyStoreSnapshot {
-    pub topo_entities: EntitiesSlot,
+    pub topo_entities: TopoEntitiesSlot,
     pub topo_active_entities: ActiveEntitiesVec,
     pub topo_active_masks: ActiveMasksSecondary,
     pub topo_parents: ParentsSecondary,

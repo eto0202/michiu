@@ -1,6 +1,6 @@
 use crate::{
     ActiveEntitiesVec, ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
-    Context, DebugStore, EntitiesSlot, Entity, EventCurrentPointerPos, EventStore, IsSortDirty,
+    Context, DebugStore, TopoEntitiesSlot, Entity, EventCurrentPointerPos, EventStore, IsSortDirty,
     IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
     LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutRectsSecondary, ParentsSecondary,
@@ -173,7 +173,7 @@ impl DndStore {
     fn spawn_dnd_placeholder(
         root: Entity,
         drag_prop: &DndDragProperty,
-        topo_entities: &mut EntitiesSlot,
+        topo_entities: &mut TopoEntitiesSlot,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &mut ParentsSecondary,

@@ -108,7 +108,7 @@ let mut raw = context.raw_context_mut();
 
 // 2. 複数のストアを同時に分割借用して直接操作
 // 例: トポロジーとレイアウトの生SoAを同時に取得して低レイヤ処理を行う
-let entities: &mut EntitiesSlot = raw.topology.entities_mut();
+let entities: &mut TopoEntitiesSlot = raw.topology.entities_mut();
 let basic: &mut LayoutBasicSecondary = raw.layouts.basic_mut();
 
 custom_low_level_pass(entities, basic);
