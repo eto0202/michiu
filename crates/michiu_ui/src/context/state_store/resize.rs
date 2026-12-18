@@ -5,7 +5,7 @@ use crate::{
     DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA,
-    OutputStore, ParentsSecondary, Position, Rect, RectsSecondary, TopologyStore, Val,
+    OutRectsSecondary, OutputStore, ParentsSecondary, Position, Rect, TopologyStore, Val,
     VisualPropertiesSecondary,
 };
 
@@ -152,7 +152,7 @@ impl ResizeStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> (Option<Entity>, Option<(Entity, ResizeDirection)>) {
         let mut current_id = target_id;
@@ -190,7 +190,7 @@ impl ResizeStore {
         topo_parents: &ParentsSecondary,
         lay_basic: &mut LayoutBasicSecondary,
         lay_base_basic: &mut LayoutBaseBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         let rect = out_rects.find_or_default(id, debug);
@@ -277,7 +277,7 @@ impl ResizeStore {
         lay_base_basic: &mut LayoutBaseBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         let id = state.entity_id;

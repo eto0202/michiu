@@ -4,8 +4,8 @@ use crate::{
     EventInteractionStates, InteractionPropertiesSecondary, LastWindowSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
     LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, Modifier, ParentsSecondary,
-    Rect, RectsSecondary, RenderStore, ResolvedGeometry, ScrollOffsetsSecondary,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, Modifier, OutRectsSecondary,
+    ParentsSecondary, Rect, RenderStore, ResolvedGeometry, ScrollOffsetsSecondary,
     ScrollSizesSecondary, ScrollStore, Size, TaffyResultTraceExt, Val, VisualPropertiesSecondary,
     WindowStore, define_sparse_secondary,
 };
@@ -220,7 +220,7 @@ impl ScrollbarStore {
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) -> bool {
@@ -461,7 +461,7 @@ impl ScrollbarStore {
         rnd_base_visual: &mut BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,

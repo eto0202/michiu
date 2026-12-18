@@ -14,8 +14,8 @@ use crate::{
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
     LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
     LayoutTaffyNodesSecondary, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
-    ParentsSecondary, PendingEntityEffectsVec, PrevClipRectsSecondary, PrevRectsSecondary,
-    ProvidersSparseSecondary, QuadInstance, RectsSecondary, RenderData, ResizingState,
+    OutRectsSecondary, ParentsSecondary, PendingEntityEffectsVec, PrevClipRectsSecondary,
+    PrevRectsSecondary, ProvidersSparseSecondary, QuadInstance, RenderData, ResizingState,
     ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse, SelectedRectsSparse,
     SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId, SortCacheVec,
     SortedEntitiesVec, SubscribersSecondary, TextCacheKey, TextCacheValue, TextSelectionsSparse,
@@ -1264,7 +1264,7 @@ pub struct RenderStoreSnapshot {
 
 #[derive(Clone)]
 pub struct OutputStoreSnapshot {
-    pub out_rects: RectsSecondary,
+    pub out_rects: OutRectsSecondary,
     pub out_clip_rects: ClipRectsSecondary,
     pub out_prev_rects: PrevRectsSecondary,
     pub out_prev_clip_rects: PrevClipRectsSecondary,

@@ -4,7 +4,7 @@ use crate::{
     EventStore, IsSortDirty, IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary,
     LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
-    ParentsSecondary, Pipeline, PointerEvents, Position, Rect, RectsSecondary, RenderStore,
+    OutRectsSecondary, ParentsSecondary, Pipeline, PointerEvents, Position, Rect, RenderStore,
     SessionSpawnedVec, TaffyResultTraceExt, TopologyStore, Val, define_sparse_secondary,
     handle_on_dnd_drag_interactive, handle_on_dnd_drag_passive, handle_on_dnd_drag_start,
     handle_on_dnd_drop_interactive, handle_on_dnd_drop_passive, handle_on_drag,
@@ -144,7 +144,7 @@ impl DndStore {
         root: Entity,
         drag_prop: &DndDragProperty,
         lay_basic: &LayoutBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> PlaceholderAttachment {
         match drag_prop.placeholder_parent {
@@ -186,7 +186,7 @@ impl DndStore {
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
         lay_basic: &LayoutBasicSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> Entity {
         let placeholder =
@@ -434,7 +434,7 @@ impl DndStore {
         root: Entity,
         drag_prop: &DndDragProperty,
         lay_basic: &LayoutBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> (LayoutRect, f32, f32) {
         let p =
@@ -456,7 +456,7 @@ impl DndStore {
         lay_base_basic: &mut LayoutBaseBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従（Inset更新）
@@ -614,7 +614,7 @@ impl DndStore {
         lay_basic: &mut LayoutBasicSecondary,
         lay_base_basic: &mut LayoutBaseBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         let basic = lay_basic.at_mut(src_id);

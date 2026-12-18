@@ -2,8 +2,8 @@ use michiu_view::{DodStore, dod_cols};
 
 use crate::{
     ActiveMasksSecondary, ComponentMask, ContentStore, ContentVisibility, Context, Display,
-    EntitiesSlot, Entity, LastWindowSize, LayoutBasicSecondary, MichiuSoA, OutputStore,
-    ParentsSecondary, Pipeline, RectsSecondary, RenderStore, SystemStore, TextEditStore,
+    EntitiesSlot, Entity, LastWindowSize, LayoutBasicSecondary, MichiuSoA, OutRectsSecondary,
+    OutputStore, ParentsSecondary, Pipeline, RenderStore, SystemStore, TextEditStore,
     VisualPropertiesSecondary, handle_on_blur, handle_on_focus,
 };
 
@@ -322,7 +322,7 @@ impl FocusStore {
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &VisualPropertiesSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
     ) -> bool {
         if !topo_entities.contains_key(id) {
             return false;

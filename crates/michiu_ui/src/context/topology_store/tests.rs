@@ -799,7 +799,7 @@ fn test_calculate_insert_index() {
 
     f.topo_children.at_mut(parent).extend([c1, c2, c3]);
 
-    let mut out_rects = RectsSecondary::default();
+    let mut out_rects = OutRectsSecondary::default();
     // 横並び（Row）: 幅100の要素を3つ並べる
     // c1: 0..100 (中心 50)
     // c2: 100..200 (中心 150)
@@ -874,7 +874,7 @@ fn test_prepare_sorted_entities() {
         rnd_visual.insert(c2, v);
     }
 
-    let mut out_rects = RectsSecondary::default();
+    let mut out_rects = OutRectsSecondary::default();
     let mut out_clip_rects = ClipRectsSecondary::default();
     let win_size = LastWindowSize(Some(LayoutSize {
         width: 800.0,
@@ -941,7 +941,7 @@ fn test_hit_test() {
     let rnd_visual = VisualPropertiesSecondary::default();
     let rnd_base_visual = BaseVisualPropertiesSecondary::default();
 
-    let mut out_rects = RectsSecondary::default();
+    let mut out_rects = OutRectsSecondary::default();
     let mut out_clip_rects = ClipRectsSecondary::default();
     let win_size = LastWindowSize(Some(LayoutSize {
         width: 800.0,

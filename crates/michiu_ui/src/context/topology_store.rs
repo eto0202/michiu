@@ -4,7 +4,7 @@ use crate::{
     Entity, EventInteractionStates, EventStore, IDENTITY_MATRIX, LastWindowSize,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
     LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuTagRegistry,
-    MichiuUiError, OptionTraceExt, OutputStore, PointerEvents, ReactiveStore, RectsSecondary,
+    MichiuUiError, OptionTraceExt, OutRectsSecondary, OutputStore, PointerEvents, ReactiveStore,
     RenderStore, ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt,
     VisualPropertiesSecondary, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
     define_secondary, define_smallvec, define_vec,
@@ -655,7 +655,7 @@ impl TopologyStore {
         win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &ActiveMasksSecondary,
         lay_basic: &LayoutBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
     ) -> bool {
         let mask = topo_active_masks.at(id);
         if !mask.has_content_visibility() {
@@ -698,7 +698,7 @@ impl TopologyStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         mut f: impl FnMut(Entity),
     ) {
         let mut iter = topo_flat_dfs_sequence.iter_skippable();
@@ -796,7 +796,7 @@ impl TopologyStore {
         logical_pos: LayoutPoint,
         topo_children: &ChildrenSecondary,
         lay_flex: &LayoutFlexSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
     ) -> usize {
         let is_row = lay_flex.flex_direction(parent).is_row();
 
@@ -857,7 +857,7 @@ impl TopologyStore {
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         if !topo_is_sort_dirty.0 {
@@ -1107,7 +1107,7 @@ impl TopologyStore {
         rnd_visual: &VisualPropertiesSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> Option<Entity> {
         TopologyStore::prepare_sorted_entities(

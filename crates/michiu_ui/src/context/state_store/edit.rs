@@ -4,8 +4,8 @@ use crate::{
     DEFAULT_FLEX, DebugStore, DirtyRenderEntitiesVec, Entity, EventInteractionStates,
     InputContents, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
     LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuString, ParentsSecondary,
-    RectsSecondary, RenderStore, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuString, OutRectsSecondary,
+    ParentsSecondary, RenderStore, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary,
     ScrollStore, ScrollbarStylesSparse, SystemStore, TextBufferSparse, TextEngine, TextLayoutSize,
     TopologyStore, UserSelect, VisualPropertiesSecondary, WindowScaleFactor,
     define_sparse_secondary,
@@ -329,7 +329,7 @@ impl TextEditStore {
         edit_selections: &mut TextSelectionsSparse,
         edit_selection_start_index: &mut SelectionStartIndexSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
     ) {
@@ -440,7 +440,7 @@ impl TextEditStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut TextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) {
@@ -541,7 +541,7 @@ impl TextEditStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut TextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) {
@@ -659,7 +659,7 @@ impl TextEditStore {
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut TextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) {
@@ -827,7 +827,7 @@ impl TextEditStore {
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut TextSelectionsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) {
@@ -943,7 +943,7 @@ impl TextEditStore {
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         edit_selections: &mut TextSelectionsSparse,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
     ) -> Option<(LayoutRect, f32, bool)> {

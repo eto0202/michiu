@@ -9,14 +9,14 @@ use crate::{
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
 
-define_secondary!(pub struct RectsSecondary(LayoutRect));
+define_secondary!(pub struct OutRectsSecondary(LayoutRect));
 define_secondary!(pub struct ClipRectsSecondary(LayoutRect));
 define_secondary!(pub struct PrevRectsSecondary(LayoutRect));
 define_secondary!(pub struct PrevClipRectsSecondary(LayoutRect));
 
 #[derive(DodStore)]
 pub struct OutputStore {
-    pub(crate) out_rects: RectsSecondary,
+    pub(crate) out_rects: OutRectsSecondary,
     pub(crate) out_clip_rects: ClipRectsSecondary,
     pub(crate) out_prev_rects: PrevRectsSecondary,
     pub(crate) out_prev_clip_rects: PrevClipRectsSecondary,
@@ -33,7 +33,7 @@ impl OutputStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            out_rects: RectsSecondary(SecondaryMap::new()),
+            out_rects: OutRectsSecondary(SecondaryMap::new()),
             out_clip_rects: ClipRectsSecondary(SecondaryMap::new()),
             out_prev_rects: PrevRectsSecondary(SecondaryMap::new()),
             out_prev_clip_rects: PrevClipRectsSecondary(SecondaryMap::new()),
@@ -44,7 +44,7 @@ impl OutputStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            out_rects: RectsSecondary(SecondaryMap::with_capacity(c.out_rects)),
+            out_rects: OutRectsSecondary(SecondaryMap::with_capacity(c.out_rects)),
             out_clip_rects: ClipRectsSecondary(SecondaryMap::with_capacity(c.out_clip_rects)),
             out_prev_rects: PrevRectsSecondary(SecondaryMap::with_capacity(c.out_prev_rects)),
             out_prev_clip_rects: PrevClipRectsSecondary(SecondaryMap::with_capacity(
@@ -76,7 +76,7 @@ impl OutputStore {
         id: Entity,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         out_clip_rects: &ClipRectsSecondary,
         out_prev_rects: &PrevRectsSecondary,
         out_prev_clip_rects: &PrevClipRectsSecondary,
@@ -95,7 +95,7 @@ impl OutputStore {
         id: Entity,
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
     ) -> bool {
         let Some(self_rect) = out_rects.find(id) else {
             return false;
@@ -129,7 +129,7 @@ impl OutputStore {
         id: Entity,
         target: Entity,
         win_visibility_margin: WindowVisibilityMargin,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
     ) -> bool {
         let Some(self_rect) = out_rects.find(id) else {
             return false;
@@ -166,7 +166,7 @@ impl OutputStore {
         lay_taffy_tree: &LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_basic: &LayoutBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         out_clip_rects: &ClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
@@ -243,7 +243,7 @@ impl OutputStore {
         is_width: bool,
         win_last_size: LastWindowSize,
         topo_parents: &ParentsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> f32 {
         // 親要素（またはウィンドウ）の基準サイズを取得
@@ -414,7 +414,7 @@ impl OutputStore {
     }
     #[inline]
     #[must_use]
-    pub fn rects(&self) -> &RectsSecondary {
+    pub fn rects(&self) -> &OutRectsSecondary {
         &self.out_rects
     }
 
@@ -431,7 +431,7 @@ impl OutputStore {
         &mut self.out_prev_rects
     }
     #[inline]
-    pub fn rects_mut(&mut self) -> &mut RectsSecondary {
+    pub fn rects_mut(&mut self) -> &mut OutRectsSecondary {
         &mut self.out_rects
     }
 }
@@ -449,7 +449,7 @@ impl ResolvedGeometry {
         id: Entity,
         sc_offsets: &ScrollOffsetsSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> Self {
         let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);

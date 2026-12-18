@@ -3,10 +3,10 @@ use crate::{
     ContInputSparse, ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore,
     DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, LastWindowSize, LayoutDirtyEntitiesVec,
     LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
-    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutputStore,
-    ParentsSecondary, PendingScrollIntoView, Position, RectsSecondary, RenderStore,
-    ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore, TextBufferSparse,
-    TextEngine, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
+    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutRectsSecondary,
+    OutputStore, ParentsSecondary, PendingScrollIntoView, Position, RenderStore, ResolvedGeometry,
+    ScrollAlignment, ScrollbarStylesSparse, SystemStore, TextBufferSparse, TextEngine, UserSelect,
+    Val, VisualPropertiesSecondary, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -76,7 +76,7 @@ impl ScrollStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) -> bool {
@@ -183,7 +183,7 @@ impl ScrollStore {
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         focus_pending_scroll_into_view: &mut PendingScrollIntoView,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) -> bool {
@@ -291,7 +291,7 @@ impl ScrollStore {
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) {
@@ -446,7 +446,7 @@ impl ScrollStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) -> bool {
@@ -484,7 +484,7 @@ impl ScrollStore {
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         out_clip_rects: &ClipRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
@@ -552,7 +552,7 @@ impl ScrollStore {
         lay_resolved_flex: &LayoutResolvedFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &VisualPropertiesSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
     ) -> LayoutSize {

@@ -7,8 +7,8 @@ use crate::{
     GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, IsSortDirty,
     LastWindowSize, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ModTarget, Modifier,
-    OutputStore, ParentsSecondary, PlaybackCount, Point, PointerEvents, PropertyList,
-    RectsSecondary, ScrollbarDisplay, ScrollbarStylesSparse, SystemStore, TargetStyle,
+    OutRectsSecondary, OutputStore, ParentsSecondary, PlaybackCount, Point, PointerEvents,
+    PropertyList, ScrollbarDisplay, ScrollbarStylesSparse, SystemStore, TargetStyle,
     TextBufferSparse, TopologyStore, TransitionValue, UserSelect, Val, VisualProperty,
     define_secondary, define_sparse_secondary, define_vec,
 };
@@ -715,7 +715,7 @@ impl RenderStore {
         rnd_active_animations: &mut ActiveAnimationsSparse,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         RenderStore::resolve_visual_styles(
@@ -786,7 +786,7 @@ impl RenderStore {
         rnd_visual: &VisualPropertiesSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
-        out_rects: &RectsSecondary,
+        out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
         let active_mask = topo_active_masks.at(id);
