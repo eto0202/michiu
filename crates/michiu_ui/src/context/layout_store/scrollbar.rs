@@ -1,7 +1,7 @@
 use crate::{
     ActiveMasksSecondary, ActiveTransitionsSparse, RenderBaseVisualSecondary, CapacityConfig,
     DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, RenderDirtyEntitiesVec, Display, Entity,
-    EventInteractionStates, InteractionPropertiesSecondary, LastWindowSize,
+    EventInteractionStates, RenderInteractionSecondary, LastWindowSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
     LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, Modifier, OutRectsSecondary,
@@ -459,7 +459,7 @@ impl ScrollbarStore {
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut RenderBaseVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
@@ -724,7 +724,7 @@ pub(crate) struct ScrollbarSyncContext<'a> {
     pub bar_styles: &'a ScrollbarStylesSparse,
     pub rnd_visual: &'a mut RenderVisualSecondary,
     pub rnd_base_visual: &'a mut RenderBaseVisualSecondary,
-    pub rnd_interaction: &'a InteractionPropertiesSecondary,
+    pub rnd_interaction: &'a RenderInteractionSecondary,
     pub rnd_active_transitions: &'a ActiveTransitionsSparse,
     pub debug: &'a DebugStore,
 }
@@ -819,7 +819,7 @@ impl ScrollbarStore {
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut RenderBaseVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         debug: &DebugStore,
     ) {

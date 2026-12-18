@@ -37,7 +37,7 @@ pub struct ActiveAnimation {
 
 define_secondary!(pub struct RenderVisualSecondary(VisualProperty));
 define_secondary!(pub struct RenderBaseVisualSecondary(VisualProperty));
-define_secondary!(pub struct InteractionPropertiesSecondary(InteractionStyles));
+define_secondary!(pub struct RenderInteractionSecondary(InteractionStyles));
 
 define_sparse_secondary!(pub struct ActiveTransitionsSparse(Vec<ActiveTransition>));
 define_sparse_secondary!(pub struct ActiveAnimationsSparse(Vec<ActiveAnimation>));
@@ -93,7 +93,7 @@ pub struct RenderStore {
     pub(crate) rnd_dirty_entities: RenderDirtyEntitiesVec,
     pub(crate) rnd_visual: RenderVisualSecondary,
     pub(crate) rnd_base_visual: RenderBaseVisualSecondary,
-    pub(crate) rnd_interaction: InteractionPropertiesSecondary,
+    pub(crate) rnd_interaction: RenderInteractionSecondary,
     pub(crate) rnd_active_transitions: ActiveTransitionsSparse,
     pub(crate) rnd_active_animations: ActiveAnimationsSparse,
     pub(crate) rnd_active_external_visual: ActiveExternalVisualHashSet,
@@ -114,7 +114,7 @@ impl RenderStore {
             rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::new()),
             rnd_visual: RenderVisualSecondary(SecondaryMap::new()),
             rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::new()),
-            rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::new()),
+            rnd_interaction: RenderInteractionSecondary(SecondaryMap::new()),
             rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::new()),
             rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::new()),
             rnd_active_external_visual: FxHashSet::default().into(),
@@ -131,7 +131,7 @@ impl RenderStore {
             rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::with_capacity(
                 c.rnd_base_visual,
             )),
-            rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::with_capacity(
+            rnd_interaction: RenderInteractionSecondary(SecondaryMap::with_capacity(
                 c.rnd_interaction,
             )),
             rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::with_capacity(
@@ -210,7 +210,7 @@ impl RenderStore {
         id: Entity,
         target: ModTarget,
         rnd_base_visual: &'a mut RenderBaseVisualSecondary,
-        rnd_interaction: &'a mut InteractionPropertiesSecondary,
+        rnd_interaction: &'a mut RenderInteractionSecondary,
     ) -> &'a mut VisualProperty {
         if target == ModTarget::Base {
             rnd_base_visual.at_mut(id)
@@ -306,7 +306,7 @@ impl RenderStore {
     pub(crate) fn does_state_require_layout(
         id: Entity,
         state_flag: u128,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
     ) -> bool {
         let Some(interaction) = rnd_interaction.find(id) else {
             return false;
@@ -335,7 +335,7 @@ impl RenderStore {
         flag: u128,
         topo_parents: &ParentsSecondary,
         rnd_visual: &RenderVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
     ) -> Option<Modifier> {
         if !active_mask.has(flag) {
             return None;
@@ -455,7 +455,7 @@ impl RenderStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
             return;
@@ -517,7 +517,7 @@ impl RenderStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
             return;
@@ -714,7 +714,7 @@ impl RenderStore {
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_active_animations: &mut ActiveAnimationsSparse,
         rnd_base_visual: &RenderBaseVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
@@ -785,7 +785,7 @@ impl RenderStore {
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
@@ -945,7 +945,7 @@ impl RenderStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_base_visual: &RenderBaseVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         debug: &DebugStore,
     ) {
         let active_mask = topo_active_masks.at(id);
@@ -1696,7 +1696,7 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn interaction(&self) -> &InteractionPropertiesSecondary {
+    pub fn interaction(&self) -> &RenderInteractionSecondary {
         &self.rnd_interaction
     }
     #[inline]
@@ -1731,7 +1731,7 @@ impl RenderStore {
         &mut self.rnd_dirty_entities
     }
     #[inline]
-    pub fn interaction_mut(&mut self) -> &mut InteractionPropertiesSecondary {
+    pub fn interaction_mut(&mut self) -> &mut RenderInteractionSecondary {
         &mut self.rnd_interaction
     }
     #[inline]

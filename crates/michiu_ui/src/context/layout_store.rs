@@ -6,7 +6,7 @@ pub use scrollbar::*;
 use crate::{
     ActiveMasksSecondary, ActiveTransitionsSparse, BasicLayout, CapacityConfig, ChildrenSecondary,
     ComponentMask, Context, DebugStore, EdgeInsets, Entity, FlexDirection, FlexLayout,
-    InteractionPropertiesSecondary, InteractionStyles, LayoutRect, Length, MichiuSoA, ModTarget,
+    RenderInteractionSecondary, InteractionStyles, LayoutRect, Length, MichiuSoA, ModTarget,
     Modifier, ParentsSecondary, PropertyList, Rect, RenderStore, TaffyResultTraceExt, TextAlign,
     RenderVisualSecondary, define_secondary, define_vec,
 };
@@ -144,7 +144,7 @@ impl LayoutStore {
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
         rnd_visual: &RenderVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         debug: &DebugStore,
     ) -> (BasicLayout, FlexLayout) {
@@ -197,7 +197,7 @@ impl LayoutStore {
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
         rnd_visual: &RenderVisualSecondary,
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         debug: &DebugStore,
     ) {
@@ -221,7 +221,7 @@ impl LayoutStore {
         id: Entity,
         target: ModTarget,
         lay_base_basic: &'a mut LayoutBaseBasicSecondary,
-        rnd_interaction: &'a mut InteractionPropertiesSecondary,
+        rnd_interaction: &'a mut RenderInteractionSecondary,
     ) -> &'a mut BasicLayout {
         if target == ModTarget::Base {
             lay_base_basic.at_mut(id)
@@ -240,7 +240,7 @@ impl LayoutStore {
         id: Entity,
         target: ModTarget,
         lay_flex: &'a mut LayoutFlexSecondary,
-        rnd_interaction: &'a mut InteractionPropertiesSecondary,
+        rnd_interaction: &'a mut RenderInteractionSecondary,
     ) -> &'a mut FlexLayout {
         if target == ModTarget::Base {
             lay_flex.at_mut(id)
@@ -289,7 +289,7 @@ impl LayoutStore {
         flex: &mut FlexLayout,
         focused_resolved: &[Option<Modifier>; 2],
         is_transitioning: (bool, bool),
-        rnd_interaction: &InteractionPropertiesSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
             return;

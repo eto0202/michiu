@@ -312,7 +312,7 @@ fn test_get_layout_mut_base_vs_interaction() {
     let (_sm, e) = setup_entity();
     let mut lay_base_basic = LayoutBaseBasicSecondary::default();
     let mut lay_flex = LayoutFlexSecondary::default();
-    let mut rnd_interaction = InteractionPropertiesSecondary::default();
+    let mut rnd_interaction = RenderInteractionSecondary::default();
 
     lay_base_basic.insert(e, BasicLayout::default());
     lay_flex.insert(e, FlexLayout::default());
