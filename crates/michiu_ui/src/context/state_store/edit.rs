@@ -33,7 +33,7 @@ pub enum InputOp {
     Redo,
 }
 
-define_sparse_secondary!(pub struct SelectedRectsSparse(Vec<LayoutRect>));
+define_sparse_secondary!(pub struct EditSelectedRectsSparse(Vec<LayoutRect>));
 define_sparse_secondary!(pub struct EditTextSelectionsSparse(Range<ByteIndex>));
 define_sparse_secondary!(pub struct EditSelectionStartIdxSparse(ByteIndex));
 
@@ -41,7 +41,7 @@ define_sparse_secondary!(pub struct EditSelectionStartIdxSparse(ByteIndex));
 pub(crate) struct TextEditStore {
     pub(crate) edit_selections: EditTextSelectionsSparse,
     pub(crate) edit_selection_start_index: EditSelectionStartIdxSparse,
-    pub(crate) edit_selected_rects: SelectedRectsSparse,
+    pub(crate) edit_selected_rects: EditSelectedRectsSparse,
 }
 
 impl Default for TextEditStore {
@@ -57,7 +57,7 @@ impl TextEditStore {
         Self {
             edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::new()),
             edit_selection_start_index: EditSelectionStartIdxSparse(SparseSecondaryMap::new()),
-            edit_selected_rects: SelectedRectsSparse(SparseSecondaryMap::new()),
+            edit_selected_rects: EditSelectedRectsSparse(SparseSecondaryMap::new()),
         }
     }
 
@@ -68,7 +68,7 @@ impl TextEditStore {
             edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::with_capacity(
                 c.edit_selections,
             )),
-            edit_selected_rects: SelectedRectsSparse(SparseSecondaryMap::with_capacity(
+            edit_selected_rects: EditSelectedRectsSparse(SparseSecondaryMap::with_capacity(
                 c.edit_selected_rects,
             )),
             edit_selection_start_index: EditSelectionStartIdxSparse(
@@ -130,7 +130,7 @@ impl TextEditStore {
         cont_input_contents: &mut ContInputSparse,
         cont_text_spans: &mut ContTextSpansSparse,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
     ) {
         edit_selections.remove(id);
         edit_selected_rects.remove(id);
@@ -256,7 +256,7 @@ impl TextEditStore {
     pub(crate) fn update_selection_rects(
         id: Entity,
         buffer: &Rc<Buffer>,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
         edit_selections: &EditTextSelectionsSparse,
         cont_input_contents: &ContInputSparse,
     ) {
@@ -327,7 +327,7 @@ impl TextEditStore {
         rnd_visual: &RenderVisualSecondary,
         edit_selections: &mut EditTextSelectionsSparse,
         edit_selection_start_index: &mut EditSelectionStartIdxSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
@@ -438,7 +438,7 @@ impl TextEditStore {
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
@@ -539,7 +539,7 @@ impl TextEditStore {
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
@@ -657,7 +657,7 @@ impl TextEditStore {
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,

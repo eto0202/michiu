@@ -90,7 +90,7 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn selected_rects(&self) -> &SelectedRectsSparse {
+    pub fn selected_rects(&self) -> &EditSelectedRectsSparse {
         &self.edit.edit_selected_rects
     }
     #[inline]
@@ -137,7 +137,7 @@ impl StateStore {
         &mut self.dnd.dnd_drop_properties
     }
     #[inline]
-    pub fn selected_rects_mut(&mut self) -> &mut SelectedRectsSparse {
+    pub fn selected_rects_mut(&mut self) -> &mut EditSelectedRectsSparse {
         &mut self.edit.edit_selected_rects
     }
     #[inline]

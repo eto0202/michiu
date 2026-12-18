@@ -5,7 +5,8 @@ use crate::{
     ActiveDragState, ActiveEntitiesVec, ActiveMasksSecondary, ActiveResizeHover, Backdrop,
     BatchType, CapacityConfig, ChildrenSecondary, ComponentMask, ContExternalTextureSparse,
     ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse, ContTextSparse, Context,
-    DespawnedQueueVec, DndDragSparse, DndDropSparse, EffectId, EffectiveZindicesSecondary,
+    DespawnedQueueVec, DndDragSparse, DndDropSparse, EditSelectedRectsSparse,
+    EditSelectionStartIdxSparse, EditTextSelectionsSparse, EffectId, EffectiveZindicesSecondary,
     ElementState, EntitiesSlot, Entity, EventInteractionStates, EventPendingActionsVec,
     LayoutBaseBasicSecondary, LayoutBaseFlexSecondary, LayoutBasicSecondary,
     LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
@@ -17,9 +18,8 @@ use crate::{
     RenderActiveAnimationsSparse, RenderActiveExternalVisualHash, RenderActiveTransitionsSparse,
     RenderBaseVisualSecondary, RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary,
     RenderVisualSecondary, ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary,
-    ScrollbarStylesSparse, SelectedRectsSparse, EditSelectionStartIdxSparse, SessionRootsVec,
-    SessionSpawnedVec, SignalId, SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue,
-    EditTextSelectionsSparse, TextureAtlas, VirtualKey,
+    ScrollbarStylesSparse, SessionRootsVec, SessionSpawnedVec, SignalId, SortCacheVec,
+    SortedEntitiesVec, TextCacheKey, TextCacheValue, TextureAtlas, VirtualKey,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1214,7 +1214,7 @@ pub struct ScrollStoreSnapshot {
 pub struct TextEditStoreSnapshot {
     pub edit_selections: EditTextSelectionsSparse,
     pub edit_selection_start_index: EditSelectionStartIdxSparse,
-    pub edit_selected_rects: SelectedRectsSparse,
+    pub edit_selected_rects: EditSelectedRectsSparse,
 }
 
 #[derive(Clone)]

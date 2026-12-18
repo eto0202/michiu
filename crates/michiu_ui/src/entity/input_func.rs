@@ -1,9 +1,9 @@
 use crate::{
-    ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EffectCategory,
+    ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore,
+    EditSelectedRectsSparse, EditSelectionStartIdxSparse, EditTextSelectionsSparse, EffectCategory,
     ElementState, Entity, ImeState, InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize,
     LayoutStore, MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry,
-    SelectedRectsSparse, EditSelectionStartIdxSparse, SystemStore, TextEngine, TextLayoutSize,
-    EditTextSelectionsSparse, TextSpan, UnderlineStyle, VirtualKey, with_context,
+    SystemStore, TextEngine, TextLayoutSize, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
 use std::{ops::Range, time::Instant};
@@ -82,7 +82,7 @@ impl Entity {
         caret: ByteIndex,
         edit_selections: &mut EditTextSelectionsSparse,
         edit_selection_start_index: &mut EditSelectionStartIdxSparse,
-        edit_selected_rects: Option<&mut SelectedRectsSparse>,
+        edit_selected_rects: Option<&mut EditSelectedRectsSparse>,
     ) {
         contents.selected_range = caret..caret;
         contents.selection_reversed = false;
@@ -407,7 +407,7 @@ impl Entity {
         mods: Modifiers,
         edit_selections: &mut EditTextSelectionsSparse,
         edit_selection_start_index: &mut EditSelectionStartIdxSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
     ) -> bool {
         let range = contents.selected_range.clone();
 
@@ -468,7 +468,7 @@ impl Entity {
         mods: Modifiers,
         edit_selections: &mut EditTextSelectionsSparse,
         edit_selection_start_index: &mut EditSelectionStartIdxSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selected_rects: &mut EditSelectedRectsSparse,
         debug: &DebugStore,
     ) -> bool {
         let range = contents.selected_range.clone();
