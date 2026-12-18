@@ -1,7 +1,7 @@
 #![expect(clippy::unwrap_used)]
 
 use super::*;
-use crate::{LayoutSize, VisualProperty};
+use crate::*;
 
 struct TopologyFixture {
     topo_entities: TopoEntitiesSlot,
