@@ -1,5 +1,5 @@
 use crate::{
-    TopoMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
+    TopoMasksSecondary, CapacityConfig, TopoChildrenSecondary, ComponentMask, ContInputSparse,
     ContTextSparse, ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventAction,
     EventListenersSparse, LayoutBasicSecondary, LayoutResolvedBasicSecondary, MichiuSoA,
     OutRectsSecondary, Overflow, SysTaskSender, define_sparse_secondary,
@@ -399,7 +399,7 @@ impl AccessibilityStore {
         buffer: &mut Vec<NodeSnapshot>,
         id: Entity,
         user_node: Option<Node>,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         topo_active_masks: &TopoMasksSecondary,
         evt_listeners: &EventListenersSparse,
         cont_text_contents: &ContTextSparse,

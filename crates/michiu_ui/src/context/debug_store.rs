@@ -3,7 +3,7 @@ use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProp
 #[allow(unused)]
 use crate::{
     ActiveDragState, TopoActiveEntitiesVec, TopoMasksSecondary, Backdrop, BatchType, CapacityConfig,
-    ChildrenSecondary, ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse,
+    TopoChildrenSecondary, ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse,
     ContInputSparse, ContTextSpansSparse, ContTextSparse, Context, DespawnedQueueVec,
     DndDragSparse, DndDropSparse, EditSelectedRectsSparse, EditSelectionStartIdxSparse,
     EditTextSelectionsSparse, EffectId, EffectiveZindicesSecondary, ElementState, TopoEntitiesSlot,
@@ -1169,7 +1169,7 @@ pub struct TopologyStoreSnapshot {
     pub topo_active_entities: TopoActiveEntitiesVec,
     pub topo_active_masks: TopoMasksSecondary,
     pub topo_parents: TopoParentsSecondary,
-    pub topo_children: ChildrenSecondary,
+    pub topo_children: TopoChildrenSecondary,
     pub topo_session_spawned: SessionSpawnedVec,
     pub topo_session_roots: SessionRootsVec,
     pub topo_flat_dfs_sequence: FlatDfsSequence,

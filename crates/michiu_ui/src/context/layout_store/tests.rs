@@ -12,7 +12,7 @@ struct TestFixture {
     taffy_nodes: LayoutTaffyNodesSecondary,
     active_masks: TopoMasksSecondary,
     parents: TopoParentsSecondary,
-    children: ChildrenSecondary,
+    children: TopoChildrenSecondary,
     dirty_entities: LayoutDirtyEntitiesVec,
     debug: DebugStore,
 }
@@ -25,7 +25,7 @@ impl TestFixture {
             taffy_nodes: LayoutTaffyNodesSecondary::default(),
             active_masks: TopoMasksSecondary::default(),
             parents: TopoParentsSecondary::default(),
-            children: ChildrenSecondary::default(),
+            children: TopoChildrenSecondary::default(),
             dirty_entities: LayoutDirtyEntitiesVec::default(),
             debug: DebugStore::new(),
         }
@@ -57,11 +57,11 @@ impl TestFixture {
 //
 // `test_resync_taffy_children_order_reorder`
 //  - 親ノードと複数の子ノード（A, B, C）を作成し、Taffy に初期登録。
-//  - `ChildrenSecondary` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
+//  - `TopoChildrenSecondary` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
 //  - Taffy 側の `lay_taffy_tree.children(parent_node)` の順序が (C, A, B) に正確に同期されることを確認。
 //
 // test_resync_taffy_children_order_empty`
-//  - 子ノードが存在する状態から、`ChildrenSecondary` を空リストに変更して実行。
+//  - 子ノードが存在する状態から、`TopoChildrenSecondary` を空リストに変更して実行。
 //  - Taffy 側の子ノードがすべてデタッチされ、0件になることを確認。
 
 #[test]

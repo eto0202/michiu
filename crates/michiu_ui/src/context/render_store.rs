@@ -1,6 +1,6 @@
 use crate::{
     TopoMasksSecondary, ActiveTransition, AnimationCurve, BasicLayout, BorderAlignment,
-    BorderStyle, CapacityConfig, CaretBlinkState, CascadeInteractionState, ChildrenSecondary,
+    BorderStyle, CapacityConfig, CaretBlinkState, CascadeInteractionState, TopoChildrenSecondary,
     Color, ComponentMask, ContInputSparse, Context, CursorIcon, DEFAULT_BASIC, DebugStore,
     EdgeInsets, EffectCategory, TopoEntitiesSlot, Entity, EventCurrentPointerPos,
     EventInteractionStates, FocusTrigger, Focusable, FontDate, GlobalCursorIcon, IDENTITY_MATRIX,
@@ -454,7 +454,7 @@ impl RenderStore {
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         rnd_interaction: &RenderInteractionSecondary,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
@@ -516,7 +516,7 @@ impl RenderStore {
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         rnd_interaction: &RenderInteractionSecondary,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
@@ -703,7 +703,7 @@ impl RenderStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &TopoEntitiesSlot,
         topo_parents: &TopoParentsSecondary,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
@@ -776,7 +776,7 @@ impl RenderStore {
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
@@ -937,7 +937,7 @@ impl RenderStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &TopoEntitiesSlot,
         topo_parents: &TopoParentsSecondary,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,

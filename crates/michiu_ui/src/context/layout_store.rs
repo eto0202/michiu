@@ -4,7 +4,7 @@ use michiu_view::{DodStore, dod_cols};
 pub use scrollbar::*;
 
 use crate::{
-    TopoMasksSecondary, BasicLayout, CapacityConfig, ChildrenSecondary, ComponentMask, Context,
+    TopoMasksSecondary, BasicLayout, CapacityConfig, TopoChildrenSecondary, ComponentMask, Context,
     DebugStore, EdgeInsets, Entity, FlexDirection, FlexLayout, InteractionStyles, LayoutRect,
     Length, MichiuSoA, ModTarget, Modifier, TopoParentsSecondary, PropertyList, Rect,
     RenderActiveTransitionsSparse, RenderInteractionSecondary, RenderStore, RenderVisualSecondary,
@@ -463,7 +463,7 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn resync_taffy_children_order(
         parent_id: Entity,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         debug: &DebugStore,

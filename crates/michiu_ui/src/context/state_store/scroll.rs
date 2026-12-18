@@ -1,5 +1,5 @@
 use crate::{
-    TopoMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
+    TopoMasksSecondary, CapacityConfig, TopoChildrenSecondary, ComponentMask, ContInputSparse,
     ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore, Entity, EventCurrentPointerPos,
     FocusCurrentScrollReq, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
@@ -548,7 +548,7 @@ impl ScrollStore {
         cont_text_spans: &ContTextSpansSparse,
         cont_input_contents: &ContInputSparse,
         topo_active_masks: &TopoMasksSecondary,
-        topo_children: &ChildrenSecondary,
+        topo_children: &TopoChildrenSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         lay_resolved_flex: &LayoutResolvedFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
