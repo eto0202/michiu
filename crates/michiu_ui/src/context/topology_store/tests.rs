@@ -939,7 +939,7 @@ fn test_hit_test() {
     let lay_basic = LayoutBasicSecondary::default();
 
     let rnd_visual = RenderVisualSecondary::default();
-    let rnd_base_visual = BaseVisualPropertiesSecondary::default();
+    let rnd_base_visual = RenderBaseVisualSecondary::default();
 
     let mut out_rects = OutRectsSecondary::default();
     let mut out_clip_rects = OutClipRectsSecondary::default();

@@ -1,5 +1,5 @@
 use crate::{
-    AlignContent, AlignItems, AlignSelf, Backdrop, BaseVisualPropertiesSecondary, BorderAlignment,
+    AlignContent, AlignItems, AlignSelf, Backdrop, RenderBaseVisualSecondary, BorderAlignment,
     BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, CornerRadius,
     CursorIcon, Direction, Display, EdgeInsets, Entity, FlexDirection, FlexWrap, Focusable,
     FontDate, FontFamily, FontStyle, FontWeight, JustifyContent, KeyframeAnimation, LayoutOverflow,
@@ -471,7 +471,7 @@ impl VisualProperty {
     #[inline]
     pub(crate) fn get_target_style(
         id: Entity,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
     ) -> TargetStyle {
         rnd_base_visual.find(id).map_or_default(|v| TargetStyle {
             pointer_events: v.pointer_events,

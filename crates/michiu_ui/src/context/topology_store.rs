@@ -1,5 +1,5 @@
 use crate::{
-    AccessibilityStore, BaseVisualPropertiesSecondary, CapacityConfig, ComponentMask, ContentStore,
+    AccessibilityStore, RenderBaseVisualSecondary, CapacityConfig, ComponentMask, ContentStore,
     ContentVisibility, Context, DebugStore, RenderDirtyEntitiesVec, Entity, EventInteractionStates,
     EventStore, IDENTITY_MATRIX, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
@@ -1105,7 +1105,7 @@ impl TopologyStore {
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
         out_clip_rects: &mut OutClipRectsSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,

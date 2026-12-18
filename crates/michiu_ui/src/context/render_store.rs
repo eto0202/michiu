@@ -36,7 +36,7 @@ pub struct ActiveAnimation {
 }
 
 define_secondary!(pub struct RenderVisualSecondary(VisualProperty));
-define_secondary!(pub struct BaseVisualPropertiesSecondary(VisualProperty));
+define_secondary!(pub struct RenderBaseVisualSecondary(VisualProperty));
 define_secondary!(pub struct InteractionPropertiesSecondary(InteractionStyles));
 
 define_sparse_secondary!(pub struct ActiveTransitionsSparse(Vec<ActiveTransition>));
@@ -65,7 +65,7 @@ impl RenderVisualSecondary {
     pub(crate) fn pointer_events(
         &self,
         id: Entity,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
     ) -> PointerEvents {
         self.find(id)
             .and_then(|v| v.pointer_events)
@@ -92,7 +92,7 @@ dod_cols! {
 pub struct RenderStore {
     pub(crate) rnd_dirty_entities: RenderDirtyEntitiesVec,
     pub(crate) rnd_visual: RenderVisualSecondary,
-    pub(crate) rnd_base_visual: BaseVisualPropertiesSecondary,
+    pub(crate) rnd_base_visual: RenderBaseVisualSecondary,
     pub(crate) rnd_interaction: InteractionPropertiesSecondary,
     pub(crate) rnd_active_transitions: ActiveTransitionsSparse,
     pub(crate) rnd_active_animations: ActiveAnimationsSparse,
@@ -113,7 +113,7 @@ impl RenderStore {
         Self {
             rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::new()),
             rnd_visual: RenderVisualSecondary(SecondaryMap::new()),
-            rnd_base_visual: BaseVisualPropertiesSecondary(SecondaryMap::new()),
+            rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::new()),
             rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::new()),
             rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::new()),
             rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::new()),
@@ -128,7 +128,7 @@ impl RenderStore {
         Self {
             rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::with_capacity(c.rnd_dirty_entities)),
             rnd_visual: RenderVisualSecondary(SecondaryMap::with_capacity(c.rnd_visual)),
-            rnd_base_visual: BaseVisualPropertiesSecondary(SecondaryMap::with_capacity(
+            rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::with_capacity(
                 c.rnd_base_visual,
             )),
             rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::with_capacity(
@@ -209,7 +209,7 @@ impl RenderStore {
     pub(crate) fn get_visual_property_mut<'a>(
         id: Entity,
         target: ModTarget,
-        rnd_base_visual: &'a mut BaseVisualPropertiesSecondary,
+        rnd_base_visual: &'a mut RenderBaseVisualSecondary,
         rnd_interaction: &'a mut InteractionPropertiesSecondary,
     ) -> &'a mut VisualProperty {
         if target == ModTarget::Base {
@@ -713,7 +713,7 @@ impl RenderStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_active_animations: &mut ActiveAnimationsSparse,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
@@ -784,7 +784,7 @@ impl RenderStore {
         lay_base_basic: &LayoutBaseBasicSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_visual: &RenderVisualSecondary,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
@@ -944,7 +944,7 @@ impl RenderStore {
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         debug: &DebugStore,
     ) {
@@ -1238,7 +1238,7 @@ impl RenderStore {
         end_value: TransitionValue,
         react_entity_effects: &ReactEntityEffectsSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
     ) -> bool {
         // スタイルの再評価エフェクトの実行中であるか
         let is_style_evaluating = crate::signal::ACTIVE_EFFECT.with(|cell| {
@@ -1325,7 +1325,7 @@ impl RenderStore {
         evt_interaction_states: &EventInteractionStates,
         topo_parents: &ParentsSecondary,
         rnd_visual: &RenderVisualSecondary,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
     ) -> CursorIcon {
         // 現在プレス中の要素（pressed）があればそれを最優先で探索の基点にする
         let start_id = evt_interaction_states.pressed.unwrap_or(hovered_id);
@@ -1686,7 +1686,7 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn base_visual(&self) -> &BaseVisualPropertiesSecondary {
+    pub fn base_visual(&self) -> &RenderBaseVisualSecondary {
         &self.rnd_base_visual
     }
     #[inline]
@@ -1723,7 +1723,7 @@ impl RenderStore {
         &mut self.rnd_active_external_visual
     }
     #[inline]
-    pub fn base_visual_mut(&mut self) -> &mut BaseVisualPropertiesSecondary {
+    pub fn base_visual_mut(&mut self) -> &mut RenderBaseVisualSecondary {
         &mut self.rnd_base_visual
     }
     #[inline]

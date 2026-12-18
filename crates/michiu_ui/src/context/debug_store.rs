@@ -4,7 +4,7 @@ use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProp
 use crate::{
     ActiveAnimationsSparse, ActiveDragState, ActiveEntitiesVec, ActiveExternalVisualHashSet,
     ActiveMasksSecondary, ActiveResizeHover, ActiveTransitionsSparse, Backdrop,
-    BaseVisualPropertiesSecondary, BatchType, CapacityConfig, ChildrenSecondary, ComponentMask,
+    RenderBaseVisualSecondary, BatchType, CapacityConfig, ChildrenSecondary, ComponentMask,
     ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
     ContTextSparse, Context, DespawnedQueueVec, RenderDirtyEntitiesVec, DndDragPropertiesSparse,
     DndDropPropertiesSparse, EffectId, EffectiveZindicesSecondary, ElementState, EntitiesSlot,
@@ -1254,7 +1254,7 @@ pub struct ScrollbarStoreSnapshot {
 pub struct RenderStoreSnapshot {
     pub rnd_dirty_entities: RenderDirtyEntitiesVec,
     pub rnd_visual: RenderVisualSecondary,
-    pub rnd_base_visual: BaseVisualPropertiesSecondary,
+    pub rnd_base_visual: RenderBaseVisualSecondary,
     pub rnd_interaction: InteractionPropertiesSecondary,
     pub rnd_active_transitions: ActiveTransitionsSparse,
     pub rnd_active_animations: ActiveAnimationsSparse,

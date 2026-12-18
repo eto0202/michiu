@@ -1,5 +1,5 @@
 use crate::{
-    ActiveMasksSecondary, ActiveTransitionsSparse, BaseVisualPropertiesSecondary, CapacityConfig,
+    ActiveMasksSecondary, ActiveTransitionsSparse, RenderBaseVisualSecondary, CapacityConfig,
     DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, RenderDirtyEntitiesVec, Display, Entity,
     EventInteractionStates, InteractionPropertiesSecondary, LastWindowSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
@@ -458,7 +458,7 @@ impl ScrollbarStore {
         lay_flex: &LayoutFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_base_visual: &mut BaseVisualPropertiesSecondary,
+        rnd_base_visual: &mut RenderBaseVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         out_rects: &OutRectsSecondary,
@@ -723,7 +723,7 @@ pub(crate) struct ScrollbarSyncContext<'a> {
     pub lay_flex: &'a LayoutFlexSecondary,
     pub bar_styles: &'a ScrollbarStylesSparse,
     pub rnd_visual: &'a mut RenderVisualSecondary,
-    pub rnd_base_visual: &'a mut BaseVisualPropertiesSecondary,
+    pub rnd_base_visual: &'a mut RenderBaseVisualSecondary,
     pub rnd_interaction: &'a InteractionPropertiesSecondary,
     pub rnd_active_transitions: &'a ActiveTransitionsSparse,
     pub debug: &'a DebugStore,
@@ -791,7 +791,7 @@ impl ScrollbarStore {
         id: Entity,
         opacity: f32,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_base_visual: &mut BaseVisualPropertiesSecondary,
+        rnd_base_visual: &mut RenderBaseVisualSecondary,
     ) {
         let visuals = [rnd_visual.find_mut(id), rnd_base_visual.find_mut(id)];
 
@@ -818,7 +818,7 @@ impl ScrollbarStore {
         lay_flex: &LayoutFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_base_visual: &mut BaseVisualPropertiesSecondary,
+        rnd_base_visual: &mut RenderBaseVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         debug: &DebugStore,

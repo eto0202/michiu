@@ -195,7 +195,7 @@
 
 use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveEntitiesVec, ActiveFocusTrigger,
-    ActiveMasksSecondary, AtlasTypes, BaseVisualPropertiesSecondary, BasicLayout, BatchType,
+    ActiveMasksSecondary, AtlasTypes, RenderBaseVisualSecondary, BasicLayout, BatchType,
     BorderAlignment, BorderStyle, BoxSizing, Color, ComponentMask, ContExternalMaskSparse,
     ContExternalTextureSparse, ContInputSparse, ContentVisibility, Context, CornerRadius,
     DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, ElementState, Entity,
@@ -2980,7 +2980,7 @@ impl Pipeline {
         visual: &VisualProperty,
         win_scale_factor: f32,
         cont_input_contents: &ContInputSparse,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
+        rnd_base_visual: &RenderBaseVisualSecondary,
     ) {
         // キャレットがあるなら入力コンポーネントもあるはず
         let contents = cont_input_contents.at(id);
