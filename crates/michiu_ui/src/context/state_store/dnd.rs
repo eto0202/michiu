@@ -77,14 +77,14 @@ define_sparse_secondary!(pub struct DndDropSparse(DndDropProperty));
 
 dod_cols! {
     #[derive(Debug, Clone)]
-    pub CurrentActiveDragState(pub Option<ActiveDragState>);
+    pub DndCurrentDragState(pub Option<ActiveDragState>);
 }
 
 #[derive(DodStore)]
 pub(crate) struct DndStore {
     pub(crate) dnd_drag_properties: DndDragSparse,
     pub(crate) dnd_drop_properties: DndDropSparse,
-    pub(crate) dnd_active_drag_state: CurrentActiveDragState,
+    pub(crate) dnd_active_drag_state: DndCurrentDragState,
 }
 
 impl Default for DndStore {
