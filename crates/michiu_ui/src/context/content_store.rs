@@ -212,7 +212,7 @@ impl std::fmt::Debug for ContExternalMaskSparse {
 
 dod_cols! {
     #[derive(Debug, Default, Clone)]
-    pub ContentCutText(pub Option<MichiuString>);
+    pub ContCutText(pub Option<MichiuString>);
 }
 
 #[derive(DodStore)]
@@ -223,7 +223,7 @@ pub struct ContentStore {
     pub(crate) cont_external_textures: ContExternalTextureSparse,
     pub(crate) cont_external_visual: ContExternalVisualSparse,
     pub(crate) cont_external_masks: ContExternalMaskSparse,
-    pub(crate) cont_cut_text: ContentCutText,
+    pub(crate) cont_cut_text: ContCutText,
 }
 
 impl Default for ContentStore {
