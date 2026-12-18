@@ -34,12 +34,12 @@ pub enum InputOp {
 }
 
 define_sparse_secondary!(pub struct SelectedRectsSparse(Vec<LayoutRect>));
-define_sparse_secondary!(pub struct TextSelectionsSparse(Range<ByteIndex>));
+define_sparse_secondary!(pub struct EditTextSelectionsSparse(Range<ByteIndex>));
 define_sparse_secondary!(pub struct SelectionStartIndexSparse(ByteIndex));
 
 #[derive(DodStore)]
 pub(crate) struct TextEditStore {
-    pub(crate) edit_selections: TextSelectionsSparse,
+    pub(crate) edit_selections: EditTextSelectionsSparse,
     pub(crate) edit_selection_start_index: SelectionStartIndexSparse,
     pub(crate) edit_selected_rects: SelectedRectsSparse,
 }
@@ -55,7 +55,7 @@ impl TextEditStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            edit_selections: TextSelectionsSparse(SparseSecondaryMap::new()),
+            edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::new()),
             edit_selection_start_index: SelectionStartIndexSparse(SparseSecondaryMap::new()),
             edit_selected_rects: SelectedRectsSparse(SparseSecondaryMap::new()),
         }
@@ -65,7 +65,7 @@ impl TextEditStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            edit_selections: TextSelectionsSparse(SparseSecondaryMap::with_capacity(
+            edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::with_capacity(
                 c.edit_selections,
             )),
             edit_selected_rects: SelectedRectsSparse(SparseSecondaryMap::with_capacity(
@@ -129,7 +129,7 @@ impl TextEditStore {
         topo_active_masks: &mut ActiveMasksSecondary,
         cont_input_contents: &mut ContInputSparse,
         cont_text_spans: &mut ContTextSpansSparse,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
     ) {
         edit_selections.remove(id);
@@ -257,7 +257,7 @@ impl TextEditStore {
         id: Entity,
         buffer: &Rc<Buffer>,
         edit_selected_rects: &mut SelectedRectsSparse,
-        edit_selections: &TextSelectionsSparse,
+        edit_selections: &EditTextSelectionsSparse,
         cont_input_contents: &ContInputSparse,
     ) {
         if let Some(range) = edit_selections.get(id).cloned()
@@ -285,7 +285,7 @@ impl TextEditStore {
         evt_interaction_states: &EventInteractionStates,
         cont_text_contents: &ContTextSparse,
         rnd_visual: &RenderVisualSecondary,
-        edit_selections: &TextSelectionsSparse,
+        edit_selections: &EditTextSelectionsSparse,
     ) -> Option<MichiuString> {
         // フォーカスされている要素を最優先とし、
         // 無い場合は現在有効な空ではない選択範囲を持つ最初の要素を逆引き
@@ -325,7 +325,7 @@ impl TextEditStore {
         lay_resolved_flex: &LayoutResolvedFlexSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &RenderVisualSecondary,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selection_start_index: &mut SelectionStartIndexSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &OutRectsSecondary,
@@ -437,7 +437,7 @@ impl TextEditStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
@@ -538,7 +538,7 @@ impl TextEditStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
@@ -656,7 +656,7 @@ impl TextEditStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
@@ -825,7 +825,7 @@ impl TextEditStore {
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
@@ -941,7 +941,7 @@ impl TextEditStore {
         lay_resolved_flex: &LayoutResolvedFlexSecondary,
         rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,

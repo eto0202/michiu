@@ -100,7 +100,7 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn selections(&self) -> &TextSelectionsSparse {
+    pub fn selections(&self) -> &EditTextSelectionsSparse {
         &self.edit.edit_selections
     }
     #[inline]
@@ -145,7 +145,7 @@ impl StateStore {
         &mut self.edit.edit_selection_start_index
     }
     #[inline]
-    pub fn selections_mut(&mut self) -> &mut TextSelectionsSparse {
+    pub fn selections_mut(&mut self) -> &mut EditTextSelectionsSparse {
         &mut self.edit.edit_selections
     }
     #[inline]

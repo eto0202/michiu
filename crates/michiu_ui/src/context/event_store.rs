@@ -4,7 +4,7 @@ use crate::{
     FocusStore, InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers,
     MouseButton, OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeStore, ResolvedGeometry,
     ScrollStore, ScrollbarStore, SelectedRectsSparse, SelectionStartIndexSparse, SystemStore,
-    TextEditStore, TextEngine, TextLayoutSize, TextSelectionsSparse, TopologyStore, UserSelect,
+    TextEditStore, TextEngine, TextLayoutSize, EditTextSelectionsSparse, TopologyStore, UserSelect,
     VirtualKey, define_vec, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
     handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
     handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
@@ -1078,7 +1078,7 @@ impl EventStore {
         focused_id: Entity,
         text: &MichiuString,
         contents: &mut InputContents,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
     ) {
         let text_val = contents.to_michiu();
@@ -1213,7 +1213,7 @@ impl EventStore {
         prev_sel: Range<ByteIndex>,
         prev_text: MichiuString,
         contents: &mut InputContents,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
     ) {
         contents.apply_undo(prev_text, prev_sel.clone());
@@ -1292,7 +1292,7 @@ impl EventStore {
         next_sel: Range<ByteIndex>,
         next_text: MichiuString,
         contents: &mut InputContents,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         edit_selection_start_index: &mut SelectionStartIndexSparse,
     ) {
@@ -1367,7 +1367,7 @@ impl EventStore {
         focused_id: Entity,
         range: Range<ByteIndex>,
         contents: &mut InputContents,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
     ) {
         // 削除前の履歴セーブ
