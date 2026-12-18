@@ -1,12 +1,12 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
     ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore, Entity, EventCurrentPointerPos,
-    LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutResolvedBasicSecondary,
-    LayoutResolvedFlexSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
-    LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary, OutRectsSecondary, OutputStore,
-    ParentsSecondary, FocusCurrentScrollReq, Position, RenderDirtyEntitiesVec, RenderStore,
-    RenderVisualSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
-    TextBufferSparse, TextEngine, UserSelect, Val, WindowStore, define_secondary,
+    FocusCurrentScrollReq, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary,
+    OutRectsSecondary, OutputStore, ParentsSecondary, Position, RenderDirtyEntitiesVec,
+    RenderStore, RenderVisualSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse,
+    SysTextEngine, SystemStore, TextBufferSparse, UserSelect, Val, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -541,7 +541,7 @@ impl ScrollStore {
     #[track_caller]
     pub(crate) fn get_scroll_size(
         id: Entity,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &ContTextSparse,
         cont_text_spans: &ContTextSpansSparse,
@@ -590,7 +590,7 @@ impl ScrollStore {
                         spans,
                     )
                 });
-            let size = TextEngine::get_layout_size(&buffer);
+            let size = SysTextEngine::get_layout_size(&buffer);
             max_x = size.width;
             max_y = size.height;
         }

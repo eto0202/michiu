@@ -6,8 +6,8 @@ use crate::{
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuString, OutRectsSecondary,
     ParentsSecondary, RenderBaseVisualSecondary, RenderDirtyEntitiesVec, RenderStore,
     RenderVisualSecondary, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary,
-    ScrollStore, ScrollbarStylesSparse, SystemStore, TextBufferSparse, TextEngine, TextLayoutSize,
-    TopologyStore, UserSelect, WindowScaleFactor, define_sparse_secondary,
+    ScrollStore, ScrollbarStylesSparse, SysTextEngine, SystemStore, TextBufferSparse,
+    TextLayoutSize, TopologyStore, UserSelect, WindowScaleFactor, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
 use michiu_view::DodStore;
@@ -199,8 +199,8 @@ impl TextEditStore {
             (range.end, range.start)
         };
 
-        let mut cursor_start = TextEngine::flat_idx_to_cursor(buffer, start_idx);
-        let mut cursor_end = TextEngine::flat_idx_to_cursor(buffer, end_idx);
+        let mut cursor_start = SysTextEngine::flat_idx_to_cursor(buffer, start_idx);
+        let mut cursor_end = SysTextEngine::flat_idx_to_cursor(buffer, end_idx);
 
         if (cursor_start.line > cursor_end.line)
             || (cursor_start.line == cursor_end.line && cursor_start.index > cursor_end.index)
@@ -315,7 +315,7 @@ impl TextEditStore {
         id: Entity,
         pointer_pos: LayoutPoint,
         pressed_shift: bool,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &ContTextSparse,
         cont_text_spans: &ContTextSpansSparse,
@@ -363,7 +363,7 @@ impl TextEditStore {
                 .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
             TextLayoutSize::new(size.width, size.height, Some(c.is_multiline))
         } else {
-            TextEngine::get_layout_size(&buffer).set_multiline(Some(false))
+            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
         };
 
         let local = resolved_geom.pressed_local_point(
@@ -372,7 +372,7 @@ impl TextEditStore {
             flex.align_items,
             text_size,
         );
-        let (clicked_index, is_trailing) = TextEngine::hit_test_point(&buffer, local);
+        let (clicked_index, is_trailing) = SysTextEngine::hit_test_point(&buffer, local);
 
         let final_index = if is_trailing {
             clicked_index + 1
@@ -420,7 +420,7 @@ impl TextEditStore {
         buffer: &Rc<Buffer>,
         win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &mut ContTextSparse,
         cont_input_contents: &mut ContInputSparse,
@@ -443,7 +443,7 @@ impl TextEditStore {
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) {
-        let (display_index, is_trailing) = TextEngine::hit_test_point(buffer, local);
+        let (display_index, is_trailing) = SysTextEngine::hit_test_point(buffer, local);
 
         // 表示テキストの文字境界を進める
         let display_text = cont_text_contents.at(id);
@@ -521,7 +521,7 @@ impl TextEditStore {
         id: Entity,
         win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &mut ContTextSparse,
         cont_input_contents: &mut ContInputSparse,
@@ -639,7 +639,7 @@ impl TextEditStore {
         op: InputOp,
         win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &mut ContTextSparse,
         cont_input_contents: &mut ContInputSparse,
@@ -809,7 +809,7 @@ impl TextEditStore {
         id: Entity,
         win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &mut ContTextSparse,
         cont_input_contents: &mut ContInputSparse,
@@ -932,7 +932,7 @@ impl TextEditStore {
     #[inline]
     pub(crate) fn ime_caret_info(
         id: Entity,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &mut ContTextSparse,
         cont_input_contents: &mut ContInputSparse,
@@ -1032,7 +1032,7 @@ impl TextEditStore {
                 )
             });
 
-        let text_size = TextEngine::get_layout_size(&buffer);
+        let text_size = SysTextEngine::get_layout_size(&buffer);
         contents.last_layout = Some(LayoutRect::new(0.0, 0.0, text_size.width, text_size.height));
 
         let composition_offset = if let Some(ref ime) = contents.ime_state
@@ -1069,7 +1069,7 @@ impl TextEditStore {
 
         // プレースホルダーに干渉されない純粋なキャレット位置を算出
         let (cx_offset, cy_offset, ch_height) =
-            TextEngine::get_caret_position(&buffer, caret_index);
+            SysTextEngine::get_caret_position(&buffer, caret_index);
 
         contents.measured_caret = LayoutPoint::new(cx_offset, cy_offset);
         contents.caret_line_height = ch_height;

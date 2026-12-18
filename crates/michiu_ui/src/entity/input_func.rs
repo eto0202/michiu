@@ -3,7 +3,7 @@ use crate::{
     EditSelectedRectsSparse, EditSelectionStartIdxSparse, EditTextSelectionsSparse, EffectCategory,
     ElementState, Entity, ImeState, InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize,
     LayoutStore, MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry,
-    SystemStore, TextEngine, TextLayoutSize, TextSpan, UnderlineStyle, VirtualKey, with_context,
+    SysTextEngine, SystemStore, TextLayoutSize, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
 use std::{ops::Range, time::Instant};
@@ -164,7 +164,7 @@ impl Entity {
                 .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
             TextLayoutSize::new(size.width, size.height, Some(c.is_multiline))
         } else {
-            TextEngine::get_layout_size(&buffer).set_multiline(Some(false))
+            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
         };
 
         let local = resolved_geom.pressed_local_point(
@@ -208,7 +208,7 @@ impl Entity {
 
             // 表示バッファ上でヒットテスト
             // 返ってくるのは表示テキスト上のバイト位置
-            let (display_caret, is_trailing) = TextEngine::hit_test_point(&buffer, local);
+            let (display_caret, is_trailing) = SysTextEngine::hit_test_point(&buffer, local);
 
             // 表示テキスト基準で次の文字境界へ進める
             let final_display_caret = if is_trailing {
@@ -530,12 +530,12 @@ impl Entity {
             return false;
         }
 
-        let (cx_offset, cy_offset, ch_height) = TextEngine::get_caret_position(buffer, caret);
+        let (cx_offset, cy_offset, ch_height) = SysTextEngine::get_caret_position(buffer, caret);
 
         let target_y = (cy_offset - ch_height * 0.5).max(0.0);
 
         let (new_caret, is_trailing) =
-            TextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
+            SysTextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
 
         let final_caret = if is_trailing {
             text_val.next_char_boundary(new_caret)
@@ -584,12 +584,12 @@ impl Entity {
             return false;
         }
 
-        let (cx_offset, cy_offset, ch_height) = TextEngine::get_caret_position(buffer, caret);
+        let (cx_offset, cy_offset, ch_height) = SysTextEngine::get_caret_position(buffer, caret);
 
         let target_y = cy_offset + ch_height * 1.5;
 
         let (new_caret, is_trailing) =
-            TextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
+            SysTextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
 
         let final_caret = if is_trailing {
             text_val.next_char_boundary(new_caret)

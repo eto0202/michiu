@@ -1,6 +1,6 @@
 use crate::{
     CapacityConfig, Context, DefaultWindowHimc, Entity, InputContents, LayoutPoint, LayoutRect,
-    MichiuSoA, MichiuUiError, ResolvedGeometry, TextEngine, define_sparse_secondary,
+    MichiuSoA, MichiuUiError, ResolvedGeometry, SysTextEngine, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
 use michiu_view::{DodCol, DodStore, dod_cols};
@@ -71,7 +71,7 @@ dod_cols! {
 
 #[derive(DodStore)]
 pub struct SystemStore {
-    pub(crate) sys_text_engine: TextEngine,
+    pub(crate) sys_text_engine: SysTextEngine,
     pub(crate) sys_text_buffers: TextBufferSparse,
     pub(crate) sys_task_sender: MichiuTaskSender,
     pub(crate) sys_task_receiver: TaskReceiver,
@@ -95,7 +95,7 @@ impl SystemStore {
     #[must_use]
     pub(crate) fn new(sys_task_sender: MichiuTaskSender, sys_task_receiver: TaskReceiver) -> Self {
         Self {
-            sys_text_engine: TextEngine::new(),
+            sys_text_engine: SysTextEngine::new(),
             sys_text_buffers: RefCell::new(TextBufferSparseInner(SparseSecondaryMap::new())).into(),
             sys_task_sender,
             sys_task_receiver,
@@ -110,7 +110,7 @@ impl SystemStore {
         c: &CapacityConfig,
     ) -> Self {
         Self {
-            sys_text_engine: TextEngine::new(),
+            sys_text_engine: SysTextEngine::new(),
             sys_text_buffers: RefCell::new(TextBufferSparseInner(
                 SparseSecondaryMap::with_capacity(c.sys_text_buffers),
             ))
@@ -308,7 +308,7 @@ impl SystemStore {
         &self.sys_text_buffers
     }
     #[inline]
-    pub fn text_engine(&self) -> &TextEngine {
+    pub fn text_engine(&self) -> &SysTextEngine {
         &self.sys_text_engine
     }
 
@@ -325,7 +325,7 @@ impl SystemStore {
         &mut self.sys_text_buffers
     }
     #[inline]
-    pub fn text_engine_mut(&mut self) -> &mut TextEngine {
+    pub fn text_engine_mut(&mut self) -> &mut SysTextEngine {
         &mut self.sys_text_engine
     }
 }

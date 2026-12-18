@@ -208,8 +208,8 @@ use crate::{
     OutPrevRectsSecondary, OutRectsSecondary, OutputStore, ParentsSecondary, QuadInstance,
     ReactiveStore, RenderBaseVisualSecondary, RenderData, RenderStore, RendererView,
     ResolvedGeometry, ScrollBarState, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore,
-    ScrollbarStylesSparse, StrikethroughStyle, SystemStore, TaffyResultTraceExt, TextEditStore,
-    TextEngine, TextLayoutSize, TextSpan, TopologyStore, TraceEventList, UnderlineStyle,
+    ScrollbarStylesSparse, StrikethroughStyle, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TextEditStore, TextLayoutSize, TextSpan, TopologyStore, TraceEventList, UnderlineStyle,
     VirtualKey, VisualProperty, WindowVisibilityMargin, bind_context, handle_on_active,
     handle_on_char_input, handle_on_disable, handle_on_file_dropped, handle_on_ime,
     handle_on_select,
@@ -2417,11 +2417,11 @@ impl Pipeline {
                 TextLayoutSize::new(l.width, l.height, Some(c.is_multiline))
             } else {
                 // コンテンツはあるがレイアウトがない場合
-                TextEngine::get_layout_size(buffer).set_multiline(Some(c.is_multiline))
+                SysTextEngine::get_layout_size(buffer).set_multiline(Some(c.is_multiline))
             }
         } else {
             // コンテンツ自体が存在しない場合
-            TextEngine::get_layout_size(buffer).set_multiline(Some(false))
+            SysTextEngine::get_layout_size(buffer).set_multiline(Some(false))
         };
 
         params
@@ -2435,7 +2435,7 @@ impl Pipeline {
     fn scan_and_register_entity_glyphs(
         view: &mut RendererView,
         buffer: &Buffer,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         win_scale_factor: f32,
         debug: &DebugStore,
     ) -> bool {
@@ -2787,7 +2787,7 @@ impl Pipeline {
         resolved_color: Color,
         align_offset: LayoutPoint,
         win_scale_factor: f32,
-        sys_text_engine: &mut TextEngine,
+        sys_text_engine: &mut SysTextEngine,
         debug: &DebugStore,
     ) {
         let rect = params.geom.rect;

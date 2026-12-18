@@ -4,7 +4,7 @@ use crate::{
     EditTextSelectionsSparse, ElementState, Entity, EventAction, EventListeners, FocusOptions,
     FocusStore, InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers,
     MouseButton, OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeStore, ResolvedGeometry,
-    ScrollStore, ScrollbarStore, SystemStore, TextEditStore, TextEngine, TextLayoutSize,
+    ScrollStore, ScrollbarStore, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
     TopologyStore, UserSelect, VirtualKey, define_vec, handle_on_a11y_action, handle_on_click,
     handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter,
     handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click,
@@ -404,7 +404,7 @@ impl EventStore {
                             TextLayoutSize::new(r.width, r.height, Some(contents.is_multiline))
                         })
                     } else {
-                        TextEngine::get_layout_size(&buffer).set_multiline(Some(false))
+                        SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
                     };
 
                 let local = resolved_geom.pressed_local_point(
@@ -805,7 +805,7 @@ impl EventStore {
         let local_y = pointer_pos.y - (rect.y + border.top + padding.top);
 
         let (clicked_index, _) =
-            TextEngine::hit_test_point(&buffer, LayoutPoint::new(local_x, local_y));
+            SysTextEngine::hit_test_point(&buffer, LayoutPoint::new(local_x, local_y));
 
         let range = text.find_word_boundaries(clicked_index);
 

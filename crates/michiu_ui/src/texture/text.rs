@@ -40,18 +40,18 @@ impl TextLayoutSize {
 }
 
 #[derive(DodCol)]
-pub struct TextEngine {
+pub struct SysTextEngine {
     pub font_system: FontSystem,
     pub swash_cache: SwashCache,
 }
 
-impl Deref for TextEngine {
+impl Deref for SysTextEngine {
     type Target = FontSystem;
     fn deref(&self) -> &Self::Target {
         &self.font_system
     }
 }
-impl DerefMut for TextEngine {
+impl DerefMut for SysTextEngine {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.font_system
     }
@@ -85,7 +85,7 @@ impl TextCacheValue {
     };
 }
 
-impl TextEngine {
+impl SysTextEngine {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {

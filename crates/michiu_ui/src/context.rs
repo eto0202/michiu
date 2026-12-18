@@ -161,7 +161,7 @@ use crate::{
     Backdrop, BasicLayout, CaretBlinkState, ComponentMask, ContextGuard, CursorIcon, Entity,
     ExternalTexture, ExternalVisual, FlexLayout, InteractionState, IntoEffectProp, LayoutPoint,
     LayoutRect, LayoutSize, MichiuSoA, PropertyList, QuadInstance, ReadSignal, RendererView,
-    TextEngine, VisualProperty, WriteSignal, a11y::A11yInferenceTag, bind_context, flush_trace,
+    SysTextEngine, VisualProperty, WriteSignal, a11y::A11yInferenceTag, bind_context, flush_trace,
     handle_on_click,
 };
 use std::{borrow::Cow, sync::Arc};
@@ -1385,7 +1385,7 @@ impl Context {
     }
 
     #[inline]
-    pub fn text_engine(&self) -> &TextEngine {
+    pub fn text_engine(&self) -> &SysTextEngine {
         &self.system.sys_text_engine
     }
 
