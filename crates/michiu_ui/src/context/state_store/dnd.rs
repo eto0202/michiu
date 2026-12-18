@@ -1,10 +1,10 @@
 use crate::{
     ActiveEntitiesVec, ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
-    Context, DebugStore, RenderDirtyEntitiesVec, EntitiesSlot, Entity, EventCurrentPointerPos,
-    EventStore, IsSortDirty, IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary,
-    LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
-    OutRectsSecondary, ParentsSecondary, Pipeline, PointerEvents, Position, Rect, RenderStore,
+    Context, DebugStore, EntitiesSlot, Entity, EventCurrentPointerPos, EventStore, IsSortDirty,
+    IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
+    LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
+    LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutRectsSecondary, ParentsSecondary,
+    Pipeline, PointerEvents, Position, Rect, RenderDirtyEntitiesVec, RenderStore,
     SessionSpawnedVec, TaffyResultTraceExt, TopologyStore, Val, define_sparse_secondary,
     handle_on_dnd_drag_interactive, handle_on_dnd_drag_passive, handle_on_dnd_drag_start,
     handle_on_dnd_drop_interactive, handle_on_dnd_drop_passive, handle_on_drag,
@@ -72,7 +72,7 @@ pub(crate) struct PlaceholderAttachment {
     pub(crate) border_top: f32,
 }
 
-define_sparse_secondary!(pub struct DndDragPropertiesSparse(DndDragProperty));
+define_sparse_secondary!(pub struct DndDragSparse(DndDragProperty));
 define_sparse_secondary!(pub struct DndDropPropertiesSparse(DndDropProperty));
 
 dod_cols! {
@@ -82,7 +82,7 @@ dod_cols! {
 
 #[derive(DodStore)]
 pub(crate) struct DndStore {
-    pub(crate) dnd_drag_properties: DndDragPropertiesSparse,
+    pub(crate) dnd_drag_properties: DndDragSparse,
     pub(crate) dnd_drop_properties: DndDropPropertiesSparse,
     pub(crate) dnd_active_drag_state: CurrentActiveDragState,
 }
@@ -98,7 +98,7 @@ impl DndStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            dnd_drag_properties: DndDragPropertiesSparse(SparseSecondaryMap::new()),
+            dnd_drag_properties: DndDragSparse(SparseSecondaryMap::new()),
             dnd_drop_properties: DndDropPropertiesSparse(SparseSecondaryMap::new()),
             dnd_active_drag_state: None.into(),
         }
@@ -108,7 +108,7 @@ impl DndStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            dnd_drag_properties: DndDragPropertiesSparse(SparseSecondaryMap::with_capacity(
+            dnd_drag_properties: DndDragSparse(SparseSecondaryMap::with_capacity(
                 c.dnd_drag_properties,
             )),
             dnd_drop_properties: DndDropPropertiesSparse(SparseSecondaryMap::with_capacity(

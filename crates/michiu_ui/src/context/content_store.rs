@@ -1,7 +1,7 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, CaretBlinkState, Entity, EventInteractionStates,
     ExternalMask, ExternalTexture, ExternalVisual, InputContents, LayoutRect, MichiuString,
-    TextLayoutSize, TextSpan, RenderVisualSecondary, define_sparse_secondary, soa::MichiuSoA,
+    RenderVisualSecondary, TextLayoutSize, TextSpan, define_sparse_secondary, soa::MichiuSoA,
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
 use michiu_view::{DodCol, DodStore, dod_cols};

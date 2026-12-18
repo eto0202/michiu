@@ -2,24 +2,24 @@
 use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
 #[allow(unused)]
 use crate::{
-    RenderActiveAnimationsSparse, ActiveDragState, ActiveEntitiesVec, RenderActiveExternalVisualHash,
-    ActiveMasksSecondary, ActiveResizeHover, RenderActiveTransitionsSparse, Backdrop,
-    RenderBaseVisualSecondary, BatchType, CapacityConfig, ChildrenSecondary, ComponentMask,
-    ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
-    ContTextSparse, Context, DespawnedQueueVec, RenderDirtyEntitiesVec, DndDragPropertiesSparse,
-    DndDropPropertiesSparse, EffectId, EffectiveZindicesSecondary, ElementState, EntitiesSlot,
-    Entity, EventInteractionStates, EventPendingActionsVec, RenderInteractionSecondary,
-    LayoutBaseBasicSecondary, LayoutBaseFlexSecondary, LayoutBasicSecondary,
-    LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
+    ActiveDragState, ActiveEntitiesVec, ActiveMasksSecondary, ActiveResizeHover, Backdrop,
+    BatchType, CapacityConfig, ChildrenSecondary, ComponentMask, ContExternalTextureSparse,
+    ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse, ContTextSparse, Context,
+    DespawnedQueueVec, DndDragSparse, DndDropPropertiesSparse, EffectId,
+    EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity, EventInteractionStates,
+    EventPendingActionsVec, LayoutBaseBasicSecondary, LayoutBaseFlexSecondary,
+    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
     LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
     LayoutTaffyNodesSecondary, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
     OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
     ParentsSecondary, QuadInstance, ReactEffectToEntitySecondary, ReactEntityEffectsSecondary,
-    ReactPendingEffectsVec, ReactProvidersSparse, ReactSubscribersSecondary, RenderData,
-    ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
-    SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
-    SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue, TextSelectionsSparse,
-    TextureAtlas, VirtualKey, RenderVisualSecondary,
+    ReactPendingEffectsVec, ReactProvidersSparse, ReactSubscribersSecondary,
+    RenderActiveAnimationsSparse, RenderActiveExternalVisualHash, RenderActiveTransitionsSparse,
+    RenderBaseVisualSecondary, RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary,
+    RenderVisualSecondary, ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary,
+    ScrollbarStylesSparse, SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec,
+    SessionSpawnedVec, SignalId, SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue,
+    TextSelectionsSparse, TextureAtlas, VirtualKey,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1193,7 +1193,7 @@ pub struct StateStoreSnapshot {
 
 #[derive(Clone)]
 pub struct DndStoreSnapshot {
-    pub dnd_drag_properties: DndDragPropertiesSparse,
+    pub dnd_drag_properties: DndDragSparse,
     pub dnd_drop_properties: DndDropPropertiesSparse,
     pub dnd_active_drag_state: Option<ActiveDragState>,
 }

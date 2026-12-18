@@ -80,7 +80,7 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn drag_properties(&self) -> &DndDragPropertiesSparse {
+    pub fn drag_properties(&self) -> &DndDragSparse {
         &self.dnd.dnd_drag_properties
     }
     #[inline]
@@ -129,7 +129,7 @@ impl StateStore {
         &mut self.dnd.dnd_active_drag_state
     }
     #[inline]
-    pub fn drag_properties_mut(&mut self) -> &mut DndDragPropertiesSparse {
+    pub fn drag_properties_mut(&mut self) -> &mut DndDragSparse {
         &mut self.dnd.dnd_drag_properties
     }
     #[inline]

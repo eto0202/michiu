@@ -134,9 +134,9 @@ impl RenderStore {
             rnd_interaction: RenderInteractionSecondary(SecondaryMap::with_capacity(
                 c.rnd_interaction,
             )),
-            rnd_active_transitions: RenderActiveTransitionsSparse(SparseSecondaryMap::with_capacity(
-                c.rnd_active_transitions,
-            )),
+            rnd_active_transitions: RenderActiveTransitionsSparse(
+                SparseSecondaryMap::with_capacity(c.rnd_active_transitions),
+            ),
             rnd_active_animations: RenderActiveAnimationsSparse(SparseSecondaryMap::with_capacity(
                 c.rnd_active_animations,
             )),
