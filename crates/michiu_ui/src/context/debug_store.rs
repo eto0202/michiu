@@ -8,7 +8,7 @@ use crate::{
     ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
     ContTextSparse, Context, DespawnedQueueVec, DirtyRenderEntitiesVec, DndDragPropertiesSparse,
     DndDropPropertiesSparse, EffectId, EffectToEntitySecondary, EffectiveZindicesSecondary,
-    ElementState, EntitiesSlot, Entity, EntityEffectsSecondary, EventInteractionStates,
+    ElementState, EntitiesSlot, Entity, ReactEntityEffectsSecondary, EventInteractionStates,
     EventPendingActionsVec, InteractionPropertiesSecondary, LayoutBaseBasicSecondary,
     LayoutBaseFlexSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
@@ -1139,7 +1139,7 @@ pub struct SystemStoreSnapshot {
 #[derive(Clone)]
 pub struct ReactiveStoreSnapshot {
     pub react_subscribers: ReactSubscribersSecondary,
-    pub react_entity_effects: EntityEffectsSecondary,
+    pub react_entity_effects: ReactEntityEffectsSecondary,
     pub react_effect_to_entity: EffectToEntitySecondary,
     pub react_pending_entity_effects: PendingEntityEffectsVec,
     pub react_providers: ProvidersSparseSecondary,

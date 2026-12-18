@@ -406,7 +406,7 @@ fn custom_none_allows_multiple_effects() {
     let (_, entities) = setup_entities(1);
     let entity = entities[0];
     let mut effects = ReactEffectsSlot::default();
-    let mut entity_effects = EntityEffectsSecondary::default();
+    let mut entity_effects = ReactEntityEffectsSecondary::default();
     let mut effect_to_entity = EffectToEntitySecondary::default();
     let mut pending = PendingEntityEffectsVec::default();
 
@@ -449,7 +449,7 @@ fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
     let (_, entities) = setup_entities(1);
     let entity = entities[0];
     let mut effects = ReactEffectsSlot::default();
-    let mut entity_effects = EntityEffectsSecondary::default();
+    let mut entity_effects = ReactEntityEffectsSecondary::default();
     let mut effect_to_entity = EffectToEntitySecondary::default();
     let mut pending = PendingEntityEffectsVec::default();
 
@@ -499,7 +499,7 @@ fn custom_some_different_keys_coexist() {
     let (_, entities) = setup_entities(1);
     let entity = entities[0];
     let mut effects = ReactEffectsSlot::default();
-    let mut entity_effects = EntityEffectsSecondary::default();
+    let mut entity_effects = ReactEntityEffectsSecondary::default();
     let mut effect_to_entity = EffectToEntitySecondary::default();
     let mut pending = PendingEntityEffectsVec::default();
 
