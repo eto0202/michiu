@@ -4,7 +4,7 @@ use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProp
 use crate::{
     ActiveDragState, TopoActiveEntitiesVec, TopoMasksSecondary, Backdrop, BatchType, CapacityConfig,
     TopoChildrenSecondary, ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse,
-    ContInputSparse, ContTextSpansSparse, ContTextSparse, Context, DespawnedQueueVec,
+    ContInputSparse, ContTextSpansSparse, ContTextSparse, Context, TopoDespawnedQueueVec,
     DndDragSparse, DndDropSparse, EditSelectedRectsSparse, EditSelectionStartIdxSparse,
     EditTextSelectionsSparse, EffectId, TopoEffectiveZindicesSecondary, ElementState, TopoEntitiesSlot,
     Entity, EventInteractionStates, EventPendingActionsVec, LayoutBaseBasicSecondary,
@@ -1178,7 +1178,7 @@ pub struct TopologyStoreSnapshot {
     pub topo_sort_cache: TopoSortCacheVec,
     pub topo_is_structure_dirty: bool,
     pub topo_is_sort_dirty: bool,
-    pub topo_despawned_queue: DespawnedQueueVec,
+    pub topo_despawned_queue: TopoDespawnedQueueVec,
     pub topo_tag_registry: MichiuTagRegistry,
 }
 

@@ -43,7 +43,7 @@ define_vec!(pub struct TopoSortCacheVec((Entity, i32, u32)));
 
 define_smallvec!(pub struct TopoSessionRootsVec(Entity, 4));
 define_smallvec!(pub struct WebviewEntitiesVec(Entity, 4));
-define_smallvec!(pub struct DespawnedQueueVec(Entity, 4));
+define_smallvec!(pub struct TopoDespawnedQueueVec(Entity, 4));
 
 dod_cols! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -130,7 +130,7 @@ pub struct TopologyStore {
     pub(crate) topo_sort_cache: TopoSortCacheVec,
     pub(crate) topo_is_structure_dirty: TopoIsStructureDirty,
     pub(crate) topo_is_sort_dirty: TopoIsSortDirty,
-    pub(crate) topo_despawned_queue: DespawnedQueueVec,
+    pub(crate) topo_despawned_queue: TopoDespawnedQueueVec,
     pub(crate) topo_tag_registry: MichiuTagRegistry,
 }
 impl Default for TopologyStore {
@@ -160,7 +160,7 @@ impl TopologyStore {
             topo_sort_cache: TopoSortCacheVec(Vec::new()),
             topo_is_structure_dirty: TopoIsStructureDirty(true),
             topo_is_sort_dirty: TopoIsSortDirty(true),
-            topo_despawned_queue: DespawnedQueueVec(SmallVec::new()),
+            topo_despawned_queue: TopoDespawnedQueueVec(SmallVec::new()),
             topo_tag_registry: MichiuTagRegistry::new(),
         }
     }
@@ -187,7 +187,7 @@ impl TopologyStore {
             )),
             topo_sorted_entities: TopoSortedEntitiesVec(Vec::with_capacity(c.topo_sorted_entities)),
             topo_sort_cache: TopoSortCacheVec(Vec::with_capacity(c.topo_sort_cache)),
-            topo_despawned_queue: DespawnedQueueVec(SmallVec::with_capacity(
+            topo_despawned_queue: TopoDespawnedQueueVec(SmallVec::with_capacity(
                 c.topo_despawned_queue,
             )),
             ..Default::default()
@@ -1272,7 +1272,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn despawned_queue(&self) -> &DespawnedQueueVec {
+    pub fn despawned_queue(&self) -> &TopoDespawnedQueueVec {
         &self.topo_despawned_queue
     }
     #[inline]
@@ -1344,7 +1344,7 @@ impl TopologyStore {
         &mut self.topo_children
     }
     #[inline]
-    pub fn despawned_queue_mut(&mut self) -> &mut DespawnedQueueVec {
+    pub fn despawned_queue_mut(&mut self) -> &mut TopoDespawnedQueueVec {
         &mut self.topo_despawned_queue
     }
     #[inline]
