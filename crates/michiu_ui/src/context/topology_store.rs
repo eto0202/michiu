@@ -41,7 +41,7 @@ define_vec!(pub struct SubtreeSizesVec(u32));
 define_vec!(pub struct SortedEntitiesVec(Entity));
 define_vec!(pub struct SortCacheVec((Entity, i32, u32)));
 
-define_smallvec!(pub struct SessionRootsVec(Entity, 4));
+define_smallvec!(pub struct TopoSessionRootsVec(Entity, 4));
 define_smallvec!(pub struct WebviewEntitiesVec(Entity, 4));
 define_smallvec!(pub struct DespawnedQueueVec(Entity, 4));
 
@@ -122,7 +122,7 @@ pub struct TopologyStore {
     /// 現在のビルドセッションで新しく生成（Spawn）された要素のリスト
     pub(crate) topo_session_spawned: TopoSessionSpawnedVec,
     /// セッション終了時に、親がいなくても破棄してはならないルート要素のリスト
-    pub(crate) topo_session_roots: SessionRootsVec,
+    pub(crate) topo_session_roots: TopoSessionRootsVec,
     pub(crate) topo_flat_dfs_sequence: FlatDfsSequence,
     // 実効 z-index の作業用マップ
     pub(crate) topo_effective_z_indices: EffectiveZindicesSecondary,
@@ -150,7 +150,7 @@ impl TopologyStore {
             topo_parents: TopoParentsSecondary(SecondaryMap::new()),
             topo_children: TopoChildrenSecondary(SecondaryMap::new()),
             topo_session_spawned: TopoSessionSpawnedVec(Vec::new()),
-            topo_session_roots: SessionRootsVec(SmallVec::new()),
+            topo_session_roots: TopoSessionRootsVec(SmallVec::new()),
             topo_flat_dfs_sequence: FlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::new()),
                 subtree_sizes: SubtreeSizesVec(Vec::new()),
@@ -177,7 +177,7 @@ impl TopologyStore {
             topo_parents: TopoParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
             topo_children: TopoChildrenSecondary(SecondaryMap::with_capacity(c.topo_children)),
             topo_session_spawned: TopoSessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
-            topo_session_roots: SessionRootsVec(SmallVec::with_capacity(c.topo_session_roots)),
+            topo_session_roots: TopoSessionRootsVec(SmallVec::with_capacity(c.topo_session_roots)),
             topo_flat_dfs_sequence: FlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::with_capacity(c.topo_flat_dfs_sequence)),
                 subtree_sizes: SubtreeSizesVec(Vec::with_capacity(c.topo_children)),
@@ -1307,7 +1307,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn session_roots(&self) -> &SessionRootsVec {
+    pub fn session_roots(&self) -> &TopoSessionRootsVec {
         &self.topo_session_roots
     }
     #[inline]
@@ -1372,7 +1372,7 @@ impl TopologyStore {
         &mut self.topo_parents
     }
     #[inline]
-    pub fn session_roots_mut(&mut self) -> &mut SessionRootsVec {
+    pub fn session_roots_mut(&mut self) -> &mut TopoSessionRootsVec {
         &mut self.topo_session_roots
     }
     #[inline]
