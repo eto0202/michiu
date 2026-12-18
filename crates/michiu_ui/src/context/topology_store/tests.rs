@@ -7,7 +7,7 @@ struct TopologyFixture {
     topo_entities: TopoEntitiesSlot,
     topo_active_entities: TopoActiveEntitiesVec,
     topo_active_masks: TopoMasksSecondary,
-    topo_parents: ParentsSecondary,
+    topo_parents: TopoParentsSecondary,
     topo_children: ChildrenSecondary,
     topo_session_spawned: SessionSpawnedVec,
     topo_is_structure_dirty: IsStructureDirty,
@@ -25,7 +25,7 @@ impl TopologyFixture {
             topo_entities: TopoEntitiesSlot::default(),
             topo_active_entities: TopoActiveEntitiesVec::default(),
             topo_active_masks: TopoMasksSecondary::default(),
-            topo_parents: ParentsSecondary::default(),
+            topo_parents: TopoParentsSecondary::default(),
             topo_children: ChildrenSecondary::default(),
             topo_session_spawned: SessionSpawnedVec::default(),
             topo_is_structure_dirty: false.into(),
@@ -473,7 +473,7 @@ fn test_find_root() {
 
     // 生存ノードが存在しないとき
     let empty_entities = TopoEntitiesSlot::default();
-    let empty_parents = ParentsSecondary::default();
+    let empty_parents = TopoParentsSecondary::default();
     let empty_dfs = FlatDfsSequence::default();
     assert_eq!(
         TopologyStore::find_root(&empty_entities, &empty_parents, &empty_dfs),

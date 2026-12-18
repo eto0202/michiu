@@ -29,7 +29,7 @@ struct StackFrame {
 #[into_iterator(owned, ref, ref_mut)]
 pub struct TopoEntitiesSlot(pub(crate) SlotMap<Entity, ()>);
 
-define_secondary!(pub struct ParentsSecondary(Option<Entity>));
+define_secondary!(pub struct TopoParentsSecondary(Option<Entity>));
 define_secondary!(pub struct ChildrenSecondary(SmallVec<[Entity; 8]>));
 define_secondary!(pub struct TopoMasksSecondary(ComponentMask));
 define_secondary!(pub struct EffectiveZindicesSecondary(i32));
@@ -116,7 +116,7 @@ pub struct TopologyStore {
     /// 各要素がどのSoAプロパティ（コンポーネント）を有効化しているかを示すビットマスク
     pub(crate) topo_active_masks: TopoMasksSecondary,
     /// 単方向の親ID参照。親子ポインタを排除した木構造の表現
-    pub(crate) topo_parents: ParentsSecondary,
+    pub(crate) topo_parents: TopoParentsSecondary,
     /// 子要素のIDリスト。ヒープ割り当てを防ぐため `SmallVec` を採用
     pub(crate) topo_children: ChildrenSecondary,
     /// 現在のビルドセッションで新しく生成（Spawn）された要素のリスト
@@ -147,7 +147,7 @@ impl TopologyStore {
             topo_entities: TopoEntitiesSlot(SlotMap::with_key()),
             topo_active_entities: TopoActiveEntitiesVec(Vec::new()),
             topo_active_masks: TopoMasksSecondary(SecondaryMap::new()),
-            topo_parents: ParentsSecondary(SecondaryMap::new()),
+            topo_parents: TopoParentsSecondary(SecondaryMap::new()),
             topo_children: ChildrenSecondary(SecondaryMap::new()),
             topo_session_spawned: SessionSpawnedVec(Vec::new()),
             topo_session_roots: SessionRootsVec(SmallVec::new()),
@@ -174,7 +174,7 @@ impl TopologyStore {
             topo_active_masks: TopoMasksSecondary(SecondaryMap::with_capacity(
                 c.topo_active_masks,
             )),
-            topo_parents: ParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
+            topo_parents: TopoParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
             topo_children: ChildrenSecondary(SecondaryMap::with_capacity(c.topo_children)),
             topo_session_spawned: SessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
             topo_session_roots: SessionRootsVec(SmallVec::with_capacity(c.topo_session_roots)),
@@ -233,7 +233,7 @@ impl TopologyStore {
         topo_entities: &mut TopoEntitiesSlot,
         topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &mut ParentsSecondary,
+        topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_session_spawned: &mut SessionSpawnedVec,
         topo_is_structure_dirty: &mut IsStructureDirty,
@@ -269,7 +269,7 @@ impl TopologyStore {
         parent: Entity,
         child: Entity,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &mut ParentsSecondary,
+        topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
@@ -531,7 +531,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn detach_from_parent(
         child: Entity,
-        topo_parents: &mut ParentsSecondary,
+        topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
@@ -549,7 +549,7 @@ impl TopologyStore {
     pub(crate) fn attach_to_parent(
         parent: Entity,
         child: Entity,
-        topo_parents: &mut ParentsSecondary,
+        topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
@@ -569,7 +569,7 @@ impl TopologyStore {
         parent: Entity,
         old_child: Entity,
         new_child: Entity,
-        topo_parents: &mut ParentsSecondary,
+        topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
@@ -751,7 +751,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn find_root(
         topo_entities: &TopoEntitiesSlot,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
     ) -> Option<Entity> {
         // すでにフラットシーケンスが構築されていればその先頭、
@@ -775,7 +775,7 @@ impl TopologyStore {
         state_flag: u128,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
     ) -> bool {
         let Some(parent_id) = *topo_parents.at(id) else {
             return false;
@@ -826,7 +826,7 @@ impl TopologyStore {
     pub(crate) fn is_descendant_of(
         target: Entity,
         parent: Entity,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
     ) -> bool {
         if target == parent {
             return true;
@@ -852,7 +852,7 @@ impl TopologyStore {
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,
@@ -1037,7 +1037,7 @@ impl TopologyStore {
     pub(crate) fn restore_child(
         src_id: Entity,
         holder: Entity,
-        topo_parents: &mut ParentsSecondary,
+        topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
@@ -1068,7 +1068,7 @@ impl TopologyStore {
     pub(crate) fn mark_dirty(
         id: Entity,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
@@ -1101,7 +1101,7 @@ impl TopologyStore {
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,
@@ -1302,7 +1302,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn parents(&self) -> &ParentsSecondary {
+    pub fn parents(&self) -> &TopoParentsSecondary {
         &self.topo_parents
     }
     #[inline]
@@ -1368,7 +1368,7 @@ impl TopologyStore {
         &mut self.topo_is_structure_dirty
     }
     #[inline]
-    pub fn parents_mut(&mut self) -> &mut ParentsSecondary {
+    pub fn parents_mut(&mut self) -> &mut TopoParentsSecondary {
         &mut self.topo_parents
     }
     #[inline]

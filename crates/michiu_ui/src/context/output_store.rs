@@ -2,7 +2,7 @@ use crate::{
     TopoMasksSecondary, AlignItems, CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets,
     Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBasicSecondary,
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutSize, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ParentsSecondary, Position,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, TopoParentsSecondary, Position,
     RenderVisualSecondary, ScrollOffsetsSecondary, TextAlign, TextLayoutSize, UserSelect, Val,
     WindowVisibilityMargin, define_secondary,
 };
@@ -75,7 +75,7 @@ impl OutputStore {
     pub(crate) fn has_parent_changed(
         id: Entity,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         out_rects: &OutRectsSecondary,
         out_clip_rects: &OutClipRectsSecondary,
         out_prev_rects: &OutPrevRectsSecondary,
@@ -162,7 +162,7 @@ impl OutputStore {
     pub(crate) fn calc_local_rect(
         id: Entity,
         win_last_size: LastWindowSize,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_taffy_tree: &LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_basic: &LayoutBasicSecondary,
@@ -242,7 +242,7 @@ impl OutputStore {
         val: Val,
         is_width: bool,
         win_last_size: LastWindowSize,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> f32 {

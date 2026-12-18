@@ -6,7 +6,7 @@ pub use scrollbar::*;
 use crate::{
     TopoMasksSecondary, BasicLayout, CapacityConfig, ChildrenSecondary, ComponentMask, Context,
     DebugStore, EdgeInsets, Entity, FlexDirection, FlexLayout, InteractionStyles, LayoutRect,
-    Length, MichiuSoA, ModTarget, Modifier, ParentsSecondary, PropertyList, Rect,
+    Length, MichiuSoA, ModTarget, Modifier, TopoParentsSecondary, PropertyList, Rect,
     RenderActiveTransitionsSparse, RenderInteractionSecondary, RenderStore, RenderVisualSecondary,
     TaffyResultTraceExt, TextAlign, define_secondary, define_vec,
 };
@@ -140,7 +140,7 @@ impl LayoutStore {
     pub(crate) fn resolve_active_layouts(
         id: Entity,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
         rnd_visual: &RenderVisualSecondary,
@@ -191,7 +191,7 @@ impl LayoutStore {
     pub(crate) fn update_resolved_active_layout_cache(
         id: Entity,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
         lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
         lay_basic: &LayoutBasicSecondary,
@@ -506,7 +506,7 @@ impl LayoutStore {
     pub(crate) fn mark_layout_dirty(
         id: Entity,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,

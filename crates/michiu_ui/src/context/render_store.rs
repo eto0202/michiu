@@ -7,7 +7,7 @@ use crate::{
     InteractionScope, InteractionStyles, IsSortDirty, LastWindowSize, LayoutBaseBasicSecondary,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutStore, LayoutTaffyNodesSecondary,
     LayoutTaffyTree, MichiuSoA, ModTarget, Modifier, OutClipRectsSecondary, OutRectsSecondary,
-    OutputStore, ParentsSecondary, PlaybackCount, Point, PointerEvents, PropertyList,
+    OutputStore, TopoParentsSecondary, PlaybackCount, Point, PointerEvents, PropertyList,
     ReactEntityEffectsSecondary, ScrollbarDisplay, ScrollbarStylesSparse, SysTextBufferSparse,
     SystemStore, TargetStyle, TopologyStore, TransitionValue, UserSelect, Val, VisualProperty,
     define_secondary, define_sparse_secondary, define_vec,
@@ -333,7 +333,7 @@ impl RenderStore {
         id: Entity,
         active_mask: &ComponentMask,
         flag: u128,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         rnd_visual: &RenderVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
     ) -> Option<Modifier> {
@@ -453,7 +453,7 @@ impl RenderStore {
         resolved_focus_visible: Option<&Modifier>,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_children: &ChildrenSecondary,
         rnd_interaction: &RenderInteractionSecondary,
     ) {
@@ -515,7 +515,7 @@ impl RenderStore {
         resolved_focus_visible: Option<&Modifier>,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_children: &ChildrenSecondary,
         rnd_interaction: &RenderInteractionSecondary,
     ) {
@@ -574,7 +574,7 @@ impl RenderStore {
         property: PropertyList,
         value: &TransitionValue,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
@@ -702,7 +702,7 @@ impl RenderStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &TopoEntitiesSlot,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_children: &ChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -775,7 +775,7 @@ impl RenderStore {
         react_entity_effects: &ReactEntityEffectsSecondary,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_children: &ChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -936,7 +936,7 @@ impl RenderStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &TopoEntitiesSlot,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_children: &ChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -1323,7 +1323,7 @@ impl RenderStore {
     pub(crate) fn resolve_cursor(
         hovered_id: Entity,
         evt_interaction_states: &EventInteractionStates,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
     ) -> CursorIcon {
@@ -1380,7 +1380,7 @@ impl RenderStore {
     #[track_caller]
     pub(crate) fn resolve_effective_transform(
         id: Entity,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         rnd_visual: &RenderVisualSecondary,
     ) -> [[f32; 4]; 4] {
         let mut curr = Some(id);
@@ -1465,7 +1465,7 @@ impl RenderStore {
     pub(crate) fn tick_animations(
         topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_basic: &mut LayoutBasicSecondary,
@@ -1555,7 +1555,7 @@ impl RenderStore {
     pub(crate) fn tick_transitions(
         topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,

@@ -3,7 +3,7 @@ use michiu_view::{DodStore, dod_cols};
 use crate::{
     TopoMasksSecondary, ComponentMask, ContentStore, ContentVisibility, Context, Display,
     TopoEntitiesSlot, Entity, LastWindowSize, LayoutBasicSecondary, MichiuSoA, OutRectsSecondary,
-    OutputStore, ParentsSecondary, Pipeline, RenderStore, RenderVisualSecondary, SystemStore,
+    OutputStore, TopoParentsSecondary, Pipeline, RenderStore, RenderVisualSecondary, SystemStore,
     TextEditStore, handle_on_blur, handle_on_focus,
 };
 
@@ -319,7 +319,7 @@ impl FocusStore {
         win_last_size: LastWindowSize,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,
         out_rects: &OutRectsSecondary,

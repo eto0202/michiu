@@ -1,6 +1,6 @@
 use crate::{
     CapacityConfig, Context, EffectId, TopoEntitiesSlot, Entity, FlatDfsSequence, IntoEffectProp,
-    MichiuSoA, ParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal,
+    MichiuSoA, TopoParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal,
     define_secondary, define_slotmap, define_sparse_secondary, define_vec, execute_effect,
 };
 use michiu_view::DodStore;
@@ -130,7 +130,7 @@ impl ReactiveStore {
     pub(crate) fn use_r_provided_from<T: 'static>(
         id: Entity,
         react_providers: &ReactProvidersSparse,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
     ) -> Option<ReadSignal<T>> {
         let type_id = std::any::TypeId::of::<T>();
 
@@ -166,7 +166,7 @@ impl ReactiveStore {
     pub(crate) fn use_w_provided_from<T: Send + 'static>(
         e: Entity,
         react_providers: &ReactProvidersSparse,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
     ) -> Option<WriteSignal<T>> {
         let type_id = std::any::TypeId::of::<T>();
 
@@ -266,7 +266,7 @@ impl ReactiveStore {
         read_signal: ReadSignal<T>,
         react_providers: &mut ReactProvidersSparse,
         topo_entities: &TopoEntitiesSlot,
-        topo_parents: &ParentsSecondary,
+        topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
     ) {
         let id = if let Some(i) = id {
