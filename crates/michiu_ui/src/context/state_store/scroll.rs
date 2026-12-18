@@ -1,12 +1,12 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
-    DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
-    FocusScrollRequest, InputContentsSparse, LastWindowSize, LayoutPoint, LayoutSize, LayoutStore,
-    MichiuSoA, OutputStore, ParentsSecondary, Position, RectsSecondary, RenderStore,
-    ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment,
-    ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse,
-    TextContentsSparse, TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary,
-    WindowStore, define_secondary,
+    CurrentPointerPosition, DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec,
+    DirtyRenderEntitiesVec, Entity, InputContentsSparse, LastWindowSize, LayoutPoint, LayoutSize,
+    LayoutStore, MichiuSoA, OutputStore, ParentsSecondary, PendingScrollIntoView, Position,
+    RectsSecondary, RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
+    ScrollAlignment, ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity,
+    TextBufferSparse, TextContentsSparse, TextEngine, TextSpansSparse, UserSelect, Val,
+    VisualPropertiesSecondary, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -182,7 +182,7 @@ impl ScrollStore {
         lay_taffy_nodes: &TaffyNodesSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        focus_pending_scroll_into_view: &mut Option<FocusScrollRequest>,
+        focus_pending_scroll_into_view: &mut PendingScrollIntoView,
         out_rects: &RectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
@@ -474,7 +474,7 @@ impl ScrollStore {
     pub(crate) fn autoscroll_occurred(
         id: Entity,
         win_last_size: LastWindowSize,
-        evt_current_pointer_position: Option<LayoutPoint>,
+        evt_current_pointer_position: CurrentPointerPosition,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
@@ -490,7 +490,7 @@ impl ScrollStore {
         debug: &DebugStore,
     ) -> (bool, Option<LayoutPoint>) {
         // ポインタ位置、またはクリップ領域がない場合
-        let Some(pointer_pos) = evt_current_pointer_position else {
+        let Some(pointer_pos) = evt_current_pointer_position.0 else {
             return (false, None);
         };
         let clip = *out_clip_rects.at(id);

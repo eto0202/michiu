@@ -2,10 +2,11 @@ use michiu_view::{DodStore, dod_cols};
 
 use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout,
-    BasicLayoutsSecondary, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore,
-    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, LayoutPoint, LayoutRect, LayoutSize,
-    LayoutStore, Length, MichiuSoA, OutputStore, ParentsSecondary, Position, Rect, RectsSecondary,
-    TaffyNodesSecondary, TaffyTreeEntity, TopologyStore, Val, VisualPropertiesSecondary,
+    BasicLayoutsSecondary, ComponentMask, CurrentPointerPosition, CursorIcon, DEFAULT_BASIC,
+    DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, LastWindowSize,
+    LayoutPoint, LayoutRect, LayoutStore, Length, MichiuSoA, OutputStore, ParentsSecondary,
+    Position, Rect, RectsSecondary, TaffyNodesSecondary, TaffyTreeEntity, TopologyStore, Val,
+    VisualPropertiesSecondary,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,8 +185,8 @@ impl ResizeStore {
         id: Entity,
         dir: ResizeDirection,
         evt_interaction_states: &mut ActiveInteractionStates,
-        res_resizing_state: &mut Option<ResizingState>,
-        evt_current_pointer_position: Option<LayoutPoint>,
+        res_resizing_state: &mut CurrentResizingState,
+        evt_current_pointer_position: CurrentPointerPosition,
         topo_parents: &ParentsSecondary,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
@@ -256,7 +257,8 @@ impl ResizeStore {
             start_mouse_pos: start_pos,
             start_rect: rect,
             start_inset,
-        });
+        })
+        .into();
 
         // リサイズ中の要素は pressed とマーク
         evt_interaction_states.pressed = Some(id);
@@ -266,7 +268,7 @@ impl ResizeStore {
     pub(crate) fn sync_resizing_drag(
         logical_pos: LayoutPoint,
         state: &ResizingState,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,

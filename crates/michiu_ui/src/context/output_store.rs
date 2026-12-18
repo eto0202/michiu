@@ -1,8 +1,8 @@
 use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary,
-    CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, LastWindowSize, LayoutPoint,
-    LayoutRect, LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary, Position,
-    ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity,
+    CapacityConfig, CurrentPointerPosition, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity,
+    LastWindowSize, LayoutPoint, LayoutRect, LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary,
+    Position, ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity,
     TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
     define_secondary,
 };
@@ -128,7 +128,7 @@ impl OutputStore {
     pub(crate) fn intersects_rect(
         id: Entity,
         target: Entity,
-        margin: Option<LayoutSize>,
+        win_visibility_margin: WindowVisibilityMargin,
         out_rects: &RectsSecondary,
     ) -> bool {
         let Some(self_rect) = out_rects.find(id) else {
@@ -146,7 +146,7 @@ impl OutputStore {
             return false;
         }
 
-        let m = margin.unwrap_or_default();
+        let m = win_visibility_margin.unwrap_or_default();
 
         let margin_rect = LayoutRect {
             x: target_rect.x,
@@ -161,7 +161,7 @@ impl OutputStore {
     #[track_caller]
     pub(crate) fn calc_local_rect(
         id: Entity,
-        window_size: LayoutSize,
+        win_last_size: LastWindowSize,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
@@ -171,6 +171,7 @@ impl OutputStore {
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
     ) -> (LayoutRect, LayoutRect) {
+        let window_size = win_last_size.unwrap_or_default();
         let initial_clip = LayoutRect::new(0.0, 0.0, window_size.width, window_size.height);
         let local_rect = LayoutStore::local_rect_from_taffy(id, lay_taffy_tree, lay_taffy_nodes);
 
@@ -240,7 +241,7 @@ impl OutputStore {
         id: Entity,
         val: Val,
         is_width: bool,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         topo_parents: &ParentsSecondary,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
@@ -252,7 +253,7 @@ impl OutputStore {
                 .and_then(|p_id| out_rects.find(p_id))
                 .map(|r| LayoutSize::new(r.width, r.height));
 
-            let ref_size = parent_size.or(win_last_size).unwrap_or_default();
+            let ref_size = parent_size.or(win_last_size.0).unwrap_or_default();
             if is_width {
                 ref_size.width
             } else {
@@ -369,7 +370,7 @@ impl OutputStore {
     #[track_caller]
     pub(crate) fn is_drag_autoscroll_active(
         evt_interaction_states: &ActiveInteractionStates,
-        evt_current_pointer_position: Option<&LayoutPoint>,
+        evt_current_pointer_position: &CurrentPointerPosition,
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &ClipRectsSecondary,
         debug: &DebugStore,
@@ -378,7 +379,7 @@ impl OutputStore {
             return false;
         };
 
-        let Some(pointer_pos) = evt_current_pointer_position else {
+        let Some(pointer_pos) = evt_current_pointer_position.0 else {
             return false;
         };
 

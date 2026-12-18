@@ -215,7 +215,7 @@ impl EventStore {
             ResizeStore::sync_resizing_drag(
                 logical_pos,
                 state,
-                cx.window.win_last_size.0,
+                cx.window.win_last_size,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_dirty_entities,
@@ -308,7 +308,7 @@ impl EventStore {
                 RenderStore::resolve_entity_style_state(
                     prev_id,
                     false,
-                    cx.window.win_last_size.0,
+                    cx.window.win_last_size,
                     &cx.system.sys_text_buffers,
                     &cx.reactive.react_entity_effects,
                     &cx.contents.cont_input_contents,
@@ -418,7 +418,7 @@ impl EventStore {
                     start_pos,
                     local,
                     &buffer,
-                    cx.window.win_scale_factor.0,
+                    cx.window.win_scale_factor,
                     cx.window.win_last_size,
                     &mut cx.system.sys_text_engine,
                     &cx.system.sys_text_buffers,
@@ -555,7 +555,7 @@ impl EventStore {
                 dir,
                 &mut cx.events.evt_interaction_states,
                 &mut cx.states.resize.res_resizing_state,
-                cx.events.evt_current_pointer_position.0,
+                cx.events.evt_current_pointer_position,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_basic,
                 &mut cx.layouts.lay_base_basic,
@@ -832,7 +832,7 @@ impl EventStore {
             TextEditStore::apply_input_update(
                 target_id,
                 InputOp::MousePress,
-                cx.window.win_scale_factor.0,
+                cx.window.win_scale_factor,
                 cx.window.win_last_size,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,
@@ -981,7 +981,7 @@ impl EventStore {
             if user_select == UserSelect::Text {
                 TextEditStore::handle_select_all(
                     focused_id,
-                    cx.window.win_scale_factor.0,
+                    cx.window.win_scale_factor,
                     cx.window.win_last_size,
                     &mut cx.system.sys_text_engine,
                     &cx.system.sys_text_buffers,
@@ -1155,7 +1155,7 @@ impl EventStore {
         );
         TextEditStore::update_input_caret_position(
             focused_id,
-            cx.window.win_scale_factor.0,
+            cx.window.win_scale_factor,
             cx.window.win_last_size,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
@@ -1181,7 +1181,7 @@ impl EventStore {
         TextEditStore::apply_input_update(
             focused_id,
             InputOp::Paste,
-            cx.window.win_scale_factor.0,
+            cx.window.win_scale_factor,
             cx.window.win_last_size,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
@@ -1260,7 +1260,7 @@ impl EventStore {
         TextEditStore::apply_input_update(
             focused_id,
             InputOp::Undo,
-            cx.window.win_scale_factor.0,
+            cx.window.win_scale_factor,
             cx.window.win_last_size,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
@@ -1336,7 +1336,7 @@ impl EventStore {
         TextEditStore::apply_input_update(
             focused_id,
             InputOp::Redo,
-            cx.window.win_scale_factor.0,
+            cx.window.win_scale_factor,
             cx.window.win_last_size,
             &mut cx.system.sys_text_engine,
             &cx.system.sys_text_buffers,
@@ -1426,7 +1426,7 @@ impl EventStore {
             TextEditStore::apply_input_update(
                 focused_id,
                 InputOp::Cut,
-                cx.window.win_scale_factor.0,
+                cx.window.win_scale_factor,
                 cx.window.win_last_size,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,

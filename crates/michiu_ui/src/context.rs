@@ -906,13 +906,13 @@ impl Context {
         target: Entity,
         margin: LayoutSize,
     ) -> bool {
-        OutputStore::intersects_rect(id, target, Some(margin), &self.outputs.out_rects)
+        OutputStore::intersects_rect(id, target, Some(margin).into(), &self.outputs.out_rects)
     }
 
     /// Whether the visible area of the specified `Entity` (`target`) overlaps with the window area, even partially.
     #[inline]
     pub fn intersects_rect(&self, id: Entity, target: Entity) -> bool {
-        OutputStore::intersects_rect(id, target, None, &self.outputs.out_rects)
+        OutputStore::intersects_rect(id, target, None.into(), &self.outputs.out_rects)
     }
 
     /// Gets the selected text within the currently focused entity.
@@ -1289,7 +1289,7 @@ impl Context {
     pub fn has_active_frame(&self) -> bool {
         RenderStore::has_active_frame(
             &self.events.evt_interaction_states,
-            self.events.evt_current_pointer_position.as_ref(),
+            &self.events.evt_current_pointer_position,
             &self.contents.cont_input_contents,
             &self.layouts.scrollbar.bar_styles,
             &self.renders.rnd_visual,

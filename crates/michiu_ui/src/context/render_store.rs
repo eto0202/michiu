@@ -2,15 +2,15 @@ use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, ActiveTransition, AnimationCurve,
     BaseBasicLayoutsSecondary, BasicLayout, BasicLayoutsSecondary, BorderAlignment, BorderStyle,
     CapacityConfig, CaretBlinkState, CascadeInteractionState, ChildrenSecondary,
-    ClipRectsSecondary, Color, ComponentMask, Context, CursorIcon, DEFAULT_BASIC, DebugStore,
-    DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory, EntitiesSlot, Entity,
-    EntityEffectsSecondary, FocusTrigger, Focusable, FontDate, GlobalCursorIcon, IDENTITY_MATRIX,
-    InputContentsSparse, InteractionScope, InteractionStyles, LayoutPoint, LayoutSize, LayoutStore,
-    MichiuSoA, ModTarget, Modifier, OutputStore, ParentsSecondary, PlaybackCount, Point,
-    PointerEvents, PropertyList, RectsSecondary, ScrollbarDisplay, ScrollbarStylesSparse,
-    SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TargetStyle, TextBufferSparse,
-    TopologyStore, TransitionValue, UserSelect, Val, VisualProperty, define_secondary,
-    define_sparse_secondary, define_vec,
+    ClipRectsSecondary, Color, ComponentMask, Context, CurrentPointerPosition, CursorIcon,
+    DEFAULT_BASIC, DebugStore, DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory, EntitiesSlot,
+    Entity, EntityEffectsSecondary, FocusTrigger, Focusable, FontDate, GlobalCursorIcon,
+    IDENTITY_MATRIX, InputContentsSparse, InteractionScope, InteractionStyles, IsSortDirty,
+    LastWindowSize, LayoutStore, MichiuSoA, ModTarget, Modifier, OutputStore, ParentsSecondary,
+    PlaybackCount, Point, PointerEvents, PropertyList, RectsSecondary, ScrollbarDisplay,
+    ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TargetStyle,
+    TextBufferSparse, TopologyStore, TransitionValue, UserSelect, Val, VisualProperty,
+    define_secondary, define_sparse_secondary, define_vec,
 };
 use derive_more::IntoIterator;
 use michiu_view::{DodStore, dod_cols};
@@ -262,7 +262,7 @@ impl RenderStore {
     /// 現在、アクティブに動いているトランジションがあるか判定します
     pub(crate) fn has_active_frame(
         evt_interaction_states: &ActiveInteractionStates,
-        evt_current_pointer_position: Option<&LayoutPoint>,
+        evt_current_pointer_position: &CurrentPointerPosition,
         cont_input_contents: &InputContentsSparse,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &VisualPropertiesSecondary,
@@ -695,12 +695,12 @@ impl RenderStore {
     pub(crate) fn resolve_entity_style_state(
         id: Entity,
         allow_transition: bool,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         sys_text_buffers: &TextBufferSparse,
         react_entity_effects: &EntityEffectsSecondary,
         cont_input_contents: &InputContentsSparse,
         topo_active_masks: &mut ActiveMasksSecondary,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &EntitiesSlot,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
@@ -771,7 +771,7 @@ impl RenderStore {
     fn resolve_layout_styles(
         id: Entity,
         allow_transition: bool,
-        win_last_size: Option<LayoutSize>,
+        win_last_size: LastWindowSize,
         react_entity_effects: &EntityEffectsSecondary,
         topo_entities: &EntitiesSlot,
         topo_active_masks: &mut ActiveMasksSecondary,
@@ -934,7 +934,7 @@ impl RenderStore {
         react_entity_effects: &EntityEffectsSecondary,
         cont_input_contents: &InputContentsSparse,
         topo_active_masks: &mut ActiveMasksSecondary,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &EntitiesSlot,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
@@ -1223,7 +1223,7 @@ impl RenderStore {
             }
 
             if transform_changed || transform_origin_changed {
-                *topo_is_sort_dirty = true;
+                *topo_is_sort_dirty = true.into();
             }
 
             RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
@@ -1464,7 +1464,7 @@ impl RenderStore {
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなキーフレームアニメーションを 1 Tick 進めます
     pub(crate) fn tick_animations(
         topo_active_masks: &mut ActiveMasksSecondary,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
@@ -1539,7 +1539,7 @@ impl RenderStore {
                 );
 
                 if anim.property == PropertyList::Transform {
-                    *topo_is_sort_dirty = true;
+                    *topo_is_sort_dirty = true.into();
                 }
 
                 RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
@@ -1554,7 +1554,7 @@ impl RenderStore {
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなトランジションを 1 Tick 進めます
     pub(crate) fn tick_transitions(
         topo_active_masks: &mut ActiveMasksSecondary,
-        topo_is_sort_dirty: &mut bool,
+        topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
@@ -1563,21 +1563,21 @@ impl RenderStore {
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
-        rnd_last_tick_time: &mut Option<Instant>,
+        rnd_last_tick_time: &mut LastTickTime,
         debug: &DebugStore,
     ) {
         const FRAME_TIME_120FPS: Duration = Duration::from_nanos(8_333_333);
         let now = Instant::now();
 
         // (1.0 / 120.0 秒 = 約 8,333,333 ナノ秒)
-        if let Some(last) = rnd_last_tick_time
-            && now.duration_since(*last) < FRAME_TIME_120FPS
+        if let Some(last) = rnd_last_tick_time.0
+            && now.duration_since(last) < FRAME_TIME_120FPS
         {
             return;
         }
 
         // 実行制限を通過したため、基準時刻を更新して処理を継続
-        *rnd_last_tick_time = Some(now);
+        *rnd_last_tick_time = Some(now).into();
         rnd_active_transitions.retain(|id, transitions| {
             transitions.retain_mut(|t_state| {
                 // start_time が None なら、このフレームの時刻 now を格納しその値を取り出す。
@@ -1614,7 +1614,7 @@ impl RenderStore {
                             v.transform = Some(m);
                         }
                         // トランスフォームが実際に動いているためソート（カリング判定）を汚染
-                        *topo_is_sort_dirty = true;
+                        *topo_is_sort_dirty = true.into();
                         RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
                     }
                     TransitionValue::CornerRadius(cr) => {
@@ -1765,7 +1765,7 @@ impl Context {
         RenderStore::resolve_entity_style_state(
             id,
             allow_transition,
-            self.window.win_last_size.0,
+            self.window.win_last_size,
             &self.system.sys_text_buffers,
             &self.reactive.react_entity_effects,
             &self.contents.cont_input_contents,

@@ -7,7 +7,7 @@ use crate::{
     ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore, ScrollbarStylesSparse, SystemStore,
     TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextContentsSparse, TextEngine,
     TextLayoutSize, TextSpansSparse, TopologyStore, UserSelect, VisualPropertiesSecondary,
-    define_sparse_secondary,
+    WindowScaleFactor, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
 use michiu_view::DodStore;
@@ -418,7 +418,7 @@ impl TextEditStore {
         start_pos: ByteIndex,
         local: LayoutPoint,
         buffer: &Rc<Buffer>,
-        win_scale_factor: f32,
+        win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
         sys_text_engine: &mut TextEngine,
         sys_text_buffers: &TextBufferSparse,
@@ -519,7 +519,7 @@ impl TextEditStore {
     #[track_caller]
     pub(crate) fn handle_select_all(
         id: Entity,
-        win_scale_factor: f32,
+        win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
         sys_text_engine: &mut TextEngine,
         sys_text_buffers: &TextBufferSparse,
@@ -637,7 +637,7 @@ impl TextEditStore {
     pub(crate) fn apply_input_update(
         id: Entity,
         op: InputOp,
-        win_scale_factor: f32,
+        win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
         sys_text_engine: &mut TextEngine,
         sys_text_buffers: &TextBufferSparse,
@@ -807,7 +807,7 @@ impl TextEditStore {
     /// キャレットの物理座標や最終表示テキスト、レイアウト矩形を正確に再計算して `SoA` を更新。
     pub(crate) fn update_input_caret_position(
         id: Entity,
-        win_scale_factor: f32,
+        win_scale_factor: WindowScaleFactor,
         win_last_size: LastWindowSize,
         sys_text_engine: &mut TextEngine,
         sys_text_buffers: &TextBufferSparse,
@@ -922,7 +922,7 @@ impl TextEditStore {
         // IMM32 による IME 変換候補ウィンドウの位置同期を自動実行
         SystemStore::sync_imm_window_position(
             &resolved_geom,
-            win_scale_factor,
+            win_scale_factor.0,
             caret,
             caret_offset,
             scroll_offset,
@@ -1117,7 +1117,7 @@ impl Context {
         TextEditStore::apply_input_update(
             id,
             op,
-            self.window.win_scale_factor.0,
+            self.window.win_scale_factor,
             self.window.win_last_size,
             &mut self.system.sys_text_engine,
             &self.system.sys_text_buffers,

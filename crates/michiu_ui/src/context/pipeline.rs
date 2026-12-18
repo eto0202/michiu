@@ -201,11 +201,11 @@ use crate::{
     DebugStore, DirtyLayoutEntitiesVec, Display, DrawBatch, EdgeInsets, ElementState, Entity,
     EventStore, ExternalMaskSparse, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
     ExternalTextureSparse, FlatDfsSequence, FlexLayout, FocusStore, GradientType, IDENTITY_MATRIX,
-    ImeState, InputContentsSparse, InteractionState, LayoutPoint, LayoutRect, LayoutSize,
-    LayoutStore, LinearGradientInner, MichiuSoA, MichiuUiError, Modifiers, MouseButton,
-    OptionTraceExt, OutputStore, ParentsSecondary, PrevClipRectsSecondary, PrevRectsSecondary,
-    QuadInstance, ReactiveStore, RectsSecondary, RenderData, RenderStore, RendererView,
-    ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry, ScrollBarState,
+    ImeState, InputContentsSparse, InteractionState, IsWindowResized, LastWindowSize, LayoutPoint,
+    LayoutRect, LayoutSize, LayoutStore, LinearGradientInner, MichiuSoA, MichiuUiError, Modifiers,
+    MouseButton, OptionTraceExt, OutputStore, ParentsSecondary, PrevClipRectsSecondary,
+    PrevRectsSecondary, QuadInstance, ReactiveStore, RectsSecondary, RenderData, RenderStore,
+    RendererView, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry, ScrollBarState,
     ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse, StrikethroughStyle,
     SystemStore, TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity, TextEditStore,
     TextEngine, TextLayoutSize, TextSpan, TopologyStore, TraceEventList, UnderlineStyle,
@@ -527,7 +527,7 @@ impl Pipeline {
             RenderStore::resolve_entity_style_state(
                 id,
                 true,
-                cx.window.win_last_size.0,
+                cx.window.win_last_size,
                 &cx.system.sys_text_buffers,
                 &cx.reactive.react_entity_effects,
                 &cx.contents.cont_input_contents,
@@ -913,8 +913,8 @@ impl Pipeline {
 
         Pipeline::resolve_first_pass_rects(
             &scrollbar_el_ids,
-            window_size,
-            window_resized,
+            cx.window.win_last_size,
+            cx.window.win_is_resized,
             cx.window.win_visibility_margin,
             &mut cx.contents.cont_input_contents,
             &mut cx.topology.topo_active_entities,
@@ -941,7 +941,7 @@ impl Pipeline {
         // 全スクロールコンテナの scroll_size を事前計算
         cx.states.scroll.sc_sizes.clear();
         TopologyStore::for_each_visibility(
-            Some(window_size).into(),
+            cx.window.win_last_size,
             cx.window.win_visibility_margin,
             &cx.topology.topo_active_masks,
             &cx.topology.topo_flat_dfs_sequence,
@@ -1067,7 +1067,7 @@ impl Pipeline {
 
         // スクロールバーも加えた、最終的な出力座標の決定
         Pipeline::resolve_final_pass_rects(
-            window_size,
+            cx.window.win_last_size,
             cx.window.win_visibility_margin,
             &mut cx.contents.cont_input_contents,
             &mut cx.topology.topo_active_entities,
@@ -1100,7 +1100,7 @@ impl Pipeline {
         {
             TextEditStore::update_input_caret_position(
                 focused_id,
-                cx.window.win_scale_factor.0,
+                cx.window.win_scale_factor,
                 cx.window.win_last_size,
                 &mut cx.system.sys_text_engine,
                 &cx.system.sys_text_buffers,
@@ -1275,7 +1275,7 @@ impl Pipeline {
             let (autoscroll_occurred, active_pos) = ScrollStore::autoscroll_occurred(
                 id,
                 cx.window.win_last_size,
-                cx.events.evt_current_pointer_position.0,
+                cx.events.evt_current_pointer_position,
                 &mut cx.topology.topo_active_masks,
                 &cx.topology.topo_parents,
                 &mut cx.layouts.lay_dirty_entities,
@@ -2042,8 +2042,8 @@ impl Pipeline {
                 &cx.layouts.lay_basic,
                 &cx.layouts.lay_resolved_basic,
                 &cx.outputs.out_rects,
-                &cx.debug,
                 &cx.acce.acce_accessibility,
+                &cx.debug,
             );
 
             // 次のノードへ
@@ -2188,7 +2188,7 @@ impl Pipeline {
     /// 物理位置を算出して、rects / `clip_rects` と入力状態へマウント
     fn update_entity_output_rect_and_clip(
         id: Entity,
-        window_size: LayoutSize,
+        win_last_size: LastWindowSize,
         cont_input_contents: &mut InputContentsSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
@@ -2203,7 +2203,7 @@ impl Pipeline {
     ) {
         let (abs_rect, parent_clip) = OutputStore::calc_local_rect(
             id,
-            window_size,
+            win_last_size,
             topo_parents,
             lay_taffy_tree,
             lay_taffy_nodes,
@@ -2237,8 +2237,8 @@ impl Pipeline {
     /// 1回目の出力領域決定（静的キャッシュバイパス判定含む）
     fn resolve_first_pass_rects(
         scrollbar_el_ids: &HashSet<Entity>,
-        window_size: LayoutSize,
-        window_resized: bool,
+        win_last_size: LastWindowSize,
+        win_is_resized: IsWindowResized,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut InputContentsSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
@@ -2279,7 +2279,7 @@ impl Pipeline {
 
             // 静的キャッシュの判定と適用
             // 自分自身のスタイルが変わっておらず、親も動いていない、かつモニターリサイズもされていないならキャッシュ利用
-            if !window_resized && !has_style_changed && !parent_changed {
+            if !win_is_resized.0 && !has_style_changed && !parent_changed {
                 let cached_rect = out_prev_rects.find_or_default(id, debug);
                 let cached_clip = out_prev_clip_rects.find_or_default(id, debug);
 
@@ -2290,7 +2290,7 @@ impl Pipeline {
                 let _ = TopologyStore::skip_content_children_if_needed(
                     id,
                     &mut iter,
-                    Some(window_size).into(),
+                    win_last_size,
                     win_visibility_margin,
                     topo_active_masks,
                     lay_basic,
@@ -2302,7 +2302,7 @@ impl Pipeline {
             // キャッシュが無効な場合は共通ヘルパーで再計算
             Pipeline::update_entity_output_rect_and_clip(
                 id,
-                window_size,
+                win_last_size,
                 cont_input_contents,
                 topo_active_entities,
                 topo_active_masks,
@@ -2319,7 +2319,7 @@ impl Pipeline {
             let _ = TopologyStore::skip_content_children_if_needed(
                 id,
                 &mut iter,
-                Some(window_size).into(),
+                win_last_size,
                 win_visibility_margin,
                 topo_active_masks,
                 lay_basic,
@@ -2330,7 +2330,7 @@ impl Pipeline {
 
     /// 最終的な出力領域とアクセシビリティ用のバッファの構築
     fn resolve_final_pass_rects(
-        window_size: LayoutSize,
+        win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut InputContentsSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
@@ -2352,7 +2352,7 @@ impl Pipeline {
         while let Some(id) = iter.next() {
             Pipeline::update_entity_output_rect_and_clip(
                 id,
-                window_size,
+                win_last_size,
                 cont_input_contents,
                 topo_active_entities,
                 topo_active_masks,
@@ -2369,7 +2369,7 @@ impl Pipeline {
             let _ = TopologyStore::skip_content_children_if_needed(
                 id,
                 &mut iter,
-                Some(window_size).into(),
+                win_last_size,
                 win_visibility_margin,
                 topo_active_masks,
                 lay_basic,

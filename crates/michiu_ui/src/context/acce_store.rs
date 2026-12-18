@@ -409,8 +409,8 @@ impl AccessibilityStore {
         lay_basic: &BasicLayoutsSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         out_rects: &RectsSecondary,
-        debug: &DebugStore,
         acce_accessibility: &AccessibilitySparse,
+        debug: &DebugStore,
     ) {
         let rect = out_rects.find_or_default(id, debug);
         let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
