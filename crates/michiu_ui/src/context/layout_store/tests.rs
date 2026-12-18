@@ -13,7 +13,7 @@ struct TestFixture {
     active_masks: ActiveMasksSecondary,
     parents: ParentsSecondary,
     children: ChildrenSecondary,
-    dirty_entities: DirtyLayoutEntitiesVec,
+    dirty_entities: LayoutDirtyEntitiesVec,
     debug: DebugStore,
 }
 
@@ -26,7 +26,7 @@ impl TestFixture {
             active_masks: ActiveMasksSecondary::default(),
             parents: ParentsSecondary::default(),
             children: ChildrenSecondary::default(),
-            dirty_entities: DirtyLayoutEntitiesVec::default(),
+            dirty_entities: LayoutDirtyEntitiesVec::default(),
             debug: DebugStore::new(),
         }
     }

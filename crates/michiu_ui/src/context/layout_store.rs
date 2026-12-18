@@ -36,7 +36,7 @@ impl ResolvedFlexSecondary {
     }
 }
 
-define_vec!(pub struct DirtyLayoutEntitiesVec(Entity));
+define_vec!(pub struct LayoutDirtyEntitiesVec(Entity));
 
 dod_cols! {
     #[derive(Debug, Clone)]
@@ -47,7 +47,7 @@ dod_cols! {
 pub struct LayoutStore {
     #[dod(sub)]
     pub(crate) scrollbar: ScrollbarStore,
-    pub(crate) lay_dirty_entities: DirtyLayoutEntitiesVec,
+    pub(crate) lay_dirty_entities: LayoutDirtyEntitiesVec,
     pub(crate) lay_taffy_tree: TaffyTreeEntity,
     pub(crate) lay_taffy_nodes: TaffyNodesSecondary,
     pub(crate) lay_basic: BasicLayoutsSecondary,
@@ -70,7 +70,7 @@ impl LayoutStore {
     pub(crate) fn new() -> Self {
         Self {
             scrollbar: ScrollbarStore::new(),
-            lay_dirty_entities: DirtyLayoutEntitiesVec(Vec::new()),
+            lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::new()),
             lay_taffy_tree: TaffyTree::new().into(),
             lay_taffy_nodes: TaffyNodesSecondary(SecondaryMap::new()),
             lay_basic: BasicLayoutsSecondary(SecondaryMap::new()),
@@ -87,7 +87,7 @@ impl LayoutStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             scrollbar: ScrollbarStore::with_capacity(c),
-            lay_dirty_entities: DirtyLayoutEntitiesVec(Vec::with_capacity(c.lay_dirty_entities)),
+            lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::with_capacity(c.lay_dirty_entities)),
             lay_taffy_tree: TaffyTree::with_capacity(c.lay_taffy_tree).into(),
             lay_taffy_nodes: TaffyNodesSecondary(SecondaryMap::with_capacity(c.lay_taffy_nodes)),
             lay_basic: BasicLayoutsSecondary(SecondaryMap::with_capacity(c.lay_basic)),
@@ -492,7 +492,7 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn clear_layout_dirty(
         topo_active_masks: &mut ActiveMasksSecondary,
-        lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
+        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
     ) {
         for id in lay_dirty_entities.drain(..) {
             if let Some(mask) = topo_active_masks.find_mut(id) {
@@ -507,7 +507,7 @@ impl LayoutStore {
         id: Entity,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_dirty_entities: &mut DirtyLayoutEntitiesVec,
+        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut TaffyTreeEntity,
         lay_taffy_nodes: &TaffyNodesSecondary,
         debug: &DebugStore,
@@ -555,7 +555,7 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn dirty_entities(&self) -> &DirtyLayoutEntitiesVec {
+    pub fn dirty_entities(&self) -> &LayoutDirtyEntitiesVec {
         &self.lay_dirty_entities
     }
     #[inline]
@@ -602,7 +602,7 @@ impl LayoutStore {
         &mut self.lay_basic
     }
     #[inline]
-    pub fn dirty_entities_mut(&mut self) -> &mut DirtyLayoutEntitiesVec {
+    pub fn dirty_entities_mut(&mut self) -> &mut LayoutDirtyEntitiesVec {
         &mut self.lay_dirty_entities
     }
     #[inline]

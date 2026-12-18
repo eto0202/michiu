@@ -483,7 +483,7 @@ impl Context {
         &self.topology.topo_active_entities
     }
     #[inline]
-    pub fn layout_dirty_entities(&self) -> &DirtyLayoutEntitiesVec {
+    pub fn layout_dirty_entities(&self) -> &LayoutDirtyEntitiesVec {
         &self.layouts.lay_dirty_entities
     }
     #[inline]
