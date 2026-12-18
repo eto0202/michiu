@@ -18,7 +18,7 @@ use crate::{
     RenderBaseVisualSecondary, RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary,
     RenderVisualSecondary, ResizeActiveHover, ResizingState, ScrollOffsetsSecondary,
     ScrollSizesSecondary, ScrollbarStylesSparse, TopoSessionRootsVec, TopoSessionSpawnedVec, SignalId,
-    SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue, TextureAtlas, VirtualKey,
+    SortCacheVec, TopoSortedEntitiesVec, TextCacheKey, TextCacheValue, TextureAtlas, VirtualKey,
 };
 use crate::{ContExternalMaskSparse, TopoFlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1174,7 +1174,7 @@ pub struct TopologyStoreSnapshot {
     pub topo_session_roots: TopoSessionRootsVec,
     pub topo_flat_dfs_sequence: TopoFlatDfsSequence,
     pub topo_effective_z_indices: TopoEffectiveZindicesSecondary,
-    pub topo_sorted_entities: SortedEntitiesVec,
+    pub topo_sorted_entities: TopoSortedEntitiesVec,
     pub topo_sort_cache: SortCacheVec,
     pub topo_is_structure_dirty: bool,
     pub topo_is_sort_dirty: bool,

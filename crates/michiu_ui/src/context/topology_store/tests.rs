@@ -847,7 +847,7 @@ fn test_prepare_sorted_entities() {
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
     let mut effective_z = TopoEffectiveZindicesSecondary::default();
-    let mut sorted = SortedEntitiesVec::default();
+    let mut sorted = TopoSortedEntitiesVec::default();
     let mut sort_cache = SortCacheVec::default();
     let mut is_sort_dirty = IsSortDirty(true);
 
@@ -932,7 +932,7 @@ fn test_hit_test() {
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
     let mut effective_z = TopoEffectiveZindicesSecondary::default();
-    let mut sorted = SortedEntitiesVec::default();
+    let mut sorted = TopoSortedEntitiesVec::default();
     let mut sort_cache = SortCacheVec::default();
     let mut is_sort_dirty = IsSortDirty(true);
 
