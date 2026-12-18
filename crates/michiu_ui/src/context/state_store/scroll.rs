@@ -1,7 +1,7 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
-    ContInputSparse, ContTextSpansSparse, ContTextSparse, CurrentPointerPosition, DEFAULT_FLEX,
-    DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, LastWindowSize,
+    ContInputSparse, ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore,
+    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, LastWindowSize,
     LayoutPoint, LayoutSize, LayoutStore, MichiuSoA, OutputStore, ParentsSecondary,
     PendingScrollIntoView, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
     ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
@@ -474,7 +474,7 @@ impl ScrollStore {
     pub(crate) fn autoscroll_occurred(
         id: Entity,
         win_last_size: LastWindowSize,
-        evt_current_pointer_position: CurrentPointerPosition,
+        evt_current_pointer_position: EventCurrentPointerPos,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut DirtyLayoutEntitiesVec,

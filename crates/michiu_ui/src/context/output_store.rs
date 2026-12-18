@@ -1,8 +1,8 @@
 use crate::{
-    ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary, CapacityConfig,
-    CurrentPointerPosition, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, EventInteractionStates,
-    LastWindowSize, LayoutPoint, LayoutRect, LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary,
-    Position, ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity,
+    ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary, CapacityConfig, DEFAULT_BASIC,
+    DebugStore, EdgeInsets, Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
+    LayoutPoint, LayoutRect, LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary, Position,
+    ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity,
     TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
     define_secondary,
 };
@@ -370,7 +370,7 @@ impl OutputStore {
     #[track_caller]
     pub(crate) fn is_drag_autoscroll_active(
         evt_interaction_states: &EventInteractionStates,
-        evt_current_pointer_position: &CurrentPointerPosition,
+        evt_current_pointer_position: &EventCurrentPointerPos,
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &ClipRectsSecondary,
         debug: &DebugStore,

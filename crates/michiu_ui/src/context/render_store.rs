@@ -2,9 +2,9 @@ use crate::{
     ActiveMasksSecondary, ActiveTransition, AnimationCurve, BaseBasicLayoutsSecondary, BasicLayout,
     BasicLayoutsSecondary, BorderAlignment, BorderStyle, CapacityConfig, CaretBlinkState,
     CascadeInteractionState, ChildrenSecondary, ClipRectsSecondary, Color, ComponentMask,
-    ContInputSparse, Context, CurrentPointerPosition, CursorIcon, DEFAULT_BASIC, DebugStore,
-    DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory, EntitiesSlot, Entity,
-    EntityEffectsSecondary, EventInteractionStates, FocusTrigger, Focusable, FontDate,
+    ContInputSparse, Context, CursorIcon, DEFAULT_BASIC, DebugStore, DirtyLayoutEntitiesVec,
+    EdgeInsets, EffectCategory, EntitiesSlot, Entity, EntityEffectsSecondary,
+    EventCurrentPointerPos, EventInteractionStates, FocusTrigger, Focusable, FontDate,
     GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, IsSortDirty,
     LastWindowSize, LayoutStore, MichiuSoA, ModTarget, Modifier, OutputStore, ParentsSecondary,
     PlaybackCount, Point, PointerEvents, PropertyList, RectsSecondary, ScrollbarDisplay,
@@ -262,7 +262,7 @@ impl RenderStore {
     /// 現在、アクティブに動いているトランジションがあるか判定します
     pub(crate) fn has_active_frame(
         evt_interaction_states: &EventInteractionStates,
-        evt_current_pointer_position: &CurrentPointerPosition,
+        evt_current_pointer_position: &EventCurrentPointerPos,
         cont_input_contents: &ContInputSparse,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &VisualPropertiesSecondary,

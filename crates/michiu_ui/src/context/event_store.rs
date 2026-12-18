@@ -66,14 +66,14 @@ impl MichiuSoA for EventListenersSparse {
 
 dod_cols! {
     #[derive(Debug, Clone, Copy, Default)]
-    pub CurrentPointerPosition(pub Option<LayoutPoint>);
+    pub EventCurrentPointerPos(pub Option<LayoutPoint>);
 }
 
 #[derive(DodStore)]
 pub struct EventStore {
     pub(crate) evt_listeners: EventListenersSparse,
     pub(crate) evt_interaction_states: EventInteractionStates,
-    pub(crate) evt_current_pointer_position: CurrentPointerPosition,
+    pub(crate) evt_current_pointer_position: EventCurrentPointerPos,
     pub(crate) evt_pending_actions: PendingActions,
 }
 

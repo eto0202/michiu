@@ -1,7 +1,7 @@
 use crate::{
     ActiveEntitiesVec, ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayoutsSecondary,
-    CapacityConfig, ChildrenSecondary, ComponentMask, Context, CurrentPointerPosition, DebugStore,
-    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, EntitiesSlot, Entity, EventStore,
+    CapacityConfig, ChildrenSecondary, ComponentMask, Context, DebugStore, DirtyLayoutEntitiesVec,
+    DirtyRenderEntitiesVec, EntitiesSlot, Entity, EventCurrentPointerPos, EventStore,
     FlexLayoutsSecondary, IsSortDirty, IsStructureDirty, LayoutPoint, LayoutRect, LayoutStore,
     MichiuSoA, MichiuUiError, OptionTraceExt, ParentsSecondary, Pipeline, PointerEvents, Position,
     Rect, RectsSecondary, RenderStore, SessionSpawnedVec, TaffyNodesSecondary, TaffyResultTraceExt,
@@ -602,7 +602,7 @@ impl DndStore {
         target_id: Entity,
         holder: Entity,
         drag_prop: &DndDragProperty,
-        evt_current_pointer_position: CurrentPointerPosition,
+        evt_current_pointer_position: EventCurrentPointerPos,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,

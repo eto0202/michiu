@@ -2,8 +2,8 @@ use michiu_view::{DodStore, dod_cols};
 
 use crate::{
     ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout, BasicLayoutsSecondary,
-    ComponentMask, CurrentPointerPosition, CursorIcon, DEFAULT_BASIC, DebugStore,
-    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, EventInteractionStates, LastWindowSize,
+    ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore, DirtyLayoutEntitiesVec,
+    DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
     LayoutPoint, LayoutRect, LayoutStore, Length, MichiuSoA, OutputStore, ParentsSecondary,
     Position, Rect, RectsSecondary, TaffyNodesSecondary, TaffyTreeEntity, TopologyStore, Val,
     VisualPropertiesSecondary,
@@ -186,7 +186,7 @@ impl ResizeStore {
         dir: ResizeDirection,
         evt_interaction_states: &mut EventInteractionStates,
         res_resizing_state: &mut CurrentResizingState,
-        evt_current_pointer_position: CurrentPointerPosition,
+        evt_current_pointer_position: EventCurrentPointerPos,
         topo_parents: &ParentsSecondary,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
