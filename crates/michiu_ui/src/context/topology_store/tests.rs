@@ -10,7 +10,7 @@ struct TopologyFixture {
     topo_parents: TopoParentsSecondary,
     topo_children: TopoChildrenSecondary,
     topo_session_spawned: TopoSessionSpawnedVec,
-    topo_is_structure_dirty: IsStructureDirty,
+    topo_is_structure_dirty: TopoIsStructureDirty,
     topo_is_sort_dirty: IsSortDirty,
     lay_dirty_entities: LayoutDirtyEntitiesVec,
     lay_taffy_tree: LayoutTaffyTree,

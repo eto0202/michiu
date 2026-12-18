@@ -47,7 +47,7 @@ define_smallvec!(pub struct DespawnedQueueVec(Entity, 4));
 
 dod_cols! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-    pub IsStructureDirty(pub bool);
+    pub TopoIsStructureDirty(pub bool);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
     pub IsSortDirty(pub bool);
@@ -128,7 +128,7 @@ pub struct TopologyStore {
     pub(crate) topo_effective_z_indices: TopoEffectiveZindicesSecondary,
     pub(crate) topo_sorted_entities: TopoSortedEntitiesVec,
     pub(crate) topo_sort_cache: TopoSortCacheVec,
-    pub(crate) topo_is_structure_dirty: IsStructureDirty,
+    pub(crate) topo_is_structure_dirty: TopoIsStructureDirty,
     pub(crate) topo_is_sort_dirty: IsSortDirty,
     pub(crate) topo_despawned_queue: DespawnedQueueVec,
     pub(crate) topo_tag_registry: MichiuTagRegistry,
@@ -158,7 +158,7 @@ impl TopologyStore {
             topo_effective_z_indices: TopoEffectiveZindicesSecondary(SecondaryMap::new()),
             topo_sorted_entities: TopoSortedEntitiesVec(Vec::new()),
             topo_sort_cache: TopoSortCacheVec(Vec::new()),
-            topo_is_structure_dirty: IsStructureDirty(true),
+            topo_is_structure_dirty: TopoIsStructureDirty(true),
             topo_is_sort_dirty: IsSortDirty(true),
             topo_despawned_queue: DespawnedQueueVec(SmallVec::new()),
             topo_tag_registry: MichiuTagRegistry::new(),
@@ -236,7 +236,7 @@ impl TopologyStore {
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
         topo_session_spawned: &mut TopoSessionSpawnedVec,
-        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
@@ -271,7 +271,7 @@ impl TopologyStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
-        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -533,7 +533,7 @@ impl TopologyStore {
         child: Entity,
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
-        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
     ) -> Option<Entity> {
         let parent_id = (*topo_parents.at(child))?;
@@ -551,7 +551,7 @@ impl TopologyStore {
         child: Entity,
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
-        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
     ) {
         topo_parents.insert(child, Some(parent));
@@ -571,7 +571,7 @@ impl TopologyStore {
         new_child: Entity,
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
-        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
     ) {
         if let Some(child) = topo_children
@@ -593,7 +593,7 @@ impl TopologyStore {
     pub(crate) fn rebuild_dfs_sequence(
         root: Entity,
         topo_flat_dfs_sequence: &mut TopoFlatDfsSequence,
-        topo_is_structure_dirty: &mut IsStructureDirty,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
         topo_children: &TopoChildrenSecondary,
         debug: &DebugStore,
     ) {
