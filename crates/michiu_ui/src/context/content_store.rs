@@ -148,9 +148,9 @@ impl std::fmt::Debug for ContExternalTextureSparse {
 
 #[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
-pub struct ExternalVisualSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalVisual>>);
+pub struct ContExternalVisualSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalVisual>>);
 
-impl MichiuSoA for ExternalVisualSparse {
+impl MichiuSoA for ContExternalVisualSparse {
     type Item = Arc<dyn ExternalVisual>;
     #[inline]
     fn find(&self, id: Entity) -> Option<&Self::Item> {
@@ -161,7 +161,7 @@ impl MichiuSoA for ExternalVisualSparse {
         self.0.get_mut(id)
     }
 }
-impl std::fmt::Debug for ExternalVisualSparse {
+impl std::fmt::Debug for ContExternalVisualSparse {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut map = f.debug_map();
         for (id, tex) in &self.0 {
@@ -221,7 +221,7 @@ pub struct ContentStore {
     pub(crate) cont_text_spans: ContTextSpansSparse,
     pub(crate) cont_input_contents: ContInputSparse,
     pub(crate) cont_external_textures: ContExternalTextureSparse,
-    pub(crate) cont_external_visual: ExternalVisualSparse,
+    pub(crate) cont_external_visual: ContExternalVisualSparse,
     pub(crate) cont_external_masks: ExternalMaskSparse,
     pub(crate) cont_cut_text: ContentCutText,
 }
@@ -241,7 +241,7 @@ impl ContentStore {
             cont_text_spans: ContTextSpansSparse(SparseSecondaryMap::new()),
             cont_input_contents: ContInputSparse(SparseSecondaryMap::new()),
             cont_external_textures: ContExternalTextureSparse(SparseSecondaryMap::new()),
-            cont_external_visual: ExternalVisualSparse(SparseSecondaryMap::new()),
+            cont_external_visual: ContExternalVisualSparse(SparseSecondaryMap::new()),
             cont_external_masks: ExternalMaskSparse(SparseSecondaryMap::new()),
             cont_cut_text: None.into(),
         }
@@ -263,7 +263,7 @@ impl ContentStore {
             cont_external_textures: ContExternalTextureSparse(SparseSecondaryMap::with_capacity(
                 c.cont_external_textures,
             )),
-            cont_external_visual: ExternalVisualSparse(SparseSecondaryMap::with_capacity(
+            cont_external_visual: ContExternalVisualSparse(SparseSecondaryMap::with_capacity(
                 c.cont_external_visual,
             )),
             cont_external_masks: ExternalMaskSparse(SparseSecondaryMap::with_capacity(
@@ -366,7 +366,7 @@ impl ContentStore {
     }
     #[inline]
     #[must_use]
-    pub fn external_visual(&self) -> &ExternalVisualSparse {
+    pub fn external_visual(&self) -> &ContExternalVisualSparse {
         &self.cont_external_visual
     }
     #[inline]
@@ -396,7 +396,7 @@ impl ContentStore {
         &mut self.cont_text_spans
     }
     #[inline]
-    pub fn external_visual_mut(&mut self) -> &mut ExternalVisualSparse {
+    pub fn external_visual_mut(&mut self) -> &mut ContExternalVisualSparse {
         &mut self.cont_external_visual
     }
     #[inline]
