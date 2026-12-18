@@ -407,7 +407,7 @@ fn custom_none_allows_multiple_effects() {
     let entity = entities[0];
     let mut effects = ReactEffectsSlot::default();
     let mut entity_effects = ReactEntityEffectsSecondary::default();
-    let mut effect_to_entity = EffectToEntitySecondary::default();
+    let mut effect_to_entity = ReactEffectToEntitySecondary::default();
     let mut pending = PendingEntityEffectsVec::default();
 
     let id1 = ReactiveStore::create_entity_effect(
@@ -450,7 +450,7 @@ fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
     let entity = entities[0];
     let mut effects = ReactEffectsSlot::default();
     let mut entity_effects = ReactEntityEffectsSecondary::default();
-    let mut effect_to_entity = EffectToEntitySecondary::default();
+    let mut effect_to_entity = ReactEffectToEntitySecondary::default();
     let mut pending = PendingEntityEffectsVec::default();
 
     let key = 42;
@@ -500,7 +500,7 @@ fn custom_some_different_keys_coexist() {
     let entity = entities[0];
     let mut effects = ReactEffectsSlot::default();
     let mut entity_effects = ReactEntityEffectsSecondary::default();
-    let mut effect_to_entity = EffectToEntitySecondary::default();
+    let mut effect_to_entity = ReactEffectToEntitySecondary::default();
     let mut pending = PendingEntityEffectsVec::default();
 
     let id1 = ReactiveStore::create_entity_effect(

@@ -36,7 +36,7 @@ define_slotmap!(pub struct ReactEffectsSlot(EffectId, Effects));
 
 define_secondary!(pub struct ReactSubscribersSecondary(SignalId, SmallVec<[EffectId; 8]>));
 define_secondary!(pub struct ReactEntityEffectsSecondary(SmallVec<[(EffectCategory, EffectId); 8]>));
-define_secondary!(pub struct EffectToEntitySecondary(EffectId, Entity));
+define_secondary!(pub struct ReactEffectToEntitySecondary(EffectId, Entity));
 
 define_sparse_secondary!(pub struct ProvidersSparseSecondary(FxHashMap<std::any::TypeId, SignalId>));
 
@@ -48,7 +48,7 @@ pub struct ReactiveStore {
     pub(crate) react_effects: ReactEffectsSlot,
     pub(crate) react_subscribers: ReactSubscribersSecondary,
     pub(crate) react_entity_effects: ReactEntityEffectsSecondary,
-    pub(crate) react_effect_to_entity: EffectToEntitySecondary,
+    pub(crate) react_effect_to_entity: ReactEffectToEntitySecondary,
     pub(crate) react_pending_entity_effects: PendingEntityEffectsVec,
     pub(crate) react_providers: ProvidersSparseSecondary,
 }
@@ -68,7 +68,7 @@ impl ReactiveStore {
             react_effects: ReactEffectsSlot(SlotMap::with_key()),
             react_subscribers: ReactSubscribersSecondary(SecondaryMap::new()),
             react_entity_effects: ReactEntityEffectsSecondary(SecondaryMap::new()),
-            react_effect_to_entity: EffectToEntitySecondary(SecondaryMap::new()),
+            react_effect_to_entity: ReactEffectToEntitySecondary(SecondaryMap::new()),
             react_pending_entity_effects: PendingEntityEffectsVec(Vec::new()),
             react_providers: ProvidersSparseSecondary(SparseSecondaryMap::new()),
         }
@@ -86,7 +86,7 @@ impl ReactiveStore {
             react_entity_effects: ReactEntityEffectsSecondary(SecondaryMap::with_capacity(
                 c.react_entity_effects,
             )),
-            react_effect_to_entity: EffectToEntitySecondary(SecondaryMap::with_capacity(
+            react_effect_to_entity: ReactEffectToEntitySecondary(SecondaryMap::with_capacity(
                 c.react_effect_to_entity,
             )),
             react_pending_entity_effects: PendingEntityEffectsVec(Vec::with_capacity(
@@ -145,7 +145,7 @@ impl ReactiveStore {
 
     #[track_caller]
     pub(crate) fn resolve_entity_effect(
-        react_effect_to_entity: &EffectToEntitySecondary,
+        react_effect_to_entity: &ReactEffectToEntitySecondary,
     ) -> Option<Entity> {
         // ACTIVE_EFFECT（エフェクト実行中）から解決
         if let Some(effect_id) = crate::ACTIVE_EFFECT.with(std::cell::Cell::get) {
@@ -183,7 +183,7 @@ impl ReactiveStore {
     pub(crate) fn remove_entity_effect_by_category(
         old_id: EffectId,
         react_effects: &mut ReactEffectsSlot,
-        react_effect_to_entity: &mut EffectToEntitySecondary,
+        react_effect_to_entity: &mut ReactEffectToEntitySecondary,
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
     ) {
         react_effects.remove(old_id); // エフェクト実体を削除
@@ -201,7 +201,7 @@ impl ReactiveStore {
         effect_id: EffectId,
         react_effects: &mut ReactEffectsSlot,
         react_entity_effects: &mut ReactEntityEffectsSecondary,
-        react_effect_to_entity: &mut EffectToEntitySecondary,
+        react_effect_to_entity: &mut ReactEffectToEntitySecondary,
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
     ) {
         // 既に登録済みの場合は、更新処理を行って早期リターン
@@ -230,7 +230,7 @@ impl ReactiveStore {
         category: EffectCategory,
         react_effects: &mut ReactEffectsSlot,
         react_entity_effects: &mut ReactEntityEffectsSecondary,
-        react_effect_to_entity: &mut EffectToEntitySecondary,
+        react_effect_to_entity: &mut ReactEffectToEntitySecondary,
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
         f: F,
     ) -> EffectId
@@ -323,7 +323,7 @@ impl ReactiveStore {
 
     #[inline]
     #[must_use]
-    pub fn effect_to_entity(&self) -> &EffectToEntitySecondary {
+    pub fn effect_to_entity(&self) -> &ReactEffectToEntitySecondary {
         &self.react_effect_to_entity
     }
     #[inline]
@@ -358,7 +358,7 @@ impl ReactiveStore {
     }
 
     #[inline]
-    pub fn effect_to_entity_mut(&mut self) -> &mut EffectToEntitySecondary {
+    pub fn effect_to_entity_mut(&mut self) -> &mut ReactEffectToEntitySecondary {
         &mut self.react_effect_to_entity
     }
     #[inline]
