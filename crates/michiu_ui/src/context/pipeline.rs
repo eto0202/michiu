@@ -200,8 +200,8 @@ use crate::{
     CornerRadius, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets,
     ElementState, Entity, EventStore, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
     FlexLayout, FocusStore, GradientType, IDENTITY_MATRIX, ImeState, InteractionState,
-    WindowIsResized, WindowLastSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
-    LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
+    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, LinearGradientInner, MichiuSoA, MichiuUiError,
     Modifiers, MouseButton, OptionTraceExt, OutClipRectsSecondary, OutPrevClipRectsSecondary,
     OutPrevRectsSecondary, OutRectsSecondary, OutputStore, QuadInstance, ReactiveStore,
@@ -210,8 +210,9 @@ use crate::{
     StrikethroughStyle, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore,
     TextLayoutSize, TextSpan, TopoActiveEntitiesVec, TopoFlatDfsSequence, TopoMasksSecondary,
     TopoParentsSecondary, TopologyStore, TraceEventList, UnderlineStyle, VirtualKey,
-    VisualProperty, WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
-    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
+    VisualProperty, WindowIsResized, WindowLastSize, WindowVisibilityMargin, bind_context,
+    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
+    handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{

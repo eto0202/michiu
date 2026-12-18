@@ -1,6 +1,6 @@
 use crate::{
-    CapacityConfig, Context, DefaultWindowHimc, Entity, InputContents, LayoutPoint, LayoutRect,
-    MichiuSoA, MichiuUiError, ResolvedGeometry, SysTextEngine, define_sparse_secondary,
+    CapacityConfig, Context, Entity, InputContents, LayoutPoint, LayoutRect, MichiuSoA,
+    MichiuUiError, ResolvedGeometry, SysTextEngine, WindowDefaultHimc, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
 use michiu_view::{DodCol, DodStore, dod_cols};
@@ -254,7 +254,7 @@ impl SystemStore {
     #[inline]
     pub(crate) fn unassociate_ime(
         contents: &InputContents,
-        win_default_himc: &mut DefaultWindowHimc,
+        win_default_himc: &mut WindowDefaultHimc,
     ) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
@@ -282,7 +282,7 @@ impl SystemStore {
     }
 
     #[inline]
-    pub(crate) fn reset_ime_default_state(win_default_himc: &DefaultWindowHimc) {
+    pub(crate) fn reset_ime_default_state(win_default_himc: &WindowDefaultHimc) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
             return;

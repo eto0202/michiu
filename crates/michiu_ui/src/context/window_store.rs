@@ -13,7 +13,7 @@ dod_cols! {
     pub WindowLastSize(pub Option<LayoutSize>);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq)]
-    pub DefaultWindowHimc(pub Option<HIMC>);
+    pub WindowDefaultHimc(pub Option<HIMC>);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq)]
     pub WindowVisibilityMargin(pub Option<LayoutSize>);
@@ -24,7 +24,7 @@ pub struct WindowStore {
     pub(crate) win_scale_factor: WindowScaleFactor,
     pub(crate) win_is_resized: WindowIsResized,
     pub(crate) win_last_size: WindowLastSize,
-    pub(crate) win_default_himc: DefaultWindowHimc,
+    pub(crate) win_default_himc: WindowDefaultHimc,
     pub(crate) win_visibility_margin: WindowVisibilityMargin,
 }
 

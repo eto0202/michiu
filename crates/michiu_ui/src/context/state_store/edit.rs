@@ -1,14 +1,14 @@
 use crate::{
     ByteIndex, CapacityConfig, CharIndex, Color, ComponentMask, ContInputSparse,
     ContTextSpansSparse, ContTextSparse, Context, DEFAULT_FLEX, DebugStore, Entity,
-    EventInteractionStates, InputContents, WindowLastSize, LayoutDirtyEntitiesVec, LayoutPoint,
-    LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
+    EventInteractionStates, InputContents, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuString, OutRectsSecondary,
     RenderBaseVisualSecondary, RenderDirtyEntitiesVec, RenderStore, RenderVisualSecondary,
     ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore,
     ScrollbarStylesSparse, SysTextBufferSparse, SysTextEngine, SystemStore, TextLayoutSize,
-    TopoMasksSecondary, TopoParentsSecondary, TopologyStore, UserSelect, WindowScaleFactor,
-    define_sparse_secondary,
+    TopoMasksSecondary, TopoParentsSecondary, TopologyStore, UserSelect, WindowLastSize,
+    WindowScaleFactor, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
 use michiu_view::DodStore;
