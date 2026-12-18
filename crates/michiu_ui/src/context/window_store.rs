@@ -7,7 +7,7 @@ dod_cols! {
     pub WindowScaleFactor(pub f32);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd)]
-    pub IsWindowResized(pub bool);
+    pub WindowIsResized(pub bool);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq)]
     pub LastWindowSize(pub Option<LayoutSize>);
@@ -22,7 +22,7 @@ dod_cols! {
 #[derive(Clone, DodStore)]
 pub struct WindowStore {
     pub(crate) win_scale_factor: WindowScaleFactor,
-    pub(crate) win_is_resized: IsWindowResized,
+    pub(crate) win_is_resized: WindowIsResized,
     pub(crate) win_last_size: LastWindowSize,
     pub(crate) win_default_himc: DefaultWindowHimc,
     pub(crate) win_visibility_margin: WindowVisibilityMargin,

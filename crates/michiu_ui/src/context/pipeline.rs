@@ -200,7 +200,7 @@ use crate::{
     CornerRadius, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets,
     ElementState, Entity, EventStore, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
     FlexLayout, FocusStore, GradientType, IDENTITY_MATRIX, ImeState, InteractionState,
-    IsWindowResized, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
+    WindowIsResized, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, LinearGradientInner, MichiuSoA, MichiuUiError,
     Modifiers, MouseButton, OptionTraceExt, OutClipRectsSecondary, OutPrevClipRectsSecondary,
@@ -2238,7 +2238,7 @@ impl Pipeline {
     fn resolve_first_pass_rects(
         scrollbar_el_ids: &HashSet<Entity>,
         win_last_size: LastWindowSize,
-        win_is_resized: IsWindowResized,
+        win_is_resized: WindowIsResized,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut ContInputSparse,
         topo_active_entities: &mut TopoActiveEntitiesVec,
