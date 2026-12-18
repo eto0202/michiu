@@ -85,7 +85,7 @@ dod_cols! {
     pub RenderActiveExternalVisualHash(pub FxHashSet<Entity>);
 
     #[derive(Debug, Clone, Default)]
-    pub LastTickTime(pub Option<Instant>);
+    pub RenderLastTickTime(pub Option<Instant>);
 }
 
 #[derive(DodStore)]
@@ -97,7 +97,7 @@ pub struct RenderStore {
     pub(crate) rnd_active_transitions: RenderActiveTransitionsSparse,
     pub(crate) rnd_active_animations: RenderActiveAnimationsSparse,
     pub(crate) rnd_active_external_visual: RenderActiveExternalVisualHash,
-    pub(crate) rnd_last_tick_time: LastTickTime,
+    pub(crate) rnd_last_tick_time: RenderLastTickTime,
 }
 
 impl Default for RenderStore {
@@ -1563,7 +1563,7 @@ impl RenderStore {
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut RenderActiveTransitionsSparse,
-        rnd_last_tick_time: &mut LastTickTime,
+        rnd_last_tick_time: &mut RenderLastTickTime,
         debug: &DebugStore,
     ) {
         const FRAME_TIME_120FPS: Duration = Duration::from_nanos(8_333_333);
