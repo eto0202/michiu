@@ -32,7 +32,7 @@ pub struct ResizingState {
 
 dod_cols! {
     #[derive(Debug, Clone)]
-    pub CurrentResizingState(pub Option<ResizingState>);
+    pub ResizeCurrentState(pub Option<ResizingState>);
 
     #[derive(Debug, Clone, Copy)]
     pub ActiveResizeHover(pub Option<(Entity, ResizeDirection)>);
@@ -40,7 +40,7 @@ dod_cols! {
 
 #[derive(DodStore)]
 pub(crate) struct ResizeStore {
-    pub(crate) res_resizing_state: CurrentResizingState,
+    pub(crate) res_resizing_state: ResizeCurrentState,
     pub(crate) res_active_resize_hover: ActiveResizeHover,
 }
 
@@ -185,7 +185,7 @@ impl ResizeStore {
         id: Entity,
         dir: ResizeDirection,
         evt_interaction_states: &mut EventInteractionStates,
-        res_resizing_state: &mut CurrentResizingState,
+        res_resizing_state: &mut ResizeCurrentState,
         evt_current_pointer_position: EventCurrentPointerPos,
         topo_parents: &ParentsSecondary,
         lay_basic: &mut LayoutBasicSecondary,
