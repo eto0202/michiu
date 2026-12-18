@@ -10,15 +10,15 @@ use crate::{
     ContTextSpansSparse, ContTextSparse, Context, DespawnedQueueVec, DirtyLayoutEntitiesVec,
     DirtyRenderEntitiesVec, DndDragPropertiesSparse, DndDropPropertiesSparse, EffectId,
     EffectToEntitySecondary, EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity,
-    EntityEffectsSecondary, EventInteractionStates, FlexLayoutsSecondary,
+    EntityEffectsSecondary, EventInteractionStates, EventPendingActionsVec, FlexLayoutsSecondary,
     InteractionPropertiesSecondary, LayoutPoint, LayoutRect, LayoutSize, MichiuString,
-    MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingActions,
-    PendingEntityEffectsVec, PrevClipRectsSecondary, PrevRectsSecondary, ProvidersSparseSecondary,
-    QuadInstance, RectsSecondary, RenderData, ResizingState, ResolvedBasicSecondary,
-    ResolvedFlexSecondary, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
-    SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
-    SortCacheVec, SortedEntitiesVec, SubscribersSecondary, TaffyNodesSecondary, TextCacheKey,
-    TextCacheValue, TextSelectionsSparse, TextureAtlas, VirtualKey, VisualPropertiesSecondary,
+    MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingEntityEffectsVec,
+    PrevClipRectsSecondary, PrevRectsSecondary, ProvidersSparseSecondary, QuadInstance,
+    RectsSecondary, RenderData, ResizingState, ResolvedBasicSecondary, ResolvedFlexSecondary,
+    ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse, SelectedRectsSparse,
+    SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId, SortCacheVec,
+    SortedEntitiesVec, SubscribersSecondary, TaffyNodesSecondary, TextCacheKey, TextCacheValue,
+    TextSelectionsSparse, TextureAtlas, VirtualKey, VisualPropertiesSecondary,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1149,7 +1149,7 @@ pub struct ReactiveStoreSnapshot {
 pub struct EventStoreSnapshot {
     pub evt_interaction_states: EventInteractionStates,
     pub evt_current_pointer_position: Option<LayoutPoint>,
-    pub evt_pending_actions: PendingActions,
+    pub evt_pending_actions: EventPendingActionsVec,
 }
 
 #[derive(Clone)]

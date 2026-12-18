@@ -46,7 +46,7 @@ impl EventInteractionStates {
     }
 }
 
-define_vec!(pub struct PendingActions(EventAction));
+define_vec!(pub struct EventPendingActionsVec(EventAction));
 
 #[derive(Debug, Default, Deref, DerefMut, IntoIterator, DodCol)]
 #[into_iterator(owned, ref, ref_mut)]
@@ -74,7 +74,7 @@ pub struct EventStore {
     pub(crate) evt_listeners: EventListenersSparse,
     pub(crate) evt_interaction_states: EventInteractionStates,
     pub(crate) evt_current_pointer_position: EventCurrentPointerPos,
-    pub(crate) evt_pending_actions: PendingActions,
+    pub(crate) evt_pending_actions: EventPendingActionsVec,
 }
 
 impl Default for EventStore {
@@ -91,7 +91,7 @@ impl EventStore {
             evt_listeners: EventListenersSparse(SparseSecondaryMap::new()),
             evt_interaction_states: EventInteractionStates::new(),
             evt_current_pointer_position: None.into(),
-            evt_pending_actions: PendingActions(Vec::new()),
+            evt_pending_actions: EventPendingActionsVec(Vec::new()),
         }
     }
 
@@ -100,7 +100,7 @@ impl EventStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             evt_listeners: EventListenersSparse(SparseSecondaryMap::with_capacity(c.evt_listeners)),
-            evt_pending_actions: PendingActions(Vec::with_capacity(c.evt_pending_actions)),
+            evt_pending_actions: EventPendingActionsVec(Vec::with_capacity(c.evt_pending_actions)),
             ..Default::default()
         }
     }
@@ -135,7 +135,7 @@ impl EventStore {
     }
     #[inline]
     #[must_use]
-    pub fn pending_actions(&self) -> &PendingActions {
+    pub fn pending_actions(&self) -> &EventPendingActionsVec {
         &self.evt_pending_actions
     }
 
@@ -152,7 +152,7 @@ impl EventStore {
         &mut self.evt_listeners
     }
     #[inline]
-    pub fn pending_actions_mut(&mut self) -> &mut PendingActions {
+    pub fn pending_actions_mut(&mut self) -> &mut EventPendingActionsVec {
         &mut self.evt_pending_actions
     }
 }
