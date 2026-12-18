@@ -17,14 +17,14 @@ use std::ops::Range;
 
 /// 実行時にウィンドウ内で現在アクティブになっている各状態の `Entity` を管理。
 #[derive(Debug, Clone, Copy, Default, PartialEq, DodCol)]
-pub struct ActiveInteractionStates {
+pub struct EventInteractionStates {
     pub hovered: Option<Entity>,
     pub focused: Option<Entity>,
     pub pressed: Option<Entity>,
     pub dragged: Option<Entity>,
 }
 
-impl ActiveInteractionStates {
+impl EventInteractionStates {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -72,7 +72,7 @@ dod_cols! {
 #[derive(DodStore)]
 pub struct EventStore {
     pub(crate) evt_listeners: EventListenersSparse,
-    pub(crate) evt_interaction_states: ActiveInteractionStates,
+    pub(crate) evt_interaction_states: EventInteractionStates,
     pub(crate) evt_current_pointer_position: CurrentPointerPosition,
     pub(crate) evt_pending_actions: PendingActions,
 }
@@ -89,7 +89,7 @@ impl EventStore {
     pub(crate) fn new() -> Self {
         Self {
             evt_listeners: EventListenersSparse(SparseSecondaryMap::new()),
-            evt_interaction_states: ActiveInteractionStates::new(),
+            evt_interaction_states: EventInteractionStates::new(),
             evt_current_pointer_position: None.into(),
             evt_pending_actions: PendingActions(Vec::new()),
         }
@@ -108,7 +108,7 @@ impl EventStore {
     #[inline]
     pub(crate) fn clear(&mut self) {
         self.evt_listeners.clear();
-        self.evt_interaction_states = ActiveInteractionStates::new();
+        self.evt_interaction_states = EventInteractionStates::new();
         self.evt_current_pointer_position.0 = None;
     }
 
@@ -125,7 +125,7 @@ impl EventStore {
     }
     #[inline]
     #[must_use]
-    pub fn interaction_states(&self) -> &ActiveInteractionStates {
+    pub fn interaction_states(&self) -> &EventInteractionStates {
         &self.evt_interaction_states
     }
     #[inline]
@@ -144,7 +144,7 @@ impl EventStore {
         &mut self.evt_current_pointer_position
     }
     #[inline]
-    pub fn interaction_states_mut(&mut self) -> &mut ActiveInteractionStates {
+    pub fn interaction_states_mut(&mut self) -> &mut EventInteractionStates {
         &mut self.evt_interaction_states
     }
     #[inline]

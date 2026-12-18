@@ -1,10 +1,10 @@
 use crate::{
-    ActiveInteractionStates, ActiveMasksSecondary, ActiveTransition, AnimationCurve,
-    BaseBasicLayoutsSecondary, BasicLayout, BasicLayoutsSecondary, BorderAlignment, BorderStyle,
-    CapacityConfig, CaretBlinkState, CascadeInteractionState, ChildrenSecondary,
-    ClipRectsSecondary, Color, ComponentMask, ContInputSparse, Context, CurrentPointerPosition,
-    CursorIcon, DEFAULT_BASIC, DebugStore, DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory,
-    EntitiesSlot, Entity, EntityEffectsSecondary, FocusTrigger, Focusable, FontDate,
+    ActiveMasksSecondary, ActiveTransition, AnimationCurve, BaseBasicLayoutsSecondary, BasicLayout,
+    BasicLayoutsSecondary, BorderAlignment, BorderStyle, CapacityConfig, CaretBlinkState,
+    CascadeInteractionState, ChildrenSecondary, ClipRectsSecondary, Color, ComponentMask,
+    ContInputSparse, Context, CurrentPointerPosition, CursorIcon, DEFAULT_BASIC, DebugStore,
+    DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory, EntitiesSlot, Entity,
+    EntityEffectsSecondary, EventInteractionStates, FocusTrigger, Focusable, FontDate,
     GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, IsSortDirty,
     LastWindowSize, LayoutStore, MichiuSoA, ModTarget, Modifier, OutputStore, ParentsSecondary,
     PlaybackCount, Point, PointerEvents, PropertyList, RectsSecondary, ScrollbarDisplay,
@@ -239,7 +239,7 @@ impl RenderStore {
 
     #[inline]
     pub(crate) fn has_blinking_caret(
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         cont_input_contents: &ContInputSparse,
     ) -> bool {
         evt_interaction_states
@@ -261,7 +261,7 @@ impl RenderStore {
 
     /// 現在、アクティブに動いているトランジションがあるか判定します
     pub(crate) fn has_active_frame(
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &CurrentPointerPosition,
         cont_input_contents: &ContInputSparse,
         bar_styles: &ScrollbarStylesSparse,
@@ -1322,7 +1322,7 @@ impl RenderStore {
     #[track_caller]
     pub(crate) fn resolve_cursor(
         hovered_id: Entity,
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         topo_parents: &ParentsSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,

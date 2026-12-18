@@ -1,13 +1,13 @@
 use crate::{
-    AccessibilityStore, ActiveInteractionStates, BaseVisualPropertiesSecondary,
-    BasicLayoutsSecondary, CapacityConfig, ClipRectsSecondary, ComponentMask, ContentStore,
-    ContentVisibility, Context, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
-    EventStore, FlexLayoutsSecondary, IDENTITY_MATRIX, LastWindowSize, LayoutPoint, LayoutRect,
-    LayoutStore, MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt, OutputStore,
-    PointerEvents, ReactiveStore, RectsSecondary, RenderStore, ResultTraceExt, StateStore,
-    SystemStore, TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity,
-    VisualPropertiesSecondary, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
-    define_secondary, define_smallvec, define_vec,
+    AccessibilityStore, BaseVisualPropertiesSecondary, BasicLayoutsSecondary, CapacityConfig,
+    ClipRectsSecondary, ComponentMask, ContentStore, ContentVisibility, Context, DebugStore,
+    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, EventInteractionStates, EventStore,
+    FlexLayoutsSecondary, IDENTITY_MATRIX, LastWindowSize, LayoutPoint, LayoutRect, LayoutStore,
+    MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt, OutputStore, PointerEvents,
+    ReactiveStore, RectsSecondary, RenderStore, ResultTraceExt, StateStore, SystemStore,
+    TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity, VisualPropertiesSecondary,
+    WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag, define_secondary, define_smallvec,
+    define_vec,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{MichiuTrace, trace_lifecycle};
@@ -1094,7 +1094,7 @@ impl TopologyStore {
     pub(crate) fn hit_test(
         point: LayoutPoint,
         win_last_size: LastWindowSize,
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         topo_entities: &EntitiesSlot,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,

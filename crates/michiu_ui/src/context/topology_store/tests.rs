@@ -958,7 +958,7 @@ fn test_hit_test() {
     out_clip_rects.insert(e1, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
     out_clip_rects.insert(e2, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
 
-    let mut interaction_states = ActiveInteractionStates::default();
+    let mut interaction_states = EventInteractionStates::default();
 
     // 1. 重なり領域 (75, 75) のテスト -> 前面にある e2 がヒット
     let p_overlap = LayoutPoint { x: 75.0, y: 75.0 };

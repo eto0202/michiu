@@ -1,6 +1,6 @@
 use crate::{
-    ActiveInteractionStates, ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary,
-    CapacityConfig, CurrentPointerPosition, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity,
+    ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary, CapacityConfig,
+    CurrentPointerPosition, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, EventInteractionStates,
     LastWindowSize, LayoutPoint, LayoutRect, LayoutSize, LayoutStore, MichiuSoA, ParentsSecondary,
     Position, ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TaffyTreeEntity,
     TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
@@ -369,7 +369,7 @@ impl OutputStore {
     /// 現在テキスト選択ドラッグ中かつ、マウスポインタが要素の可視境界外にあるかを判定
     #[track_caller]
     pub(crate) fn is_drag_autoscroll_active(
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &CurrentPointerPosition,
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &ClipRectsSecondary,

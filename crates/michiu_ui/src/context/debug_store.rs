@@ -3,22 +3,22 @@ use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProp
 #[allow(unused)]
 use crate::{
     ActiveAnimationsSparse, ActiveDragState, ActiveEntitiesVec, ActiveExternalVisualHashSet,
-    ActiveInteractionStates, ActiveMasksSecondary, ActiveResizeHover, ActiveTransitionsSparse,
-    Backdrop, BaseBasicLayoutsSecondary, BaseFlexLayoutsSecondary, BaseVisualPropertiesSecondary,
+    ActiveMasksSecondary, ActiveResizeHover, ActiveTransitionsSparse, Backdrop,
+    BaseBasicLayoutsSecondary, BaseFlexLayoutsSecondary, BaseVisualPropertiesSecondary,
     BasicLayoutsSecondary, BatchType, CapacityConfig, ChildrenSecondary, ClipRectsSecondary,
     ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse,
     ContTextSpansSparse, ContTextSparse, Context, DespawnedQueueVec, DirtyLayoutEntitiesVec,
     DirtyRenderEntitiesVec, DndDragPropertiesSparse, DndDropPropertiesSparse, EffectId,
     EffectToEntitySecondary, EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity,
-    EntityEffectsSecondary, FlexLayoutsSecondary, InteractionPropertiesSecondary, LayoutPoint,
-    LayoutRect, LayoutSize, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
-    ParentsSecondary, PendingActions, PendingEntityEffectsVec, PrevClipRectsSecondary,
-    PrevRectsSecondary, ProvidersSparseSecondary, QuadInstance, RectsSecondary, RenderData,
-    ResizingState, ResolvedBasicSecondary, ResolvedFlexSecondary, ScrollOffsetsSecondary,
-    ScrollSizesSecondary, ScrollbarStylesSparse, SelectedRectsSparse, SelectionStartIndexSparse,
-    SessionRootsVec, SessionSpawnedVec, SignalId, SortCacheVec, SortedEntitiesVec,
-    SubscribersSecondary, TaffyNodesSecondary, TextCacheKey, TextCacheValue, TextSelectionsSparse,
-    TextureAtlas, VirtualKey, VisualPropertiesSecondary,
+    EntityEffectsSecondary, EventInteractionStates, FlexLayoutsSecondary,
+    InteractionPropertiesSecondary, LayoutPoint, LayoutRect, LayoutSize, MichiuString,
+    MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingActions,
+    PendingEntityEffectsVec, PrevClipRectsSecondary, PrevRectsSecondary, ProvidersSparseSecondary,
+    QuadInstance, RectsSecondary, RenderData, ResizingState, ResolvedBasicSecondary,
+    ResolvedFlexSecondary, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
+    SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
+    SortCacheVec, SortedEntitiesVec, SubscribersSecondary, TaffyNodesSecondary, TextCacheKey,
+    TextCacheValue, TextSelectionsSparse, TextureAtlas, VirtualKey, VisualPropertiesSecondary,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1147,7 +1147,7 @@ pub struct ReactiveStoreSnapshot {
 
 #[derive(Clone)]
 pub struct EventStoreSnapshot {
-    pub evt_interaction_states: ActiveInteractionStates,
+    pub evt_interaction_states: EventInteractionStates,
     pub evt_current_pointer_position: Option<LayoutPoint>,
     pub evt_pending_actions: PendingActions,
 }

@@ -1,5 +1,5 @@
 use crate::{
-    ActiveInteractionStates, ActiveMasksSecondary, CapacityConfig, CaretBlinkState, Entity,
+    ActiveMasksSecondary, CapacityConfig, CaretBlinkState, Entity, EventInteractionStates,
     ExternalMask, ExternalTexture, ExternalVisual, InputContents, LayoutRect, MichiuString,
     TextLayoutSize, TextSpan, VisualPropertiesSecondary, define_sparse_secondary, soa::MichiuSoA,
 };
@@ -321,7 +321,7 @@ impl ContentStore {
 
     #[inline]
     pub(crate) fn sync_caret_state(
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         cont_input_contents: &mut ContInputSparse,
     ) -> bool {
         let Some(e) = evt_interaction_states.focused else {

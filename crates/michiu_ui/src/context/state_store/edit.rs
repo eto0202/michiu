@@ -1,12 +1,12 @@
 use crate::{
-    ActiveInteractionStates, ActiveMasksSecondary, BaseVisualPropertiesSecondary, ByteIndex,
-    CapacityConfig, CharIndex, Color, ComponentMask, ContInputSparse, ContTextSpansSparse,
-    ContTextSparse, Context, DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec,
-    DirtyRenderEntitiesVec, Entity, InputContents, LastWindowSize, LayoutPoint, LayoutRect,
-    LayoutSize, MichiuSoA, MichiuString, ParentsSecondary, RectsSecondary, RenderStore,
-    ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry, ScrollOffsetsSecondary,
-    ScrollSizesSecondary, ScrollStore, ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary,
-    TaffyTreeEntity, TextBufferSparse, TextEngine, TextLayoutSize, TopologyStore, UserSelect,
+    ActiveMasksSecondary, BaseVisualPropertiesSecondary, ByteIndex, CapacityConfig, CharIndex,
+    Color, ComponentMask, ContInputSparse, ContTextSpansSparse, ContTextSparse, Context,
+    DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity,
+    EventInteractionStates, InputContents, LastWindowSize, LayoutPoint, LayoutRect, LayoutSize,
+    MichiuSoA, MichiuString, ParentsSecondary, RectsSecondary, RenderStore, ResolvedBasicSecondary,
+    ResolvedFlexSecondary, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary,
+    ScrollStore, ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity,
+    TextBufferSparse, TextEngine, TextLayoutSize, TopologyStore, UserSelect,
     VisualPropertiesSecondary, WindowScaleFactor, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
@@ -282,7 +282,7 @@ impl TextEditStore {
     /// 現在フォーカスされている要素で範囲選択されている文字列を取得します。
     #[track_caller]
     pub(crate) fn get_selected_text(
-        evt_interaction_states: &ActiveInteractionStates,
+        evt_interaction_states: &EventInteractionStates,
         cont_text_contents: &ContTextSparse,
         rnd_visual: &VisualPropertiesSecondary,
         edit_selections: &TextSelectionsSparse,
