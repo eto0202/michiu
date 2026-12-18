@@ -6,7 +6,7 @@ use crate::{
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary,
     OutRectsSecondary, OutputStore, ParentsSecondary, Position, RenderDirtyEntitiesVec,
     RenderStore, RenderVisualSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse,
-    SysTextEngine, SystemStore, TextBufferSparse, UserSelect, Val, WindowStore, define_secondary,
+    SysTextEngine, SystemStore, SysTextBufferSparse, UserSelect, Val, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -542,7 +542,7 @@ impl ScrollStore {
     pub(crate) fn get_scroll_size(
         id: Entity,
         sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &TextBufferSparse,
+        sys_text_buffers: &SysTextBufferSparse,
         cont_text_contents: &ContTextSparse,
         cont_text_spans: &ContTextSpansSparse,
         cont_input_contents: &ContInputSparse,

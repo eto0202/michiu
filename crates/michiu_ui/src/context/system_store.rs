@@ -63,7 +63,7 @@ pub(crate) type TaskRecv = Box<dyn FnOnce(&mut Context) + Send + 'static>;
 
 dod_cols! {
     #[derive(Debug, Clone, Default)]
-    pub TextBufferSparse(pub RefCell<TextBufferSparseInner>);
+    pub SysTextBufferSparse(pub RefCell<TextBufferSparseInner>);
 
     #[derive(Debug)]
     pub TaskReceiver(pub Receiver<TaskRecv>);
@@ -72,7 +72,7 @@ dod_cols! {
 #[derive(DodStore)]
 pub struct SystemStore {
     pub(crate) sys_text_engine: SysTextEngine,
-    pub(crate) sys_text_buffers: TextBufferSparse,
+    pub(crate) sys_text_buffers: SysTextBufferSparse,
     pub(crate) sys_task_sender: MichiuTaskSender,
     pub(crate) sys_task_receiver: TaskReceiver,
 }
@@ -135,7 +135,7 @@ impl SystemStore {
 impl SystemStore {
     /// テキスト変更やスタイル更新時にキャッシュを安全に破棄します。
     #[inline]
-    pub(crate) fn clear_text_buffer_cache(id: Entity, sys_text_buffers: &TextBufferSparse) {
+    pub(crate) fn clear_text_buffer_cache(id: Entity, sys_text_buffers: &SysTextBufferSparse) {
         sys_text_buffers.borrow_mut().remove(id);
     }
 
@@ -144,7 +144,7 @@ impl SystemStore {
     pub(crate) fn get_or_create_text_buffer<F>(
         id: Entity,
         max_width_opt: Option<f32>,
-        sys_text_buffers: &TextBufferSparse,
+        sys_text_buffers: &SysTextBufferSparse,
         create_buffer: F,
     ) -> Rc<Buffer>
     where

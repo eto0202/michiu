@@ -9,7 +9,7 @@ use crate::{
     LayoutTaffyTree, MichiuSoA, ModTarget, Modifier, OutClipRectsSecondary, OutRectsSecondary,
     OutputStore, ParentsSecondary, PlaybackCount, Point, PointerEvents, PropertyList,
     ReactEntityEffectsSecondary, ScrollbarDisplay, ScrollbarStylesSparse, SystemStore, TargetStyle,
-    TextBufferSparse, TopologyStore, TransitionValue, UserSelect, Val, VisualProperty,
+    SysTextBufferSparse, TopologyStore, TransitionValue, UserSelect, Val, VisualProperty,
     define_secondary, define_sparse_secondary, define_vec,
 };
 use derive_more::IntoIterator;
@@ -696,7 +696,7 @@ impl RenderStore {
         id: Entity,
         allow_transition: bool,
         win_last_size: LastWindowSize,
-        sys_text_buffers: &TextBufferSparse,
+        sys_text_buffers: &SysTextBufferSparse,
         react_entity_effects: &ReactEntityEffectsSecondary,
         cont_input_contents: &ContInputSparse,
         topo_active_masks: &mut ActiveMasksSecondary,
@@ -930,7 +930,7 @@ impl RenderStore {
     fn resolve_visual_styles(
         id: Entity,
         allow_transition: bool,
-        sys_text_buffers: &TextBufferSparse,
+        sys_text_buffers: &SysTextBufferSparse,
         react_entity_effects: &ReactEntityEffectsSecondary,
         cont_input_contents: &ContInputSparse,
         topo_active_masks: &mut ActiveMasksSecondary,
