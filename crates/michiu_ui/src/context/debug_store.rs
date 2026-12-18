@@ -17,7 +17,7 @@ use crate::{
     RenderActiveAnimationsSparse, RenderActiveExternalVisualHash, RenderActiveTransitionsSparse,
     RenderBaseVisualSecondary, RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary,
     RenderVisualSecondary, ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary,
-    ScrollbarStylesSparse, SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec,
+    ScrollbarStylesSparse, SelectedRectsSparse, EditSelectionStartIdxSparse, SessionRootsVec,
     SessionSpawnedVec, SignalId, SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue,
     EditTextSelectionsSparse, TextureAtlas, VirtualKey,
 };
@@ -1213,7 +1213,7 @@ pub struct ScrollStoreSnapshot {
 #[derive(Clone)]
 pub struct TextEditStoreSnapshot {
     pub edit_selections: EditTextSelectionsSparse,
-    pub edit_selection_start_index: SelectionStartIndexSparse,
+    pub edit_selection_start_index: EditSelectionStartIdxSparse,
     pub edit_selected_rects: SelectedRectsSparse,
 }
 

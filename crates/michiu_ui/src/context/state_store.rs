@@ -95,7 +95,7 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn selection_start_index(&self) -> &SelectionStartIndexSparse {
+    pub fn selection_start_index(&self) -> &EditSelectionStartIdxSparse {
         &self.edit.edit_selection_start_index
     }
     #[inline]
@@ -141,7 +141,7 @@ impl StateStore {
         &mut self.edit.edit_selected_rects
     }
     #[inline]
-    pub fn selection_start_index_mut(&mut self) -> &mut SelectionStartIndexSparse {
+    pub fn selection_start_index_mut(&mut self) -> &mut EditSelectionStartIdxSparse {
         &mut self.edit.edit_selection_start_index
     }
     #[inline]

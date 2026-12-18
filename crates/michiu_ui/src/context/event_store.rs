@@ -3,7 +3,7 @@ use crate::{
     DEFAULT_FLEX, DndStore, ElementState, Entity, EventAction, EventListeners, FocusOptions,
     FocusStore, InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers,
     MouseButton, OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeStore, ResolvedGeometry,
-    ScrollStore, ScrollbarStore, SelectedRectsSparse, SelectionStartIndexSparse, SystemStore,
+    ScrollStore, ScrollbarStore, SelectedRectsSparse, EditSelectionStartIdxSparse, SystemStore,
     TextEditStore, TextEngine, TextLayoutSize, EditTextSelectionsSparse, TopologyStore, UserSelect,
     VirtualKey, define_vec, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
     handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
@@ -1294,7 +1294,7 @@ impl EventStore {
         contents: &mut InputContents,
         edit_selections: &mut EditTextSelectionsSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
     ) {
         // InputContents 側の状態復元
         contents.apply_redo(next_text, next_sel.clone());

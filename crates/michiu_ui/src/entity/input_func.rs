@@ -2,7 +2,7 @@ use crate::{
     ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EffectCategory,
     ElementState, Entity, ImeState, InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize,
     LayoutStore, MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry,
-    SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEngine, TextLayoutSize,
+    SelectedRectsSparse, EditSelectionStartIdxSparse, SystemStore, TextEngine, TextLayoutSize,
     EditTextSelectionsSparse, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
@@ -81,7 +81,7 @@ impl Entity {
         contents: &mut InputContents,
         caret: ByteIndex,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
         edit_selected_rects: Option<&mut SelectedRectsSparse>,
     ) {
         contents.selected_range = caret..caret;
@@ -347,7 +347,7 @@ impl Entity {
         caret: ByteIndex,
         text_val: &MichiuString,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
     ) {
         let range = contents.selected_range.clone();
         contents.record_undo(text_val.clone(), range.clone());
@@ -376,7 +376,7 @@ impl Entity {
         caret: ByteIndex,
         text_val: &MichiuString,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
     ) {
         let range = contents.selected_range.clone();
         contents.record_undo(text_val.clone(), range.clone());
@@ -406,7 +406,7 @@ impl Entity {
         caret: ByteIndex,
         mods: Modifiers,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
     ) -> bool {
         let range = contents.selected_range.clone();
@@ -467,7 +467,7 @@ impl Entity {
         caret: ByteIndex,
         mods: Modifiers,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         debug: &DebugStore,
     ) -> bool {
@@ -523,7 +523,7 @@ impl Entity {
         text_val: &MichiuString,
         mods: Modifiers,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
         debug: &DebugStore,
     ) -> bool {
         if !contents.is_multiline {
@@ -577,7 +577,7 @@ impl Entity {
         text_val: &MichiuString,
         mods: Modifiers,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
         debug: &DebugStore,
     ) -> bool {
         if !contents.is_multiline {

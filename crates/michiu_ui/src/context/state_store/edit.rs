@@ -35,12 +35,12 @@ pub enum InputOp {
 
 define_sparse_secondary!(pub struct SelectedRectsSparse(Vec<LayoutRect>));
 define_sparse_secondary!(pub struct EditTextSelectionsSparse(Range<ByteIndex>));
-define_sparse_secondary!(pub struct SelectionStartIndexSparse(ByteIndex));
+define_sparse_secondary!(pub struct EditSelectionStartIdxSparse(ByteIndex));
 
 #[derive(DodStore)]
 pub(crate) struct TextEditStore {
     pub(crate) edit_selections: EditTextSelectionsSparse,
-    pub(crate) edit_selection_start_index: SelectionStartIndexSparse,
+    pub(crate) edit_selection_start_index: EditSelectionStartIdxSparse,
     pub(crate) edit_selected_rects: SelectedRectsSparse,
 }
 
@@ -56,7 +56,7 @@ impl TextEditStore {
     pub(crate) fn new() -> Self {
         Self {
             edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::new()),
-            edit_selection_start_index: SelectionStartIndexSparse(SparseSecondaryMap::new()),
+            edit_selection_start_index: EditSelectionStartIdxSparse(SparseSecondaryMap::new()),
             edit_selected_rects: SelectedRectsSparse(SparseSecondaryMap::new()),
         }
     }
@@ -71,7 +71,7 @@ impl TextEditStore {
             edit_selected_rects: SelectedRectsSparse(SparseSecondaryMap::with_capacity(
                 c.edit_selected_rects,
             )),
-            edit_selection_start_index: SelectionStartIndexSparse(
+            edit_selection_start_index: EditSelectionStartIdxSparse(
                 SparseSecondaryMap::with_capacity(c.edit_selection_start_index),
             ),
         }
@@ -326,7 +326,7 @@ impl TextEditStore {
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &RenderVisualSecondary,
         edit_selections: &mut EditTextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
         edit_selected_rects: &mut SelectedRectsSparse,
         out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
