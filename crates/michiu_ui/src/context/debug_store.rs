@@ -17,7 +17,7 @@ use crate::{
     ParentsSecondary, PendingEntityEffectsVec, ProvidersSparseSecondary, QuadInstance, RenderData,
     ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
     SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
-    SortCacheVec, SortedEntitiesVec, SubscribersSecondary, TextCacheKey, TextCacheValue,
+    SortCacheVec, SortedEntitiesVec, ReactSubscribersSecondary, TextCacheKey, TextCacheValue,
     TextSelectionsSparse, TextureAtlas, VirtualKey, VisualPropertiesSecondary,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
@@ -1138,7 +1138,7 @@ pub struct SystemStoreSnapshot {
 
 #[derive(Clone)]
 pub struct ReactiveStoreSnapshot {
-    pub react_subscribers: SubscribersSecondary,
+    pub react_subscribers: ReactSubscribersSecondary,
     pub react_entity_effects: EntityEffectsSecondary,
     pub react_effect_to_entity: EffectToEntitySecondary,
     pub react_pending_entity_effects: PendingEntityEffectsVec,

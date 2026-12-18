@@ -34,7 +34,7 @@ impl std::fmt::Debug for Effects {
 define_slotmap!(pub struct ReactSignalsSlot(SignalId, Box<dyn std::any::Any>));
 define_slotmap!(pub struct ReactEffectsSlot(EffectId, Effects));
 
-define_secondary!(pub struct SubscribersSecondary(SignalId, SmallVec<[EffectId; 8]>));
+define_secondary!(pub struct ReactSubscribersSecondary(SignalId, SmallVec<[EffectId; 8]>));
 define_secondary!(pub struct EntityEffectsSecondary(SmallVec<[(EffectCategory, EffectId); 8]>));
 define_secondary!(pub struct EffectToEntitySecondary(EffectId, Entity));
 
@@ -46,7 +46,7 @@ define_vec!(pub struct PendingEntityEffectsVec(EffectId));
 pub struct ReactiveStore {
     pub(crate) react_signals: ReactSignalsSlot,
     pub(crate) react_effects: ReactEffectsSlot,
-    pub(crate) react_subscribers: SubscribersSecondary,
+    pub(crate) react_subscribers: ReactSubscribersSecondary,
     pub(crate) react_entity_effects: EntityEffectsSecondary,
     pub(crate) react_effect_to_entity: EffectToEntitySecondary,
     pub(crate) react_pending_entity_effects: PendingEntityEffectsVec,
@@ -66,7 +66,7 @@ impl ReactiveStore {
         Self {
             react_signals: ReactSignalsSlot(SlotMap::with_key()),
             react_effects: ReactEffectsSlot(SlotMap::with_key()),
-            react_subscribers: SubscribersSecondary(SecondaryMap::new()),
+            react_subscribers: ReactSubscribersSecondary(SecondaryMap::new()),
             react_entity_effects: EntityEffectsSecondary(SecondaryMap::new()),
             react_effect_to_entity: EffectToEntitySecondary(SecondaryMap::new()),
             react_pending_entity_effects: PendingEntityEffectsVec(Vec::new()),
@@ -80,7 +80,7 @@ impl ReactiveStore {
         Self {
             react_signals: ReactSignalsSlot(SlotMap::with_capacity_and_key(c.react_signals)),
             react_effects: ReactEffectsSlot(SlotMap::with_capacity_and_key(c.react_effects)),
-            react_subscribers: SubscribersSecondary(SecondaryMap::with_capacity(
+            react_subscribers: ReactSubscribersSecondary(SecondaryMap::with_capacity(
                 c.react_subscribers,
             )),
             react_entity_effects: EntityEffectsSecondary(SecondaryMap::with_capacity(
@@ -293,7 +293,7 @@ impl ReactiveStore {
     pub(crate) fn create_signal<T: Send + 'static>(
         initial_value: T,
         react_signals: &mut ReactSignalsSlot,
-        react_subscribers: &mut SubscribersSecondary,
+        react_subscribers: &mut ReactSubscribersSecondary,
     ) -> (ReadSignal<T>, WriteSignal<T>) {
         let id = react_signals.insert(Box::new(initial_value));
 
@@ -353,7 +353,7 @@ impl ReactiveStore {
     }
     #[inline]
     #[must_use]
-    pub fn subscribers(&self) -> &SubscribersSecondary {
+    pub fn subscribers(&self) -> &ReactSubscribersSecondary {
         &self.react_subscribers
     }
 
@@ -382,7 +382,7 @@ impl ReactiveStore {
         &mut self.react_signals
     }
     #[inline]
-    pub fn subscribers_mut(&mut self) -> &mut SubscribersSecondary {
+    pub fn subscribers_mut(&mut self) -> &mut ReactSubscribersSecondary {
         &mut self.react_subscribers
     }
 }
