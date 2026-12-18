@@ -20,7 +20,7 @@ use crate::{
     SubscribersSecondary, TaffyNodesSecondary, TextCacheKey, TextCacheValue, TextSelectionsSparse,
     TextureAtlas, VirtualKey, VisualPropertiesSecondary,
 };
-use crate::{ExternalMaskSparse, FlatDfsSequence};
+use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
 use derive_more::IntoIterator;
 use michiu_view::{DodStore, dod_cols};
@@ -1159,7 +1159,7 @@ pub struct ContentStoreSnapshot {
     pub cont_input_contents: ContInputSparse,
     pub cont_external_textures: ContExternalTextureSparse,
     pub cont_external_visual: ContExternalVisualSparse,
-    pub cont_external_masks: ExternalMaskSparse,
+    pub cont_external_masks: ContExternalMaskSparse,
     pub cont_cut_text: Option<MichiuString>,
 }
 
