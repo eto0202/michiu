@@ -35,7 +35,7 @@ define_secondary!(pub struct TopoMasksSecondary(ComponentMask));
 define_secondary!(pub struct EffectiveZindicesSecondary(i32));
 
 define_vec!(pub struct TopoActiveEntitiesVec(Entity));
-define_vec!(pub struct SessionSpawnedVec(Entity));
+define_vec!(pub struct TopoSessionSpawnedVec(Entity));
 define_vec!(pub struct FlatDfsSequenceVec(Entity));
 define_vec!(pub struct SubtreeSizesVec(u32));
 define_vec!(pub struct SortedEntitiesVec(Entity));
@@ -120,7 +120,7 @@ pub struct TopologyStore {
     /// 子要素のIDリスト。ヒープ割り当てを防ぐため `SmallVec` を採用
     pub(crate) topo_children: TopoChildrenSecondary,
     /// 現在のビルドセッションで新しく生成（Spawn）された要素のリスト
-    pub(crate) topo_session_spawned: SessionSpawnedVec,
+    pub(crate) topo_session_spawned: TopoSessionSpawnedVec,
     /// セッション終了時に、親がいなくても破棄してはならないルート要素のリスト
     pub(crate) topo_session_roots: SessionRootsVec,
     pub(crate) topo_flat_dfs_sequence: FlatDfsSequence,
@@ -149,7 +149,7 @@ impl TopologyStore {
             topo_active_masks: TopoMasksSecondary(SecondaryMap::new()),
             topo_parents: TopoParentsSecondary(SecondaryMap::new()),
             topo_children: TopoChildrenSecondary(SecondaryMap::new()),
-            topo_session_spawned: SessionSpawnedVec(Vec::new()),
+            topo_session_spawned: TopoSessionSpawnedVec(Vec::new()),
             topo_session_roots: SessionRootsVec(SmallVec::new()),
             topo_flat_dfs_sequence: FlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::new()),
@@ -176,7 +176,7 @@ impl TopologyStore {
             )),
             topo_parents: TopoParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
             topo_children: TopoChildrenSecondary(SecondaryMap::with_capacity(c.topo_children)),
-            topo_session_spawned: SessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
+            topo_session_spawned: TopoSessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
             topo_session_roots: SessionRootsVec(SmallVec::with_capacity(c.topo_session_roots)),
             topo_flat_dfs_sequence: FlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::with_capacity(c.topo_flat_dfs_sequence)),
@@ -235,7 +235,7 @@ impl TopologyStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
-        topo_session_spawned: &mut SessionSpawnedVec,
+        topo_session_spawned: &mut TopoSessionSpawnedVec,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -1312,7 +1312,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn session_spawned(&self) -> &SessionSpawnedVec {
+    pub fn session_spawned(&self) -> &TopoSessionSpawnedVec {
         &self.topo_session_spawned
     }
     #[inline]
@@ -1376,7 +1376,7 @@ impl TopologyStore {
         &mut self.topo_session_roots
     }
     #[inline]
-    pub fn session_spawned_mut(&mut self) -> &mut SessionSpawnedVec {
+    pub fn session_spawned_mut(&mut self) -> &mut TopoSessionSpawnedVec {
         &mut self.topo_session_spawned
     }
     #[inline]

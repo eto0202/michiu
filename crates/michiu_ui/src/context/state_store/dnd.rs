@@ -5,7 +5,7 @@ use crate::{
     LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
     LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutRectsSecondary, TopoParentsSecondary,
     Pipeline, PointerEvents, Position, Rect, RenderDirtyEntitiesVec, RenderStore,
-    SessionSpawnedVec, TaffyResultTraceExt, TopologyStore, Val, define_sparse_secondary,
+    TopoSessionSpawnedVec, TaffyResultTraceExt, TopologyStore, Val, define_sparse_secondary,
     handle_on_dnd_drag_interactive, handle_on_dnd_drag_passive, handle_on_dnd_drag_start,
     handle_on_dnd_drop_interactive, handle_on_dnd_drop_passive, handle_on_drag,
 };
@@ -178,7 +178,7 @@ impl DndStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
-        topo_session_spawned: &mut SessionSpawnedVec,
+        topo_session_spawned: &mut TopoSessionSpawnedVec,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,

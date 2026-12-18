@@ -17,7 +17,7 @@ use crate::{
     RenderActiveAnimationsSparse, RenderActiveExternalVisualHash, RenderActiveTransitionsSparse,
     RenderBaseVisualSecondary, RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary,
     RenderVisualSecondary, ResizeActiveHover, ResizingState, ScrollOffsetsSecondary,
-    ScrollSizesSecondary, ScrollbarStylesSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
+    ScrollSizesSecondary, ScrollbarStylesSparse, SessionRootsVec, TopoSessionSpawnedVec, SignalId,
     SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue, TextureAtlas, VirtualKey,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
@@ -1170,7 +1170,7 @@ pub struct TopologyStoreSnapshot {
     pub topo_active_masks: TopoMasksSecondary,
     pub topo_parents: TopoParentsSecondary,
     pub topo_children: TopoChildrenSecondary,
-    pub topo_session_spawned: SessionSpawnedVec,
+    pub topo_session_spawned: TopoSessionSpawnedVec,
     pub topo_session_roots: SessionRootsVec,
     pub topo_flat_dfs_sequence: FlatDfsSequence,
     pub topo_effective_z_indices: EffectiveZindicesSecondary,
