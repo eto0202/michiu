@@ -1,11 +1,11 @@
 use michiu_view::{DodStore, dod_cols};
 
 use crate::{
-    ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout, ComponentMask, CursorIcon,
-    DEFAULT_BASIC, DebugStore, DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos,
-    EventInteractionStates, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
-    LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
-    MichiuSoA, OutputStore, ParentsSecondary, Position, Rect, RectsSecondary, TopologyStore, Val,
+    ActiveMasksSecondary, BasicLayout, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore,
+    DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
+    LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
+    LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA,
+    OutputStore, ParentsSecondary, Position, Rect, RectsSecondary, TopologyStore, Val,
     VisualPropertiesSecondary,
 };
 
@@ -189,7 +189,7 @@ impl ResizeStore {
         evt_current_pointer_position: EventCurrentPointerPos,
         topo_parents: &ParentsSecondary,
         lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut BaseBasicLayoutsSecondary,
+        lay_base_basic: &mut LayoutBaseBasicSecondary,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
     ) {
@@ -274,7 +274,7 @@ impl ResizeStore {
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut BaseBasicLayoutsSecondary,
+        lay_base_basic: &mut LayoutBaseBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,

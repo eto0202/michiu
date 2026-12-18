@@ -310,14 +310,14 @@ fn test_flex_direction_and_text_align_lookup() {
 #[test]
 fn test_get_layout_mut_base_vs_interaction() {
     let (_sm, e) = setup_entity();
-    let mut lay_base_basic = BaseBasicLayoutsSecondary::default();
+    let mut lay_base_basic = LayoutBaseBasicSecondary::default();
     let mut lay_flex = LayoutFlexSecondary::default();
     let mut rnd_interaction = InteractionPropertiesSecondary::default();
 
     lay_base_basic.insert(e, BasicLayout::default());
     lay_flex.insert(e, FlexLayout::default());
 
-    // ModTarget::Base 指定時 -> BaseBasicLayoutsSecondary から取得
+    // ModTarget::Base 指定時 -> LayoutBaseBasicSecondary から取得
     let basic_base = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Base,

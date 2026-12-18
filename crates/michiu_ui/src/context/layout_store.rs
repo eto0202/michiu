@@ -17,7 +17,7 @@ use taffy::TaffyTree;
 define_secondary!(pub struct LayoutTaffyNodesSecondary(taffy::NodeId));
 define_secondary!(pub struct LayoutBasicSecondary(BasicLayout));
 define_secondary!(pub struct LayoutFlexSecondary(FlexLayout));
-define_secondary!(pub struct BaseBasicLayoutsSecondary(BasicLayout));
+define_secondary!(pub struct LayoutBaseBasicSecondary(BasicLayout));
 define_secondary!(pub struct BaseFlexLayoutsSecondary(FlexLayout));
 define_secondary!(pub struct ResolvedBasicSecondary(BasicLayout));
 define_secondary!(pub struct ResolvedFlexSecondary(FlexLayout));
@@ -52,7 +52,7 @@ pub struct LayoutStore {
     pub(crate) lay_taffy_nodes: LayoutTaffyNodesSecondary,
     pub(crate) lay_basic: LayoutBasicSecondary,
     pub(crate) lay_flex: LayoutFlexSecondary,
-    pub(crate) lay_base_basic: BaseBasicLayoutsSecondary,
+    pub(crate) lay_base_basic: LayoutBaseBasicSecondary,
     pub(crate) lay_base_flex: BaseFlexLayoutsSecondary,
     pub(crate) lay_resolved_basic: ResolvedBasicSecondary,
     pub(crate) lay_resolved_flex: ResolvedFlexSecondary,
@@ -75,7 +75,7 @@ impl LayoutStore {
             lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::new()),
             lay_basic: LayoutBasicSecondary(SecondaryMap::new()),
             lay_flex: LayoutFlexSecondary(SecondaryMap::new()),
-            lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::new()),
+            lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::new()),
             lay_base_flex: BaseFlexLayoutsSecondary(SecondaryMap::new()),
             lay_resolved_basic: ResolvedBasicSecondary(SecondaryMap::new()),
             lay_resolved_flex: ResolvedFlexSecondary(SecondaryMap::new()),
@@ -94,9 +94,7 @@ impl LayoutStore {
             )),
             lay_basic: LayoutBasicSecondary(SecondaryMap::with_capacity(c.lay_basic)),
             lay_flex: LayoutFlexSecondary(SecondaryMap::with_capacity(c.lay_flex)),
-            lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::with_capacity(
-                c.lay_base_basic,
-            )),
+            lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::with_capacity(c.lay_base_basic)),
             lay_base_flex: BaseFlexLayoutsSecondary(SecondaryMap::with_capacity(c.lay_base_flex)),
             lay_resolved_basic: ResolvedBasicSecondary(SecondaryMap::with_capacity(
                 c.lay_resolved_basic,
@@ -222,7 +220,7 @@ impl LayoutStore {
     pub(crate) fn get_basic_layout_mut<'a>(
         id: Entity,
         target: ModTarget,
-        lay_base_basic: &'a mut BaseBasicLayoutsSecondary,
+        lay_base_basic: &'a mut LayoutBaseBasicSecondary,
         rnd_interaction: &'a mut InteractionPropertiesSecondary,
     ) -> &'a mut BasicLayout {
         if target == ModTarget::Base {
@@ -542,7 +540,7 @@ impl LayoutStore {
 
     #[inline]
     #[must_use]
-    pub fn base_basic(&self) -> &BaseBasicLayoutsSecondary {
+    pub fn base_basic(&self) -> &LayoutBaseBasicSecondary {
         &self.lay_base_basic
     }
     #[inline]
@@ -592,7 +590,7 @@ impl LayoutStore {
     }
 
     #[inline]
-    pub fn base_basic_mut(&mut self) -> &mut BaseBasicLayoutsSecondary {
+    pub fn base_basic_mut(&mut self) -> &mut LayoutBaseBasicSecondary {
         &mut self.lay_base_basic
     }
     #[inline]
