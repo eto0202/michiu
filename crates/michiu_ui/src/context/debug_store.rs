@@ -7,18 +7,19 @@ use crate::{
     BaseVisualPropertiesSecondary, BatchType, CapacityConfig, ChildrenSecondary, ComponentMask,
     ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
     ContTextSparse, Context, DespawnedQueueVec, DirtyRenderEntitiesVec, DndDragPropertiesSparse,
-    DndDropPropertiesSparse, EffectId, ReactEffectToEntitySecondary, EffectiveZindicesSecondary,
-    ElementState, EntitiesSlot, Entity, ReactEntityEffectsSecondary, EventInteractionStates,
-    EventPendingActionsVec, InteractionPropertiesSecondary, LayoutBaseBasicSecondary,
-    LayoutBaseFlexSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
-    LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
+    DndDropPropertiesSparse, EffectId, EffectiveZindicesSecondary, ElementState, EntitiesSlot,
+    Entity, EventInteractionStates, EventPendingActionsVec, InteractionPropertiesSecondary,
+    LayoutBaseBasicSecondary, LayoutBaseFlexSecondary, LayoutBasicSecondary,
+    LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
     LayoutTaffyNodesSecondary, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
     OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
-    ParentsSecondary, ReactPendingEffectsVec, ProvidersSparseSecondary, QuadInstance, RenderData,
+    ParentsSecondary, QuadInstance, ReactEffectToEntitySecondary, ReactEntityEffectsSecondary,
+    ReactPendingEffectsVec, ReactProvidersSparse, ReactSubscribersSecondary, RenderData,
     ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
     SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
-    SortCacheVec, SortedEntitiesVec, ReactSubscribersSecondary, TextCacheKey, TextCacheValue,
-    TextSelectionsSparse, TextureAtlas, VirtualKey, VisualPropertiesSecondary,
+    SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue, TextSelectionsSparse,
+    TextureAtlas, VirtualKey, VisualPropertiesSecondary,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1142,7 +1143,7 @@ pub struct ReactiveStoreSnapshot {
     pub react_entity_effects: ReactEntityEffectsSecondary,
     pub react_effect_to_entity: ReactEffectToEntitySecondary,
     pub react_pending_entity_effects: ReactPendingEffectsVec,
-    pub react_providers: ProvidersSparseSecondary,
+    pub react_providers: ReactProvidersSparse,
 }
 
 #[derive(Clone)]

@@ -38,7 +38,7 @@ define_secondary!(pub struct ReactSubscribersSecondary(SignalId, SmallVec<[Effec
 define_secondary!(pub struct ReactEntityEffectsSecondary(SmallVec<[(EffectCategory, EffectId); 8]>));
 define_secondary!(pub struct ReactEffectToEntitySecondary(EffectId, Entity));
 
-define_sparse_secondary!(pub struct ProvidersSparseSecondary(FxHashMap<std::any::TypeId, SignalId>));
+define_sparse_secondary!(pub struct ReactProvidersSparse(FxHashMap<std::any::TypeId, SignalId>));
 
 define_vec!(pub struct ReactPendingEffectsVec(EffectId));
 
@@ -50,7 +50,7 @@ pub struct ReactiveStore {
     pub(crate) react_entity_effects: ReactEntityEffectsSecondary,
     pub(crate) react_effect_to_entity: ReactEffectToEntitySecondary,
     pub(crate) react_pending_entity_effects: ReactPendingEffectsVec,
-    pub(crate) react_providers: ProvidersSparseSecondary,
+    pub(crate) react_providers: ReactProvidersSparse,
 }
 
 impl Default for ReactiveStore {
@@ -70,7 +70,7 @@ impl ReactiveStore {
             react_entity_effects: ReactEntityEffectsSecondary(SecondaryMap::new()),
             react_effect_to_entity: ReactEffectToEntitySecondary(SecondaryMap::new()),
             react_pending_entity_effects: ReactPendingEffectsVec(Vec::new()),
-            react_providers: ProvidersSparseSecondary(SparseSecondaryMap::new()),
+            react_providers: ReactProvidersSparse(SparseSecondaryMap::new()),
         }
     }
 
@@ -92,7 +92,7 @@ impl ReactiveStore {
             react_pending_entity_effects: ReactPendingEffectsVec(Vec::with_capacity(
                 c.react_pending_entity_effects,
             )),
-            react_providers: ProvidersSparseSecondary(SparseSecondaryMap::with_capacity(
+            react_providers: ReactProvidersSparse(SparseSecondaryMap::with_capacity(
                 c.react_providers,
             )),
         }
@@ -129,7 +129,7 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn use_r_provided_from<T: 'static>(
         id: Entity,
-        react_providers: &ProvidersSparseSecondary,
+        react_providers: &ReactProvidersSparse,
         topo_parents: &ParentsSecondary,
     ) -> Option<ReadSignal<T>> {
         let type_id = std::any::TypeId::of::<T>();
@@ -165,7 +165,7 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn use_w_provided_from<T: Send + 'static>(
         e: Entity,
-        react_providers: &ProvidersSparseSecondary,
+        react_providers: &ReactProvidersSparse,
         topo_parents: &ParentsSecondary,
     ) -> Option<WriteSignal<T>> {
         let type_id = std::any::TypeId::of::<T>();
@@ -264,7 +264,7 @@ impl ReactiveStore {
     pub(crate) fn provide<T: Send + 'static>(
         id: Option<Entity>,
         read_signal: ReadSignal<T>,
-        react_providers: &mut ProvidersSparseSecondary,
+        react_providers: &mut ReactProvidersSparse,
         topo_entities: &EntitiesSlot,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
@@ -343,7 +343,7 @@ impl ReactiveStore {
     }
     #[inline]
     #[must_use]
-    pub fn providers(&self) -> &ProvidersSparseSecondary {
+    pub fn providers(&self) -> &ReactProvidersSparse {
         &self.react_providers
     }
     #[inline]
@@ -374,7 +374,7 @@ impl ReactiveStore {
         &mut self.react_pending_entity_effects
     }
     #[inline]
-    pub fn providers_mut(&mut self) -> &mut ProvidersSparseSecondary {
+    pub fn providers_mut(&mut self) -> &mut ReactProvidersSparse {
         &mut self.react_providers
     }
     #[inline]
