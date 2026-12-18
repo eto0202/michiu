@@ -2,12 +2,12 @@ use crate::{
     AccessibilityStore, CapacityConfig, ComponentMask, ContentStore, ContentVisibility, Context,
     DebugStore, Entity, EventInteractionStates, EventStore, IDENTITY_MATRIX, LastWindowSize,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
-    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuTagRegistry,
-    MichiuUiError, OptionTraceExt, OutClipRectsSecondary, OutRectsSecondary, OutputStore,
-    PointerEvents, ReactiveStore, RenderBaseVisualSecondary, RenderDirtyEntitiesVec, RenderStore,
+    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError,
+    OptionTraceExt, OutClipRectsSecondary, OutRectsSecondary, OutputStore, PointerEvents,
+    ReactiveStore, RenderBaseVisualSecondary, RenderDirtyEntitiesVec, RenderStore,
     RenderVisualSecondary, ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt,
-    WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag, define_secondary, define_smallvec,
-    define_vec,
+    TopoTagRegistry, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag, define_secondary,
+    define_smallvec, define_vec,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{MichiuTrace, trace_lifecycle};
@@ -131,7 +131,7 @@ pub struct TopologyStore {
     pub(crate) topo_is_structure_dirty: TopoIsStructureDirty,
     pub(crate) topo_is_sort_dirty: TopoIsSortDirty,
     pub(crate) topo_despawned_queue: TopoDespawnedQueueVec,
-    pub(crate) topo_tag_registry: MichiuTagRegistry,
+    pub(crate) topo_tag_registry: TopoTagRegistry,
 }
 impl Default for TopologyStore {
     fn default() -> Self {
@@ -161,7 +161,7 @@ impl TopologyStore {
             topo_is_structure_dirty: TopoIsStructureDirty(true),
             topo_is_sort_dirty: TopoIsSortDirty(true),
             topo_despawned_queue: TopoDespawnedQueueVec(SmallVec::new()),
-            topo_tag_registry: MichiuTagRegistry::new(),
+            topo_tag_registry: TopoTagRegistry::new(),
         }
     }
 
@@ -171,9 +171,7 @@ impl TopologyStore {
         Self {
             topo_entities: TopoEntitiesSlot(SlotMap::with_capacity_and_key(c.topo_entities)),
             topo_active_entities: TopoActiveEntitiesVec(Vec::with_capacity(c.topo_active_entities)),
-            topo_active_masks: TopoMasksSecondary(SecondaryMap::with_capacity(
-                c.topo_active_masks,
-            )),
+            topo_active_masks: TopoMasksSecondary(SecondaryMap::with_capacity(c.topo_active_masks)),
             topo_parents: TopoParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
             topo_children: TopoChildrenSecondary(SecondaryMap::with_capacity(c.topo_children)),
             topo_session_spawned: TopoSessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
@@ -1175,14 +1173,14 @@ impl TopologyStore {
     }
 
     #[inline]
-    pub(crate) fn tag<T: 'static>(e: Entity, topo_tag_registry: &mut MichiuTagRegistry) {
+    pub(crate) fn tag<T: 'static>(e: Entity, topo_tag_registry: &mut TopoTagRegistry) {
         topo_tag_registry.register_entity::<T>(e);
     }
 
     #[inline]
     pub(crate) fn tag_a11y<T: A11yInferenceTag + 'static>(
         e: Entity,
-        topo_tag_registry: &mut MichiuTagRegistry,
+        topo_tag_registry: &mut TopoTagRegistry,
     ) {
         topo_tag_registry.register_entity::<T>(e);
         topo_tag_registry.register_a11y_inference::<T>();
@@ -1190,7 +1188,7 @@ impl TopologyStore {
 
     #[inline]
     pub(crate) fn try_query_first<T: 'static>(
-        topo_tag_registry: &MichiuTagRegistry,
+        topo_tag_registry: &TopoTagRegistry,
     ) -> Option<Entity> {
         topo_tag_registry
             .get_entities::<T>()
@@ -1200,7 +1198,7 @@ impl TopologyStore {
     #[track_caller]
     #[inline]
     pub(crate) fn query_first<T: 'static>(
-        topo_tag_registry: &MichiuTagRegistry,
+        topo_tag_registry: &TopoTagRegistry,
         debug: &DebugStore,
     ) -> Entity {
         topo_tag_registry
@@ -1213,7 +1211,7 @@ impl TopologyStore {
 
     #[inline]
     pub(crate) fn query_all<T: 'static>(
-        topo_tag_registry: &MichiuTagRegistry,
+        topo_tag_registry: &TopoTagRegistry,
     ) -> impl Iterator<Item = Entity> + '_ {
         topo_tag_registry
             .get_entities::<T>()
@@ -1225,7 +1223,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn try_query_descendant<T: 'static>(
         parent: Entity,
-        topo_tag_registry: &MichiuTagRegistry,
+        topo_tag_registry: &TopoTagRegistry,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) -> Option<Entity> {
         topo_tag_registry.query_first_descendant_of_type::<T>(parent, topo_flat_dfs_sequence)
@@ -1235,7 +1233,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn query_descendant<T: 'static>(
         parent: Entity,
-        topo_tag_registry: &MichiuTagRegistry,
+        topo_tag_registry: &TopoTagRegistry,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         debug: &DebugStore,
     ) -> Entity {
@@ -1249,7 +1247,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn query_descendants<'a, T: 'static>(
         parent: Entity,
-        topo_tag_registry: &'a MichiuTagRegistry,
+        topo_tag_registry: &'a TopoTagRegistry,
         topo_flat_dfs_sequence: &'a TopoFlatDfsSequence,
     ) -> impl Iterator<Item = Entity> + 'a {
         topo_tag_registry.query_descendants_of_type::<T>(parent, topo_flat_dfs_sequence)
@@ -1327,7 +1325,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn tag_registry(&self) -> &MichiuTagRegistry {
+    pub fn tag_registry(&self) -> &TopoTagRegistry {
         &self.topo_tag_registry
     }
 
@@ -1388,7 +1386,7 @@ impl TopologyStore {
         &mut self.topo_sorted_entities
     }
     #[inline]
-    pub fn tag_registry_mut(&mut self) -> &mut MichiuTagRegistry {
+    pub fn tag_registry_mut(&mut self) -> &mut TopoTagRegistry {
         &mut self.topo_tag_registry
     }
 }

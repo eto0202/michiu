@@ -1047,7 +1047,7 @@ fn test_topology_tag_and_query_global() {
     let mut f = TopologyFixture::new();
     let e1 = f.spawn(None);
     let e2 = f.spawn(None);
-    let mut registry = MichiuTagRegistry::default();
+    let mut registry = TopoTagRegistry::default();
 
     TopologyStore::tag::<TestTag1>(e1, &mut registry);
     TopologyStore::tag::<TestTag2>(e1, &mut registry);
@@ -1102,7 +1102,7 @@ fn test_topology_query_descendants() {
     dfs_seq.entities.extend([root, c1, gc1, c2]);
     dfs_seq.subtree_sizes.extend([4, 2, 1, 1]);
 
-    let mut registry = MichiuTagRegistry::default();
+    let mut registry = TopoTagRegistry::default();
     // gc1（c1の子孫）と c2（rootの子孫だがc1の子孫ではない）にタグを付与
     TopologyStore::tag::<TestTag1>(gc1, &mut registry);
     TopologyStore::tag::<TestTag1>(c2, &mut registry);

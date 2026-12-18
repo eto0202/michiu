@@ -22,13 +22,13 @@ pub struct InferenceHandlers(pub FxHashMap<TypeId, InferenceFn>);
 
 /// Registry for Managing Tags
 #[derive(Default, Debug, Clone, DodStore)]
-pub struct MichiuTagRegistry {
+pub struct TopoTagRegistry {
     pub type_to_entities: TypeToEntites,
     pub entity_to_types: EntityToTypes,
     pub inference_handlers: InferenceHandlers,
 }
 
-impl MichiuTagRegistry {
+impl TopoTagRegistry {
     #[inline]
     pub(crate) fn new() -> Self {
         let mut registry = Self::default();
@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn test_register_and_get_entities() {
         let (_sm, e) = setup_entities(2);
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
 
         registry.register_entity::<TagA>(e[0]);
         registry.register_entity::<TagB>(e[0]);
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn test_unregister_entity() {
         let (_sm, e) = setup_entities(2);
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
 
         registry.register_entity::<TagA>(e[0]);
         registry.register_entity::<TagB>(e[0]);
@@ -273,7 +273,7 @@ mod tests {
             .extend([root, parent_a, child_a1, child_a2, parent_b, child_b1]);
         dfs_seq.subtree_sizes.extend([6, 3, 1, 1, 2, 1]);
 
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
         registry.register_entity::<TagA>(child_a1);
         registry.register_entity::<TagB>(child_a2);
         registry.register_entity::<TagA>(child_b1);
@@ -298,7 +298,7 @@ mod tests {
         dfs_seq.entities.extend([root, child]);
         dfs_seq.subtree_sizes.extend([2, 1]);
 
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
         registry.register_entity::<TagA>(child);
 
         // DFS シーケンスに含まれないエンティティを指定した場合は空イテレータ
@@ -331,7 +331,7 @@ mod tests {
         dfs_seq.entities.extend([root, child1, grandchild, child2]);
         dfs_seq.subtree_sizes.extend([4, 2, 1, 1]);
 
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
         registry.register_entity::<TagA>(grandchild);
         registry.register_entity::<TagA>(child2);
 
@@ -353,7 +353,7 @@ mod tests {
         let (_sm, e) = setup_entities(1);
         let entity = e[0];
 
-        let registry = MichiuTagRegistry::new();
+        let registry = TopoTagRegistry::new();
 
         // 登録されているビルトインのハンドラが存在する場合、その型をエンティティに付与して検証
         if let Some((&registered_type, &expected_fn)) = registry.inference_handlers.iter().next() {

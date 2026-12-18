@@ -2,23 +2,25 @@
 use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
 #[allow(unused)]
 use crate::{
-    ActiveDragState, TopoActiveEntitiesVec, TopoMasksSecondary, Backdrop, BatchType, CapacityConfig,
-    TopoChildrenSecondary, ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse,
-    ContInputSparse, ContTextSpansSparse, ContTextSparse, Context, TopoDespawnedQueueVec,
+    ActiveDragState, Backdrop, BatchType, CapacityConfig, ComponentMask, ContExternalTextureSparse,
+    ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse, ContTextSparse, Context,
     DndDragSparse, DndDropSparse, EditSelectedRectsSparse, EditSelectionStartIdxSparse,
-    EditTextSelectionsSparse, EffectId, TopoEffectiveZindicesSecondary, ElementState, TopoEntitiesSlot,
-    Entity, EventInteractionStates, EventPendingActionsVec, LayoutBaseBasicSecondary,
-    LayoutBaseFlexSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
-    LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
-    LayoutTaffyNodesSecondary, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
-    OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
-    TopoParentsSecondary, QuadInstance, ReactEffectToEntitySecondary, ReactEntityEffectsSecondary,
-    ReactPendingEffectsVec, ReactProvidersSparse, ReactSubscribersSecondary,
-    RenderActiveAnimationsSparse, RenderActiveExternalVisualHash, RenderActiveTransitionsSparse,
-    RenderBaseVisualSecondary, RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary,
-    RenderVisualSecondary, ResizeActiveHover, ResizingState, ScrollOffsetsSecondary,
-    ScrollSizesSecondary, ScrollbarStylesSparse, TopoSessionRootsVec, TopoSessionSpawnedVec, SignalId,
-    TopoSortCacheVec, TopoSortedEntitiesVec, TextCacheKey, TextCacheValue, TextureAtlas, VirtualKey,
+    EditTextSelectionsSparse, EffectId, ElementState, Entity, EventInteractionStates,
+    EventPendingActionsVec, LayoutBaseBasicSecondary, LayoutBaseFlexSecondary,
+    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
+    LayoutTaffyNodesSecondary, MichiuString, Modifiers, MouseButton, OutClipRectsSecondary,
+    OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary, QuadInstance,
+    ReactEffectToEntitySecondary, ReactEntityEffectsSecondary, ReactPendingEffectsVec,
+    ReactProvidersSparse, ReactSubscribersSecondary, RenderActiveAnimationsSparse,
+    RenderActiveExternalVisualHash, RenderActiveTransitionsSparse, RenderBaseVisualSecondary,
+    RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary, RenderVisualSecondary,
+    ResizeActiveHover, ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary,
+    ScrollbarStylesSparse, SignalId, TextCacheKey, TextCacheValue, TextureAtlas,
+    TopoActiveEntitiesVec, TopoChildrenSecondary, TopoDespawnedQueueVec,
+    TopoEffectiveZindicesSecondary, TopoEntitiesSlot, TopoMasksSecondary, TopoParentsSecondary,
+    TopoSessionRootsVec, TopoSessionSpawnedVec, TopoSortCacheVec, TopoSortedEntitiesVec,
+    TopoTagRegistry, VirtualKey,
 };
 use crate::{ContExternalMaskSparse, TopoFlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1179,7 +1181,7 @@ pub struct TopologyStoreSnapshot {
     pub topo_is_structure_dirty: bool,
     pub topo_is_sort_dirty: bool,
     pub topo_despawned_queue: TopoDespawnedQueueVec,
-    pub topo_tag_registry: MichiuTagRegistry,
+    pub topo_tag_registry: TopoTagRegistry,
 }
 
 #[derive(Clone)]
