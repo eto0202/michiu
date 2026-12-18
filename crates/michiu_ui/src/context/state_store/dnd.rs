@@ -1,5 +1,5 @@
 use crate::{
-    TopoActiveEntitiesVec, ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
+    TopoActiveEntitiesVec, TopoMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
     Context, DebugStore, TopoEntitiesSlot, Entity, EventCurrentPointerPos, EventStore, IsSortDirty,
     IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
@@ -175,7 +175,7 @@ impl DndStore {
         drag_prop: &DndDragProperty,
         topo_entities: &mut TopoEntitiesSlot,
         topo_active_entities: &mut TopoActiveEntitiesVec,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_session_spawned: &mut SessionSpawnedVec,
@@ -278,7 +278,7 @@ impl DndStore {
     fn transfer_children_to_placeholder(
         pressed_id: Entity,
         placeholder_id: Entity,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -448,7 +448,7 @@ impl DndStore {
         logical_pos: LayoutPoint,
         drag_prop: &DndDragProperty,
         drag_state: &ActiveDragState,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -495,7 +495,7 @@ impl DndStore {
         src_id: Entity,
         hit_id: Option<Entity>,
         placeholder: Entity,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
     ) -> Option<Entity> {
         let hit_id = hit_id?;
@@ -563,7 +563,7 @@ impl DndStore {
     fn remove_dragged_elemet(
         src_id: Entity,
         drag_state: &ActiveDragState,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -603,7 +603,7 @@ impl DndStore {
         holder: Entity,
         drag_prop: &DndDragProperty,
         evt_current_pointer_position: EventCurrentPointerPos,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_is_structure_dirty: &mut IsStructureDirty,

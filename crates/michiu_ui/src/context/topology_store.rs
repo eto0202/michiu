@@ -31,7 +31,7 @@ pub struct TopoEntitiesSlot(pub(crate) SlotMap<Entity, ()>);
 
 define_secondary!(pub struct ParentsSecondary(Option<Entity>));
 define_secondary!(pub struct ChildrenSecondary(SmallVec<[Entity; 8]>));
-define_secondary!(pub struct ActiveMasksSecondary(ComponentMask));
+define_secondary!(pub struct TopoMasksSecondary(ComponentMask));
 define_secondary!(pub struct EffectiveZindicesSecondary(i32));
 
 define_vec!(pub struct TopoActiveEntitiesVec(Entity));
@@ -114,7 +114,7 @@ pub struct TopologyStore {
     /// 描画やイベント走査はこの1つの配列のみを回す。
     pub(crate) topo_active_entities: TopoActiveEntitiesVec,
     /// 各要素がどのSoAプロパティ（コンポーネント）を有効化しているかを示すビットマスク
-    pub(crate) topo_active_masks: ActiveMasksSecondary,
+    pub(crate) topo_active_masks: TopoMasksSecondary,
     /// 単方向の親ID参照。親子ポインタを排除した木構造の表現
     pub(crate) topo_parents: ParentsSecondary,
     /// 子要素のIDリスト。ヒープ割り当てを防ぐため `SmallVec` を採用
@@ -146,7 +146,7 @@ impl TopologyStore {
         Self {
             topo_entities: TopoEntitiesSlot(SlotMap::with_key()),
             topo_active_entities: TopoActiveEntitiesVec(Vec::new()),
-            topo_active_masks: ActiveMasksSecondary(SecondaryMap::new()),
+            topo_active_masks: TopoMasksSecondary(SecondaryMap::new()),
             topo_parents: ParentsSecondary(SecondaryMap::new()),
             topo_children: ChildrenSecondary(SecondaryMap::new()),
             topo_session_spawned: SessionSpawnedVec(Vec::new()),
@@ -171,7 +171,7 @@ impl TopologyStore {
         Self {
             topo_entities: TopoEntitiesSlot(SlotMap::with_capacity_and_key(c.topo_entities)),
             topo_active_entities: TopoActiveEntitiesVec(Vec::with_capacity(c.topo_active_entities)),
-            topo_active_masks: ActiveMasksSecondary(SecondaryMap::with_capacity(
+            topo_active_masks: TopoMasksSecondary(SecondaryMap::with_capacity(
                 c.topo_active_masks,
             )),
             topo_parents: ParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
@@ -232,7 +232,7 @@ impl TopologyStore {
         parent_id: Option<Entity>,
         topo_entities: &mut TopoEntitiesSlot,
         topo_active_entities: &mut TopoActiveEntitiesVec,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_session_spawned: &mut SessionSpawnedVec,
@@ -268,7 +268,7 @@ impl TopologyStore {
     pub(crate) fn add_child(
         parent: Entity,
         child: Entity,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
         topo_is_structure_dirty: &mut IsStructureDirty,
@@ -653,7 +653,7 @@ impl TopologyStore {
         iter: &mut DfsSkippableIter,
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         lay_basic: &LayoutBasicSecondary,
         out_rects: &OutRectsSecondary,
     ) -> bool {
@@ -695,7 +695,7 @@ impl TopologyStore {
     pub(crate) fn for_each_visibility(
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         out_rects: &OutRectsSecondary,
@@ -726,7 +726,7 @@ impl TopologyStore {
         parent: Entity,
         state_flag: u128,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_children: &ChildrenSecondary,
     ) -> bool {
         let mut stack = SmallVec::<[Entity; 16]>::new();
@@ -774,7 +774,7 @@ impl TopologyStore {
         id: Entity,
         state_flag: u128,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
     ) -> bool {
         let Some(parent_id) = *topo_parents.at(id) else {
@@ -847,7 +847,7 @@ impl TopologyStore {
     pub(crate) fn prepare_sorted_entities(
         win_last_size: LastWindowSize,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
@@ -1067,7 +1067,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn mark_dirty(
         id: Entity,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -1096,7 +1096,7 @@ impl TopologyStore {
         win_last_size: LastWindowSize,
         evt_interaction_states: &EventInteractionStates,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_effective_z_indices: &mut EffectiveZindicesSecondary,
         topo_sorted_entities: &mut SortedEntitiesVec,
         topo_sort_cache: &mut SortCacheVec,
@@ -1262,7 +1262,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn active_masks(&self) -> &ActiveMasksSecondary {
+    pub fn active_masks(&self) -> &TopoMasksSecondary {
         &self.topo_active_masks
     }
     #[inline]
@@ -1336,7 +1336,7 @@ impl TopologyStore {
         &mut self.topo_active_entities
     }
     #[inline]
-    pub fn active_masks_mut(&mut self) -> &mut ActiveMasksSecondary {
+    pub fn active_masks_mut(&mut self) -> &mut TopoMasksSecondary {
         &mut self.topo_active_masks
     }
     #[inline]
@@ -1393,7 +1393,7 @@ impl TopologyStore {
     }
 }
 
-impl ActiveMasksSecondary {}
+impl TopoMasksSecondary {}
 
 impl Context {
     /// 要素を新規に生成

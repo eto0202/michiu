@@ -1,7 +1,7 @@
 use michiu_view::{DodStore, dod_cols};
 
 use crate::{
-    ActiveMasksSecondary, ComponentMask, ContentStore, ContentVisibility, Context, Display,
+    TopoMasksSecondary, ComponentMask, ContentStore, ContentVisibility, Context, Display,
     TopoEntitiesSlot, Entity, LastWindowSize, LayoutBasicSecondary, MichiuSoA, OutRectsSecondary,
     OutputStore, ParentsSecondary, Pipeline, RenderStore, RenderVisualSecondary, SystemStore,
     TextEditStore, handle_on_blur, handle_on_focus,
@@ -176,7 +176,7 @@ impl FocusStore {
 
     pub(crate) fn restrict_focusable_entity(
         id: Entity,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         rnd_visual: &RenderVisualSecondary,
     ) -> bool {
         let focusable = rnd_visual.find(id).and_then(|v| v.focusable).or_else(|| {
@@ -318,7 +318,7 @@ impl FocusStore {
         id: Entity,
         win_last_size: LastWindowSize,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,

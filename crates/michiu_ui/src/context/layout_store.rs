@@ -4,7 +4,7 @@ use michiu_view::{DodStore, dod_cols};
 pub use scrollbar::*;
 
 use crate::{
-    ActiveMasksSecondary, BasicLayout, CapacityConfig, ChildrenSecondary, ComponentMask, Context,
+    TopoMasksSecondary, BasicLayout, CapacityConfig, ChildrenSecondary, ComponentMask, Context,
     DebugStore, EdgeInsets, Entity, FlexDirection, FlexLayout, InteractionStyles, LayoutRect,
     Length, MichiuSoA, ModTarget, Modifier, ParentsSecondary, PropertyList, Rect,
     RenderActiveTransitionsSparse, RenderInteractionSecondary, RenderStore, RenderVisualSecondary,
@@ -139,7 +139,7 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn resolve_active_layouts(
         id: Entity,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
@@ -190,7 +190,7 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn update_resolved_active_layout_cache(
         id: Entity,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
         lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
@@ -491,7 +491,7 @@ impl LayoutStore {
 
     #[inline]
     pub(crate) fn clear_layout_dirty(
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
     ) {
         for id in lay_dirty_entities.drain(..) {
@@ -505,7 +505,7 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn mark_layout_dirty(
         id: Entity,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,

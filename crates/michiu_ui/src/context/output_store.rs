@@ -1,5 +1,5 @@
 use crate::{
-    ActiveMasksSecondary, AlignItems, CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets,
+    TopoMasksSecondary, AlignItems, CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets,
     Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBasicSecondary,
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ParentsSecondary, Position,
@@ -74,7 +74,7 @@ impl OutputStore {
     #[track_caller]
     pub(crate) fn has_parent_changed(
         id: Entity,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         out_rects: &OutRectsSecondary,
         out_clip_rects: &OutClipRectsSecondary,

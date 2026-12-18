@@ -1,5 +1,5 @@
 use crate::{
-    ActiveMasksSecondary, CapacityConfig, CaretBlinkState, Entity, EventInteractionStates,
+    TopoMasksSecondary, CapacityConfig, CaretBlinkState, Entity, EventInteractionStates,
     ExternalMask, ExternalTexture, ExternalVisual, InputContents, LayoutRect, MichiuString,
     RenderVisualSecondary, TextLayoutSize, TextSpan, define_sparse_secondary, soa::MichiuSoA,
 };
@@ -20,7 +20,7 @@ impl ContInputSparse {
         id: Entity,
         known_dimensions: taffy::Size<Option<f32>>,
         available_space: taffy::Size<taffy::AvailableSpace>,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         rnd_visual: &RenderVisualSecondary,
         measure_text: F,
     ) -> taffy::LayoutOutput

@@ -1,7 +1,7 @@
 use michiu_view::{DodStore, dod_cols};
 
 use crate::{
-    ActiveMasksSecondary, BasicLayout, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore,
+    TopoMasksSecondary, BasicLayout, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore,
     Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA,
@@ -149,7 +149,7 @@ impl ResizeStore {
     pub(crate) fn found_resize_hover(
         target_id: Option<Entity>,
         logical_pos: LayoutPoint,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         out_rects: &OutRectsSecondary,
@@ -269,7 +269,7 @@ impl ResizeStore {
         logical_pos: LayoutPoint,
         state: &ResizingState,
         win_last_size: LastWindowSize,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,

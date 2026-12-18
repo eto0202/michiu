@@ -1,5 +1,5 @@
 use crate::{
-    ActiveMasksSecondary, CapacityConfig, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, Entity,
+    TopoMasksSecondary, CapacityConfig, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, Entity,
     EventInteractionStates, LastWindowSize, LayoutBaseBasicSecondary, LayoutBasicSecondary,
     LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutResolvedBasicSecondary,
     LayoutResolvedFlexSecondary, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
@@ -210,7 +210,7 @@ impl ScrollbarStore {
         pointer_pos: LayoutPoint,
         win_last_size: LastWindowSize,
         evt_interaction_states: &mut EventInteractionStates,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -446,7 +446,7 @@ impl ScrollbarStore {
     #[track_caller]
     pub(crate) fn sync_bar_styles(
         win_last_size: LastWindowSize,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
@@ -711,7 +711,7 @@ pub(crate) struct ExtractedThumb {
 }
 
 pub(crate) struct ScrollbarSyncContext<'a> {
-    pub topo_active_masks: &'a ActiveMasksSecondary,
+    pub topo_active_masks: &'a TopoMasksSecondary,
     pub topo_parents: &'a ParentsSecondary,
     pub lay_taffy_tree: &'a mut LayoutTaffyTree,
     pub lay_basic: &'a mut LayoutBasicSecondary,
@@ -806,7 +806,7 @@ impl ScrollbarStore {
         size: Size<Val>,
         inset: Rect<Val>,
         opacity: f32,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,

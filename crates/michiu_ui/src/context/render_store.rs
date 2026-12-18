@@ -1,5 +1,5 @@
 use crate::{
-    ActiveMasksSecondary, ActiveTransition, AnimationCurve, BasicLayout, BorderAlignment,
+    TopoMasksSecondary, ActiveTransition, AnimationCurve, BasicLayout, BorderAlignment,
     BorderStyle, CapacityConfig, CaretBlinkState, CascadeInteractionState, ChildrenSecondary,
     Color, ComponentMask, ContInputSparse, Context, CursorIcon, DEFAULT_BASIC, DebugStore,
     EdgeInsets, EffectCategory, TopoEntitiesSlot, Entity, EventCurrentPointerPos,
@@ -177,7 +177,7 @@ impl RenderStore {
     #[inline]
     pub(crate) fn mark_render_dirty(
         id: Entity,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
     ) {
         let mask = topo_active_masks.at_mut(id);
@@ -192,7 +192,7 @@ impl RenderStore {
     /// 描画（レンダー）ダーティ状態として登録された要素をすべてクリアします。
     #[inline]
     pub(crate) fn clear_render_dirty(
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
     ) {
         for id in rnd_dirty_entities.drain(..) {
@@ -452,7 +452,7 @@ impl RenderStore {
         resolved_focus: Option<&Modifier>,
         resolved_focus_visible: Option<&Modifier>,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
         rnd_interaction: &RenderInteractionSecondary,
@@ -514,7 +514,7 @@ impl RenderStore {
         resolved_focus: Option<&Modifier>,
         resolved_focus_visible: Option<&Modifier>,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &ActiveMasksSecondary,
+        topo_active_masks: &TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
         rnd_interaction: &RenderInteractionSecondary,
@@ -573,7 +573,7 @@ impl RenderStore {
         id: Entity,
         property: PropertyList,
         value: &TransitionValue,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -699,7 +699,7 @@ impl RenderStore {
         sys_text_buffers: &SysTextBufferSparse,
         react_entity_effects: &ReactEntityEffectsSecondary,
         cont_input_contents: &ContInputSparse,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &TopoEntitiesSlot,
         topo_parents: &ParentsSecondary,
@@ -774,7 +774,7 @@ impl RenderStore {
         win_last_size: LastWindowSize,
         react_entity_effects: &ReactEntityEffectsSecondary,
         topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_children: &ChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -933,7 +933,7 @@ impl RenderStore {
         sys_text_buffers: &SysTextBufferSparse,
         react_entity_effects: &ReactEntityEffectsSecondary,
         cont_input_contents: &ContInputSparse,
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &TopoEntitiesSlot,
         topo_parents: &ParentsSecondary,
@@ -1463,7 +1463,7 @@ impl RenderStore {
 
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなキーフレームアニメーションを 1 Tick 進めます
     pub(crate) fn tick_animations(
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
@@ -1553,7 +1553,7 @@ impl RenderStore {
 
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなトランジションを 1 Tick 進めます
     pub(crate) fn tick_transitions(
-        topo_active_masks: &mut ActiveMasksSecondary,
+        topo_active_masks: &mut TopoMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
