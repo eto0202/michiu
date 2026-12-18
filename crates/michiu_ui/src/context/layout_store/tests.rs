@@ -9,7 +9,7 @@ use taffy::{Style, TraversePartialTree};
 struct TestFixture {
     entities: SlotMap<Entity, ()>,
     taffy_tree: LayoutTaffyTree,
-    taffy_nodes: TaffyNodesSecondary,
+    taffy_nodes: LayoutTaffyNodesSecondary,
     active_masks: ActiveMasksSecondary,
     parents: ParentsSecondary,
     children: ChildrenSecondary,
@@ -22,7 +22,7 @@ impl TestFixture {
         Self {
             entities: SlotMap::with_key(),
             taffy_tree: taffy::TaffyTree::new().into(),
-            taffy_nodes: TaffyNodesSecondary::default(),
+            taffy_nodes: LayoutTaffyNodesSecondary::default(),
             active_masks: ActiveMasksSecondary::default(),
             parents: ParentsSecondary::default(),
             children: ChildrenSecondary::default(),
@@ -469,7 +469,7 @@ fn test_set_taffy_style_and_local_rect() {
     let debug = DebugStore::new();
 
     let mut tree: LayoutTaffyTree = taffy::TaffyTree::new().into();
-    let mut taffy_nodes = TaffyNodesSecondary::default();
+    let mut taffy_nodes = LayoutTaffyNodesSecondary::default();
     let bar_styles = ScrollbarStylesSparse::default();
 
     let node = tree.0.new_leaf(taffy::Style::default()).unwrap();

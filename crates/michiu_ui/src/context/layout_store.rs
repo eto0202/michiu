@@ -14,7 +14,7 @@ use slotmap::SecondaryMap;
 use std::sync::Arc;
 use taffy::TaffyTree;
 
-define_secondary!(pub struct TaffyNodesSecondary(taffy::NodeId));
+define_secondary!(pub struct LayoutTaffyNodesSecondary(taffy::NodeId));
 define_secondary!(pub struct BasicLayoutsSecondary(BasicLayout));
 define_secondary!(pub struct FlexLayoutsSecondary(FlexLayout));
 define_secondary!(pub struct BaseBasicLayoutsSecondary(BasicLayout));
@@ -49,7 +49,7 @@ pub struct LayoutStore {
     pub(crate) scrollbar: ScrollbarStore,
     pub(crate) lay_dirty_entities: LayoutDirtyEntitiesVec,
     pub(crate) lay_taffy_tree: LayoutTaffyTree,
-    pub(crate) lay_taffy_nodes: TaffyNodesSecondary,
+    pub(crate) lay_taffy_nodes: LayoutTaffyNodesSecondary,
     pub(crate) lay_basic: BasicLayoutsSecondary,
     pub(crate) lay_flex: FlexLayoutsSecondary,
     pub(crate) lay_base_basic: BaseBasicLayoutsSecondary,
@@ -72,7 +72,7 @@ impl LayoutStore {
             scrollbar: ScrollbarStore::new(),
             lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::new()),
             lay_taffy_tree: TaffyTree::new().into(),
-            lay_taffy_nodes: TaffyNodesSecondary(SecondaryMap::new()),
+            lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::new()),
             lay_basic: BasicLayoutsSecondary(SecondaryMap::new()),
             lay_flex: FlexLayoutsSecondary(SecondaryMap::new()),
             lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::new()),
@@ -89,7 +89,9 @@ impl LayoutStore {
             scrollbar: ScrollbarStore::with_capacity(c),
             lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::with_capacity(c.lay_dirty_entities)),
             lay_taffy_tree: TaffyTree::with_capacity(c.lay_taffy_tree).into(),
-            lay_taffy_nodes: TaffyNodesSecondary(SecondaryMap::with_capacity(c.lay_taffy_nodes)),
+            lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::with_capacity(
+                c.lay_taffy_nodes,
+            )),
             lay_basic: BasicLayoutsSecondary(SecondaryMap::with_capacity(c.lay_basic)),
             lay_flex: FlexLayoutsSecondary(SecondaryMap::with_capacity(c.lay_flex)),
             lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::with_capacity(
@@ -425,7 +427,7 @@ impl LayoutStore {
         basic: &BasicLayout,
         flex: &FlexLayout,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         bar_styles: &ScrollbarStylesSparse,
         debug: &DebugStore,
     ) {
@@ -441,7 +443,7 @@ impl LayoutStore {
     pub(crate) fn local_rect_from_taffy(
         id: Entity,
         lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
     ) -> LayoutRect {
         let taffy_node = *lay_taffy_nodes.at(id);
 
@@ -465,7 +467,7 @@ impl LayoutStore {
         parent_id: Entity,
         topo_children: &ChildrenSecondary,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         debug: &DebugStore,
     ) {
         let parent_node = *lay_taffy_nodes.at(parent_id);
@@ -509,7 +511,7 @@ impl LayoutStore {
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         debug: &DebugStore,
     ) {
         let mut curr = id;
@@ -575,7 +577,7 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn taffy_nodes(&self) -> &TaffyNodesSecondary {
+    pub fn taffy_nodes(&self) -> &LayoutTaffyNodesSecondary {
         &self.lay_taffy_nodes
     }
     #[inline]
@@ -618,7 +620,7 @@ impl LayoutStore {
         &mut self.lay_resolved_flex
     }
     #[inline]
-    pub fn taffy_nodes_mut(&mut self) -> &mut TaffyNodesSecondary {
+    pub fn taffy_nodes_mut(&mut self) -> &mut LayoutTaffyNodesSecondary {
         &mut self.lay_taffy_nodes
     }
     #[inline]

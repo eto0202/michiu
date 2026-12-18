@@ -1,9 +1,9 @@
 use crate::{
     ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary, CapacityConfig, DEFAULT_BASIC,
     DebugStore, EdgeInsets, Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
-    LayoutPoint, LayoutRect, LayoutSize, LayoutStore, LayoutTaffyTree, MichiuSoA, ParentsSecondary,
-    Position, ResolvedBasicSecondary, ScrollOffsetsSecondary, TaffyNodesSecondary, TextAlign,
-    TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
+    LayoutPoint, LayoutRect, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree,
+    MichiuSoA, ParentsSecondary, Position, ResolvedBasicSecondary, ScrollOffsetsSecondary,
+    TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
     define_secondary,
 };
 use michiu_view::DodStore;
@@ -164,7 +164,7 @@ impl OutputStore {
         win_last_size: LastWindowSize,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_basic: &BasicLayoutsSecondary,
         out_rects: &RectsSecondary,
         out_clip_rects: &ClipRectsSecondary,

@@ -3,9 +3,9 @@ use crate::{
     CapacityConfig, ChildrenSecondary, ComponentMask, Context, DebugStore, DirtyRenderEntitiesVec,
     EntitiesSlot, Entity, EventCurrentPointerPos, EventStore, FlexLayoutsSecondary, IsSortDirty,
     IsStructureDirty, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect, LayoutStore,
-    LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, ParentsSecondary, Pipeline,
-    PointerEvents, Position, Rect, RectsSecondary, RenderStore, SessionSpawnedVec,
-    TaffyNodesSecondary, TaffyResultTraceExt, TopologyStore, Val, define_sparse_secondary,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
+    ParentsSecondary, Pipeline, PointerEvents, Position, Rect, RectsSecondary, RenderStore,
+    SessionSpawnedVec, TaffyResultTraceExt, TopologyStore, Val, define_sparse_secondary,
     handle_on_dnd_drag_interactive, handle_on_dnd_drag_passive, handle_on_dnd_drag_start,
     handle_on_dnd_drop_interactive, handle_on_dnd_drop_passive, handle_on_drag,
 };
@@ -183,7 +183,7 @@ impl DndStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &mut TaffyNodesSecondary,
+        lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
         lay_basic: &BasicLayoutsSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,
@@ -283,7 +283,7 @@ impl DndStore {
         topo_children: &mut ChildrenSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         debug: &DebugStore,
     ) {
         for child_id in topo_children.at(pressed_id).clone() {
@@ -454,7 +454,7 @@ impl DndStore {
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
@@ -568,7 +568,7 @@ impl DndStore {
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         debug: &DebugStore,
     ) {
         let Some(src_parent_id) = drag_state.original_parent else {
@@ -610,7 +610,7 @@ impl DndStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &mut TaffyNodesSecondary,
+        lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_flex: &FlexLayoutsSecondary,

@@ -14,7 +14,7 @@ struct TopologyFixture {
     topo_is_sort_dirty: IsSortDirty,
     lay_dirty_entities: LayoutDirtyEntitiesVec,
     lay_taffy_tree: LayoutTaffyTree,
-    lay_taffy_nodes: TaffyNodesSecondary,
+    lay_taffy_nodes: LayoutTaffyNodesSecondary,
     rnd_dirty_entities: DirtyRenderEntitiesVec,
     debug: DebugStore,
 }
@@ -32,7 +32,7 @@ impl TopologyFixture {
             topo_is_sort_dirty: false.into(),
             lay_dirty_entities: LayoutDirtyEntitiesVec::default(),
             lay_taffy_tree: taffy::TaffyTree::new().into(),
-            lay_taffy_nodes: TaffyNodesSecondary::default(),
+            lay_taffy_nodes: LayoutTaffyNodesSecondary::default(),
             rnd_dirty_entities: DirtyRenderEntitiesVec::default(),
             debug: DebugStore::new(),
         }

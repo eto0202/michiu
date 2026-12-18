@@ -4,8 +4,8 @@ use crate::{
     ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout, BasicLayoutsSecondary,
     ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore, DirtyRenderEntitiesVec, Entity,
     EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutDirtyEntitiesVec,
-    LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyTree, Length, MichiuSoA, OutputStore,
-    ParentsSecondary, Position, Rect, RectsSecondary, TaffyNodesSecondary, TopologyStore, Val,
+    LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
+    MichiuSoA, OutputStore, ParentsSecondary, Position, Rect, RectsSecondary, TopologyStore, Val,
     VisualPropertiesSecondary,
 };
 
@@ -275,7 +275,7 @@ impl ResizeStore {
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
-        lay_taffy_nodes: &TaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
