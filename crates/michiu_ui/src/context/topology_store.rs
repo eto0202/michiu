@@ -39,7 +39,7 @@ define_vec!(pub struct TopoSessionSpawnedVec(Entity));
 define_vec!(pub struct FlatDfsSequenceVec(Entity));
 define_vec!(pub struct SubtreeSizesVec(u32));
 define_vec!(pub struct TopoSortedEntitiesVec(Entity));
-define_vec!(pub struct SortCacheVec((Entity, i32, u32)));
+define_vec!(pub struct TopoSortCacheVec((Entity, i32, u32)));
 
 define_smallvec!(pub struct TopoSessionRootsVec(Entity, 4));
 define_smallvec!(pub struct WebviewEntitiesVec(Entity, 4));
@@ -127,7 +127,7 @@ pub struct TopologyStore {
     // 実効 z-index の作業用マップ
     pub(crate) topo_effective_z_indices: TopoEffectiveZindicesSecondary,
     pub(crate) topo_sorted_entities: TopoSortedEntitiesVec,
-    pub(crate) topo_sort_cache: SortCacheVec,
+    pub(crate) topo_sort_cache: TopoSortCacheVec,
     pub(crate) topo_is_structure_dirty: IsStructureDirty,
     pub(crate) topo_is_sort_dirty: IsSortDirty,
     pub(crate) topo_despawned_queue: DespawnedQueueVec,
@@ -157,7 +157,7 @@ impl TopologyStore {
             },
             topo_effective_z_indices: TopoEffectiveZindicesSecondary(SecondaryMap::new()),
             topo_sorted_entities: TopoSortedEntitiesVec(Vec::new()),
-            topo_sort_cache: SortCacheVec(Vec::new()),
+            topo_sort_cache: TopoSortCacheVec(Vec::new()),
             topo_is_structure_dirty: IsStructureDirty(true),
             topo_is_sort_dirty: IsSortDirty(true),
             topo_despawned_queue: DespawnedQueueVec(SmallVec::new()),
@@ -186,7 +186,7 @@ impl TopologyStore {
                 c.topo_effective_z_indices,
             )),
             topo_sorted_entities: TopoSortedEntitiesVec(Vec::with_capacity(c.topo_sorted_entities)),
-            topo_sort_cache: SortCacheVec(Vec::with_capacity(c.topo_sort_cache)),
+            topo_sort_cache: TopoSortCacheVec(Vec::with_capacity(c.topo_sort_cache)),
             topo_despawned_queue: DespawnedQueueVec(SmallVec::with_capacity(
                 c.topo_despawned_queue,
             )),
@@ -850,7 +850,7 @@ impl TopologyStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
         topo_sorted_entities: &mut TopoSortedEntitiesVec,
-        topo_sort_cache: &mut SortCacheVec,
+        topo_sort_cache: &mut TopoSortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
@@ -1099,7 +1099,7 @@ impl TopologyStore {
         topo_active_masks: &mut TopoMasksSecondary,
         topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
         topo_sorted_entities: &mut TopoSortedEntitiesVec,
-        topo_sort_cache: &mut SortCacheVec,
+        topo_sort_cache: &mut TopoSortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
@@ -1317,7 +1317,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn sort_cache(&self) -> &SortCacheVec {
+    pub fn sort_cache(&self) -> &TopoSortCacheVec {
         &self.topo_sort_cache
     }
     #[inline]
@@ -1380,7 +1380,7 @@ impl TopologyStore {
         &mut self.topo_session_spawned
     }
     #[inline]
-    pub fn sort_cache_mut(&mut self) -> &mut SortCacheVec {
+    pub fn sort_cache_mut(&mut self) -> &mut TopoSortCacheVec {
         &mut self.topo_sort_cache
     }
     #[inline]

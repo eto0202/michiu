@@ -848,7 +848,7 @@ fn test_prepare_sorted_entities() {
 
     let mut effective_z = TopoEffectiveZindicesSecondary::default();
     let mut sorted = TopoSortedEntitiesVec::default();
-    let mut sort_cache = SortCacheVec::default();
+    let mut sort_cache = TopoSortCacheVec::default();
     let mut is_sort_dirty = IsSortDirty(true);
 
     let lay_basic = LayoutBasicSecondary::default();
@@ -933,7 +933,7 @@ fn test_hit_test() {
 
     let mut effective_z = TopoEffectiveZindicesSecondary::default();
     let mut sorted = TopoSortedEntitiesVec::default();
-    let mut sort_cache = SortCacheVec::default();
+    let mut sort_cache = TopoSortCacheVec::default();
     let mut is_sort_dirty = IsSortDirty(true);
 
     let lay_basic = LayoutBasicSecondary::default();
