@@ -200,7 +200,7 @@ use crate::{
     CornerRadius, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets,
     ElementState, Entity, EventStore, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
     FlexLayout, FocusStore, GradientType, IDENTITY_MATRIX, ImeState, InteractionState,
-    WindowIsResized, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
+    WindowIsResized, WindowLastSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, LinearGradientInner, MichiuSoA, MichiuUiError,
     Modifiers, MouseButton, OptionTraceExt, OutClipRectsSecondary, OutPrevClipRectsSecondary,
@@ -2188,7 +2188,7 @@ impl Pipeline {
     /// 物理位置を算出して、rects / `clip_rects` と入力状態へマウント
     fn update_entity_output_rect_and_clip(
         id: Entity,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         cont_input_contents: &mut ContInputSparse,
         topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &TopoMasksSecondary,
@@ -2237,7 +2237,7 @@ impl Pipeline {
     /// 1回目の出力領域決定（静的キャッシュバイパス判定含む）
     fn resolve_first_pass_rects(
         scrollbar_el_ids: &HashSet<Entity>,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         win_is_resized: WindowIsResized,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut ContInputSparse,
@@ -2330,7 +2330,7 @@ impl Pipeline {
 
     /// 最終的な出力領域とアクセシビリティ用のバッファの構築
     fn resolve_final_pass_rects(
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut ContInputSparse,
         topo_active_entities: &mut TopoActiveEntitiesVec,

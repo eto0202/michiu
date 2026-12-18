@@ -1,6 +1,6 @@
 use crate::{
     AlignItems, CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity,
-    EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBasicSecondary,
+    EventCurrentPointerPos, EventInteractionStates, WindowLastSize, LayoutBasicSecondary,
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, Position, RenderVisualSecondary,
     ScrollOffsetsSecondary, TextAlign, TextLayoutSize, TopoMasksSecondary, TopoParentsSecondary,
@@ -93,7 +93,7 @@ impl OutputStore {
     /// ウィンドウ範囲内に要素の可視領域が一部でも重なっているか（可視かどうか）
     pub(crate) fn intersects_window(
         id: Entity,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         win_visibility_margin: WindowVisibilityMargin,
         out_rects: &OutRectsSecondary,
     ) -> bool {
@@ -161,7 +161,7 @@ impl OutputStore {
     #[track_caller]
     pub(crate) fn calc_local_rect(
         id: Entity,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_parents: &TopoParentsSecondary,
         lay_taffy_tree: &LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
@@ -241,7 +241,7 @@ impl OutputStore {
         id: Entity,
         val: Val,
         is_width: bool,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_parents: &TopoParentsSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,

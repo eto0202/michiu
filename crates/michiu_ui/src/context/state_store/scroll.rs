@@ -1,7 +1,7 @@
 use crate::{
     CapacityConfig, ComponentMask, ContInputSparse, ContTextSpansSparse, ContTextSparse,
     DEFAULT_FLEX, DebugStore, Entity, EventCurrentPointerPos, FocusCurrentScrollReq,
-    LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutResolvedBasicSecondary,
+    WindowLastSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutResolvedBasicSecondary,
     LayoutResolvedFlexSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
     LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary, OutRectsSecondary, OutputStore, Position,
     RenderDirtyEntitiesVec, RenderStore, RenderVisualSecondary, ResolvedGeometry, ScrollAlignment,
@@ -67,7 +67,7 @@ impl ScrollStore {
         id: Entity,
         mut x: f32,
         mut y: f32,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -173,7 +173,7 @@ impl ScrollStore {
     }
 
     pub(crate) fn resolve_pending_scroll_into_view(
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -281,7 +281,7 @@ impl ScrollStore {
     #[track_caller]
     pub(crate) fn sync_scrollbar_drag(
         logical_pos: LayoutPoint,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -437,7 +437,7 @@ impl ScrollStore {
         id: Entity,
         dx: f32,
         dy: f32,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
@@ -473,7 +473,7 @@ impl ScrollStore {
     #[track_caller]
     pub(crate) fn autoscroll_occurred(
         id: Entity,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         evt_current_pointer_position: EventCurrentPointerPos,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,

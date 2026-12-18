@@ -1,7 +1,7 @@
 use michiu_view::{DodStore, dod_cols};
 
 use crate::{
-    ComponentMask, ContentStore, ContentVisibility, Context, Display, Entity, LastWindowSize,
+    ComponentMask, ContentStore, ContentVisibility, Context, Display, Entity, WindowLastSize,
     LayoutBasicSecondary, MichiuSoA, OutRectsSecondary, OutputStore, Pipeline, RenderStore,
     RenderVisualSecondary, SystemStore, TextEditStore, TopoEntitiesSlot, TopoMasksSecondary,
     TopoParentsSecondary, handle_on_blur, handle_on_focus,
@@ -316,7 +316,7 @@ impl FocusStore {
     #[track_caller]
     pub(crate) fn is_keyboard_focusable(
         id: Entity,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,

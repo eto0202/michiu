@@ -10,7 +10,7 @@ dod_cols! {
     pub WindowIsResized(pub bool);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq)]
-    pub LastWindowSize(pub Option<LayoutSize>);
+    pub WindowLastSize(pub Option<LayoutSize>);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq)]
     pub DefaultWindowHimc(pub Option<HIMC>);
@@ -23,7 +23,7 @@ dod_cols! {
 pub struct WindowStore {
     pub(crate) win_scale_factor: WindowScaleFactor,
     pub(crate) win_is_resized: WindowIsResized,
-    pub(crate) win_last_size: LastWindowSize,
+    pub(crate) win_last_size: WindowLastSize,
     pub(crate) win_default_himc: DefaultWindowHimc,
     pub(crate) win_visibility_margin: WindowVisibilityMargin,
 }
@@ -65,7 +65,7 @@ impl WindowStore {
     #[inline]
     pub(crate) fn calc_visible_size(
         container_rect: LayoutRect,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
     ) -> LayoutSize {
         let window_size = win_last_size.unwrap_or_default();
 

@@ -876,7 +876,7 @@ fn test_prepare_sorted_entities() {
 
     let mut out_rects = OutRectsSecondary::default();
     let mut out_clip_rects = OutClipRectsSecondary::default();
-    let win_size = LastWindowSize(Some(LayoutSize {
+    let win_size = WindowLastSize(Some(LayoutSize {
         width: 800.0,
         height: 600.0,
     }));
@@ -943,7 +943,7 @@ fn test_hit_test() {
 
     let mut out_rects = OutRectsSecondary::default();
     let mut out_clip_rects = OutClipRectsSecondary::default();
-    let win_size = LastWindowSize(Some(LayoutSize {
+    let win_size = WindowLastSize(Some(LayoutSize {
         width: 800.0,
         height: 600.0,
     }));

@@ -3,7 +3,7 @@ use crate::{
     CaretBlinkState, CascadeInteractionState, Color, ComponentMask, ContInputSparse, Context,
     CursorIcon, DEFAULT_BASIC, DebugStore, EdgeInsets, EffectCategory, Entity,
     EventCurrentPointerPos, EventInteractionStates, FocusTrigger, Focusable, FontDate,
-    GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, LastWindowSize,
+    GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, WindowLastSize,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ModTarget, Modifier,
     OutClipRectsSecondary, OutRectsSecondary, OutputStore, PlaybackCount, Point, PointerEvents,
@@ -695,7 +695,7 @@ impl RenderStore {
     pub(crate) fn resolve_entity_style_state(
         id: Entity,
         allow_transition: bool,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         sys_text_buffers: &SysTextBufferSparse,
         react_entity_effects: &ReactEntityEffectsSecondary,
         cont_input_contents: &ContInputSparse,
@@ -771,7 +771,7 @@ impl RenderStore {
     fn resolve_layout_styles(
         id: Entity,
         allow_transition: bool,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         react_entity_effects: &ReactEntityEffectsSecondary,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,

@@ -1,6 +1,6 @@
 use crate::{
     AccessibilityStore, CapacityConfig, ComponentMask, ContentStore, ContentVisibility, Context,
-    DebugStore, Entity, EventInteractionStates, EventStore, IDENTITY_MATRIX, LastWindowSize,
+    DebugStore, Entity, EventInteractionStates, EventStore, IDENTITY_MATRIX, WindowLastSize,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
     LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError,
     OptionTraceExt, OutClipRectsSecondary, OutRectsSecondary, OutputStore, PointerEvents,
@@ -649,7 +649,7 @@ impl TopologyStore {
     pub(crate) fn skip_content_children_if_needed(
         id: Entity,
         iter: &mut DfsSkippableIter,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &TopoMasksSecondary,
         lay_basic: &LayoutBasicSecondary,
@@ -691,7 +691,7 @@ impl TopologyStore {
 
     #[inline]
     pub(crate) fn for_each_visibility(
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &TopoMasksSecondary,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
@@ -843,7 +843,7 @@ impl TopologyStore {
     #[track_caller]
     #[inline]
     pub(crate) fn prepare_sorted_entities(
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
@@ -1091,7 +1091,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn hit_test(
         point: LayoutPoint,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         evt_interaction_states: &EventInteractionStates,
         topo_entities: &TopoEntitiesSlot,
         topo_active_masks: &mut TopoMasksSecondary,

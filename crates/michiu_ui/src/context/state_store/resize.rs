@@ -2,7 +2,7 @@ use michiu_view::{DodStore, dod_cols};
 
 use crate::{
     BasicLayout, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore, Entity,
-    EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBaseBasicSecondary,
+    EventCurrentPointerPos, EventInteractionStates, WindowLastSize, LayoutBaseBasicSecondary,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, OutRectsSecondary, OutputStore,
     Position, Rect, RenderDirtyEntitiesVec, RenderVisualSecondary, TopoMasksSecondary,
@@ -268,7 +268,7 @@ impl ResizeStore {
     pub(crate) fn sync_resizing_drag(
         logical_pos: LayoutPoint,
         state: &ResizingState,
-        win_last_size: LastWindowSize,
+        win_last_size: WindowLastSize,
         topo_active_masks: &mut TopoMasksSecondary,
         topo_parents: &TopoParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
