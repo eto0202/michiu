@@ -19,7 +19,7 @@ define_secondary!(pub struct LayoutBasicSecondary(BasicLayout));
 define_secondary!(pub struct LayoutFlexSecondary(FlexLayout));
 define_secondary!(pub struct LayoutBaseBasicSecondary(BasicLayout));
 define_secondary!(pub struct LayoutBaseFlexSecondary(FlexLayout));
-define_secondary!(pub struct ResolvedBasicSecondary(BasicLayout));
+define_secondary!(pub struct LayoutResolvedBasicSecondary(BasicLayout));
 define_secondary!(pub struct ResolvedFlexSecondary(FlexLayout));
 
 impl LayoutFlexSecondary {
@@ -54,7 +54,7 @@ pub struct LayoutStore {
     pub(crate) lay_flex: LayoutFlexSecondary,
     pub(crate) lay_base_basic: LayoutBaseBasicSecondary,
     pub(crate) lay_base_flex: LayoutBaseFlexSecondary,
-    pub(crate) lay_resolved_basic: ResolvedBasicSecondary,
+    pub(crate) lay_resolved_basic: LayoutResolvedBasicSecondary,
     pub(crate) lay_resolved_flex: ResolvedFlexSecondary,
 }
 
@@ -77,7 +77,7 @@ impl LayoutStore {
             lay_flex: LayoutFlexSecondary(SecondaryMap::new()),
             lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::new()),
             lay_base_flex: LayoutBaseFlexSecondary(SecondaryMap::new()),
-            lay_resolved_basic: ResolvedBasicSecondary(SecondaryMap::new()),
+            lay_resolved_basic: LayoutResolvedBasicSecondary(SecondaryMap::new()),
             lay_resolved_flex: ResolvedFlexSecondary(SecondaryMap::new()),
         }
     }
@@ -96,7 +96,7 @@ impl LayoutStore {
             lay_flex: LayoutFlexSecondary(SecondaryMap::with_capacity(c.lay_flex)),
             lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::with_capacity(c.lay_base_basic)),
             lay_base_flex: LayoutBaseFlexSecondary(SecondaryMap::with_capacity(c.lay_base_flex)),
-            lay_resolved_basic: ResolvedBasicSecondary(SecondaryMap::with_capacity(
+            lay_resolved_basic: LayoutResolvedBasicSecondary(SecondaryMap::with_capacity(
                 c.lay_resolved_basic,
             )),
             lay_resolved_flex: ResolvedFlexSecondary(SecondaryMap::with_capacity(
@@ -192,7 +192,7 @@ impl LayoutStore {
         id: Entity,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_resolved_basic: &mut ResolvedBasicSecondary,
+        lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
         lay_resolved_flex: &mut ResolvedFlexSecondary,
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
@@ -565,7 +565,7 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn resolved_basic(&self) -> &ResolvedBasicSecondary {
+    pub fn resolved_basic(&self) -> &LayoutResolvedBasicSecondary {
         &self.lay_resolved_basic
     }
     #[inline]
@@ -610,7 +610,7 @@ impl LayoutStore {
         &mut self.lay_flex
     }
     #[inline]
-    pub fn resolved_basic_mut(&mut self) -> &mut ResolvedBasicSecondary {
+    pub fn resolved_basic_mut(&mut self) -> &mut LayoutResolvedBasicSecondary {
         &mut self.lay_resolved_basic
     }
     #[inline]

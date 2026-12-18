@@ -12,14 +12,14 @@ use crate::{
     EntityEffectsSecondary, EventInteractionStates, EventPendingActionsVec,
     InteractionPropertiesSecondary, LayoutBaseBasicSecondary, LayoutBaseFlexSecondary,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
-    LayoutSize, LayoutTaffyNodesSecondary, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
-    ParentsSecondary, PendingEntityEffectsVec, PrevClipRectsSecondary, PrevRectsSecondary,
-    ProvidersSparseSecondary, QuadInstance, RectsSecondary, RenderData, ResizingState,
-    ResolvedBasicSecondary, ResolvedFlexSecondary, ScrollOffsetsSecondary, ScrollSizesSecondary,
-    ScrollbarStylesSparse, SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec,
-    SessionSpawnedVec, SignalId, SortCacheVec, SortedEntitiesVec, SubscribersSecondary,
-    TextCacheKey, TextCacheValue, TextSelectionsSparse, TextureAtlas, VirtualKey,
-    VisualPropertiesSecondary,
+    LayoutResolvedBasicSecondary, LayoutSize, LayoutTaffyNodesSecondary, MichiuString,
+    MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingEntityEffectsVec,
+    PrevClipRectsSecondary, PrevRectsSecondary, ProvidersSparseSecondary, QuadInstance,
+    RectsSecondary, RenderData, ResizingState, ResolvedFlexSecondary, ScrollOffsetsSecondary,
+    ScrollSizesSecondary, ScrollbarStylesSparse, SelectedRectsSparse, SelectionStartIndexSparse,
+    SessionRootsVec, SessionSpawnedVec, SignalId, SortCacheVec, SortedEntitiesVec,
+    SubscribersSecondary, TextCacheKey, TextCacheValue, TextSelectionsSparse, TextureAtlas,
+    VirtualKey, VisualPropertiesSecondary,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1227,7 +1227,7 @@ pub struct LayoutStoreSnapshot {
     pub lay_flex: LayoutFlexSecondary,
     pub lay_base_basic: LayoutBaseBasicSecondary,
     pub lay_base_flex: LayoutBaseFlexSecondary,
-    pub lay_resolved_basic: ResolvedBasicSecondary,
+    pub lay_resolved_basic: LayoutResolvedBasicSecondary,
     pub lay_resolved_flex: ResolvedFlexSecondary,
 }
 

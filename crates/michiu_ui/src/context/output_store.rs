@@ -1,10 +1,10 @@
 use crate::{
     ActiveMasksSecondary, AlignItems, CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets,
     Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBasicSecondary,
-    LayoutPoint, LayoutRect, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree,
-    MichiuSoA, ParentsSecondary, Position, ResolvedBasicSecondary, ScrollOffsetsSecondary,
-    TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
-    define_secondary,
+    LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutSize, LayoutStore,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ParentsSecondary, Position,
+    ScrollOffsetsSecondary, TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary,
+    WindowVisibilityMargin, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -448,7 +448,7 @@ impl ResolvedGeometry {
     pub(crate) fn resolved(
         id: Entity,
         sc_offsets: &ScrollOffsetsSecondary,
-        lay_resolved_basic: &ResolvedBasicSecondary,
+        lay_resolved_basic: &LayoutResolvedBasicSecondary,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
     ) -> Self {
