@@ -85,7 +85,7 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn drop_properties(&self) -> &DndDropPropertiesSparse {
+    pub fn drop_properties(&self) -> &DndDropSparse {
         &self.dnd.dnd_drop_properties
     }
     #[inline]
@@ -133,7 +133,7 @@ impl StateStore {
         &mut self.dnd.dnd_drag_properties
     }
     #[inline]
-    pub fn drop_properties_mut(&mut self) -> &mut DndDropPropertiesSparse {
+    pub fn drop_properties_mut(&mut self) -> &mut DndDropSparse {
         &mut self.dnd.dnd_drop_properties
     }
     #[inline]

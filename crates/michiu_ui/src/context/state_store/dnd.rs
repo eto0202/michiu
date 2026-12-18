@@ -73,7 +73,7 @@ pub(crate) struct PlaceholderAttachment {
 }
 
 define_sparse_secondary!(pub struct DndDragSparse(DndDragProperty));
-define_sparse_secondary!(pub struct DndDropPropertiesSparse(DndDropProperty));
+define_sparse_secondary!(pub struct DndDropSparse(DndDropProperty));
 
 dod_cols! {
     #[derive(Debug, Clone)]
@@ -83,7 +83,7 @@ dod_cols! {
 #[derive(DodStore)]
 pub(crate) struct DndStore {
     pub(crate) dnd_drag_properties: DndDragSparse,
-    pub(crate) dnd_drop_properties: DndDropPropertiesSparse,
+    pub(crate) dnd_drop_properties: DndDropSparse,
     pub(crate) dnd_active_drag_state: CurrentActiveDragState,
 }
 
@@ -99,7 +99,7 @@ impl DndStore {
     pub(crate) fn new() -> Self {
         Self {
             dnd_drag_properties: DndDragSparse(SparseSecondaryMap::new()),
-            dnd_drop_properties: DndDropPropertiesSparse(SparseSecondaryMap::new()),
+            dnd_drop_properties: DndDropSparse(SparseSecondaryMap::new()),
             dnd_active_drag_state: None.into(),
         }
     }
@@ -111,7 +111,7 @@ impl DndStore {
             dnd_drag_properties: DndDragSparse(SparseSecondaryMap::with_capacity(
                 c.dnd_drag_properties,
             )),
-            dnd_drop_properties: DndDropPropertiesSparse(SparseSecondaryMap::with_capacity(
+            dnd_drop_properties: DndDropSparse(SparseSecondaryMap::with_capacity(
                 c.dnd_drop_properties,
             )),
             ..Default::default()

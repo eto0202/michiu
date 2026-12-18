@@ -5,7 +5,7 @@ use crate::{
     ActiveDragState, ActiveEntitiesVec, ActiveMasksSecondary, ActiveResizeHover, Backdrop,
     BatchType, CapacityConfig, ChildrenSecondary, ComponentMask, ContExternalTextureSparse,
     ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse, ContTextSparse, Context,
-    DespawnedQueueVec, DndDragSparse, DndDropPropertiesSparse, EffectId,
+    DespawnedQueueVec, DndDragSparse, DndDropSparse, EffectId,
     EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity, EventInteractionStates,
     EventPendingActionsVec, LayoutBaseBasicSecondary, LayoutBaseFlexSecondary,
     LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
@@ -1194,7 +1194,7 @@ pub struct StateStoreSnapshot {
 #[derive(Clone)]
 pub struct DndStoreSnapshot {
     pub dnd_drag_properties: DndDragSparse,
-    pub dnd_drop_properties: DndDropPropertiesSparse,
+    pub dnd_drop_properties: DndDropSparse,
     pub dnd_active_drag_state: Option<ActiveDragState>,
 }
 
