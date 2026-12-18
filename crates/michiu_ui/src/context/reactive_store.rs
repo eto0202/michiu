@@ -40,7 +40,7 @@ define_secondary!(pub struct ReactEffectToEntitySecondary(EffectId, Entity));
 
 define_sparse_secondary!(pub struct ProvidersSparseSecondary(FxHashMap<std::any::TypeId, SignalId>));
 
-define_vec!(pub struct PendingEntityEffectsVec(EffectId));
+define_vec!(pub struct ReactPendingEffectsVec(EffectId));
 
 #[derive(DodStore)]
 pub struct ReactiveStore {
@@ -49,7 +49,7 @@ pub struct ReactiveStore {
     pub(crate) react_subscribers: ReactSubscribersSecondary,
     pub(crate) react_entity_effects: ReactEntityEffectsSecondary,
     pub(crate) react_effect_to_entity: ReactEffectToEntitySecondary,
-    pub(crate) react_pending_entity_effects: PendingEntityEffectsVec,
+    pub(crate) react_pending_entity_effects: ReactPendingEffectsVec,
     pub(crate) react_providers: ProvidersSparseSecondary,
 }
 
@@ -69,7 +69,7 @@ impl ReactiveStore {
             react_subscribers: ReactSubscribersSecondary(SecondaryMap::new()),
             react_entity_effects: ReactEntityEffectsSecondary(SecondaryMap::new()),
             react_effect_to_entity: ReactEffectToEntitySecondary(SecondaryMap::new()),
-            react_pending_entity_effects: PendingEntityEffectsVec(Vec::new()),
+            react_pending_entity_effects: ReactPendingEffectsVec(Vec::new()),
             react_providers: ProvidersSparseSecondary(SparseSecondaryMap::new()),
         }
     }
@@ -89,7 +89,7 @@ impl ReactiveStore {
             react_effect_to_entity: ReactEffectToEntitySecondary(SecondaryMap::with_capacity(
                 c.react_effect_to_entity,
             )),
-            react_pending_entity_effects: PendingEntityEffectsVec(Vec::with_capacity(
+            react_pending_entity_effects: ReactPendingEffectsVec(Vec::with_capacity(
                 c.react_pending_entity_effects,
             )),
             react_providers: ProvidersSparseSecondary(SparseSecondaryMap::with_capacity(
@@ -184,7 +184,7 @@ impl ReactiveStore {
         old_id: EffectId,
         react_effects: &mut ReactEffectsSlot,
         react_effect_to_entity: &mut ReactEffectToEntitySecondary,
-        react_pending_entity_effects: &mut PendingEntityEffectsVec,
+        react_pending_entity_effects: &mut ReactPendingEffectsVec,
     ) {
         react_effects.remove(old_id); // エフェクト実体を削除
         react_effect_to_entity.remove(old_id); // 要素との紐付けを解除
@@ -202,7 +202,7 @@ impl ReactiveStore {
         react_effects: &mut ReactEffectsSlot,
         react_entity_effects: &mut ReactEntityEffectsSecondary,
         react_effect_to_entity: &mut ReactEffectToEntitySecondary,
-        react_pending_entity_effects: &mut PendingEntityEffectsVec,
+        react_pending_entity_effects: &mut ReactPendingEffectsVec,
     ) {
         // 既に登録済みの場合は、更新処理を行って早期リターン
         if let Some(e) = react_entity_effects.find_mut(entity) {
@@ -231,7 +231,7 @@ impl ReactiveStore {
         react_effects: &mut ReactEffectsSlot,
         react_entity_effects: &mut ReactEntityEffectsSecondary,
         react_effect_to_entity: &mut ReactEffectToEntitySecondary,
-        react_pending_entity_effects: &mut PendingEntityEffectsVec,
+        react_pending_entity_effects: &mut ReactPendingEffectsVec,
         f: F,
     ) -> EffectId
     where
@@ -304,7 +304,7 @@ impl ReactiveStore {
 
     #[inline]
     pub(crate) fn evaluate_pending_entity_effects(
-        react_pending_entity_effects: &mut PendingEntityEffectsVec,
+        react_pending_entity_effects: &mut ReactPendingEffectsVec,
         react_effects: &ReactEffectsSlot,
     ) {
         // レイアウトが再計算される前に、溜まっているすべてのエフェクトを評価完了させる
@@ -338,7 +338,7 @@ impl ReactiveStore {
     }
     #[inline]
     #[must_use]
-    pub fn pending_entity_effects(&self) -> &PendingEntityEffectsVec {
+    pub fn pending_entity_effects(&self) -> &ReactPendingEffectsVec {
         &self.react_pending_entity_effects
     }
     #[inline]
@@ -370,7 +370,7 @@ impl ReactiveStore {
         &mut self.react_entity_effects
     }
     #[inline]
-    pub fn pending_entity_effects_mut(&mut self) -> &mut PendingEntityEffectsVec {
+    pub fn pending_entity_effects_mut(&mut self) -> &mut ReactPendingEffectsVec {
         &mut self.react_pending_entity_effects
     }
     #[inline]

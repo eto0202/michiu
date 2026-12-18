@@ -14,7 +14,7 @@ use crate::{
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
     LayoutTaffyNodesSecondary, MichiuString, MichiuTagRegistry, Modifiers, MouseButton,
     OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
-    ParentsSecondary, PendingEntityEffectsVec, ProvidersSparseSecondary, QuadInstance, RenderData,
+    ParentsSecondary, ReactPendingEffectsVec, ProvidersSparseSecondary, QuadInstance, RenderData,
     ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
     SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
     SortCacheVec, SortedEntitiesVec, ReactSubscribersSecondary, TextCacheKey, TextCacheValue,
@@ -1141,7 +1141,7 @@ pub struct ReactiveStoreSnapshot {
     pub react_subscribers: ReactSubscribersSecondary,
     pub react_entity_effects: ReactEntityEffectsSecondary,
     pub react_effect_to_entity: ReactEffectToEntitySecondary,
-    pub react_pending_entity_effects: PendingEntityEffectsVec,
+    pub react_pending_entity_effects: ReactPendingEffectsVec,
     pub react_providers: ProvidersSparseSecondary,
 }
 
