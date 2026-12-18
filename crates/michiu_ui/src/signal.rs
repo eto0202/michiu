@@ -1,8 +1,8 @@
 #[cfg(feature = "trace-error")]
 use crate::trace_error;
 use crate::{
-    Context, DebugStore, Effects, Entity, SysTaskSender, MichiuTrace, MichiuUiError,
-    OptionTraceExt, with_context,
+    Context, DebugStore, Effects, Entity, MichiuTrace, MichiuUiError, OptionTraceExt,
+    SysTaskSender, with_context,
 };
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;

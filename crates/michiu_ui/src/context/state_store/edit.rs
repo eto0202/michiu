@@ -6,7 +6,7 @@ use crate::{
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuString, OutRectsSecondary,
     ParentsSecondary, RenderBaseVisualSecondary, RenderDirtyEntitiesVec, RenderStore,
     RenderVisualSecondary, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary,
-    ScrollStore, ScrollbarStylesSparse, SysTextEngine, SystemStore, SysTextBufferSparse,
+    ScrollStore, ScrollbarStylesSparse, SysTextBufferSparse, SysTextEngine, SystemStore,
     TextLayoutSize, TopologyStore, UserSelect, WindowScaleFactor, define_sparse_secondary,
 };
 use cosmic_text::Buffer;

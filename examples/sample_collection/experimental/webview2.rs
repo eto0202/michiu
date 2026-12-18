@@ -1,7 +1,7 @@
 use michiu::ui::{
     Color, ExternalTexture, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
     ExternalTextureMetadata, ExternalVisual, ExternalVisualMetadata, LayoutRect, LayoutSize,
-    SysTaskSender, MichiuUiError, StaticExternalTexture, VisualUpdateContext, wgpu,
+    MichiuUiError, StaticExternalTexture, SysTaskSender, VisualUpdateContext, wgpu,
 };
 use std::{
     borrow::Cow,

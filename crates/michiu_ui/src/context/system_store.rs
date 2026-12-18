@@ -66,7 +66,7 @@ dod_cols! {
     pub SysTextBufferSparse(pub RefCell<TextBufferSparseInner>);
 
     #[derive(Debug)]
-    pub TaskReceiver(pub Receiver<TaskRecv>);
+    pub SysTaskReceiver(pub Receiver<TaskRecv>);
 }
 
 #[derive(DodStore)]
@@ -74,7 +74,7 @@ pub struct SystemStore {
     pub(crate) sys_text_engine: SysTextEngine,
     pub(crate) sys_text_buffers: SysTextBufferSparse,
     pub(crate) sys_task_sender: SysTaskSender,
-    pub(crate) sys_task_receiver: TaskReceiver,
+    pub(crate) sys_task_receiver: SysTaskReceiver,
 }
 
 impl Default for SystemStore {
@@ -93,7 +93,7 @@ impl Default for SystemStore {
 impl SystemStore {
     #[inline]
     #[must_use]
-    pub(crate) fn new(sys_task_sender: SysTaskSender, sys_task_receiver: TaskReceiver) -> Self {
+    pub(crate) fn new(sys_task_sender: SysTaskSender, sys_task_receiver: SysTaskReceiver) -> Self {
         Self {
             sys_text_engine: SysTextEngine::new(),
             sys_text_buffers: RefCell::new(TextBufferSparseInner(SparseSecondaryMap::new())).into(),
@@ -106,7 +106,7 @@ impl SystemStore {
     #[must_use]
     pub(crate) fn with_capacity(
         sys_task_sender: SysTaskSender,
-        sys_task_receiver: TaskReceiver,
+        sys_task_receiver: SysTaskReceiver,
         c: &CapacityConfig,
     ) -> Self {
         Self {
