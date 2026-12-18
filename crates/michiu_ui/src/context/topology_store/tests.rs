@@ -13,7 +13,7 @@ struct TopologyFixture {
     topo_is_structure_dirty: IsStructureDirty,
     topo_is_sort_dirty: IsSortDirty,
     lay_dirty_entities: LayoutDirtyEntitiesVec,
-    lay_taffy_tree: TaffyTreeEntity,
+    lay_taffy_tree: LayoutTaffyTree,
     lay_taffy_nodes: TaffyNodesSecondary,
     rnd_dirty_entities: DirtyRenderEntitiesVec,
     debug: DebugStore,

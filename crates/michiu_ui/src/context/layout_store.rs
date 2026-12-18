@@ -40,7 +40,7 @@ define_vec!(pub struct LayoutDirtyEntitiesVec(Entity));
 
 dod_cols! {
     #[derive(Debug, Clone)]
-    pub TaffyTreeEntity(pub taffy::TaffyTree<Entity>);
+    pub LayoutTaffyTree(pub taffy::TaffyTree<Entity>);
 }
 
 #[derive(DodStore)]
@@ -48,7 +48,7 @@ pub struct LayoutStore {
     #[dod(sub)]
     pub(crate) scrollbar: ScrollbarStore,
     pub(crate) lay_dirty_entities: LayoutDirtyEntitiesVec,
-    pub(crate) lay_taffy_tree: TaffyTreeEntity,
+    pub(crate) lay_taffy_tree: LayoutTaffyTree,
     pub(crate) lay_taffy_nodes: TaffyNodesSecondary,
     pub(crate) lay_basic: BasicLayoutsSecondary,
     pub(crate) lay_flex: FlexLayoutsSecondary,
@@ -424,7 +424,7 @@ impl LayoutStore {
         id: Entity,
         basic: &BasicLayout,
         flex: &FlexLayout,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &TaffyNodesSecondary,
         bar_styles: &ScrollbarStylesSparse,
         debug: &DebugStore,
@@ -440,7 +440,7 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn local_rect_from_taffy(
         id: Entity,
-        lay_taffy_tree: &TaffyTreeEntity,
+        lay_taffy_tree: &LayoutTaffyTree,
         lay_taffy_nodes: &TaffyNodesSecondary,
     ) -> LayoutRect {
         let taffy_node = *lay_taffy_nodes.at(id);
@@ -464,7 +464,7 @@ impl LayoutStore {
     pub(crate) fn resync_taffy_children_order(
         parent_id: Entity,
         topo_children: &ChildrenSecondary,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &TaffyNodesSecondary,
         debug: &DebugStore,
     ) {
@@ -508,7 +508,7 @@ impl LayoutStore {
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &TaffyNodesSecondary,
         debug: &DebugStore,
     ) {

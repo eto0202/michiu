@@ -3,11 +3,10 @@ use crate::{
     ClipRectsSecondary, ComponentMask, ContentStore, ContentVisibility, Context, DebugStore,
     DirtyRenderEntitiesVec, Entity, EventInteractionStates, EventStore, FlexLayoutsSecondary,
     IDENTITY_MATRIX, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect, LayoutStore,
-    MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt, OutputStore, PointerEvents,
-    ReactiveStore, RectsSecondary, RenderStore, ResultTraceExt, StateStore, SystemStore,
-    TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity, VisualPropertiesSecondary,
-    WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag, define_secondary, define_smallvec,
-    define_vec,
+    LayoutTaffyTree, MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt, OutputStore,
+    PointerEvents, ReactiveStore, RectsSecondary, RenderStore, ResultTraceExt, StateStore,
+    SystemStore, TaffyNodesSecondary, TaffyResultTraceExt, VisualPropertiesSecondary, WindowStore,
+    WindowVisibilityMargin, a11y::A11yInferenceTag, define_secondary, define_smallvec, define_vec,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{MichiuTrace, trace_lifecycle};
@@ -238,7 +237,7 @@ impl TopologyStore {
         topo_session_spawned: &mut SessionSpawnedVec,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         debug: &DebugStore,
@@ -274,7 +273,7 @@ impl TopologyStore {
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
         debug: &DebugStore,
     ) {
@@ -1039,7 +1038,7 @@ impl TopologyStore {
         holder: Entity,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut TaffyNodesSecondary,
         debug: &DebugStore,
     ) {
@@ -1070,7 +1069,7 @@ impl TopologyStore {
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &TaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
         debug: &DebugStore,

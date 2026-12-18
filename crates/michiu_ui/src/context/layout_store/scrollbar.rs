@@ -3,11 +3,10 @@ use crate::{
     BaseVisualPropertiesSecondary, BasicLayoutsSecondary, CapacityConfig, DEFAULT_BASIC,
     DEFAULT_FLEX, DebugStore, DirtyRenderEntitiesVec, Display, Entity, EventInteractionStates,
     FlexLayoutsSecondary, InteractionPropertiesSecondary, LastWindowSize, LayoutDirtyEntitiesVec,
-    LayoutPoint, LayoutStore, Length, MichiuSoA, Modifier, ParentsSecondary, Rect, RectsSecondary,
-    RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
+    LayoutPoint, LayoutStore, LayoutTaffyTree, Length, MichiuSoA, Modifier, ParentsSecondary, Rect,
+    RectsSecondary, RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
     ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore, Size, TaffyNodesSecondary,
-    TaffyResultTraceExt, TaffyTreeEntity, Val, VisualPropertiesSecondary, WindowStore,
-    define_sparse_secondary,
+    TaffyResultTraceExt, Val, VisualPropertiesSecondary, WindowStore, define_sparse_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SparseSecondaryMap;
@@ -214,7 +213,7 @@ impl ScrollbarStore {
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         bar_styles: &mut ScrollbarStylesSparse,
         lay_taffy_nodes: &TaffyNodesSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
@@ -449,7 +448,7 @@ impl ScrollbarStore {
         win_last_size: LastWindowSize,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_resolved_basic: &mut ResolvedBasicSecondary,
@@ -714,7 +713,7 @@ pub(crate) struct ExtractedThumb {
 pub(crate) struct ScrollbarSyncContext<'a> {
     pub topo_active_masks: &'a ActiveMasksSecondary,
     pub topo_parents: &'a ParentsSecondary,
-    pub lay_taffy_tree: &'a mut TaffyTreeEntity,
+    pub lay_taffy_tree: &'a mut LayoutTaffyTree,
     pub lay_basic: &'a mut BasicLayoutsSecondary,
     pub lay_base_basic: &'a mut BaseBasicLayoutsSecondary,
     pub lay_resolved_basic: &'a mut ResolvedBasicSecondary,
@@ -809,7 +808,7 @@ impl ScrollbarStore {
         opacity: f32,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_resolved_basic: &mut ResolvedBasicSecondary,
@@ -860,7 +859,7 @@ impl ScrollbarStore {
     #[inline]
     fn hide_scrollbar_entity(
         id: Entity,
-        lay_taffy_tree: &mut TaffyTreeEntity,
+        lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut BasicLayoutsSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_taffy_nodes: &TaffyNodesSecondary,
