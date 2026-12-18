@@ -451,7 +451,7 @@ pub mod prelude {
         m,
         modifier::Modifier,
         pipeline::{EventAction, TickType},
-        scrollbar::{ScrollbarDisplay, ScrollbarMode, ScrollbarStyle},
+        scrollbar_store::{ScrollbarDisplay, ScrollbarMode, ScrollbarStyle},
         signal::{ReadSignal, SignalId, WriteSignal},
         types::{
             AnimationCurve, Backdrop, BorderAlignment, BorderStyle, Color, CursorIcon, Display,

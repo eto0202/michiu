@@ -1,0 +1,442 @@
+use crate::{
+    BasicLayout, ComponentMask, Context, DebugStore, EdgeInsets, Entity, FlexLayout,
+    InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
+    LayoutFlexSecondary, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary,
+    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, ModTarget,
+    Modifier, PropertyList, Rect, RenderActiveTransitionsSparse, RenderInteractionSecondary,
+    RenderStore, RenderVisualSecondary, ScrollbarDisplay, ScrollbarMode, ScrollbarStylesSparse,
+    TaffyResultTraceExt, TopoChildrenSecondary, TopoMasksSecondary, TopoParentsSecondary,
+};
+use std::sync::Arc;
+
+impl LayoutStore {
+    /// 各スタイルの解決を1回のルックアップと1回のカスケード解決ループに統合
+    #[track_caller]
+    #[inline]
+    pub(crate) fn resolve_active_layouts(
+        id: Entity,
+        topo_active_masks: &TopoMasksSecondary,
+        topo_parents: &TopoParentsSecondary,
+        lay_basic: &LayoutBasicSecondary,
+        lay_flex: &LayoutFlexSecondary,
+        rnd_visual: &RenderVisualSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
+        debug: &DebugStore,
+    ) -> (BasicLayout, FlexLayout) {
+        let mut basic = lay_basic.find_or_default(id, debug);
+        let mut flex = lay_flex.find_or_default(id, debug);
+
+        let active_mask = topo_active_masks.at(id);
+
+        // 幅・高さ・一括サイズに対して、現在トランジションアニメーションが駆動中であるかを走査
+        let is_transitioning =
+            LayoutStore::is_transition_currently_running(id, rnd_active_transitions);
+
+        // 自身、または親先祖から focused / focus_visible のフォーカス関連スタイルを解決
+        let [focused_style_resolved, focused_visible_style_resolved] = [
+            ComponentMask::STATE_FOCUSED,
+            ComponentMask::STATE_FOCUSED_VISIBLE,
+        ]
+        .map(|state| {
+            RenderStore::resolv_focus_style(
+                id,
+                active_mask,
+                state,
+                topo_parents,
+                rnd_visual,
+                rnd_interaction,
+            )
+        });
+
+        // 状態マッピング解決のルックアップとループを1回に集約
+        LayoutStore::apply_interaction_styles(
+            id,
+            active_mask,
+            &mut basic,
+            &mut flex,
+            &[focused_style_resolved, focused_visible_style_resolved],
+            is_transitioning,
+            rnd_interaction,
+        );
+
+        (basic, flex)
+    }
+
+    #[inline]
+    pub(crate) fn update_resolved_active_layout_cache(
+        id: Entity,
+        topo_active_masks: &TopoMasksSecondary,
+        topo_parents: &TopoParentsSecondary,
+        lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
+        lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
+        lay_basic: &LayoutBasicSecondary,
+        lay_flex: &LayoutFlexSecondary,
+        rnd_visual: &RenderVisualSecondary,
+        rnd_interaction: &RenderInteractionSecondary,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
+        debug: &DebugStore,
+    ) {
+        let (basic, flex) = LayoutStore::resolve_active_layouts(
+            id,
+            topo_active_masks,
+            topo_parents,
+            lay_basic,
+            lay_flex,
+            rnd_visual,
+            rnd_interaction,
+            rnd_active_transitions,
+            debug,
+        );
+
+        lay_resolved_basic.insert(id, basic);
+        lay_resolved_flex.insert(id, flex);
+    }
+    /// ターゲット状態に応じた `BasicLayout` の可変参照を引き出す
+    pub(crate) fn get_basic_layout_mut<'a>(
+        id: Entity,
+        target: ModTarget,
+        lay_base_basic: &'a mut LayoutBaseBasicSecondary,
+        rnd_interaction: &'a mut RenderInteractionSecondary,
+    ) -> &'a mut BasicLayout {
+        if target == ModTarget::Base {
+            lay_base_basic.at_mut(id)
+        } else {
+            if !rnd_interaction.contains_key(id) {
+                rnd_interaction.insert(id, InteractionStyles::default());
+            }
+            // 上で入れたばっかだから Some のはず
+            let styles = rnd_interaction.at_mut(id);
+            let style_ref = styles.get_mod_target_mut(target);
+            &mut Arc::make_mut(&mut style_ref.inner).basic_layout
+        }
+    }
+
+    pub(crate) fn get_flex_layout_mut<'a>(
+        id: Entity,
+        target: ModTarget,
+        lay_flex: &'a mut LayoutFlexSecondary,
+        rnd_interaction: &'a mut RenderInteractionSecondary,
+    ) -> &'a mut FlexLayout {
+        if target == ModTarget::Base {
+            lay_flex.at_mut(id)
+        } else {
+            if !rnd_interaction.contains_key(id) {
+                rnd_interaction.insert(id, InteractionStyles::default());
+            }
+            // 上で入れたばっかだから Some のはず
+            let styles = rnd_interaction.at_mut(id);
+            let style_ref = styles.get_mod_target_mut(target);
+            &mut Arc::make_mut(&mut style_ref.inner).flex_layout
+        }
+    }
+
+    pub(crate) fn is_transition_currently_running(
+        id: Entity,
+        rnd_active_transitions: &RenderActiveTransitionsSparse,
+    ) -> (bool, bool) {
+        let Some(list) = rnd_active_transitions.find(id) else {
+            return (false, false);
+        };
+
+        let mut w = false;
+        let mut h = false;
+        for t in list {
+            match t.property_list {
+                PropertyList::Width => w = true,
+                PropertyList::Height => h = true,
+                PropertyList::Size => {
+                    w = true;
+                    h = true;
+                }
+                _ => {}
+            }
+            if w && h {
+                break;
+            }
+        }
+        (w, h)
+    }
+
+    pub(crate) fn apply_interaction_styles(
+        id: Entity,
+        active_mask: &ComponentMask,
+        basic: &mut BasicLayout,
+        flex: &mut FlexLayout,
+        focused_resolved: &[Option<Modifier>; 2],
+        is_transitioning: (bool, bool),
+        rnd_interaction: &RenderInteractionSecondary,
+    ) {
+        let Some(interaction) = rnd_interaction.find(id) else {
+            return;
+        };
+
+        let cascade = [
+            (ComponentMask::STATE_FOCUSED, &focused_resolved[0]),
+            (ComponentMask::STATE_FOCUSED_VISIBLE, &focused_resolved[1]),
+            (ComponentMask::STATE_SELECTED, &interaction.selected),
+            (ComponentMask::STATE_ACTIVED, &interaction.actived),
+            (ComponentMask::STATE_HOVERED, &interaction.hovered),
+            (ComponentMask::STATE_PRESSED, &interaction.pressed),
+            (ComponentMask::STATE_DISABLED, &interaction.disabled),
+            (ComponentMask::STATE_DND_DRAGGING, &interaction.dragging),
+            (ComponentMask::STATE_DND_DRAG_IN, &interaction.drag_in),
+            (ComponentMask::STATE_DND_DRAG_OVER, &interaction.drag_over),
+        ];
+
+        for (state, style_opt) in cascade {
+            if !active_mask.has(state) {
+                continue;
+            }
+            let Some(style) = style_opt else {
+                continue;
+            };
+
+            let mut mask = style.inner.mask;
+            if is_transitioning.0 || is_transitioning.1 {
+                mask.unset(ComponentMask::STYLE_SIZE);
+            }
+
+            basic.override_with(&style.inner.basic_layout, mask);
+            flex.override_with(&style.inner.flex_layout, mask);
+        }
+    }
+
+    // Taffyスタイルを一括解決するヘルパー
+    pub(crate) fn resolve_taffy_style(
+        id: Entity,
+        basic: &BasicLayout,
+        flex: &FlexLayout,
+        bar_styles: &ScrollbarStylesSparse,
+    ) -> taffy::Style {
+        let sb_style = bar_styles.find(id).map(|s| &s.style);
+
+        let style: taffy::Style = taffy::Style {
+            display: basic.display.into(),
+            box_sizing: basic.box_sizing.into(),
+            direction: basic.direction.into(),
+            overflow: basic.overflow.into(),
+            position: basic.position.into(),
+            inset: basic.inset.into(),
+            size: basic.size.into(),
+            min_size: basic.min_size.into(),
+            max_size: basic.max_size.into(),
+            aspect_ratio: basic.aspect_ratio,
+            margin: basic.margin.into(),
+            padding: basic.padding.into(),
+            border: basic.border.into(),
+            align_items: flex.align_items.into(),
+            align_self: flex.align_self.map(taffy::AlignItems::from),
+            justify_items: flex.justify_items.into(),
+            justify_self: flex.justify_self.map(taffy::AlignItems::from),
+            align_content: flex.align_content.into(),
+            justify_content: flex.justify_content.into(),
+            gap: flex.gap.into(),
+            flex_direction: flex.flex_direction.into(),
+            flex_wrap: flex.flex_wrap.into(),
+            flex_basis: flex.flex_basis.into(),
+            flex_grow: flex.flex_grow,
+            flex_shrink: flex.flex_shrink,
+            scrollbar_width: if let Some(sb) = sb_style
+                && sb.mode == ScrollbarMode::Layout
+                && sb.display != ScrollbarDisplay::None
+            {
+                sb.width
+            } else {
+                0.0
+            },
+
+            ..Default::default()
+        };
+        style
+    }
+
+    /// 指定された要素の現在解決されている物理ボーダー（EdgeInsets）を取得します。
+    #[inline]
+    pub(crate) fn get_physical_border(rect: LayoutRect, border: Rect<Length>) -> EdgeInsets {
+        EdgeInsets {
+            top: LayoutStore::length_to_px(border.top, rect.height),
+            right: LayoutStore::length_to_px(border.right, rect.width),
+            bottom: LayoutStore::length_to_px(border.bottom, rect.height),
+            left: LayoutStore::length_to_px(border.left, rect.width),
+        }
+    }
+
+    /// 指定された要素の現在解決されている物理パディング（EdgeInsets）を取得します。
+    #[inline]
+    pub(crate) fn get_physical_padding(rect: LayoutRect, padding: Rect<Length>) -> EdgeInsets {
+        EdgeInsets {
+            top: LayoutStore::length_to_px(padding.top, rect.height),
+            right: LayoutStore::length_to_px(padding.right, rect.width),
+            bottom: LayoutStore::length_to_px(padding.bottom, rect.height),
+            left: LayoutStore::length_to_px(padding.left, rect.width),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn get_physical_border_padding(
+        rect: LayoutRect,
+        border: Rect<Length>,
+        padding: Rect<Length>,
+    ) -> (EdgeInsets, EdgeInsets) {
+        let border = LayoutStore::get_physical_border(rect, border);
+        let padding = LayoutStore::get_physical_padding(rect, padding);
+
+        (border, padding)
+    }
+
+    #[inline]
+    fn length_to_px(length: Length, reference: f32) -> f32 {
+        match length {
+            Length::Px(v) => v,
+            Length::Percent(p) => reference * (p / 100.0),
+        }
+    }
+
+    /// 解決済みの基本スタイルを `TaffyTree` のノードへ同期して適用。
+    #[track_caller]
+    #[inline]
+    pub(crate) fn set_taffy_style(
+        id: Entity,
+        basic: &BasicLayout,
+        flex: &FlexLayout,
+        lay_taffy_tree: &mut LayoutTaffyTree,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+        bar_styles: &ScrollbarStylesSparse,
+        debug: &DebugStore,
+    ) {
+        let taffy_style = LayoutStore::resolve_taffy_style(id, basic, flex, bar_styles);
+        let nodes = *lay_taffy_nodes.at(id);
+        lay_taffy_tree
+            .set_style(nodes, taffy_style)
+            .unwrap_or_trace(Some(id), debug);
+    }
+
+    #[track_caller]
+    #[inline]
+    pub(crate) fn local_rect_from_taffy(
+        id: Entity,
+        lay_taffy_tree: &LayoutTaffyTree,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+    ) -> LayoutRect {
+        let taffy_node = *lay_taffy_nodes.at(id);
+
+        let Ok(layout) = lay_taffy_tree.layout(taffy_node) else {
+            return LayoutRect::ZERO;
+        };
+
+        LayoutRect::new(
+            layout.location.x,
+            layout.location.y,
+            layout.size.width,
+            layout.size.height,
+        )
+    }
+
+    /// 指定された親コンテナにアタッチされている `DComp` / Taffy 側のすべての子ノードの物理順序を
+    /// 内部 `SoA` リスト（self.children）の順序に沿って再同期。
+    #[track_caller]
+    #[inline]
+    pub(crate) fn resync_taffy_children_order(
+        parent_id: Entity,
+        topo_children: &TopoChildrenSecondary,
+        lay_taffy_tree: &mut LayoutTaffyTree,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+        debug: &DebugStore,
+    ) {
+        let parent_node = *lay_taffy_nodes.at(parent_id);
+        // 一旦現在登録されているすべての子ノードを Taffy 側から安全にデタッチ
+        if let Ok(taffy_children) = lay_taffy_tree.children(parent_node) {
+            for child_node in taffy_children {
+                lay_taffy_tree
+                    .remove_child(parent_node, child_node)
+                    .unwrap_or_trace(Some(parent_id), debug);
+            }
+        }
+
+        // 最新の並び替え順序リストの存在チェック
+        let children_list = topo_children.at(parent_id);
+        // 最新の順序に従って、Taffy 側に再アタッチ
+        for &child_id in children_list {
+            let child_node = *lay_taffy_nodes.at(child_id);
+            lay_taffy_tree
+                .add_child(parent_node, child_node)
+                .unwrap_or_trace(Some(child_id), debug);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn clear_layout_dirty(
+        topo_active_masks: &mut TopoMasksSecondary,
+        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+    ) {
+        for id in lay_dirty_entities.drain(..) {
+            if let Some(mask) = topo_active_masks.find_mut(id) {
+                mask.unset(ComponentMask::STATE_QUEUED_LAYOUT);
+            }
+        }
+    }
+
+    #[track_caller]
+    #[inline]
+    pub(crate) fn mark_layout_dirty(
+        id: Entity,
+        topo_active_masks: &mut TopoMasksSecondary,
+        topo_parents: &TopoParentsSecondary,
+        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        lay_taffy_tree: &mut LayoutTaffyTree,
+        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+        debug: &DebugStore,
+    ) {
+        let mut curr = id;
+        // Taffy 側の該当ノードのレイアウトキャッシュを無効化
+        let taffy_node = *lay_taffy_nodes.at(curr);
+        lay_taffy_tree
+            .mark_dirty(taffy_node)
+            .unwrap_or_trace(Some(curr), debug);
+
+        loop {
+            // マスクが存在する場合のみDirtyマーク
+            if let Some(mask) = topo_active_masks.find_mut(curr) {
+                // すでに登録済みなら多重登録を防ぐため探索を早期ブレイク
+                if mask.has(ComponentMask::STATE_QUEUED_LAYOUT) {
+                    break;
+                }
+                mask.set(ComponentMask::STATE_QUEUED_LAYOUT); // 自身を Dirty マーク
+                lay_dirty_entities.push(curr);
+            }
+
+            // 親要素（先祖）をルートまで辿って Dirty フラグを連鎖伝播させる
+            let Some(parent_id) = topo_parents.at(curr) else {
+                break;
+            };
+            curr = *parent_id;
+        }
+    }
+}
+
+impl Context {
+    #[inline]
+    pub(crate) fn get_basic_layout_mut(
+        &mut self,
+        id: Entity,
+        target: ModTarget,
+    ) -> &mut BasicLayout {
+        LayoutStore::get_basic_layout_mut(
+            id,
+            target,
+            &mut self.layouts.lay_base_basic,
+            &mut self.renders.rnd_interaction,
+        )
+    }
+
+    #[inline]
+    pub(crate) fn get_flex_layout_mut(&mut self, id: Entity, target: ModTarget) -> &mut FlexLayout {
+        LayoutStore::get_flex_layout_mut(
+            id,
+            target,
+            &mut self.layouts.lay_flex,
+            &mut self.renders.rnd_interaction,
+        )
+    }
+}
