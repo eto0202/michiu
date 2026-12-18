@@ -1,5 +1,5 @@
 use crate::{
-    CapacityConfig, Context, EffectId, TopoEntitiesSlot, Entity, FlatDfsSequence, IntoEffectProp,
+    CapacityConfig, Context, EffectId, TopoEntitiesSlot, Entity, TopoFlatDfsSequence, IntoEffectProp,
     MichiuSoA, TopoParentsSecondary, Prop, ReadSignal, SignalId, TopologyStore, WriteSignal,
     define_secondary, define_slotmap, define_sparse_secondary, define_vec, execute_effect,
 };
@@ -267,7 +267,7 @@ impl ReactiveStore {
         react_providers: &mut ReactProvidersSparse,
         topo_entities: &TopoEntitiesSlot,
         topo_parents: &TopoParentsSecondary,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) {
         let id = if let Some(i) = id {
             i

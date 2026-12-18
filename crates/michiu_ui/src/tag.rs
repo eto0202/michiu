@@ -1,5 +1,5 @@
 use crate::{
-    Entity, FlatDfsSequence,
+    Entity, TopoFlatDfsSequence,
     a11y::{A11yInferenceTag, InferenceFn},
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
@@ -77,7 +77,7 @@ impl MichiuTagRegistry {
     pub(crate) fn query_descendants_of_type<'a, T: 'static>(
         &'a self,
         parent: Entity,
-        topo_flat_dfs_sequence: &'a FlatDfsSequence,
+        topo_flat_dfs_sequence: &'a TopoFlatDfsSequence,
     ) -> Box<dyn Iterator<Item = Entity> + 'a> {
         let type_id = TypeId::of::<T>();
 
@@ -112,7 +112,7 @@ impl MichiuTagRegistry {
     pub(crate) fn query_first_descendant_of_type<T: 'static>(
         &self,
         parent: Entity,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) -> Option<Entity> {
         let type_id = TypeId::of::<T>();
 
@@ -267,7 +267,7 @@ mod tests {
         let parent_b = e[4];
         let child_b1 = e[5];
 
-        let mut dfs_seq = FlatDfsSequence::default();
+        let mut dfs_seq = TopoFlatDfsSequence::default();
         dfs_seq
             .entities
             .extend([root, parent_a, child_a1, child_a2, parent_b, child_b1]);
@@ -294,7 +294,7 @@ mod tests {
         let child = e[1];
         let outside = e[2];
 
-        let mut dfs_seq = FlatDfsSequence::default();
+        let mut dfs_seq = TopoFlatDfsSequence::default();
         dfs_seq.entities.extend([root, child]);
         dfs_seq.subtree_sizes.extend([2, 1]);
 
@@ -327,7 +327,7 @@ mod tests {
         let grandchild = e[2];
         let child2 = e[3];
 
-        let mut dfs_seq = FlatDfsSequence::default();
+        let mut dfs_seq = TopoFlatDfsSequence::default();
         dfs_seq.entities.extend([root, child1, grandchild, child2]);
         dfs_seq.subtree_sizes.extend([4, 2, 1, 1]);
 

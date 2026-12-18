@@ -374,7 +374,7 @@ fn test_rebuild_dfs_sequence() {
     f.topo_children.at_mut(root).extend([c1, c2]);
     f.topo_children.at_mut(c1).extend([gc1, gc2]);
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     f.topo_is_structure_dirty.0 = true;
 
     TopologyStore::rebuild_dfs_sequence(
@@ -459,7 +459,7 @@ fn test_find_root() {
     let child = f.spawn(Some(root));
     f.topo_parents.insert(child, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
 
     // DFS シーケンスが空のとき（topo_parents からのフォールバック解決）
     let found = TopologyStore::find_root(&f.topo_entities, &f.topo_parents, &dfs_seq);
@@ -474,7 +474,7 @@ fn test_find_root() {
     // 生存ノードが存在しないとき
     let empty_entities = TopoEntitiesSlot::default();
     let empty_parents = TopoParentsSecondary::default();
-    let empty_dfs = FlatDfsSequence::default();
+    let empty_dfs = TopoFlatDfsSequence::default();
     assert_eq!(
         TopologyStore::find_root(&empty_entities, &empty_parents, &empty_dfs),
         None
@@ -842,7 +842,7 @@ fn test_prepare_sorted_entities() {
     f.topo_parents.insert(c1, Some(root));
     f.topo_parents.insert(c2, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, c1, c2]);
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
@@ -927,7 +927,7 @@ fn test_hit_test() {
     f.topo_parents.insert(e1, Some(root));
     f.topo_parents.insert(e2, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, e1, e2]);
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
@@ -1098,7 +1098,7 @@ fn test_topology_query_descendants() {
     f.topo_parents.insert(c2, Some(root));
     f.topo_parents.insert(gc1, Some(c1));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, c1, gc1, c2]);
     dfs_seq.subtree_sizes.extend([4, 2, 1, 1]);
 

@@ -20,7 +20,7 @@ use crate::{
     ScrollSizesSecondary, ScrollbarStylesSparse, TopoSessionRootsVec, TopoSessionSpawnedVec, SignalId,
     SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue, TextureAtlas, VirtualKey,
 };
-use crate::{ContExternalMaskSparse, FlatDfsSequence};
+use crate::{ContExternalMaskSparse, TopoFlatDfsSequence};
 use cosmic_text::Buffer;
 use derive_more::IntoIterator;
 use michiu_view::{DodStore, dod_cols};
@@ -1172,7 +1172,7 @@ pub struct TopologyStoreSnapshot {
     pub topo_children: TopoChildrenSecondary,
     pub topo_session_spawned: TopoSessionSpawnedVec,
     pub topo_session_roots: TopoSessionRootsVec,
-    pub topo_flat_dfs_sequence: FlatDfsSequence,
+    pub topo_flat_dfs_sequence: TopoFlatDfsSequence,
     pub topo_effective_z_indices: EffectiveZindicesSecondary,
     pub topo_sorted_entities: SortedEntitiesVec,
     pub topo_sort_cache: SortCacheVec,

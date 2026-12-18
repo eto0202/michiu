@@ -54,24 +54,24 @@ dod_cols! {
 }
 
 #[derive(Debug, Clone, Default, DodStore)]
-pub struct FlatDfsSequence {
+pub struct TopoFlatDfsSequence {
     pub(crate) entities: FlatDfsSequenceVec,
     pub(crate) subtree_sizes: SubtreeSizesVec,
 }
-impl Deref for FlatDfsSequence {
+impl Deref for TopoFlatDfsSequence {
     type Target = FlatDfsSequenceVec;
     #[inline]
     fn deref(&self) -> &Self::Target {
         &self.entities
     }
 }
-impl DerefMut for FlatDfsSequence {
+impl DerefMut for TopoFlatDfsSequence {
     #[inline]
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.entities
     }
 }
-impl FlatDfsSequence {
+impl TopoFlatDfsSequence {
     pub(crate) fn iter_skippable(&self) -> DfsSkippableIter<'_> {
         DfsSkippableIter {
             entities: &self.entities,
@@ -123,7 +123,7 @@ pub struct TopologyStore {
     pub(crate) topo_session_spawned: TopoSessionSpawnedVec,
     /// セッション終了時に、親がいなくても破棄してはならないルート要素のリスト
     pub(crate) topo_session_roots: TopoSessionRootsVec,
-    pub(crate) topo_flat_dfs_sequence: FlatDfsSequence,
+    pub(crate) topo_flat_dfs_sequence: TopoFlatDfsSequence,
     // 実効 z-index の作業用マップ
     pub(crate) topo_effective_z_indices: EffectiveZindicesSecondary,
     pub(crate) topo_sorted_entities: SortedEntitiesVec,
@@ -151,7 +151,7 @@ impl TopologyStore {
             topo_children: TopoChildrenSecondary(SecondaryMap::new()),
             topo_session_spawned: TopoSessionSpawnedVec(Vec::new()),
             topo_session_roots: TopoSessionRootsVec(SmallVec::new()),
-            topo_flat_dfs_sequence: FlatDfsSequence {
+            topo_flat_dfs_sequence: TopoFlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::new()),
                 subtree_sizes: SubtreeSizesVec(Vec::new()),
             },
@@ -178,7 +178,7 @@ impl TopologyStore {
             topo_children: TopoChildrenSecondary(SecondaryMap::with_capacity(c.topo_children)),
             topo_session_spawned: TopoSessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
             topo_session_roots: TopoSessionRootsVec(SmallVec::with_capacity(c.topo_session_roots)),
-            topo_flat_dfs_sequence: FlatDfsSequence {
+            topo_flat_dfs_sequence: TopoFlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::with_capacity(c.topo_flat_dfs_sequence)),
                 subtree_sizes: SubtreeSizesVec(Vec::with_capacity(c.topo_children)),
             },
@@ -592,7 +592,7 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn rebuild_dfs_sequence(
         root: Entity,
-        topo_flat_dfs_sequence: &mut FlatDfsSequence,
+        topo_flat_dfs_sequence: &mut TopoFlatDfsSequence,
         topo_is_structure_dirty: &mut IsStructureDirty,
         topo_children: &TopoChildrenSecondary,
         debug: &DebugStore,
@@ -696,7 +696,7 @@ impl TopologyStore {
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &TopoMasksSecondary,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         out_rects: &OutRectsSecondary,
         mut f: impl FnMut(Entity),
@@ -752,7 +752,7 @@ impl TopologyStore {
     pub(crate) fn find_root(
         topo_entities: &TopoEntitiesSlot,
         topo_parents: &TopoParentsSecondary,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) -> Option<Entity> {
         // すでにフラットシーケンスが構築されていればその先頭、
         // 無ければ topo_parents マップをスキャンして親が None の生存要素をフォールバック解決します
@@ -853,7 +853,7 @@ impl TopologyStore {
         topo_sort_cache: &mut SortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &TopoParentsSecondary,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,
         out_clip_rects: &mut OutClipRectsSecondary,
@@ -1102,7 +1102,7 @@ impl TopologyStore {
         topo_sort_cache: &mut SortCacheVec,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &TopoParentsSecondary,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
         rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &RenderBaseVisualSecondary,
@@ -1226,7 +1226,7 @@ impl TopologyStore {
     pub(crate) fn try_query_descendant<T: 'static>(
         parent: Entity,
         topo_tag_registry: &MichiuTagRegistry,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) -> Option<Entity> {
         topo_tag_registry.query_first_descendant_of_type::<T>(parent, topo_flat_dfs_sequence)
     }
@@ -1236,7 +1236,7 @@ impl TopologyStore {
     pub(crate) fn query_descendant<T: 'static>(
         parent: Entity,
         topo_tag_registry: &MichiuTagRegistry,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         debug: &DebugStore,
     ) -> Entity {
         topo_tag_registry
@@ -1250,7 +1250,7 @@ impl TopologyStore {
     pub(crate) fn query_descendants<'a, T: 'static>(
         parent: Entity,
         topo_tag_registry: &'a MichiuTagRegistry,
-        topo_flat_dfs_sequence: &'a FlatDfsSequence,
+        topo_flat_dfs_sequence: &'a TopoFlatDfsSequence,
     ) -> impl Iterator<Item = Entity> + 'a {
         topo_tag_registry.query_descendants_of_type::<T>(parent, topo_flat_dfs_sequence)
     }
@@ -1287,7 +1287,7 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn flat_dfs_sequence(&self) -> &FlatDfsSequence {
+    pub fn flat_dfs_sequence(&self) -> &TopoFlatDfsSequence {
         &self.topo_flat_dfs_sequence
     }
     #[inline]
@@ -1356,7 +1356,7 @@ impl TopologyStore {
         &mut self.topo_entities
     }
     #[inline]
-    pub fn flat_dfs_sequence_mut(&mut self) -> &mut FlatDfsSequence {
+    pub fn flat_dfs_sequence_mut(&mut self) -> &mut TopoFlatDfsSequence {
         &mut self.topo_flat_dfs_sequence
     }
     #[inline]

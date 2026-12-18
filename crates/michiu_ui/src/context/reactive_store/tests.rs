@@ -91,7 +91,7 @@ fn test_provide_and_use_r_provided_hierarchical() {
     );
 
     let topo_entities = TopoEntitiesSlot::default();
-    let dfs_seq = FlatDfsSequence::default();
+    let dfs_seq = TopoFlatDfsSequence::default();
 
     // 親に provide
     ReactiveStore::provide(
@@ -144,7 +144,7 @@ fn test_provide_shadowing() {
     );
 
     let topo_entities = TopoEntitiesSlot::default();
-    let dfs_seq = FlatDfsSequence::default();
+    let dfs_seq = TopoFlatDfsSequence::default();
 
     ReactiveStore::provide(
         Some(parent),
@@ -179,7 +179,7 @@ fn test_provide_to_root_fallback() {
     parents.insert(root, None);
     parents.insert(child, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, child]);
 
     let mut store = ReactiveStore::new();
@@ -380,7 +380,7 @@ fn test_reactive_despawn() {
         ReactiveStore::create_signal(1, &mut store.react_signals, &mut store.react_subscribers);
     let topo_entities = TopoEntitiesSlot::default();
     let parents = TopoParentsSecondary::default();
-    let dfs_seq = FlatDfsSequence::default();
+    let dfs_seq = TopoFlatDfsSequence::default();
 
     ReactiveStore::provide(
         Some(entity),
