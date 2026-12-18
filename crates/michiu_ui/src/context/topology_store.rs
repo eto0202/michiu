@@ -1,6 +1,6 @@
 use crate::{
     AccessibilityStore, BaseVisualPropertiesSecondary, CapacityConfig, ComponentMask, ContentStore,
-    ContentVisibility, Context, DebugStore, DirtyRenderEntitiesVec, Entity, EventInteractionStates,
+    ContentVisibility, Context, DebugStore, RenderDirtyEntitiesVec, Entity, EventInteractionStates,
     EventStore, IDENTITY_MATRIX, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
     LayoutTaffyTree, MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt,
@@ -240,7 +240,7 @@ impl TopologyStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         debug: &DebugStore,
     ) -> Entity {
         let id = topo_entities.insert(());
@@ -1072,7 +1072,7 @@ impl TopologyStore {
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         debug: &DebugStore,
     ) {
         LayoutStore::mark_layout_dirty(

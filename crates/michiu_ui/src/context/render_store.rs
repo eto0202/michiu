@@ -42,7 +42,7 @@ define_secondary!(pub struct InteractionPropertiesSecondary(InteractionStyles));
 define_sparse_secondary!(pub struct ActiveTransitionsSparse(Vec<ActiveTransition>));
 define_sparse_secondary!(pub struct ActiveAnimationsSparse(Vec<ActiveAnimation>));
 
-define_vec!(pub struct DirtyRenderEntitiesVec(Entity));
+define_vec!(pub struct RenderDirtyEntitiesVec(Entity));
 
 impl VisualPropertiesSecondary {
     #[inline]
@@ -90,7 +90,7 @@ dod_cols! {
 
 #[derive(DodStore)]
 pub struct RenderStore {
-    pub(crate) rnd_dirty_entities: DirtyRenderEntitiesVec,
+    pub(crate) rnd_dirty_entities: RenderDirtyEntitiesVec,
     pub(crate) rnd_visual: VisualPropertiesSecondary,
     pub(crate) rnd_base_visual: BaseVisualPropertiesSecondary,
     pub(crate) rnd_interaction: InteractionPropertiesSecondary,
@@ -111,7 +111,7 @@ impl RenderStore {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
-            rnd_dirty_entities: DirtyRenderEntitiesVec(Vec::new()),
+            rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::new()),
             rnd_visual: VisualPropertiesSecondary(SecondaryMap::new()),
             rnd_base_visual: BaseVisualPropertiesSecondary(SecondaryMap::new()),
             rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::new()),
@@ -126,7 +126,7 @@ impl RenderStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            rnd_dirty_entities: DirtyRenderEntitiesVec(Vec::with_capacity(c.rnd_dirty_entities)),
+            rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::with_capacity(c.rnd_dirty_entities)),
             rnd_visual: VisualPropertiesSecondary(SecondaryMap::with_capacity(c.rnd_visual)),
             rnd_base_visual: BaseVisualPropertiesSecondary(SecondaryMap::with_capacity(
                 c.rnd_base_visual,
@@ -178,7 +178,7 @@ impl RenderStore {
     pub(crate) fn mark_render_dirty(
         id: Entity,
         topo_active_masks: &mut ActiveMasksSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
     ) {
         let mask = topo_active_masks.at_mut(id);
 
@@ -193,7 +193,7 @@ impl RenderStore {
     #[inline]
     pub(crate) fn clear_render_dirty(
         topo_active_masks: &mut ActiveMasksSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
     ) {
         for id in rnd_dirty_entities.drain(..) {
             // 過去に詰まれたIDのため、破棄されて死んでいる可能性がある
@@ -709,7 +709,7 @@ impl RenderStore {
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_base_basic: &LayoutBaseBasicSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_active_animations: &mut ActiveAnimationsSparse,
@@ -941,7 +941,7 @@ impl RenderStore {
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
@@ -1470,7 +1470,7 @@ impl RenderStore {
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_animations: &mut ActiveAnimationsSparse,
         debug: &DebugStore,
@@ -1560,7 +1560,7 @@ impl RenderStore {
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut VisualPropertiesSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_last_tick_time: &mut LastTickTime,
@@ -1691,7 +1691,7 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn dirty_entities(&self) -> &DirtyRenderEntitiesVec {
+    pub fn dirty_entities(&self) -> &RenderDirtyEntitiesVec {
         &self.rnd_dirty_entities
     }
     #[inline]
@@ -1727,7 +1727,7 @@ impl RenderStore {
         &mut self.rnd_base_visual
     }
     #[inline]
-    pub fn dirty_entities_mut(&mut self) -> &mut DirtyRenderEntitiesVec {
+    pub fn dirty_entities_mut(&mut self) -> &mut RenderDirtyEntitiesVec {
         &mut self.rnd_dirty_entities
     }
     #[inline]

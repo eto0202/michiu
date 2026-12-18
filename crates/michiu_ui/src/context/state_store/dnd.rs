@@ -1,6 +1,6 @@
 use crate::{
     ActiveEntitiesVec, ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
-    Context, DebugStore, DirtyRenderEntitiesVec, EntitiesSlot, Entity, EventCurrentPointerPos,
+    Context, DebugStore, RenderDirtyEntitiesVec, EntitiesSlot, Entity, EventCurrentPointerPos,
     EventStore, IsSortDirty, IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary,
     LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
@@ -185,7 +185,7 @@ impl DndStore {
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
         lay_basic: &LayoutBasicSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) -> Entity {
@@ -455,7 +455,7 @@ impl DndStore {
         lay_basic: &mut LayoutBasicSecondary,
         lay_base_basic: &mut LayoutBaseBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {

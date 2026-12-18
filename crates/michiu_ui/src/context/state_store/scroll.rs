@@ -1,6 +1,6 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
-    ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore, DirtyRenderEntitiesVec, Entity,
+    ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore, RenderDirtyEntitiesVec, Entity,
     EventCurrentPointerPos, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary,
@@ -289,7 +289,7 @@ impl ScrollStore {
         bar_styles: &mut ScrollbarStylesSparse,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
+        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,

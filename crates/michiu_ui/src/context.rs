@@ -487,7 +487,7 @@ impl Context {
         &self.layouts.lay_dirty_entities
     }
     #[inline]
-    pub fn render_dirty_entities(&self) -> &DirtyRenderEntitiesVec {
+    pub fn render_dirty_entities(&self) -> &RenderDirtyEntitiesVec {
         &self.renders.rnd_dirty_entities
     }
 

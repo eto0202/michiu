@@ -6,7 +6,7 @@ use crate::{
     ActiveMasksSecondary, ActiveResizeHover, ActiveTransitionsSparse, Backdrop,
     BaseVisualPropertiesSecondary, BatchType, CapacityConfig, ChildrenSecondary, ComponentMask,
     ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
-    ContTextSparse, Context, DespawnedQueueVec, DirtyRenderEntitiesVec, DndDragPropertiesSparse,
+    ContTextSparse, Context, DespawnedQueueVec, RenderDirtyEntitiesVec, DndDragPropertiesSparse,
     DndDropPropertiesSparse, EffectId, EffectiveZindicesSecondary, ElementState, EntitiesSlot,
     Entity, EventInteractionStates, EventPendingActionsVec, InteractionPropertiesSecondary,
     LayoutBaseBasicSecondary, LayoutBaseFlexSecondary, LayoutBasicSecondary,
@@ -1252,7 +1252,7 @@ pub struct ScrollbarStoreSnapshot {
 #[cfg(feature = "snapshot")]
 #[derive(Clone)]
 pub struct RenderStoreSnapshot {
-    pub rnd_dirty_entities: DirtyRenderEntitiesVec,
+    pub rnd_dirty_entities: RenderDirtyEntitiesVec,
     pub rnd_visual: VisualPropertiesSecondary,
     pub rnd_base_visual: BaseVisualPropertiesSecondary,
     pub rnd_interaction: InteractionPropertiesSecondary,
