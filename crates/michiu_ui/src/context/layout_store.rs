@@ -16,13 +16,13 @@ use taffy::TaffyTree;
 
 define_secondary!(pub struct LayoutTaffyNodesSecondary(taffy::NodeId));
 define_secondary!(pub struct LayoutBasicSecondary(BasicLayout));
-define_secondary!(pub struct FlexLayoutsSecondary(FlexLayout));
+define_secondary!(pub struct LayoutFlexSecondary(FlexLayout));
 define_secondary!(pub struct BaseBasicLayoutsSecondary(BasicLayout));
 define_secondary!(pub struct BaseFlexLayoutsSecondary(FlexLayout));
 define_secondary!(pub struct ResolvedBasicSecondary(BasicLayout));
 define_secondary!(pub struct ResolvedFlexSecondary(FlexLayout));
 
-impl FlexLayoutsSecondary {
+impl LayoutFlexSecondary {
     #[inline]
     pub(crate) fn flex_direction(&self, id: Entity) -> FlexDirection {
         self.find(id).map_or_default(|f| f.flex_direction)
@@ -51,7 +51,7 @@ pub struct LayoutStore {
     pub(crate) lay_taffy_tree: LayoutTaffyTree,
     pub(crate) lay_taffy_nodes: LayoutTaffyNodesSecondary,
     pub(crate) lay_basic: LayoutBasicSecondary,
-    pub(crate) lay_flex: FlexLayoutsSecondary,
+    pub(crate) lay_flex: LayoutFlexSecondary,
     pub(crate) lay_base_basic: BaseBasicLayoutsSecondary,
     pub(crate) lay_base_flex: BaseFlexLayoutsSecondary,
     pub(crate) lay_resolved_basic: ResolvedBasicSecondary,
@@ -74,7 +74,7 @@ impl LayoutStore {
             lay_taffy_tree: TaffyTree::new().into(),
             lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::new()),
             lay_basic: LayoutBasicSecondary(SecondaryMap::new()),
-            lay_flex: FlexLayoutsSecondary(SecondaryMap::new()),
+            lay_flex: LayoutFlexSecondary(SecondaryMap::new()),
             lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::new()),
             lay_base_flex: BaseFlexLayoutsSecondary(SecondaryMap::new()),
             lay_resolved_basic: ResolvedBasicSecondary(SecondaryMap::new()),
@@ -93,7 +93,7 @@ impl LayoutStore {
                 c.lay_taffy_nodes,
             )),
             lay_basic: LayoutBasicSecondary(SecondaryMap::with_capacity(c.lay_basic)),
-            lay_flex: FlexLayoutsSecondary(SecondaryMap::with_capacity(c.lay_flex)),
+            lay_flex: LayoutFlexSecondary(SecondaryMap::with_capacity(c.lay_flex)),
             lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::with_capacity(
                 c.lay_base_basic,
             )),
@@ -144,7 +144,7 @@ impl LayoutStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
-        lay_flex: &FlexLayoutsSecondary,
+        lay_flex: &LayoutFlexSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
@@ -197,7 +197,7 @@ impl LayoutStore {
         lay_resolved_basic: &mut ResolvedBasicSecondary,
         lay_resolved_flex: &mut ResolvedFlexSecondary,
         lay_basic: &LayoutBasicSecondary,
-        lay_flex: &FlexLayoutsSecondary,
+        lay_flex: &LayoutFlexSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
@@ -241,7 +241,7 @@ impl LayoutStore {
     pub(crate) fn get_flex_layout_mut<'a>(
         id: Entity,
         target: ModTarget,
-        lay_flex: &'a mut FlexLayoutsSecondary,
+        lay_flex: &'a mut LayoutFlexSecondary,
         rnd_interaction: &'a mut InteractionPropertiesSecondary,
     ) -> &'a mut FlexLayout {
         if target == ModTarget::Base {
@@ -562,7 +562,7 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn flex(&self) -> &FlexLayoutsSecondary {
+    pub fn flex(&self) -> &LayoutFlexSecondary {
         &self.lay_flex
     }
     #[inline]
@@ -608,7 +608,7 @@ impl LayoutStore {
         &mut self.lay_dirty_entities
     }
     #[inline]
-    pub fn flex_mut(&mut self) -> &mut FlexLayoutsSecondary {
+    pub fn flex_mut(&mut self) -> &mut LayoutFlexSecondary {
         &mut self.lay_flex
     }
     #[inline]

@@ -808,7 +808,7 @@ fn test_calculate_insert_index() {
     out_rects.insert(c2, LayoutRect::new(100.0, 0.0, 100.0, 50.0));
     out_rects.insert(c3, LayoutRect::new(200.0, 0.0, 100.0, 50.0));
 
-    let lay_flex = FlexLayoutsSecondary::default();
+    let lay_flex = LayoutFlexSecondary::default();
 
     // 1. c1 の中心(50)より手前 -> インデックス 0
     let p0 = LayoutPoint { x: 30.0, y: 20.0 };

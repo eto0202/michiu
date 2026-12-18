@@ -238,7 +238,7 @@ fn test_clear_layout_dirty() {
 }
 
 // `test_flex_direction_and_text_align_lookup`
-//  - `FlexLayoutsSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
+//  - `LayoutFlexSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
 //  - `ResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
 //
 // `test_get_layout_mut_base_vs_interaction`
@@ -284,8 +284,8 @@ fn setup_entity() -> (SlotMap<Entity, ()>, Entity) {
 fn test_flex_direction_and_text_align_lookup() {
     let (_sm, e) = setup_entity();
 
-    // FlexLayoutsSecondary::flex_direction
-    let mut flex_sec = FlexLayoutsSecondary::default();
+    // LayoutFlexSecondary::flex_direction
+    let mut flex_sec = LayoutFlexSecondary::default();
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::default());
 
     let fl = FlexLayout {
@@ -311,7 +311,7 @@ fn test_flex_direction_and_text_align_lookup() {
 fn test_get_layout_mut_base_vs_interaction() {
     let (_sm, e) = setup_entity();
     let mut lay_base_basic = BaseBasicLayoutsSecondary::default();
-    let mut lay_flex = FlexLayoutsSecondary::default();
+    let mut lay_flex = LayoutFlexSecondary::default();
     let mut rnd_interaction = InteractionPropertiesSecondary::default();
 
     lay_base_basic.insert(e, BasicLayout::default());

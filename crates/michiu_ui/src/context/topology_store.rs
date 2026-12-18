@@ -1,8 +1,8 @@
 use crate::{
     AccessibilityStore, BaseVisualPropertiesSecondary, CapacityConfig, ClipRectsSecondary,
     ComponentMask, ContentStore, ContentVisibility, Context, DebugStore, DirtyRenderEntitiesVec,
-    Entity, EventInteractionStates, EventStore, FlexLayoutsSecondary, IDENTITY_MATRIX,
-    LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
+    Entity, EventInteractionStates, EventStore, IDENTITY_MATRIX, LastWindowSize,
+    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint, LayoutRect,
     LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuTagRegistry,
     MichiuUiError, OptionTraceExt, OutputStore, PointerEvents, ReactiveStore, RectsSecondary,
     RenderStore, ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt,
@@ -795,7 +795,7 @@ impl TopologyStore {
         parent: Entity,
         logical_pos: LayoutPoint,
         topo_children: &ChildrenSecondary,
-        lay_flex: &FlexLayoutsSecondary,
+        lay_flex: &LayoutFlexSecondary,
         out_rects: &RectsSecondary,
     ) -> usize {
         let is_row = lay_flex.flex_direction(parent).is_row();
