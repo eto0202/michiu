@@ -32,7 +32,7 @@ impl std::fmt::Debug for Effects {
 }
 
 define_slotmap!(pub struct ReactSignalsSlot(SignalId, Box<dyn std::any::Any>));
-define_slotmap!(pub struct EffectsSlot(EffectId, Effects));
+define_slotmap!(pub struct ReactEffectsSlot(EffectId, Effects));
 
 define_secondary!(pub struct SubscribersSecondary(SignalId, SmallVec<[EffectId; 8]>));
 define_secondary!(pub struct EntityEffectsSecondary(SmallVec<[(EffectCategory, EffectId); 8]>));
@@ -45,7 +45,7 @@ define_vec!(pub struct PendingEntityEffectsVec(EffectId));
 #[derive(DodStore)]
 pub struct ReactiveStore {
     pub(crate) react_signals: ReactSignalsSlot,
-    pub(crate) react_effects: EffectsSlot,
+    pub(crate) react_effects: ReactEffectsSlot,
     pub(crate) react_subscribers: SubscribersSecondary,
     pub(crate) react_entity_effects: EntityEffectsSecondary,
     pub(crate) react_effect_to_entity: EffectToEntitySecondary,
@@ -65,7 +65,7 @@ impl ReactiveStore {
     pub(crate) fn new() -> Self {
         Self {
             react_signals: ReactSignalsSlot(SlotMap::with_key()),
-            react_effects: EffectsSlot(SlotMap::with_key()),
+            react_effects: ReactEffectsSlot(SlotMap::with_key()),
             react_subscribers: SubscribersSecondary(SecondaryMap::new()),
             react_entity_effects: EntityEffectsSecondary(SecondaryMap::new()),
             react_effect_to_entity: EffectToEntitySecondary(SecondaryMap::new()),
@@ -79,7 +79,7 @@ impl ReactiveStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             react_signals: ReactSignalsSlot(SlotMap::with_capacity_and_key(c.react_signals)),
-            react_effects: EffectsSlot(SlotMap::with_capacity_and_key(c.react_effects)),
+            react_effects: ReactEffectsSlot(SlotMap::with_capacity_and_key(c.react_effects)),
             react_subscribers: SubscribersSecondary(SecondaryMap::with_capacity(
                 c.react_subscribers,
             )),
@@ -182,7 +182,7 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn remove_entity_effect_by_category(
         old_id: EffectId,
-        react_effects: &mut EffectsSlot,
+        react_effects: &mut ReactEffectsSlot,
         react_effect_to_entity: &mut EffectToEntitySecondary,
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
     ) {
@@ -199,7 +199,7 @@ impl ReactiveStore {
         entity: Entity,
         category: EffectCategory,
         effect_id: EffectId,
-        react_effects: &mut EffectsSlot,
+        react_effects: &mut ReactEffectsSlot,
         react_entity_effects: &mut EntityEffectsSecondary,
         react_effect_to_entity: &mut EffectToEntitySecondary,
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
@@ -228,7 +228,7 @@ impl ReactiveStore {
     pub(crate) fn create_entity_effect<F>(
         entity: Entity,
         category: EffectCategory,
-        react_effects: &mut EffectsSlot,
+        react_effects: &mut ReactEffectsSlot,
         react_entity_effects: &mut EntityEffectsSecondary,
         react_effect_to_entity: &mut EffectToEntitySecondary,
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
@@ -305,7 +305,7 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn evaluate_pending_entity_effects(
         react_pending_entity_effects: &mut PendingEntityEffectsVec,
-        react_effects: &EffectsSlot,
+        react_effects: &ReactEffectsSlot,
     ) {
         // レイアウトが再計算される前に、溜まっているすべてのエフェクトを評価完了させる
         if react_pending_entity_effects.is_empty() {
@@ -328,7 +328,7 @@ impl ReactiveStore {
     }
     #[inline]
     #[must_use]
-    pub fn effects(&self) -> &EffectsSlot {
+    pub fn effects(&self) -> &ReactEffectsSlot {
         &self.react_effects
     }
     #[inline]
@@ -362,7 +362,7 @@ impl ReactiveStore {
         &mut self.react_effect_to_entity
     }
     #[inline]
-    pub fn effects_mut(&mut self) -> &mut EffectsSlot {
+    pub fn effects_mut(&mut self) -> &mut ReactEffectsSlot {
         &mut self.react_effects
     }
     #[inline]
