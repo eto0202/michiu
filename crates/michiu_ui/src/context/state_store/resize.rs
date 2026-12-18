@@ -6,7 +6,7 @@ use crate::{
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
     LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA,
     OutRectsSecondary, OutputStore, ParentsSecondary, Position, Rect, TopologyStore, Val,
-    VisualPropertiesSecondary,
+    RenderVisualSecondary,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +81,7 @@ impl ResizeStore {
     pub(crate) fn apply_resizable_cursor_style(
         id: Entity,
         dir: ResizeDirection,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
     ) {
         let Some(vis) = rnd_visual.get_mut(id) else {
             return;

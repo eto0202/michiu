@@ -6,7 +6,7 @@ use crate::{
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary,
     OutRectsSecondary, OutputStore, ParentsSecondary, PendingScrollIntoView, Position, RenderStore,
     ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore, TextBufferSparse,
-    TextEngine, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
+    TextEngine, UserSelect, Val, RenderVisualSecondary, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -482,7 +482,7 @@ impl ScrollStore {
         bar_styles: &mut ScrollbarStylesSparse,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &OutRectsSecondary,
         out_clip_rects: &OutClipRectsSecondary,
@@ -551,7 +551,7 @@ impl ScrollStore {
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         lay_resolved_flex: &LayoutResolvedFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         out_rects: &OutRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,

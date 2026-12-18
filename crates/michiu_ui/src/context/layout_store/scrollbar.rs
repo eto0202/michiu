@@ -6,7 +6,7 @@ use crate::{
     LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, Modifier, OutRectsSecondary,
     ParentsSecondary, Rect, RenderStore, ResolvedGeometry, ScrollOffsetsSecondary,
-    ScrollSizesSecondary, ScrollStore, Size, TaffyResultTraceExt, Val, VisualPropertiesSecondary,
+    ScrollSizesSecondary, ScrollStore, Size, TaffyResultTraceExt, Val, RenderVisualSecondary,
     WindowStore, define_sparse_secondary,
 };
 use michiu_view::DodStore;
@@ -457,7 +457,7 @@ impl ScrollbarStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_flex: &LayoutFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
@@ -722,7 +722,7 @@ pub(crate) struct ScrollbarSyncContext<'a> {
     pub lay_taffy_nodes: &'a LayoutTaffyNodesSecondary,
     pub lay_flex: &'a LayoutFlexSecondary,
     pub bar_styles: &'a ScrollbarStylesSparse,
-    pub rnd_visual: &'a mut VisualPropertiesSecondary,
+    pub rnd_visual: &'a mut RenderVisualSecondary,
     pub rnd_base_visual: &'a mut BaseVisualPropertiesSecondary,
     pub rnd_interaction: &'a InteractionPropertiesSecondary,
     pub rnd_active_transitions: &'a ActiveTransitionsSparse,
@@ -790,7 +790,7 @@ impl ScrollbarStore {
     fn update_scrollbar_entity_opacity(
         id: Entity,
         opacity: f32,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut BaseVisualPropertiesSecondary,
     ) {
         let visuals = [rnd_visual.find_mut(id), rnd_base_visual.find_mut(id)];
@@ -817,7 +817,7 @@ impl ScrollbarStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_flex: &LayoutFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_base_visual: &mut BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,

@@ -19,7 +19,7 @@ use crate::{
     ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
     SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
     SortCacheVec, SortedEntitiesVec, TextCacheKey, TextCacheValue, TextSelectionsSparse,
-    TextureAtlas, VirtualKey, VisualPropertiesSecondary,
+    TextureAtlas, VirtualKey, RenderVisualSecondary,
 };
 use crate::{ContExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1253,7 +1253,7 @@ pub struct ScrollbarStoreSnapshot {
 #[derive(Clone)]
 pub struct RenderStoreSnapshot {
     pub rnd_dirty_entities: RenderDirtyEntitiesVec,
-    pub rnd_visual: VisualPropertiesSecondary,
+    pub rnd_visual: RenderVisualSecondary,
     pub rnd_base_visual: BaseVisualPropertiesSecondary,
     pub rnd_interaction: InteractionPropertiesSecondary,
     pub rnd_active_transitions: ActiveTransitionsSparse,

@@ -6,7 +6,7 @@ use crate::{
     LayoutTaffyTree, MichiuSoA, MichiuTagRegistry, MichiuUiError, OptionTraceExt,
     OutClipRectsSecondary, OutRectsSecondary, OutputStore, PointerEvents, ReactiveStore,
     RenderStore, ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt,
-    VisualPropertiesSecondary, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
+    RenderVisualSecondary, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
     define_secondary, define_smallvec, define_vec,
 };
 #[cfg(feature = "trace-lifecycle")]
@@ -855,7 +855,7 @@ impl TopologyStore {
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         out_clip_rects: &mut OutClipRectsSecondary,
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
@@ -1104,7 +1104,7 @@ impl TopologyStore {
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         out_clip_rects: &mut OutClipRectsSecondary,
         out_rects: &OutRectsSecondary,

@@ -561,7 +561,7 @@ impl Context {
             .find(e)
             .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
                 e,
-                component: "VisualPropertiesSecondary",
+                component: "RenderVisualSecondary",
             })
     }
 

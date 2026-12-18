@@ -8,7 +8,7 @@ use crate::{
     ComponentMask, Context, DebugStore, EdgeInsets, Entity, FlexDirection, FlexLayout,
     InteractionPropertiesSecondary, InteractionStyles, LayoutRect, Length, MichiuSoA, ModTarget,
     Modifier, ParentsSecondary, PropertyList, Rect, RenderStore, TaffyResultTraceExt, TextAlign,
-    VisualPropertiesSecondary, define_secondary, define_vec,
+    RenderVisualSecondary, define_secondary, define_vec,
 };
 use slotmap::SecondaryMap;
 use std::sync::Arc;
@@ -143,7 +143,7 @@ impl LayoutStore {
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         debug: &DebugStore,
@@ -196,7 +196,7 @@ impl LayoutStore {
         lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         debug: &DebugStore,

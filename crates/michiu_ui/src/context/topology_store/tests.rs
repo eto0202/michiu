@@ -853,7 +853,7 @@ fn test_prepare_sorted_entities() {
 
     let lay_basic = LayoutBasicSecondary::default();
 
-    let mut rnd_visual = VisualPropertiesSecondary::default();
+    let mut rnd_visual = RenderVisualSecondary::default();
     // c1 に z_index = 10、c2 に z_index = 1 を付与
     if let Some(v1) = rnd_visual.find_mut(c1) {
         v1.z_index = Some(10);
@@ -938,7 +938,7 @@ fn test_hit_test() {
 
     let lay_basic = LayoutBasicSecondary::default();
 
-    let rnd_visual = VisualPropertiesSecondary::default();
+    let rnd_visual = RenderVisualSecondary::default();
     let rnd_base_visual = BaseVisualPropertiesSecondary::default();
 
     let mut out_rects = OutRectsSecondary::default();

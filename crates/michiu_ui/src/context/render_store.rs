@@ -35,7 +35,7 @@ pub struct ActiveAnimation {
     pub end_value: TransitionValue,
 }
 
-define_secondary!(pub struct VisualPropertiesSecondary(VisualProperty));
+define_secondary!(pub struct RenderVisualSecondary(VisualProperty));
 define_secondary!(pub struct BaseVisualPropertiesSecondary(VisualProperty));
 define_secondary!(pub struct InteractionPropertiesSecondary(InteractionStyles));
 
@@ -44,7 +44,7 @@ define_sparse_secondary!(pub struct ActiveAnimationsSparse(Vec<ActiveAnimation>)
 
 define_vec!(pub struct RenderDirtyEntitiesVec(Entity));
 
-impl VisualPropertiesSecondary {
+impl RenderVisualSecondary {
     #[inline]
     pub(crate) fn auto_wrap(&self, id: Entity) -> bool {
         self.find(id).and_then(|v| v.auto_wrap).unwrap_or(false)
@@ -91,7 +91,7 @@ dod_cols! {
 #[derive(DodStore)]
 pub struct RenderStore {
     pub(crate) rnd_dirty_entities: RenderDirtyEntitiesVec,
-    pub(crate) rnd_visual: VisualPropertiesSecondary,
+    pub(crate) rnd_visual: RenderVisualSecondary,
     pub(crate) rnd_base_visual: BaseVisualPropertiesSecondary,
     pub(crate) rnd_interaction: InteractionPropertiesSecondary,
     pub(crate) rnd_active_transitions: ActiveTransitionsSparse,
@@ -112,7 +112,7 @@ impl RenderStore {
     pub(crate) fn new() -> Self {
         Self {
             rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::new()),
-            rnd_visual: VisualPropertiesSecondary(SecondaryMap::new()),
+            rnd_visual: RenderVisualSecondary(SecondaryMap::new()),
             rnd_base_visual: BaseVisualPropertiesSecondary(SecondaryMap::new()),
             rnd_interaction: InteractionPropertiesSecondary(SecondaryMap::new()),
             rnd_active_transitions: ActiveTransitionsSparse(SparseSecondaryMap::new()),
@@ -127,7 +127,7 @@ impl RenderStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::with_capacity(c.rnd_dirty_entities)),
-            rnd_visual: VisualPropertiesSecondary(SecondaryMap::with_capacity(c.rnd_visual)),
+            rnd_visual: RenderVisualSecondary(SecondaryMap::with_capacity(c.rnd_visual)),
             rnd_base_visual: BaseVisualPropertiesSecondary(SecondaryMap::with_capacity(
                 c.rnd_base_visual,
             )),
@@ -265,7 +265,7 @@ impl RenderStore {
         evt_current_pointer_position: &EventCurrentPointerPos,
         cont_input_contents: &ContInputSparse,
         bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         rnd_active_animations: &ActiveAnimationsSparse,
         out_clip_rects: &OutClipRectsSecondary,
@@ -334,7 +334,7 @@ impl RenderStore {
         active_mask: &ComponentMask,
         flag: u128,
         topo_parents: &ParentsSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
     ) -> Option<Modifier> {
         if !active_mask.has(flag) {
@@ -579,7 +579,7 @@ impl RenderStore {
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         debug: &DebugStore,
     ) {
         if !rnd_visual.contains_key(id) {
@@ -641,7 +641,7 @@ impl RenderStore {
     fn trigger_keyframe_animations_if_needed(
         id: Entity,
         rnd_active_animations: &mut ActiveAnimationsSparse,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
     ) {
         let Some(visual) = rnd_visual.find(id) else {
             return;
@@ -710,7 +710,7 @@ impl RenderStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_base_basic: &LayoutBaseBasicSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_active_animations: &mut ActiveAnimationsSparse,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
@@ -783,7 +783,7 @@ impl RenderStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_base_basic: &LayoutBaseBasicSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
         out_rects: &OutRectsSecondary,
@@ -942,7 +942,7 @@ impl RenderStore {
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
@@ -1324,7 +1324,7 @@ impl RenderStore {
         hovered_id: Entity,
         evt_interaction_states: &EventInteractionStates,
         topo_parents: &ParentsSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
     ) -> CursorIcon {
         // 現在プレス中の要素（pressed）があればそれを最優先で探索の基点にする
@@ -1381,7 +1381,7 @@ impl RenderStore {
     pub(crate) fn resolve_effective_transform(
         id: Entity,
         topo_parents: &ParentsSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
     ) -> [[f32; 4]; 4] {
         let mut curr = Some(id);
         let mut result = IDENTITY_MATRIX;
@@ -1471,7 +1471,7 @@ impl RenderStore {
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_active_animations: &mut ActiveAnimationsSparse,
         debug: &DebugStore,
     ) {
@@ -1561,7 +1561,7 @@ impl RenderStore {
         lay_basic: &mut LayoutBasicSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut VisualPropertiesSecondary,
+        rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut ActiveTransitionsSparse,
         rnd_last_tick_time: &mut LastTickTime,
         debug: &DebugStore,
@@ -1706,7 +1706,7 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn visual(&self) -> &VisualPropertiesSecondary {
+    pub fn visual(&self) -> &RenderVisualSecondary {
         &self.rnd_visual
     }
 
@@ -1739,7 +1739,7 @@ impl RenderStore {
         &mut self.rnd_last_tick_time
     }
     #[inline]
-    pub fn visual_mut(&mut self) -> &mut VisualPropertiesSecondary {
+    pub fn visual_mut(&mut self) -> &mut RenderVisualSecondary {
         &mut self.rnd_visual
     }
 }

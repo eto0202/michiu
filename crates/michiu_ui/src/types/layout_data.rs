@@ -4,7 +4,7 @@ use crate::{
     CursorIcon, Direction, Display, EdgeInsets, Entity, FlexDirection, FlexWrap, Focusable,
     FontDate, FontFamily, FontStyle, FontWeight, JustifyContent, KeyframeAnimation, LayoutOverflow,
     Length, LetterSpacing, LinearGradient, MichiuSoA, ModTarget, Modifier, Point, PointerEvents,
-    Position, Rect, Size, TextAlign, Transition, UserSelect, Val, VisualPropertiesSecondary,
+    Position, Rect, Size, TextAlign, Transition, UserSelect, Val, RenderVisualSecondary,
 };
 use std::sync::{Arc, LazyLock};
 
@@ -443,7 +443,7 @@ impl VisualProperty {
     #[inline]
     pub(crate) fn get_current_style(
         id: Entity,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
     ) -> CurrentStyle {
         rnd_visual.find(id).map_or_default(|v| CurrentStyle {
             bg_color: v.bg_color.unwrap_or_default(),

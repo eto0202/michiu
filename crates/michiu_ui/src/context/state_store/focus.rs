@@ -4,7 +4,7 @@ use crate::{
     ActiveMasksSecondary, ComponentMask, ContentStore, ContentVisibility, Context, Display,
     EntitiesSlot, Entity, LastWindowSize, LayoutBasicSecondary, MichiuSoA, OutRectsSecondary,
     OutputStore, ParentsSecondary, Pipeline, RenderStore, SystemStore, TextEditStore,
-    VisualPropertiesSecondary, handle_on_blur, handle_on_focus,
+    RenderVisualSecondary, handle_on_blur, handle_on_focus,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
@@ -177,7 +177,7 @@ impl FocusStore {
     pub(crate) fn restrict_focusable_entity(
         id: Entity,
         topo_active_masks: &ActiveMasksSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
     ) -> bool {
         let focusable = rnd_visual.find(id).and_then(|v| v.focusable).or_else(|| {
             let mask = topo_active_masks.at(id);
@@ -321,7 +321,7 @@ impl FocusStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_basic: &LayoutBasicSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         out_rects: &OutRectsSecondary,
     ) -> bool {
         if !topo_entities.contains_key(id) {

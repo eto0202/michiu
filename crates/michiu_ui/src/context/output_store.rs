@@ -3,7 +3,7 @@ use crate::{
     Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBasicSecondary,
     LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ParentsSecondary, Position,
-    ScrollOffsetsSecondary, TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary,
+    ScrollOffsetsSecondary, TextAlign, TextLayoutSize, UserSelect, Val, RenderVisualSecondary,
     WindowVisibilityMargin, define_secondary,
 };
 use michiu_view::DodStore;
@@ -371,7 +371,7 @@ impl OutputStore {
     pub(crate) fn is_drag_autoscroll_active(
         evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &EventCurrentPointerPos,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         out_clip_rects: &OutClipRectsSecondary,
         debug: &DebugStore,
     ) -> bool {

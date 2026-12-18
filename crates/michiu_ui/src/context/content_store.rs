@@ -1,7 +1,7 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, CaretBlinkState, Entity, EventInteractionStates,
     ExternalMask, ExternalTexture, ExternalVisual, InputContents, LayoutRect, MichiuString,
-    TextLayoutSize, TextSpan, VisualPropertiesSecondary, define_sparse_secondary, soa::MichiuSoA,
+    TextLayoutSize, TextSpan, RenderVisualSecondary, define_sparse_secondary, soa::MichiuSoA,
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
 use michiu_view::{DodCol, DodStore, dod_cols};
@@ -21,7 +21,7 @@ impl ContInputSparse {
         known_dimensions: taffy::Size<Option<f32>>,
         available_space: taffy::Size<taffy::AvailableSpace>,
         topo_active_masks: &ActiveMasksSecondary,
-        rnd_visual: &VisualPropertiesSecondary,
+        rnd_visual: &RenderVisualSecondary,
         measure_text: F,
     ) -> taffy::LayoutOutput
     where
