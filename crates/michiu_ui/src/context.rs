@@ -259,7 +259,7 @@ impl Context {
             reactive: ReactiveStore::new(),
             window: WindowStore::new(),
             system: SystemStore::new(
-                MichiuTaskSender {
+                SysTaskSender {
                     inner: tx,
                     waker: None,
                 },
@@ -278,7 +278,7 @@ impl Context {
         Self {
             window: WindowStore::new(),
             system: SystemStore::with_capacity(
-                MichiuTaskSender {
+                SysTaskSender {
                     inner: tx,
                     waker: None,
                 },
@@ -1307,7 +1307,7 @@ impl Context {
 
     /// Get a thread-safe sender that can clone and send tasks.
     #[inline]
-    pub fn task_sender(&self) -> MichiuTaskSender {
+    pub fn task_sender(&self) -> SysTaskSender {
         self.system.sys_task_sender.clone()
     }
 

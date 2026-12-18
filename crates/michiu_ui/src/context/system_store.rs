@@ -19,21 +19,21 @@ pub(crate) type TaskSenderType =
     std::sync::mpsc::Sender<Box<dyn FnOnce(&mut Context) + Send + 'static>>;
 /// メインスレッド（UIスレッド）に対して、スレッドセーフに任意のタスクを送信する送信端。
 #[derive(Clone, DodCol)]
-pub struct MichiuTaskSender {
+pub struct SysTaskSender {
     pub(crate) inner: TaskSenderType,
     // コアから Win32 を隠蔽するためのウェイクアップコールバック
     pub(crate) waker: Option<std::sync::Arc<dyn Fn() + Send + Sync + 'static>>,
 }
-impl std::fmt::Debug for MichiuTaskSender {
+impl std::fmt::Debug for SysTaskSender {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("MichiuTaskSender")
+        f.debug_struct("SysTaskSender")
             .field("inner", &self.inner)
             .field("waker", &self.waker.as_ref().map(|_| "<closure>"))
             .finish()
     }
 }
 
-impl MichiuTaskSender {
+impl SysTaskSender {
     /// Sends a closure—a piece of code to be executed on the main thread—from a worker thread or similar.
     /// Since the library automatically wraps it in a `Box`, the caller does not need to call `Box::new`.
     ///
@@ -73,7 +73,7 @@ dod_cols! {
 pub struct SystemStore {
     pub(crate) sys_text_engine: SysTextEngine,
     pub(crate) sys_text_buffers: SysTextBufferSparse,
-    pub(crate) sys_task_sender: MichiuTaskSender,
+    pub(crate) sys_task_sender: SysTaskSender,
     pub(crate) sys_task_receiver: TaskReceiver,
 }
 
@@ -81,7 +81,7 @@ impl Default for SystemStore {
     fn default() -> Self {
         let (tx, rx) = std::sync::mpsc::channel();
         Self::new(
-            MichiuTaskSender {
+            SysTaskSender {
                 inner: tx,
                 waker: None,
             },
@@ -93,7 +93,7 @@ impl Default for SystemStore {
 impl SystemStore {
     #[inline]
     #[must_use]
-    pub(crate) fn new(sys_task_sender: MichiuTaskSender, sys_task_receiver: TaskReceiver) -> Self {
+    pub(crate) fn new(sys_task_sender: SysTaskSender, sys_task_receiver: TaskReceiver) -> Self {
         Self {
             sys_text_engine: SysTextEngine::new(),
             sys_text_buffers: RefCell::new(TextBufferSparseInner(SparseSecondaryMap::new())).into(),
@@ -105,7 +105,7 @@ impl SystemStore {
     #[inline]
     #[must_use]
     pub(crate) fn with_capacity(
-        sys_task_sender: MichiuTaskSender,
+        sys_task_sender: SysTaskSender,
         sys_task_receiver: TaskReceiver,
         c: &CapacityConfig,
     ) -> Self {
@@ -300,7 +300,7 @@ impl SystemStore {
         &self.sys_task_receiver.0
     }
     #[inline]
-    pub fn task_sender(&self) -> &MichiuTaskSender {
+    pub fn task_sender(&self) -> &SysTaskSender {
         &self.sys_task_sender
     }
     #[inline]
@@ -317,7 +317,7 @@ impl SystemStore {
         &mut self.sys_task_receiver
     }
     #[inline]
-    pub fn task_sender_mut(&mut self) -> &mut MichiuTaskSender {
+    pub fn task_sender_mut(&mut self) -> &mut SysTaskSender {
         &mut self.sys_task_sender
     }
     #[inline]

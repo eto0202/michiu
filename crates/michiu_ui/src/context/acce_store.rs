@@ -2,7 +2,7 @@ use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
     ContTextSparse, ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventAction,
     EventListenersSparse, LayoutBasicSecondary, LayoutResolvedBasicSecondary, MichiuSoA,
-    MichiuTaskSender, OutRectsSecondary, Overflow, define_sparse_secondary,
+    SysTaskSender, OutRectsSecondary, Overflow, define_sparse_secondary,
 };
 use accesskit::{
     Action, ActionHandler, ActionRequest, ActivationHandler, Node, NodeId, Role, Toggled, TreeId,
@@ -70,7 +70,7 @@ pub struct AccessibilitySnapshot {
 }
 
 struct MichiuActionHandler {
-    task_sender: MichiuTaskSender,
+    task_sender: SysTaskSender,
 }
 
 impl ActionHandler for MichiuActionHandler {
@@ -84,7 +84,7 @@ impl ActionHandler for MichiuActionHandler {
 
 impl MichiuActionHandler {
     #[inline]
-    pub(crate) fn new(task_sender: MichiuTaskSender) -> Self {
+    pub(crate) fn new(task_sender: SysTaskSender) -> Self {
         Self { task_sender }
     }
 }
@@ -168,7 +168,7 @@ impl AccessibilityStore {
 
     #[inline]
     #[must_use]
-    pub(crate) fn init(hwnd: HWND, sys_task_sender: MichiuTaskSender) -> Self {
+    pub(crate) fn init(hwnd: HWND, sys_task_sender: SysTaskSender) -> Self {
         let is_active = Arc::new(AtomicBool::new(false));
         let activation_handler = MichiuActivationHandler(Arc::clone(&is_active));
 
@@ -193,7 +193,7 @@ impl AccessibilityStore {
 
     /// 支援技術がアクティブかつワーカー未起動の場合にスレッドを立ち上げる
     #[inline]
-    pub(crate) fn ensure_worker_spawned(&mut self, sys_task_sender: MichiuTaskSender) {
+    pub(crate) fn ensure_worker_spawned(&mut self, sys_task_sender: SysTaskSender) {
         if !self.is_active() || self.acce_worker_sender.is_some() {
             return;
         }
@@ -212,7 +212,7 @@ impl AccessibilityStore {
 
     /// `TreeUpdate` の構築とタスク送信
     #[expect(clippy::needless_pass_by_value)]
-    fn worker_loop(rx: Receiver<AccessibilitySnapshot>, task_sender: MichiuTaskSender) {
+    fn worker_loop(rx: Receiver<AccessibilitySnapshot>, task_sender: SysTaskSender) {
         while let Ok(mut snapshot) = rx.recv() {
             // ノードが空の場合は OS のツリーを破壊しないようスキップ
             if snapshot.nodes.is_empty() {
