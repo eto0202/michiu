@@ -2,7 +2,7 @@
 use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
 #[allow(unused)]
 use crate::{
-    RenderActiveAnimationsSparse, ActiveDragState, ActiveEntitiesVec, ActiveExternalVisualHashSet,
+    RenderActiveAnimationsSparse, ActiveDragState, ActiveEntitiesVec, RenderActiveExternalVisualHash,
     ActiveMasksSecondary, ActiveResizeHover, RenderActiveTransitionsSparse, Backdrop,
     RenderBaseVisualSecondary, BatchType, CapacityConfig, ChildrenSecondary, ComponentMask,
     ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
@@ -1258,7 +1258,7 @@ pub struct RenderStoreSnapshot {
     pub rnd_interaction: RenderInteractionSecondary,
     pub rnd_active_transitions: RenderActiveTransitionsSparse,
     pub rnd_active_animations: RenderActiveAnimationsSparse,
-    pub rnd_active_external_visual: ActiveExternalVisualHashSet,
+    pub rnd_active_external_visual: RenderActiveExternalVisualHash,
     pub rnd_last_tick_time: Option<Instant>,
 }
 

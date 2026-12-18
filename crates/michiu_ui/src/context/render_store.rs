@@ -82,7 +82,7 @@ impl RenderVisualSecondary {
 dod_cols! {
     #[derive(Debug, Clone, Default, IntoIterator)]
     #[into_iterator(owned, ref, ref_mut)]
-    pub ActiveExternalVisualHashSet(pub FxHashSet<Entity>);
+    pub RenderActiveExternalVisualHash(pub FxHashSet<Entity>);
 
     #[derive(Debug, Clone, Default)]
     pub LastTickTime(pub Option<Instant>);
@@ -96,7 +96,7 @@ pub struct RenderStore {
     pub(crate) rnd_interaction: RenderInteractionSecondary,
     pub(crate) rnd_active_transitions: RenderActiveTransitionsSparse,
     pub(crate) rnd_active_animations: RenderActiveAnimationsSparse,
-    pub(crate) rnd_active_external_visual: ActiveExternalVisualHashSet,
+    pub(crate) rnd_active_external_visual: RenderActiveExternalVisualHash,
     pub(crate) rnd_last_tick_time: LastTickTime,
 }
 
