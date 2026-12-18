@@ -8,7 +8,7 @@ use michiu_view::{DodCol, DodStore, dod_cols};
 use slotmap::SparseSecondaryMap;
 use std::sync::Arc;
 
-define_sparse_secondary!(pub struct TextContentsSparse(MichiuString));
+define_sparse_secondary!(pub struct ContTextSparse(MichiuString));
 define_sparse_secondary!(pub struct TextSpansSparse(Vec<TextSpan>));
 define_sparse_secondary!(pub struct InputContentsSparse(InputContents));
 
@@ -217,7 +217,7 @@ dod_cols! {
 
 #[derive(DodStore)]
 pub struct ContentStore {
-    pub(crate) cont_text_contents: TextContentsSparse,
+    pub(crate) cont_text_contents: ContTextSparse,
     pub(crate) cont_text_spans: TextSpansSparse,
     pub(crate) cont_input_contents: InputContentsSparse,
     pub(crate) cont_external_textures: ExternalTextureSparse,
@@ -237,7 +237,7 @@ impl ContentStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            cont_text_contents: TextContentsSparse(SparseSecondaryMap::new()),
+            cont_text_contents: ContTextSparse(SparseSecondaryMap::new()),
             cont_text_spans: TextSpansSparse(SparseSecondaryMap::new()),
             cont_input_contents: InputContentsSparse(SparseSecondaryMap::new()),
             cont_external_textures: ExternalTextureSparse(SparseSecondaryMap::new()),
@@ -251,7 +251,7 @@ impl ContentStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            cont_text_contents: TextContentsSparse(SparseSecondaryMap::with_capacity(
+            cont_text_contents: ContTextSparse(SparseSecondaryMap::with_capacity(
                 c.edit_selections,
             )),
             cont_text_spans: TextSpansSparse(SparseSecondaryMap::with_capacity(c.cont_text_spans)),
@@ -354,7 +354,7 @@ impl ContentStore {
     }
     #[inline]
     #[must_use]
-    pub fn text_contents(&self) -> &TextContentsSparse {
+    pub fn text_contents(&self) -> &ContTextSparse {
         &self.cont_text_contents
     }
     #[inline]
@@ -386,7 +386,7 @@ impl ContentStore {
         &mut self.cont_input_contents
     }
     #[inline]
-    pub fn text_contents_mut(&mut self) -> &mut TextContentsSparse {
+    pub fn text_contents_mut(&mut self) -> &mut ContTextSparse {
         &mut self.cont_text_contents
     }
     #[inline]

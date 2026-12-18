@@ -6,19 +6,19 @@ use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, ActiveResizeHover, ActiveTransitionsSparse,
     Backdrop, BaseBasicLayoutsSecondary, BaseFlexLayoutsSecondary, BaseVisualPropertiesSecondary,
     BasicLayoutsSecondary, BatchType, CapacityConfig, ChildrenSecondary, ClipRectsSecondary,
-    ComponentMask, Context, DespawnedQueueVec, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec,
-    DndDragPropertiesSparse, DndDropPropertiesSparse, EffectId, EffectToEntitySecondary,
-    EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity, EntityEffectsSecondary,
-    ExternalTextureSparse, ExternalVisualSparse, FlexLayoutsSecondary, InputContentsSparse,
-    InteractionPropertiesSecondary, LayoutPoint, LayoutRect, LayoutSize, MichiuString,
-    MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingActions,
+    ComponentMask, ContTextSparse, Context, DespawnedQueueVec, DirtyLayoutEntitiesVec,
+    DirtyRenderEntitiesVec, DndDragPropertiesSparse, DndDropPropertiesSparse, EffectId,
+    EffectToEntitySecondary, EffectiveZindicesSecondary, ElementState, EntitiesSlot, Entity,
+    EntityEffectsSecondary, ExternalTextureSparse, ExternalVisualSparse, FlexLayoutsSecondary,
+    InputContentsSparse, InteractionPropertiesSecondary, LayoutPoint, LayoutRect, LayoutSize,
+    MichiuString, MichiuTagRegistry, Modifiers, MouseButton, ParentsSecondary, PendingActions,
     PendingEntityEffectsVec, PrevClipRectsSecondary, PrevRectsSecondary, ProvidersSparseSecondary,
     QuadInstance, RectsSecondary, RenderData, ResizingState, ResolvedBasicSecondary,
     ResolvedFlexSecondary, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollbarStylesSparse,
     SelectedRectsSparse, SelectionStartIndexSparse, SessionRootsVec, SessionSpawnedVec, SignalId,
     SortCacheVec, SortedEntitiesVec, SubscribersSecondary, TaffyNodesSecondary, TextCacheKey,
-    TextCacheValue, TextContentsSparse, TextSelectionsSparse, TextSpansSparse, TextureAtlas,
-    VirtualKey, VisualPropertiesSecondary,
+    TextCacheValue, TextSelectionsSparse, TextSpansSparse, TextureAtlas, VirtualKey,
+    VisualPropertiesSecondary,
 };
 use crate::{ExternalMaskSparse, FlatDfsSequence};
 use cosmic_text::Buffer;
@@ -1154,7 +1154,7 @@ pub struct EventStoreSnapshot {
 
 #[derive(Clone)]
 pub struct ContentStoreSnapshot {
-    pub cont_text_contents: TextContentsSparse,
+    pub cont_text_contents: ContTextSparse,
     pub cont_text_spans: TextSpansSparse,
     pub cont_input_contents: InputContentsSparse,
     pub cont_external_textures: ExternalTextureSparse,

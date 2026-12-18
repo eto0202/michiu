@@ -1,12 +1,12 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
-    CurrentPointerPosition, DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec,
+    ContTextSparse, CurrentPointerPosition, DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec,
     DirtyRenderEntitiesVec, Entity, InputContentsSparse, LastWindowSize, LayoutPoint, LayoutSize,
     LayoutStore, MichiuSoA, OutputStore, ParentsSecondary, PendingScrollIntoView, Position,
     RectsSecondary, RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
     ScrollAlignment, ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity,
-    TextBufferSparse, TextContentsSparse, TextEngine, TextSpansSparse, UserSelect, Val,
-    VisualPropertiesSecondary, WindowStore, define_secondary,
+    TextBufferSparse, TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary,
+    WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -543,7 +543,7 @@ impl ScrollStore {
         id: Entity,
         sys_text_engine: &mut TextEngine,
         sys_text_buffers: &TextBufferSparse,
-        cont_text_contents: &TextContentsSparse,
+        cont_text_contents: &ContTextSparse,
         cont_text_spans: &TextSpansSparse,
         cont_input_contents: &InputContentsSparse,
         topo_active_masks: &ActiveMasksSecondary,
