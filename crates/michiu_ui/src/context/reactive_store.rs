@@ -31,7 +31,7 @@ impl std::fmt::Debug for Effects {
     }
 }
 
-define_slotmap!(pub struct SignalsSlot(SignalId, Box<dyn std::any::Any>));
+define_slotmap!(pub struct ReactSignalsSlot(SignalId, Box<dyn std::any::Any>));
 define_slotmap!(pub struct EffectsSlot(EffectId, Effects));
 
 define_secondary!(pub struct SubscribersSecondary(SignalId, SmallVec<[EffectId; 8]>));
@@ -44,7 +44,7 @@ define_vec!(pub struct PendingEntityEffectsVec(EffectId));
 
 #[derive(DodStore)]
 pub struct ReactiveStore {
-    pub(crate) react_signals: SignalsSlot,
+    pub(crate) react_signals: ReactSignalsSlot,
     pub(crate) react_effects: EffectsSlot,
     pub(crate) react_subscribers: SubscribersSecondary,
     pub(crate) react_entity_effects: EntityEffectsSecondary,
@@ -64,7 +64,7 @@ impl ReactiveStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            react_signals: SignalsSlot(SlotMap::with_key()),
+            react_signals: ReactSignalsSlot(SlotMap::with_key()),
             react_effects: EffectsSlot(SlotMap::with_key()),
             react_subscribers: SubscribersSecondary(SecondaryMap::new()),
             react_entity_effects: EntityEffectsSecondary(SecondaryMap::new()),
@@ -78,7 +78,7 @@ impl ReactiveStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            react_signals: SignalsSlot(SlotMap::with_capacity_and_key(c.react_signals)),
+            react_signals: ReactSignalsSlot(SlotMap::with_capacity_and_key(c.react_signals)),
             react_effects: EffectsSlot(SlotMap::with_capacity_and_key(c.react_effects)),
             react_subscribers: SubscribersSecondary(SecondaryMap::with_capacity(
                 c.react_subscribers,
@@ -292,7 +292,7 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn create_signal<T: Send + 'static>(
         initial_value: T,
-        react_signals: &mut SignalsSlot,
+        react_signals: &mut ReactSignalsSlot,
         react_subscribers: &mut SubscribersSecondary,
     ) -> (ReadSignal<T>, WriteSignal<T>) {
         let id = react_signals.insert(Box::new(initial_value));
@@ -348,7 +348,7 @@ impl ReactiveStore {
     }
     #[inline]
     #[must_use]
-    pub fn signals(&self) -> &SignalsSlot {
+    pub fn signals(&self) -> &ReactSignalsSlot {
         &self.react_signals
     }
     #[inline]
@@ -378,7 +378,7 @@ impl ReactiveStore {
         &mut self.react_providers
     }
     #[inline]
-    pub fn signals_mut(&mut self) -> &mut SignalsSlot {
+    pub fn signals_mut(&mut self) -> &mut ReactSignalsSlot {
         &mut self.react_signals
     }
     #[inline]
