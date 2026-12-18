@@ -40,7 +40,7 @@ define_secondary!(pub struct RenderBaseVisualSecondary(VisualProperty));
 define_secondary!(pub struct RenderInteractionSecondary(InteractionStyles));
 
 define_sparse_secondary!(pub struct RenderActiveTransitionsSparse(Vec<ActiveTransition>));
-define_sparse_secondary!(pub struct ActiveAnimationsSparse(Vec<ActiveAnimation>));
+define_sparse_secondary!(pub struct RenderActiveAnimationsSparse(Vec<ActiveAnimation>));
 
 define_vec!(pub struct RenderDirtyEntitiesVec(Entity));
 
@@ -95,7 +95,7 @@ pub struct RenderStore {
     pub(crate) rnd_base_visual: RenderBaseVisualSecondary,
     pub(crate) rnd_interaction: RenderInteractionSecondary,
     pub(crate) rnd_active_transitions: RenderActiveTransitionsSparse,
-    pub(crate) rnd_active_animations: ActiveAnimationsSparse,
+    pub(crate) rnd_active_animations: RenderActiveAnimationsSparse,
     pub(crate) rnd_active_external_visual: ActiveExternalVisualHashSet,
     pub(crate) rnd_last_tick_time: LastTickTime,
 }
@@ -116,7 +116,7 @@ impl RenderStore {
             rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::new()),
             rnd_interaction: RenderInteractionSecondary(SecondaryMap::new()),
             rnd_active_transitions: RenderActiveTransitionsSparse(SparseSecondaryMap::new()),
-            rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::new()),
+            rnd_active_animations: RenderActiveAnimationsSparse(SparseSecondaryMap::new()),
             rnd_active_external_visual: FxHashSet::default().into(),
             rnd_last_tick_time: None.into(),
         }
@@ -137,7 +137,7 @@ impl RenderStore {
             rnd_active_transitions: RenderActiveTransitionsSparse(SparseSecondaryMap::with_capacity(
                 c.rnd_active_transitions,
             )),
-            rnd_active_animations: ActiveAnimationsSparse(SparseSecondaryMap::with_capacity(
+            rnd_active_animations: RenderActiveAnimationsSparse(SparseSecondaryMap::with_capacity(
                 c.rnd_active_animations,
             )),
             rnd_active_external_visual: FxHashSet::with_capacity_and_hasher(
@@ -232,7 +232,7 @@ impl RenderStore {
     }
 
     #[inline]
-    pub(crate) fn has_animations(rnd_active_animations: &ActiveAnimationsSparse) -> bool {
+    pub(crate) fn has_animations(rnd_active_animations: &RenderActiveAnimationsSparse) -> bool {
         !rnd_active_animations.is_empty()
             && rnd_active_animations.values().any(|list| !list.is_empty())
     }
@@ -267,7 +267,7 @@ impl RenderStore {
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &RenderVisualSecondary,
         rnd_active_transitions: &RenderActiveTransitionsSparse,
-        rnd_active_animations: &ActiveAnimationsSparse,
+        rnd_active_animations: &RenderActiveAnimationsSparse,
         out_clip_rects: &OutClipRectsSecondary,
         debug: &DebugStore,
     ) -> bool {
@@ -640,7 +640,7 @@ impl RenderStore {
 
     fn trigger_keyframe_animations_if_needed(
         id: Entity,
-        rnd_active_animations: &mut ActiveAnimationsSparse,
+        rnd_active_animations: &mut RenderActiveAnimationsSparse,
         rnd_visual: &RenderVisualSecondary,
     ) {
         let Some(visual) = rnd_visual.find(id) else {
@@ -712,7 +712,7 @@ impl RenderStore {
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
         rnd_active_transitions: &mut RenderActiveTransitionsSparse,
-        rnd_active_animations: &mut ActiveAnimationsSparse,
+        rnd_active_animations: &mut RenderActiveAnimationsSparse,
         rnd_base_visual: &RenderBaseVisualSecondary,
         rnd_interaction: &RenderInteractionSecondary,
         out_rects: &OutRectsSecondary,
@@ -1472,7 +1472,7 @@ impl RenderStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
         rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_animations: &mut ActiveAnimationsSparse,
+        rnd_active_animations: &mut RenderActiveAnimationsSparse,
         debug: &DebugStore,
     ) {
         let now = Instant::now();
@@ -1671,7 +1671,7 @@ impl RenderStore {
 
     #[inline]
     #[must_use]
-    pub fn active_animations(&self) -> &ActiveAnimationsSparse {
+    pub fn active_animations(&self) -> &RenderActiveAnimationsSparse {
         &self.rnd_active_animations
     }
     #[inline]
@@ -1711,7 +1711,7 @@ impl RenderStore {
     }
 
     #[inline]
-    pub fn active_animations_mut(&mut self) -> &mut ActiveAnimationsSparse {
+    pub fn active_animations_mut(&mut self) -> &mut RenderActiveAnimationsSparse {
         &mut self.rnd_active_animations
     }
     #[inline]
