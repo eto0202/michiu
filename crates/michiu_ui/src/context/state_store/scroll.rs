@@ -2,11 +2,11 @@ use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
     ContInputSparse, ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore,
     DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, LastWindowSize, LayoutDirtyEntitiesVec,
-    LayoutPoint, LayoutResolvedBasicSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
-    LayoutTaffyTree, MichiuSoA, OutputStore, ParentsSecondary, PendingScrollIntoView, Position,
-    RectsSecondary, RenderStore, ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment,
-    ScrollbarStylesSparse, SystemStore, TextBufferSparse, TextEngine, UserSelect, Val,
-    VisualPropertiesSecondary, WindowStore, define_secondary,
+    LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
+    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutputStore,
+    ParentsSecondary, PendingScrollIntoView, Position, RectsSecondary, RenderStore,
+    ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore, TextBufferSparse,
+    TextEngine, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -549,7 +549,7 @@ impl ScrollStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_children: &ChildrenSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &ResolvedFlexSecondary,
+        lay_resolved_flex: &LayoutResolvedFlexSecondary,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &VisualPropertiesSecondary,
         out_rects: &RectsSecondary,

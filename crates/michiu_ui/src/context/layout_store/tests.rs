@@ -239,7 +239,7 @@ fn test_clear_layout_dirty() {
 
 // `test_flex_direction_and_text_align_lookup`
 //  - `LayoutFlexSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
-//  - `ResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
+//  - `LayoutResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
 //
 // `test_get_layout_mut_base_vs_interaction`
 //  - `ModTarget::Base` 指定時：`lay_base_basic` / `lay_flex` 側の参照が返ること。
@@ -295,8 +295,8 @@ fn test_flex_direction_and_text_align_lookup() {
     flex_sec.insert(e, fl);
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::Column);
 
-    // ResolvedFlexSecondary::text_algin
-    let mut res_flex = ResolvedFlexSecondary::default();
+    // LayoutResolvedFlexSecondary::text_algin
+    let mut res_flex = LayoutResolvedFlexSecondary::default();
     assert_eq!(res_flex.text_algin(e), TextAlign::default());
 
     let fl2 = FlexLayout {

@@ -20,7 +20,7 @@ define_secondary!(pub struct LayoutFlexSecondary(FlexLayout));
 define_secondary!(pub struct LayoutBaseBasicSecondary(BasicLayout));
 define_secondary!(pub struct LayoutBaseFlexSecondary(FlexLayout));
 define_secondary!(pub struct LayoutResolvedBasicSecondary(BasicLayout));
-define_secondary!(pub struct ResolvedFlexSecondary(FlexLayout));
+define_secondary!(pub struct LayoutResolvedFlexSecondary(FlexLayout));
 
 impl LayoutFlexSecondary {
     #[inline]
@@ -29,7 +29,7 @@ impl LayoutFlexSecondary {
     }
 }
 
-impl ResolvedFlexSecondary {
+impl LayoutResolvedFlexSecondary {
     #[inline]
     pub(crate) fn text_algin(&self, id: Entity) -> TextAlign {
         self.find(id).map_or_default(|f| f.text_align)
@@ -55,7 +55,7 @@ pub struct LayoutStore {
     pub(crate) lay_base_basic: LayoutBaseBasicSecondary,
     pub(crate) lay_base_flex: LayoutBaseFlexSecondary,
     pub(crate) lay_resolved_basic: LayoutResolvedBasicSecondary,
-    pub(crate) lay_resolved_flex: ResolvedFlexSecondary,
+    pub(crate) lay_resolved_flex: LayoutResolvedFlexSecondary,
 }
 
 impl Default for LayoutStore {
@@ -78,7 +78,7 @@ impl LayoutStore {
             lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::new()),
             lay_base_flex: LayoutBaseFlexSecondary(SecondaryMap::new()),
             lay_resolved_basic: LayoutResolvedBasicSecondary(SecondaryMap::new()),
-            lay_resolved_flex: ResolvedFlexSecondary(SecondaryMap::new()),
+            lay_resolved_flex: LayoutResolvedFlexSecondary(SecondaryMap::new()),
         }
     }
 
@@ -99,7 +99,7 @@ impl LayoutStore {
             lay_resolved_basic: LayoutResolvedBasicSecondary(SecondaryMap::with_capacity(
                 c.lay_resolved_basic,
             )),
-            lay_resolved_flex: ResolvedFlexSecondary(SecondaryMap::with_capacity(
+            lay_resolved_flex: LayoutResolvedFlexSecondary(SecondaryMap::with_capacity(
                 c.lay_resolved_flex,
             )),
         }
@@ -193,7 +193,7 @@ impl LayoutStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &mut ResolvedFlexSecondary,
+        lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
         lay_basic: &LayoutBasicSecondary,
         lay_flex: &LayoutFlexSecondary,
         rnd_visual: &VisualPropertiesSecondary,
@@ -570,7 +570,7 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn resolved_flex(&self) -> &ResolvedFlexSecondary {
+    pub fn resolved_flex(&self) -> &LayoutResolvedFlexSecondary {
         &self.lay_resolved_flex
     }
     #[inline]
@@ -614,7 +614,7 @@ impl LayoutStore {
         &mut self.lay_resolved_basic
     }
     #[inline]
-    pub fn resolved_flex_mut(&mut self) -> &mut ResolvedFlexSecondary {
+    pub fn resolved_flex_mut(&mut self) -> &mut LayoutResolvedFlexSecondary {
         &mut self.lay_resolved_flex
     }
     #[inline]
