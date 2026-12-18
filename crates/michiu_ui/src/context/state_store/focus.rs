@@ -112,12 +112,12 @@ pub struct FocusOptions {
 
 dod_cols! {
     #[derive(Debug, Clone, Copy, PartialEq)]
-    pub PendingScrollIntoView(pub Option<FocusScrollRequest>);
+    pub FocusCurrentScrollReq(pub Option<FocusScrollRequest>);
 }
 
 #[derive(DodStore)]
 pub(crate) struct FocusStore {
-    pub(crate) focus_pending_scroll_into_view: PendingScrollIntoView,
+    pub(crate) focus_pending_scroll_into_view: FocusCurrentScrollReq,
 }
 impl Default for FocusStore {
     fn default() -> Self {

@@ -4,7 +4,7 @@ use crate::{
     LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutResolvedBasicSecondary,
     LayoutResolvedFlexSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
     LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary, OutRectsSecondary, OutputStore,
-    ParentsSecondary, PendingScrollIntoView, Position, RenderDirtyEntitiesVec, RenderStore,
+    ParentsSecondary, FocusCurrentScrollReq, Position, RenderDirtyEntitiesVec, RenderStore,
     RenderVisualSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
     TextBufferSparse, TextEngine, UserSelect, Val, WindowStore, define_secondary,
 };
@@ -182,7 +182,7 @@ impl ScrollStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_resolved_basic: &LayoutResolvedBasicSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
-        focus_pending_scroll_into_view: &mut PendingScrollIntoView,
+        focus_pending_scroll_into_view: &mut FocusCurrentScrollReq,
         out_rects: &OutRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
