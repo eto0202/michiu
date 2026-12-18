@@ -393,6 +393,7 @@ mod bitmap;
 pub mod context;
 mod convert;
 pub mod entity;
+pub mod error;
 pub mod external;
 mod modifier;
 mod render;
@@ -410,6 +411,8 @@ pub use context::*;
 pub use convert::*;
 #[doc(inline)]
 pub use entity::*;
+#[doc(inline)]
+pub use error::*;
 #[doc(inline)]
 pub use external::*;
 #[doc(inline)]
