@@ -109,7 +109,7 @@ impl ActivationHandler for MichiuActivationHandler {
     }
 }
 
-define_sparse_secondary!(pub struct AccessibilitySparse(Option<Node>));
+define_sparse_secondary!(pub struct A11ySparse(Option<Node>));
 
 dod_cols! {
     #[derive(Debug, Clone, Default)]
@@ -131,7 +131,7 @@ pub struct AccessibilityStore {
     pub(crate) acce_buffer: A11yBuffer,
     pub(crate) acce_adapter: A11yAdapter,
     pub(crate) acce_is_active: A11yIsActive,
-    pub(crate) acce_accessibility: AccessibilitySparse,
+    pub(crate) acce_accessibility: A11ySparse,
 }
 
 impl AccessibilityStore {
@@ -143,7 +143,7 @@ impl AccessibilityStore {
             acce_buffer: None.into(),
             acce_adapter: None.into(),
             acce_is_active: Arc::new(AtomicBool::new(false)).into(),
-            acce_accessibility: AccessibilitySparse(SparseSecondaryMap::new()),
+            acce_accessibility: A11ySparse(SparseSecondaryMap::new()),
         }
     }
 
@@ -151,9 +151,7 @@ impl AccessibilityStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            acce_accessibility: AccessibilitySparse(SparseSecondaryMap::with_capacity(
-                c.acce_accessibility,
-            )),
+            acce_accessibility: A11ySparse(SparseSecondaryMap::with_capacity(c.acce_accessibility)),
             ..Default::default()
         }
     }
@@ -183,7 +181,7 @@ impl AccessibilityStore {
                 MichiuActionHandler::new(sys_task_sender),
             ))),
             acce_is_active: A11yIsActive(is_active),
-            acce_accessibility: AccessibilitySparse(SparseSecondaryMap::new()),
+            acce_accessibility: A11ySparse(SparseSecondaryMap::new()),
         }
     }
 
@@ -409,7 +407,7 @@ impl AccessibilityStore {
         lay_basic: &BasicLayoutsSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         out_rects: &RectsSecondary,
-        acce_accessibility: &AccessibilitySparse,
+        acce_accessibility: &A11ySparse,
         debug: &DebugStore,
     ) {
         let rect = out_rects.find_or_default(id, debug);
@@ -594,7 +592,7 @@ impl AccessibilityStore {
 
     #[inline]
     #[must_use]
-    pub fn acce_accessibility(&self) -> &AccessibilitySparse {
+    pub fn acce_accessibility(&self) -> &A11ySparse {
         &self.acce_accessibility
     }
     #[inline]
@@ -619,7 +617,7 @@ impl AccessibilityStore {
     }
 
     #[inline]
-    pub fn acce_accessibility_mut(&mut self) -> &mut AccessibilitySparse {
+    pub fn acce_accessibility_mut(&mut self) -> &mut A11ySparse {
         &mut self.acce_accessibility
     }
     #[inline]
