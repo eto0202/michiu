@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 define_sparse_secondary!(pub struct ContTextSparse(MichiuString));
 define_sparse_secondary!(pub struct ContTextSpansSparse(Vec<TextSpan>));
-define_sparse_secondary!(pub struct InputContentsSparse(InputContents));
+define_sparse_secondary!(pub struct ContInputSparse(InputContents));
 
-impl InputContentsSparse {
+impl ContInputSparse {
     /// テキストやインプットのサイズを cosmic-text を用いて計測し、Taffy 向けサイズを返す。\n\
     /// F の第一引数は `auto_wrap`, 第二引数は Option<`max_width`> 。
     pub(crate) fn measure_content<F>(
@@ -219,7 +219,7 @@ dod_cols! {
 pub struct ContentStore {
     pub(crate) cont_text_contents: ContTextSparse,
     pub(crate) cont_text_spans: ContTextSpansSparse,
-    pub(crate) cont_input_contents: InputContentsSparse,
+    pub(crate) cont_input_contents: ContInputSparse,
     pub(crate) cont_external_textures: ExternalTextureSparse,
     pub(crate) cont_external_visual: ExternalVisualSparse,
     pub(crate) cont_external_masks: ExternalMaskSparse,
@@ -239,7 +239,7 @@ impl ContentStore {
         Self {
             cont_text_contents: ContTextSparse(SparseSecondaryMap::new()),
             cont_text_spans: ContTextSpansSparse(SparseSecondaryMap::new()),
-            cont_input_contents: InputContentsSparse(SparseSecondaryMap::new()),
+            cont_input_contents: ContInputSparse(SparseSecondaryMap::new()),
             cont_external_textures: ExternalTextureSparse(SparseSecondaryMap::new()),
             cont_external_visual: ExternalVisualSparse(SparseSecondaryMap::new()),
             cont_external_masks: ExternalMaskSparse(SparseSecondaryMap::new()),
@@ -257,7 +257,7 @@ impl ContentStore {
             cont_text_spans: ContTextSpansSparse(SparseSecondaryMap::with_capacity(
                 c.cont_text_spans,
             )),
-            cont_input_contents: InputContentsSparse(SparseSecondaryMap::with_capacity(
+            cont_input_contents: ContInputSparse(SparseSecondaryMap::with_capacity(
                 c.cont_input_contents,
             )),
             cont_external_textures: ExternalTextureSparse(SparseSecondaryMap::with_capacity(
@@ -298,7 +298,7 @@ impl ContentStore {
     #[inline]
     pub(crate) fn last_caret_state(
         e: Entity,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
     ) -> Option<CaretBlinkState> {
         cont_input_contents.find(e)?.last_caret_visible
     }
@@ -306,14 +306,14 @@ impl ContentStore {
     #[inline]
     pub(crate) fn current_caret_state(
         e: Entity,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
     ) -> Option<CaretBlinkState> {
         let state = cont_input_contents.find(e)?.caret_blink_state();
         Some(state)
     }
 
     #[inline]
-    pub(crate) fn clear_caret_state(e: Entity, cont_input_contents: &mut InputContentsSparse) {
+    pub(crate) fn clear_caret_state(e: Entity, cont_input_contents: &mut ContInputSparse) {
         if let Some(c) = cont_input_contents.find_mut(e) {
             c.last_caret_visible = None;
         }
@@ -322,7 +322,7 @@ impl ContentStore {
     #[inline]
     pub(crate) fn sync_caret_state(
         evt_interaction_states: &ActiveInteractionStates,
-        cont_input_contents: &mut InputContentsSparse,
+        cont_input_contents: &mut ContInputSparse,
     ) -> bool {
         let Some(e) = evt_interaction_states.focused else {
             return false;
@@ -351,7 +351,7 @@ impl ContentStore {
     }
     #[inline]
     #[must_use]
-    pub fn input_contents(&self) -> &InputContentsSparse {
+    pub fn input_contents(&self) -> &ContInputSparse {
         &self.cont_input_contents
     }
     #[inline]
@@ -384,7 +384,7 @@ impl ContentStore {
         &mut self.cont_external_textures
     }
     #[inline]
-    pub fn input_contents_mut(&mut self) -> &mut InputContentsSparse {
+    pub fn input_contents_mut(&mut self) -> &mut ContInputSparse {
         &mut self.cont_input_contents
     }
     #[inline]

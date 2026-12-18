@@ -2,10 +2,10 @@ use crate::{
     ActiveInteractionStates, ActiveMasksSecondary, ActiveTransition, AnimationCurve,
     BaseBasicLayoutsSecondary, BasicLayout, BasicLayoutsSecondary, BorderAlignment, BorderStyle,
     CapacityConfig, CaretBlinkState, CascadeInteractionState, ChildrenSecondary,
-    ClipRectsSecondary, Color, ComponentMask, Context, CurrentPointerPosition, CursorIcon,
-    DEFAULT_BASIC, DebugStore, DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory, EntitiesSlot,
-    Entity, EntityEffectsSecondary, FocusTrigger, Focusable, FontDate, GlobalCursorIcon,
-    IDENTITY_MATRIX, InputContentsSparse, InteractionScope, InteractionStyles, IsSortDirty,
+    ClipRectsSecondary, Color, ComponentMask, ContInputSparse, Context, CurrentPointerPosition,
+    CursorIcon, DEFAULT_BASIC, DebugStore, DirtyLayoutEntitiesVec, EdgeInsets, EffectCategory,
+    EntitiesSlot, Entity, EntityEffectsSecondary, FocusTrigger, Focusable, FontDate,
+    GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, IsSortDirty,
     LastWindowSize, LayoutStore, MichiuSoA, ModTarget, Modifier, OutputStore, ParentsSecondary,
     PlaybackCount, Point, PointerEvents, PropertyList, RectsSecondary, ScrollbarDisplay,
     ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity, TargetStyle,
@@ -240,7 +240,7 @@ impl RenderStore {
     #[inline]
     pub(crate) fn has_blinking_caret(
         evt_interaction_states: &ActiveInteractionStates,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
     ) -> bool {
         evt_interaction_states
             .focused
@@ -263,7 +263,7 @@ impl RenderStore {
     pub(crate) fn has_active_frame(
         evt_interaction_states: &ActiveInteractionStates,
         evt_current_pointer_position: &CurrentPointerPosition,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
         bar_styles: &ScrollbarStylesSparse,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
@@ -698,7 +698,7 @@ impl RenderStore {
         win_last_size: LastWindowSize,
         sys_text_buffers: &TextBufferSparse,
         react_entity_effects: &EntityEffectsSecondary,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &EntitiesSlot,
@@ -932,7 +932,7 @@ impl RenderStore {
         allow_transition: bool,
         sys_text_buffers: &TextBufferSparse,
         react_entity_effects: &EntityEffectsSecondary,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_entities: &EntitiesSlot,

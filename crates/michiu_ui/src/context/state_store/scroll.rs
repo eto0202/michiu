@@ -1,7 +1,7 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
-    ContTextSpansSparse, ContTextSparse, CurrentPointerPosition, DEFAULT_FLEX, DebugStore,
-    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, InputContentsSparse, LastWindowSize,
+    ContInputSparse, ContTextSpansSparse, ContTextSparse, CurrentPointerPosition, DEFAULT_FLEX,
+    DebugStore, DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, LastWindowSize,
     LayoutPoint, LayoutSize, LayoutStore, MichiuSoA, OutputStore, ParentsSecondary,
     PendingScrollIntoView, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
     ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
@@ -545,7 +545,7 @@ impl ScrollStore {
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &ContTextSparse,
         cont_text_spans: &ContTextSpansSparse,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
         topo_active_masks: &ActiveMasksSecondary,
         topo_children: &ChildrenSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,

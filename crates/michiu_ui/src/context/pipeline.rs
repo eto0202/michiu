@@ -197,21 +197,21 @@ use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveEntitiesVec, ActiveFocusTrigger,
     ActiveMasksSecondary, AtlasTypes, BaseVisualPropertiesSecondary, BasicLayout,
     BasicLayoutsSecondary, BatchType, BorderAlignment, BorderStyle, BoxSizing, ClipRectsSecondary,
-    Color, ComponentMask, ContentVisibility, Context, CornerRadius, DEFAULT_BASIC, DEFAULT_FLEX,
-    DebugStore, DirtyLayoutEntitiesVec, Display, DrawBatch, EdgeInsets, ElementState, Entity,
-    EventStore, ExternalMaskSparse, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
-    ExternalTextureSparse, FlatDfsSequence, FlexLayout, FocusStore, GradientType, IDENTITY_MATRIX,
-    ImeState, InputContentsSparse, InteractionState, IsWindowResized, LastWindowSize, LayoutPoint,
-    LayoutRect, LayoutSize, LayoutStore, LinearGradientInner, MichiuSoA, MichiuUiError, Modifiers,
-    MouseButton, OptionTraceExt, OutputStore, ParentsSecondary, PrevClipRectsSecondary,
-    PrevRectsSecondary, QuadInstance, ReactiveStore, RectsSecondary, RenderData, RenderStore,
-    RendererView, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry, ScrollBarState,
-    ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse, StrikethroughStyle,
-    SystemStore, TaffyNodesSecondary, TaffyResultTraceExt, TaffyTreeEntity, TextEditStore,
-    TextEngine, TextLayoutSize, TextSpan, TopologyStore, TraceEventList, UnderlineStyle,
-    VirtualKey, VisualProperty, WindowVisibilityMargin, bind_context, handle_on_active,
-    handle_on_char_input, handle_on_disable, handle_on_file_dropped, handle_on_ime,
-    handle_on_select,
+    Color, ComponentMask, ContInputSparse, ContentVisibility, Context, CornerRadius, DEFAULT_BASIC,
+    DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec, Display, DrawBatch, EdgeInsets, ElementState,
+    Entity, EventStore, ExternalMaskSparse, ExternalTextureAlphaMode,
+    ExternalTextureCompositingMode, ExternalTextureSparse, FlatDfsSequence, FlexLayout, FocusStore,
+    GradientType, IDENTITY_MATRIX, ImeState, InteractionState, IsWindowResized, LastWindowSize,
+    LayoutPoint, LayoutRect, LayoutSize, LayoutStore, LinearGradientInner, MichiuSoA,
+    MichiuUiError, Modifiers, MouseButton, OptionTraceExt, OutputStore, ParentsSecondary,
+    PrevClipRectsSecondary, PrevRectsSecondary, QuadInstance, ReactiveStore, RectsSecondary,
+    RenderData, RenderStore, RendererView, ResolvedBasicSecondary, ResolvedFlexSecondary,
+    ResolvedGeometry, ScrollBarState, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore,
+    ScrollbarStylesSparse, StrikethroughStyle, SystemStore, TaffyNodesSecondary,
+    TaffyResultTraceExt, TaffyTreeEntity, TextEditStore, TextEngine, TextLayoutSize, TextSpan,
+    TopologyStore, TraceEventList, UnderlineStyle, VirtualKey, VisualProperty,
+    WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
+    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -2189,7 +2189,7 @@ impl Pipeline {
     fn update_entity_output_rect_and_clip(
         id: Entity,
         win_last_size: LastWindowSize,
-        cont_input_contents: &mut InputContentsSparse,
+        cont_input_contents: &mut ContInputSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
@@ -2240,7 +2240,7 @@ impl Pipeline {
         win_last_size: LastWindowSize,
         win_is_resized: IsWindowResized,
         win_visibility_margin: WindowVisibilityMargin,
-        cont_input_contents: &mut InputContentsSparse,
+        cont_input_contents: &mut ContInputSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
@@ -2332,7 +2332,7 @@ impl Pipeline {
     fn resolve_final_pass_rects(
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
-        cont_input_contents: &mut InputContentsSparse,
+        cont_input_contents: &mut ContInputSparse,
         topo_active_entities: &mut ActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
@@ -2408,7 +2408,7 @@ impl Pipeline {
         params: &CommonParameters,
         buffer: &Buffer,
         flex: &FlexLayout,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
     ) -> LayoutPoint {
         let text_size = if let Some(c) = cont_input_contents.find(id) {
             if let Some(l) = c.last_layout {
@@ -2464,7 +2464,7 @@ impl Pipeline {
     fn resolve_text_color(
         id: Entity,
         visual: &VisualProperty,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
     ) -> Color {
         // 通常のテキスト色
         let default_color = visual.text_color.unwrap_or(Color::WHITE);
@@ -2979,7 +2979,7 @@ impl Pipeline {
         flex: &FlexLayout,
         visual: &VisualProperty,
         win_scale_factor: f32,
-        cont_input_contents: &InputContentsSparse,
+        cont_input_contents: &ContInputSparse,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
     ) {
         // キャレットがあるなら入力コンポーネントもあるはず
