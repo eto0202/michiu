@@ -1,12 +1,12 @@
 use crate::{
     ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
-    ContTextSparse, CurrentPointerPosition, DEFAULT_FLEX, DebugStore, DirtyLayoutEntitiesVec,
-    DirtyRenderEntitiesVec, Entity, InputContentsSparse, LastWindowSize, LayoutPoint, LayoutSize,
-    LayoutStore, MichiuSoA, OutputStore, ParentsSecondary, PendingScrollIntoView, Position,
-    RectsSecondary, RenderStore, ResolvedBasicSecondary, ResolvedFlexSecondary, ResolvedGeometry,
-    ScrollAlignment, ScrollbarStylesSparse, SystemStore, TaffyNodesSecondary, TaffyTreeEntity,
-    TextBufferSparse, TextEngine, TextSpansSparse, UserSelect, Val, VisualPropertiesSecondary,
-    WindowStore, define_secondary,
+    ContTextSpansSparse, ContTextSparse, CurrentPointerPosition, DEFAULT_FLEX, DebugStore,
+    DirtyLayoutEntitiesVec, DirtyRenderEntitiesVec, Entity, InputContentsSparse, LastWindowSize,
+    LayoutPoint, LayoutSize, LayoutStore, MichiuSoA, OutputStore, ParentsSecondary,
+    PendingScrollIntoView, Position, RectsSecondary, RenderStore, ResolvedBasicSecondary,
+    ResolvedFlexSecondary, ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore,
+    TaffyNodesSecondary, TaffyTreeEntity, TextBufferSparse, TextEngine, UserSelect, Val,
+    VisualPropertiesSecondary, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -544,7 +544,7 @@ impl ScrollStore {
         sys_text_engine: &mut TextEngine,
         sys_text_buffers: &TextBufferSparse,
         cont_text_contents: &ContTextSparse,
-        cont_text_spans: &TextSpansSparse,
+        cont_text_spans: &ContTextSpansSparse,
         cont_input_contents: &InputContentsSparse,
         topo_active_masks: &ActiveMasksSecondary,
         topo_children: &ChildrenSecondary,

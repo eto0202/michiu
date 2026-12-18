@@ -9,7 +9,7 @@ use slotmap::SparseSecondaryMap;
 use std::sync::Arc;
 
 define_sparse_secondary!(pub struct ContTextSparse(MichiuString));
-define_sparse_secondary!(pub struct TextSpansSparse(Vec<TextSpan>));
+define_sparse_secondary!(pub struct ContTextSpansSparse(Vec<TextSpan>));
 define_sparse_secondary!(pub struct InputContentsSparse(InputContents));
 
 impl InputContentsSparse {
@@ -108,7 +108,7 @@ impl InputContentsSparse {
     }
 }
 
-impl TextSpansSparse {
+impl ContTextSpansSparse {
     pub(crate) fn span(&self, e: Entity) -> &[TextSpan] {
         self.find(e).map_or(&[][..], Vec::as_slice)
     }
@@ -218,7 +218,7 @@ dod_cols! {
 #[derive(DodStore)]
 pub struct ContentStore {
     pub(crate) cont_text_contents: ContTextSparse,
-    pub(crate) cont_text_spans: TextSpansSparse,
+    pub(crate) cont_text_spans: ContTextSpansSparse,
     pub(crate) cont_input_contents: InputContentsSparse,
     pub(crate) cont_external_textures: ExternalTextureSparse,
     pub(crate) cont_external_visual: ExternalVisualSparse,
@@ -238,7 +238,7 @@ impl ContentStore {
     pub(crate) fn new() -> Self {
         Self {
             cont_text_contents: ContTextSparse(SparseSecondaryMap::new()),
-            cont_text_spans: TextSpansSparse(SparseSecondaryMap::new()),
+            cont_text_spans: ContTextSpansSparse(SparseSecondaryMap::new()),
             cont_input_contents: InputContentsSparse(SparseSecondaryMap::new()),
             cont_external_textures: ExternalTextureSparse(SparseSecondaryMap::new()),
             cont_external_visual: ExternalVisualSparse(SparseSecondaryMap::new()),
@@ -254,7 +254,9 @@ impl ContentStore {
             cont_text_contents: ContTextSparse(SparseSecondaryMap::with_capacity(
                 c.edit_selections,
             )),
-            cont_text_spans: TextSpansSparse(SparseSecondaryMap::with_capacity(c.cont_text_spans)),
+            cont_text_spans: ContTextSpansSparse(SparseSecondaryMap::with_capacity(
+                c.cont_text_spans,
+            )),
             cont_input_contents: InputContentsSparse(SparseSecondaryMap::with_capacity(
                 c.cont_input_contents,
             )),
@@ -359,7 +361,7 @@ impl ContentStore {
     }
     #[inline]
     #[must_use]
-    pub fn text_spans(&self) -> &TextSpansSparse {
+    pub fn text_spans(&self) -> &ContTextSpansSparse {
         &self.cont_text_spans
     }
     #[inline]
@@ -390,7 +392,7 @@ impl ContentStore {
         &mut self.cont_text_contents
     }
     #[inline]
-    pub fn text_spans_mut(&mut self) -> &mut TextSpansSparse {
+    pub fn text_spans_mut(&mut self) -> &mut ContTextSpansSparse {
         &mut self.cont_text_spans
     }
     #[inline]
