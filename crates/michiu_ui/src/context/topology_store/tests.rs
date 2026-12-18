@@ -11,7 +11,7 @@ struct TopologyFixture {
     topo_children: TopoChildrenSecondary,
     topo_session_spawned: TopoSessionSpawnedVec,
     topo_is_structure_dirty: TopoIsStructureDirty,
-    topo_is_sort_dirty: IsSortDirty,
+    topo_is_sort_dirty: TopoIsSortDirty,
     lay_dirty_entities: LayoutDirtyEntitiesVec,
     lay_taffy_tree: LayoutTaffyTree,
     lay_taffy_nodes: LayoutTaffyNodesSecondary,
@@ -849,7 +849,7 @@ fn test_prepare_sorted_entities() {
     let mut effective_z = TopoEffectiveZindicesSecondary::default();
     let mut sorted = TopoSortedEntitiesVec::default();
     let mut sort_cache = TopoSortCacheVec::default();
-    let mut is_sort_dirty = IsSortDirty(true);
+    let mut is_sort_dirty = TopoIsSortDirty(true);
 
     let lay_basic = LayoutBasicSecondary::default();
 
@@ -934,7 +934,7 @@ fn test_hit_test() {
     let mut effective_z = TopoEffectiveZindicesSecondary::default();
     let mut sorted = TopoSortedEntitiesVec::default();
     let mut sort_cache = TopoSortCacheVec::default();
-    let mut is_sort_dirty = IsSortDirty(true);
+    let mut is_sort_dirty = TopoIsSortDirty(true);
 
     let lay_basic = LayoutBasicSecondary::default();
 

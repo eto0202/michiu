@@ -50,7 +50,7 @@ dod_cols! {
     pub TopoIsStructureDirty(pub bool);
 
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-    pub IsSortDirty(pub bool);
+    pub TopoIsSortDirty(pub bool);
 }
 
 #[derive(Debug, Clone, Default, DodStore)]
@@ -129,7 +129,7 @@ pub struct TopologyStore {
     pub(crate) topo_sorted_entities: TopoSortedEntitiesVec,
     pub(crate) topo_sort_cache: TopoSortCacheVec,
     pub(crate) topo_is_structure_dirty: TopoIsStructureDirty,
-    pub(crate) topo_is_sort_dirty: IsSortDirty,
+    pub(crate) topo_is_sort_dirty: TopoIsSortDirty,
     pub(crate) topo_despawned_queue: DespawnedQueueVec,
     pub(crate) topo_tag_registry: MichiuTagRegistry,
 }
@@ -159,7 +159,7 @@ impl TopologyStore {
             topo_sorted_entities: TopoSortedEntitiesVec(Vec::new()),
             topo_sort_cache: TopoSortCacheVec(Vec::new()),
             topo_is_structure_dirty: TopoIsStructureDirty(true),
-            topo_is_sort_dirty: IsSortDirty(true),
+            topo_is_sort_dirty: TopoIsSortDirty(true),
             topo_despawned_queue: DespawnedQueueVec(SmallVec::new()),
             topo_tag_registry: MichiuTagRegistry::new(),
         }
@@ -237,7 +237,7 @@ impl TopologyStore {
         topo_children: &mut TopoChildrenSecondary,
         topo_session_spawned: &mut TopoSessionSpawnedVec,
         topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
@@ -272,7 +272,7 @@ impl TopologyStore {
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
         topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
         lay_taffy_nodes: &mut LayoutTaffyNodesSecondary,
@@ -534,7 +534,7 @@ impl TopologyStore {
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
         topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
     ) -> Option<Entity> {
         let parent_id = (*topo_parents.at(child))?;
         topo_children.at_mut(parent_id).retain(|x| *x != child);
@@ -552,7 +552,7 @@ impl TopologyStore {
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
         topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
     ) {
         topo_parents.insert(child, Some(parent));
         let children_list = topo_children.at_mut(parent);
@@ -572,7 +572,7 @@ impl TopologyStore {
         topo_parents: &mut TopoParentsSecondary,
         topo_children: &mut TopoChildrenSecondary,
         topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
     ) {
         if let Some(child) = topo_children
             .at_mut(parent)
@@ -851,7 +851,7 @@ impl TopologyStore {
         topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
         topo_sorted_entities: &mut TopoSortedEntitiesVec,
         topo_sort_cache: &mut TopoSortCacheVec,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
         topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
@@ -1100,7 +1100,7 @@ impl TopologyStore {
         topo_effective_z_indices: &mut TopoEffectiveZindicesSecondary,
         topo_sorted_entities: &mut TopoSortedEntitiesVec,
         topo_sort_cache: &mut TopoSortCacheVec,
-        topo_is_sort_dirty: &mut IsSortDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
         topo_parents: &TopoParentsSecondary,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
         lay_basic: &LayoutBasicSecondary,
