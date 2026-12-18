@@ -1,3 +1,5 @@
+use michiu_view::DodStore;
+
 pub mod dnd;
 pub mod edit;
 pub mod focus;
@@ -7,7 +9,6 @@ pub mod scroll;
 pub use dnd::*;
 pub use edit::*;
 pub use focus::*;
-use michiu_view::DodStore;
 pub use resize::*;
 pub use scroll::*;
 
