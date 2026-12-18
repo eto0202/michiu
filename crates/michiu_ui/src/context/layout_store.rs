@@ -15,7 +15,7 @@ use std::sync::Arc;
 use taffy::TaffyTree;
 
 define_secondary!(pub struct LayoutTaffyNodesSecondary(taffy::NodeId));
-define_secondary!(pub struct BasicLayoutsSecondary(BasicLayout));
+define_secondary!(pub struct LayoutBasicSecondary(BasicLayout));
 define_secondary!(pub struct FlexLayoutsSecondary(FlexLayout));
 define_secondary!(pub struct BaseBasicLayoutsSecondary(BasicLayout));
 define_secondary!(pub struct BaseFlexLayoutsSecondary(FlexLayout));
@@ -50,7 +50,7 @@ pub struct LayoutStore {
     pub(crate) lay_dirty_entities: LayoutDirtyEntitiesVec,
     pub(crate) lay_taffy_tree: LayoutTaffyTree,
     pub(crate) lay_taffy_nodes: LayoutTaffyNodesSecondary,
-    pub(crate) lay_basic: BasicLayoutsSecondary,
+    pub(crate) lay_basic: LayoutBasicSecondary,
     pub(crate) lay_flex: FlexLayoutsSecondary,
     pub(crate) lay_base_basic: BaseBasicLayoutsSecondary,
     pub(crate) lay_base_flex: BaseFlexLayoutsSecondary,
@@ -73,7 +73,7 @@ impl LayoutStore {
             lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::new()),
             lay_taffy_tree: TaffyTree::new().into(),
             lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::new()),
-            lay_basic: BasicLayoutsSecondary(SecondaryMap::new()),
+            lay_basic: LayoutBasicSecondary(SecondaryMap::new()),
             lay_flex: FlexLayoutsSecondary(SecondaryMap::new()),
             lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::new()),
             lay_base_flex: BaseFlexLayoutsSecondary(SecondaryMap::new()),
@@ -92,7 +92,7 @@ impl LayoutStore {
             lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::with_capacity(
                 c.lay_taffy_nodes,
             )),
-            lay_basic: BasicLayoutsSecondary(SecondaryMap::with_capacity(c.lay_basic)),
+            lay_basic: LayoutBasicSecondary(SecondaryMap::with_capacity(c.lay_basic)),
             lay_flex: FlexLayoutsSecondary(SecondaryMap::with_capacity(c.lay_flex)),
             lay_base_basic: BaseBasicLayoutsSecondary(SecondaryMap::with_capacity(
                 c.lay_base_basic,
@@ -143,7 +143,7 @@ impl LayoutStore {
         id: Entity,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         lay_flex: &FlexLayoutsSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
@@ -196,7 +196,7 @@ impl LayoutStore {
         topo_parents: &ParentsSecondary,
         lay_resolved_basic: &mut ResolvedBasicSecondary,
         lay_resolved_flex: &mut ResolvedFlexSecondary,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         lay_flex: &FlexLayoutsSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_interaction: &InteractionPropertiesSecondary,
@@ -552,7 +552,7 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn basic(&self) -> &BasicLayoutsSecondary {
+    pub fn basic(&self) -> &LayoutBasicSecondary {
         &self.lay_basic
     }
     #[inline]
@@ -600,7 +600,7 @@ impl LayoutStore {
         &mut self.lay_base_flex
     }
     #[inline]
-    pub fn basic_mut(&mut self) -> &mut BasicLayoutsSecondary {
+    pub fn basic_mut(&mut self) -> &mut LayoutBasicSecondary {
         &mut self.lay_basic
     }
     #[inline]

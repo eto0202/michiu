@@ -1,13 +1,13 @@
 use crate::{
-    AccessibilityStore, BaseVisualPropertiesSecondary, BasicLayoutsSecondary, CapacityConfig,
-    ClipRectsSecondary, ComponentMask, ContentStore, ContentVisibility, Context, DebugStore,
-    DirtyRenderEntitiesVec, Entity, EventInteractionStates, EventStore, FlexLayoutsSecondary,
-    IDENTITY_MATRIX, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuTagRegistry, MichiuUiError,
-    OptionTraceExt, OutputStore, PointerEvents, ReactiveStore, RectsSecondary, RenderStore,
-    ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt, VisualPropertiesSecondary,
-    WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag, define_secondary, define_smallvec,
-    define_vec,
+    AccessibilityStore, BaseVisualPropertiesSecondary, CapacityConfig, ClipRectsSecondary,
+    ComponentMask, ContentStore, ContentVisibility, Context, DebugStore, DirtyRenderEntitiesVec,
+    Entity, EventInteractionStates, EventStore, FlexLayoutsSecondary, IDENTITY_MATRIX,
+    LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
+    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuTagRegistry,
+    MichiuUiError, OptionTraceExt, OutputStore, PointerEvents, ReactiveStore, RectsSecondary,
+    RenderStore, ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt,
+    VisualPropertiesSecondary, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
+    define_secondary, define_smallvec, define_vec,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{MichiuTrace, trace_lifecycle};
@@ -654,7 +654,7 @@ impl TopologyStore {
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &ActiveMasksSecondary,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         out_rects: &RectsSecondary,
     ) -> bool {
         let mask = topo_active_masks.at(id);
@@ -697,7 +697,7 @@ impl TopologyStore {
         win_visibility_margin: WindowVisibilityMargin,
         topo_active_masks: &ActiveMasksSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         out_rects: &RectsSecondary,
         mut f: impl FnMut(Entity),
     ) {
@@ -854,7 +854,7 @@ impl TopologyStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         out_clip_rects: &mut ClipRectsSecondary,
         out_rects: &RectsSecondary,
@@ -1103,7 +1103,7 @@ impl TopologyStore {
         topo_is_sort_dirty: &mut IsSortDirty,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         rnd_base_visual: &BaseVisualPropertiesSecondary,
         out_clip_rects: &mut ClipRectsSecondary,

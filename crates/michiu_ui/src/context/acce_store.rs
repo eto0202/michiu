@@ -1,8 +1,8 @@
 use crate::{
-    ActiveMasksSecondary, BasicLayoutsSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
-    ContInputSparse, ContTextSparse, ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity,
-    EventAction, EventListenersSparse, MichiuSoA, MichiuTaskSender, Overflow, RectsSecondary,
-    ResolvedBasicSecondary, define_sparse_secondary,
+    ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
+    ContTextSparse, ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventAction,
+    EventListenersSparse, LayoutBasicSecondary, MichiuSoA, MichiuTaskSender, Overflow,
+    RectsSecondary, ResolvedBasicSecondary, define_sparse_secondary,
 };
 use accesskit::{
     Action, ActionHandler, ActionRequest, ActivationHandler, Node, NodeId, Role, Toggled, TreeId,
@@ -404,7 +404,7 @@ impl AccessibilityStore {
         evt_listeners: &EventListenersSparse,
         cont_text_contents: &ContTextSparse,
         cont_input_contents: &ContInputSparse,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         lay_resolved_basic: &ResolvedBasicSecondary,
         out_rects: &RectsSecondary,
         acce_accessibility: &A11ySparse,

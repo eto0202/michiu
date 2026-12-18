@@ -851,7 +851,7 @@ fn test_prepare_sorted_entities() {
     let mut sort_cache = SortCacheVec::default();
     let mut is_sort_dirty = IsSortDirty(true);
 
-    let lay_basic = BasicLayoutsSecondary::default();
+    let lay_basic = LayoutBasicSecondary::default();
 
     let mut rnd_visual = VisualPropertiesSecondary::default();
     // c1 に z_index = 10、c2 に z_index = 1 を付与
@@ -936,7 +936,7 @@ fn test_hit_test() {
     let mut sort_cache = SortCacheVec::default();
     let mut is_sort_dirty = IsSortDirty(true);
 
-    let lay_basic = BasicLayoutsSecondary::default();
+    let lay_basic = LayoutBasicSecondary::default();
 
     let rnd_visual = VisualPropertiesSecondary::default();
     let rnd_base_visual = BaseVisualPropertiesSecondary::default();

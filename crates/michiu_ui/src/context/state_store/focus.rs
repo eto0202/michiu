@@ -1,8 +1,8 @@
 use michiu_view::{DodStore, dod_cols};
 
 use crate::{
-    ActiveMasksSecondary, BasicLayoutsSecondary, ComponentMask, ContentStore, ContentVisibility,
-    Context, Display, EntitiesSlot, Entity, LastWindowSize, MichiuSoA, OutputStore,
+    ActiveMasksSecondary, ComponentMask, ContentStore, ContentVisibility, Context, Display,
+    EntitiesSlot, Entity, LastWindowSize, LayoutBasicSecondary, MichiuSoA, OutputStore,
     ParentsSecondary, Pipeline, RectsSecondary, RenderStore, SystemStore, TextEditStore,
     VisualPropertiesSecondary, handle_on_blur, handle_on_focus,
 };
@@ -320,7 +320,7 @@ impl FocusStore {
         topo_entities: &EntitiesSlot,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         rnd_visual: &VisualPropertiesSecondary,
         out_rects: &RectsSecondary,
     ) -> bool {

@@ -1,6 +1,6 @@
 use crate::{
-    ActiveMasksSecondary, AlignItems, BasicLayoutsSecondary, CapacityConfig, DEFAULT_BASIC,
-    DebugStore, EdgeInsets, Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize,
+    ActiveMasksSecondary, AlignItems, CapacityConfig, DEFAULT_BASIC, DebugStore, EdgeInsets,
+    Entity, EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutBasicSecondary,
     LayoutPoint, LayoutRect, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree,
     MichiuSoA, ParentsSecondary, Position, ResolvedBasicSecondary, ScrollOffsetsSecondary,
     TextAlign, TextLayoutSize, UserSelect, Val, VisualPropertiesSecondary, WindowVisibilityMargin,
@@ -165,7 +165,7 @@ impl OutputStore {
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &LayoutTaffyTree,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         out_rects: &RectsSecondary,
         out_clip_rects: &ClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,

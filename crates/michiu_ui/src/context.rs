@@ -105,7 +105,7 @@
 //! // 2. Perform split borrows across multiple stores simultaneously
 //! // Example: Access the raw SoA buffers for topology and layout concurrently
 //! let entities: &mut EntitiesSlot = raw.topology.entities_mut();
-//! let basic: &mut BasicLayoutsSecondary = raw.layouts.basic_mut();
+//! let basic: &mut LayoutBasicSecondary = raw.layouts.basic_mut();
 //!
 //! custom_low_level_pass(entities, basic);
 //! ```
@@ -521,7 +521,7 @@ impl Context {
             .find(e)
             .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
                 e,
-                component: "BasicLayoutsSecondary",
+                component: "LayoutBasicSecondary",
             })
     }
 

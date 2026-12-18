@@ -1,9 +1,9 @@
 use michiu_view::{DodStore, dod_cols};
 
 use crate::{
-    ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout, BasicLayoutsSecondary,
-    ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore, DirtyRenderEntitiesVec, Entity,
-    EventCurrentPointerPos, EventInteractionStates, LastWindowSize, LayoutDirtyEntitiesVec,
+    ActiveMasksSecondary, BaseBasicLayoutsSecondary, BasicLayout, ComponentMask, CursorIcon,
+    DEFAULT_BASIC, DebugStore, DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos,
+    EventInteractionStates, LastWindowSize, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
     MichiuSoA, OutputStore, ParentsSecondary, Position, Rect, RectsSecondary, TopologyStore, Val,
     VisualPropertiesSecondary,
@@ -151,7 +151,7 @@ impl ResizeStore {
         logical_pos: LayoutPoint,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
-        lay_basic: &BasicLayoutsSecondary,
+        lay_basic: &LayoutBasicSecondary,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
     ) -> (Option<Entity>, Option<(Entity, ResizeDirection)>) {
@@ -188,7 +188,7 @@ impl ResizeStore {
         res_resizing_state: &mut CurrentResizingState,
         evt_current_pointer_position: EventCurrentPointerPos,
         topo_parents: &ParentsSecondary,
-        lay_basic: &mut BasicLayoutsSecondary,
+        lay_basic: &mut LayoutBasicSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         out_rects: &RectsSecondary,
         debug: &DebugStore,
@@ -273,7 +273,7 @@ impl ResizeStore {
         topo_parents: &ParentsSecondary,
         lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut BasicLayoutsSecondary,
+        lay_basic: &mut LayoutBasicSecondary,
         lay_base_basic: &mut BaseBasicLayoutsSecondary,
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         rnd_dirty_entities: &mut DirtyRenderEntitiesVec,
