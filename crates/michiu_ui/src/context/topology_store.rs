@@ -34,7 +34,7 @@ define_secondary!(pub struct ChildrenSecondary(SmallVec<[Entity; 8]>));
 define_secondary!(pub struct ActiveMasksSecondary(ComponentMask));
 define_secondary!(pub struct EffectiveZindicesSecondary(i32));
 
-define_vec!(pub struct ActiveEntitiesVec(Entity));
+define_vec!(pub struct TopoActiveEntitiesVec(Entity));
 define_vec!(pub struct SessionSpawnedVec(Entity));
 define_vec!(pub struct FlatDfsSequenceVec(Entity));
 define_vec!(pub struct SubtreeSizesVec(u32));
@@ -112,7 +112,7 @@ pub struct TopologyStore {
     pub(crate) topo_entities: TopoEntitiesSlot,
     /// 画面に表示されているアクティブな全要素のIDを詰め込んだ1次元配列。
     /// 描画やイベント走査はこの1つの配列のみを回す。
-    pub(crate) topo_active_entities: ActiveEntitiesVec,
+    pub(crate) topo_active_entities: TopoActiveEntitiesVec,
     /// 各要素がどのSoAプロパティ（コンポーネント）を有効化しているかを示すビットマスク
     pub(crate) topo_active_masks: ActiveMasksSecondary,
     /// 単方向の親ID参照。親子ポインタを排除した木構造の表現
@@ -145,7 +145,7 @@ impl TopologyStore {
     pub(crate) fn new() -> Self {
         Self {
             topo_entities: TopoEntitiesSlot(SlotMap::with_key()),
-            topo_active_entities: ActiveEntitiesVec(Vec::new()),
+            topo_active_entities: TopoActiveEntitiesVec(Vec::new()),
             topo_active_masks: ActiveMasksSecondary(SecondaryMap::new()),
             topo_parents: ParentsSecondary(SecondaryMap::new()),
             topo_children: ChildrenSecondary(SecondaryMap::new()),
@@ -170,7 +170,7 @@ impl TopologyStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             topo_entities: TopoEntitiesSlot(SlotMap::with_capacity_and_key(c.topo_entities)),
-            topo_active_entities: ActiveEntitiesVec(Vec::with_capacity(c.topo_active_entities)),
+            topo_active_entities: TopoActiveEntitiesVec(Vec::with_capacity(c.topo_active_entities)),
             topo_active_masks: ActiveMasksSecondary(SecondaryMap::with_capacity(
                 c.topo_active_masks,
             )),
@@ -231,7 +231,7 @@ impl TopologyStore {
     pub(crate) fn spawn(
         parent_id: Option<Entity>,
         topo_entities: &mut TopoEntitiesSlot,
-        topo_active_entities: &mut ActiveEntitiesVec,
+        topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,
@@ -1257,7 +1257,7 @@ impl TopologyStore {
 
     #[inline]
     #[must_use]
-    pub fn active_entities(&self) -> &ActiveEntitiesVec {
+    pub fn active_entities(&self) -> &TopoActiveEntitiesVec {
         &self.topo_active_entities
     }
     #[inline]
@@ -1332,7 +1332,7 @@ impl TopologyStore {
     }
 
     #[inline]
-    pub fn active_entities_mut(&mut self) -> &mut ActiveEntitiesVec {
+    pub fn active_entities_mut(&mut self) -> &mut TopoActiveEntitiesVec {
         &mut self.topo_active_entities
     }
     #[inline]

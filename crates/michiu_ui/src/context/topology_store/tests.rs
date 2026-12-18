@@ -5,7 +5,7 @@ use crate::{LayoutSize, VisualProperty};
 
 struct TopologyFixture {
     topo_entities: TopoEntitiesSlot,
-    topo_active_entities: ActiveEntitiesVec,
+    topo_active_entities: TopoActiveEntitiesVec,
     topo_active_masks: ActiveMasksSecondary,
     topo_parents: ParentsSecondary,
     topo_children: ChildrenSecondary,
@@ -23,7 +23,7 @@ impl TopologyFixture {
     fn new() -> Self {
         Self {
             topo_entities: TopoEntitiesSlot::default(),
-            topo_active_entities: ActiveEntitiesVec::default(),
+            topo_active_entities: TopoActiveEntitiesVec::default(),
             topo_active_masks: ActiveMasksSecondary::default(),
             topo_parents: ParentsSecondary::default(),
             topo_children: ChildrenSecondary::default(),

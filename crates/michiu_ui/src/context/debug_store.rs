@@ -2,7 +2,7 @@
 use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
 #[allow(unused)]
 use crate::{
-    ActiveDragState, ActiveEntitiesVec, ActiveMasksSecondary, Backdrop, BatchType, CapacityConfig,
+    ActiveDragState, TopoActiveEntitiesVec, ActiveMasksSecondary, Backdrop, BatchType, CapacityConfig,
     ChildrenSecondary, ComponentMask, ContExternalTextureSparse, ContExternalVisualSparse,
     ContInputSparse, ContTextSpansSparse, ContTextSparse, Context, DespawnedQueueVec,
     DndDragSparse, DndDropSparse, EditSelectedRectsSparse, EditSelectionStartIdxSparse,
@@ -1166,7 +1166,7 @@ pub struct ContentStoreSnapshot {
 #[derive(Clone)]
 pub struct TopologyStoreSnapshot {
     pub topo_entities: TopoEntitiesSlot,
-    pub topo_active_entities: ActiveEntitiesVec,
+    pub topo_active_entities: TopoActiveEntitiesVec,
     pub topo_active_masks: ActiveMasksSecondary,
     pub topo_parents: ParentsSecondary,
     pub topo_children: ChildrenSecondary,

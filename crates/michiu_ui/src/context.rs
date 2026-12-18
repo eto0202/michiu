@@ -479,7 +479,7 @@ impl Context {
     }
 
     #[inline]
-    pub fn active_entities(&self) -> &ActiveEntitiesVec {
+    pub fn active_entities(&self) -> &TopoActiveEntitiesVec {
         &self.topology.topo_active_entities
     }
     #[inline]

@@ -1,5 +1,5 @@
 use crate::{
-    ActiveEntitiesVec, ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
+    TopoActiveEntitiesVec, ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask,
     Context, DebugStore, TopoEntitiesSlot, Entity, EventCurrentPointerPos, EventStore, IsSortDirty,
     IsStructureDirty, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutFlexSecondary, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodesSecondary,
@@ -174,7 +174,7 @@ impl DndStore {
         root: Entity,
         drag_prop: &DndDragProperty,
         topo_entities: &mut TopoEntitiesSlot,
-        topo_active_entities: &mut ActiveEntitiesVec,
+        topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &mut ActiveMasksSecondary,
         topo_parents: &mut ParentsSecondary,
         topo_children: &mut ChildrenSecondary,

@@ -194,7 +194,7 @@
 //! Reusing the same contiguous buffer in reverse order eliminating redundant spatial indices.
 
 use crate::{
-    AccessibilitySnapshot, AccessibilityStore, ActiveEntitiesVec, ActiveFocusTrigger,
+    AccessibilitySnapshot, AccessibilityStore, TopoActiveEntitiesVec, ActiveFocusTrigger,
     ActiveMasksSecondary, AtlasTypes, BasicLayout, BatchType, BorderAlignment, BorderStyle,
     BoxSizing, Color, ComponentMask, ContExternalMaskSparse, ContExternalTextureSparse,
     ContInputSparse, ContentVisibility, Context, CornerRadius, DEFAULT_BASIC, DEFAULT_FLEX,
@@ -2191,7 +2191,7 @@ impl Pipeline {
         id: Entity,
         win_last_size: LastWindowSize,
         cont_input_contents: &mut ContInputSparse,
-        topo_active_entities: &mut ActiveEntitiesVec,
+        topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         lay_taffy_tree: &LayoutTaffyTree,
@@ -2242,7 +2242,7 @@ impl Pipeline {
         win_is_resized: IsWindowResized,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut ContInputSparse,
-        topo_active_entities: &mut ActiveEntitiesVec,
+        topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
@@ -2334,7 +2334,7 @@ impl Pipeline {
         win_last_size: LastWindowSize,
         win_visibility_margin: WindowVisibilityMargin,
         cont_input_contents: &mut ContInputSparse,
-        topo_active_entities: &mut ActiveEntitiesVec,
+        topo_active_entities: &mut TopoActiveEntitiesVec,
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         topo_flat_dfs_sequence: &FlatDfsSequence,
