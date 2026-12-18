@@ -12,14 +12,14 @@ use slotmap::SecondaryMap;
 define_secondary!(pub struct OutRectsSecondary(LayoutRect));
 define_secondary!(pub struct OutClipRectsSecondary(LayoutRect));
 define_secondary!(pub struct OutPrevRectsSecondary(LayoutRect));
-define_secondary!(pub struct PrevClipRectsSecondary(LayoutRect));
+define_secondary!(pub struct OutPrevClipRectsSecondary(LayoutRect));
 
 #[derive(DodStore)]
 pub struct OutputStore {
     pub(crate) out_rects: OutRectsSecondary,
     pub(crate) out_clip_rects: OutClipRectsSecondary,
     pub(crate) out_prev_rects: OutPrevRectsSecondary,
-    pub(crate) out_prev_clip_rects: PrevClipRectsSecondary,
+    pub(crate) out_prev_clip_rects: OutPrevClipRectsSecondary,
 }
 
 impl Default for OutputStore {
@@ -36,7 +36,7 @@ impl OutputStore {
             out_rects: OutRectsSecondary(SecondaryMap::new()),
             out_clip_rects: OutClipRectsSecondary(SecondaryMap::new()),
             out_prev_rects: OutPrevRectsSecondary(SecondaryMap::new()),
-            out_prev_clip_rects: PrevClipRectsSecondary(SecondaryMap::new()),
+            out_prev_clip_rects: OutPrevClipRectsSecondary(SecondaryMap::new()),
         }
     }
 
@@ -47,7 +47,7 @@ impl OutputStore {
             out_rects: OutRectsSecondary(SecondaryMap::with_capacity(c.out_rects)),
             out_clip_rects: OutClipRectsSecondary(SecondaryMap::with_capacity(c.out_clip_rects)),
             out_prev_rects: OutPrevRectsSecondary(SecondaryMap::with_capacity(c.out_prev_rects)),
-            out_prev_clip_rects: PrevClipRectsSecondary(SecondaryMap::with_capacity(
+            out_prev_clip_rects: OutPrevClipRectsSecondary(SecondaryMap::with_capacity(
                 c.out_prev_clip_rects,
             )),
         }
@@ -79,7 +79,7 @@ impl OutputStore {
         out_rects: &OutRectsSecondary,
         out_clip_rects: &OutClipRectsSecondary,
         out_prev_rects: &OutPrevRectsSecondary,
-        out_prev_clip_rects: &PrevClipRectsSecondary,
+        out_prev_clip_rects: &OutPrevClipRectsSecondary,
     ) -> bool {
         let Some(parent_id) = *topo_parents.at(id) else {
             return false;
@@ -404,7 +404,7 @@ impl OutputStore {
     }
     #[inline]
     #[must_use]
-    pub fn prev_clip_rects(&self) -> &PrevClipRectsSecondary {
+    pub fn prev_clip_rects(&self) -> &OutPrevClipRectsSecondary {
         &self.out_prev_clip_rects
     }
     #[inline]
@@ -423,7 +423,7 @@ impl OutputStore {
         &mut self.out_clip_rects
     }
     #[inline]
-    pub fn prev_clip_rects_mut(&mut self) -> &mut PrevClipRectsSecondary {
+    pub fn prev_clip_rects_mut(&mut self) -> &mut OutPrevClipRectsSecondary {
         &mut self.out_prev_clip_rects
     }
     #[inline]
