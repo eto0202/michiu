@@ -1,14 +1,14 @@
 use crate::{
     ActiveMasksSecondary, ActiveTransition, AnimationCurve, BasicLayout, BorderAlignment,
     BorderStyle, CapacityConfig, CaretBlinkState, CascadeInteractionState, ChildrenSecondary,
-    ClipRectsSecondary, Color, ComponentMask, ContInputSparse, Context, CursorIcon, DEFAULT_BASIC,
-    DebugStore, EdgeInsets, EffectCategory, EntitiesSlot, Entity, EntityEffectsSecondary,
+    Color, ComponentMask, ContInputSparse, Context, CursorIcon, DEFAULT_BASIC, DebugStore,
+    EdgeInsets, EffectCategory, EntitiesSlot, Entity, EntityEffectsSecondary,
     EventCurrentPointerPos, EventInteractionStates, FocusTrigger, Focusable, FontDate,
     GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope, InteractionStyles, IsSortDirty,
     LastWindowSize, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
     LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, ModTarget, Modifier,
-    OutRectsSecondary, OutputStore, ParentsSecondary, PlaybackCount, Point, PointerEvents,
-    PropertyList, ScrollbarDisplay, ScrollbarStylesSparse, SystemStore, TargetStyle,
+    OutClipRectsSecondary, OutRectsSecondary, OutputStore, ParentsSecondary, PlaybackCount, Point,
+    PointerEvents, PropertyList, ScrollbarDisplay, ScrollbarStylesSparse, SystemStore, TargetStyle,
     TextBufferSparse, TopologyStore, TransitionValue, UserSelect, Val, VisualProperty,
     define_secondary, define_sparse_secondary, define_vec,
 };
@@ -268,7 +268,7 @@ impl RenderStore {
         rnd_visual: &VisualPropertiesSecondary,
         rnd_active_transitions: &ActiveTransitionsSparse,
         rnd_active_animations: &ActiveAnimationsSparse,
-        out_clip_rects: &ClipRectsSecondary,
+        out_clip_rects: &OutClipRectsSecondary,
         debug: &DebugStore,
     ) -> bool {
         // ドラッグ選択中でポインタが可視境界外にある場合も継続

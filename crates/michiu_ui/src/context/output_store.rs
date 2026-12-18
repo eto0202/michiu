@@ -10,14 +10,14 @@ use michiu_view::DodStore;
 use slotmap::SecondaryMap;
 
 define_secondary!(pub struct OutRectsSecondary(LayoutRect));
-define_secondary!(pub struct ClipRectsSecondary(LayoutRect));
+define_secondary!(pub struct OutClipRectsSecondary(LayoutRect));
 define_secondary!(pub struct PrevRectsSecondary(LayoutRect));
 define_secondary!(pub struct PrevClipRectsSecondary(LayoutRect));
 
 #[derive(DodStore)]
 pub struct OutputStore {
     pub(crate) out_rects: OutRectsSecondary,
-    pub(crate) out_clip_rects: ClipRectsSecondary,
+    pub(crate) out_clip_rects: OutClipRectsSecondary,
     pub(crate) out_prev_rects: PrevRectsSecondary,
     pub(crate) out_prev_clip_rects: PrevClipRectsSecondary,
 }
@@ -34,7 +34,7 @@ impl OutputStore {
     pub(crate) fn new() -> Self {
         Self {
             out_rects: OutRectsSecondary(SecondaryMap::new()),
-            out_clip_rects: ClipRectsSecondary(SecondaryMap::new()),
+            out_clip_rects: OutClipRectsSecondary(SecondaryMap::new()),
             out_prev_rects: PrevRectsSecondary(SecondaryMap::new()),
             out_prev_clip_rects: PrevClipRectsSecondary(SecondaryMap::new()),
         }
@@ -45,7 +45,7 @@ impl OutputStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             out_rects: OutRectsSecondary(SecondaryMap::with_capacity(c.out_rects)),
-            out_clip_rects: ClipRectsSecondary(SecondaryMap::with_capacity(c.out_clip_rects)),
+            out_clip_rects: OutClipRectsSecondary(SecondaryMap::with_capacity(c.out_clip_rects)),
             out_prev_rects: PrevRectsSecondary(SecondaryMap::with_capacity(c.out_prev_rects)),
             out_prev_clip_rects: PrevClipRectsSecondary(SecondaryMap::with_capacity(
                 c.out_prev_clip_rects,
@@ -77,7 +77,7 @@ impl OutputStore {
         topo_active_masks: &ActiveMasksSecondary,
         topo_parents: &ParentsSecondary,
         out_rects: &OutRectsSecondary,
-        out_clip_rects: &ClipRectsSecondary,
+        out_clip_rects: &OutClipRectsSecondary,
         out_prev_rects: &PrevRectsSecondary,
         out_prev_clip_rects: &PrevClipRectsSecondary,
     ) -> bool {
@@ -167,7 +167,7 @@ impl OutputStore {
         lay_taffy_nodes: &LayoutTaffyNodesSecondary,
         lay_basic: &LayoutBasicSecondary,
         out_rects: &OutRectsSecondary,
-        out_clip_rects: &ClipRectsSecondary,
+        out_clip_rects: &OutClipRectsSecondary,
         sc_offsets: &ScrollOffsetsSecondary,
         debug: &DebugStore,
     ) -> (LayoutRect, LayoutRect) {
@@ -372,7 +372,7 @@ impl OutputStore {
         evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &EventCurrentPointerPos,
         rnd_visual: &VisualPropertiesSecondary,
-        out_clip_rects: &ClipRectsSecondary,
+        out_clip_rects: &OutClipRectsSecondary,
         debug: &DebugStore,
     ) -> bool {
         let Some(id) = evt_interaction_states.pressed else {
@@ -399,7 +399,7 @@ impl OutputStore {
 
     #[inline]
     #[must_use]
-    pub fn clip_rects(&self) -> &ClipRectsSecondary {
+    pub fn clip_rects(&self) -> &OutClipRectsSecondary {
         &self.out_clip_rects
     }
     #[inline]
@@ -419,7 +419,7 @@ impl OutputStore {
     }
 
     #[inline]
-    pub fn clip_rects_mut(&mut self) -> &mut ClipRectsSecondary {
+    pub fn clip_rects_mut(&mut self) -> &mut OutClipRectsSecondary {
         &mut self.out_clip_rects
     }
     #[inline]

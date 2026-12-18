@@ -1,12 +1,12 @@
 use crate::{
-    ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ClipRectsSecondary, ComponentMask,
-    ContInputSparse, ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore,
-    DirtyRenderEntitiesVec, Entity, EventCurrentPointerPos, LastWindowSize, LayoutDirtyEntitiesVec,
-    LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
-    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutRectsSecondary,
-    OutputStore, ParentsSecondary, PendingScrollIntoView, Position, RenderStore, ResolvedGeometry,
-    ScrollAlignment, ScrollbarStylesSparse, SystemStore, TextBufferSparse, TextEngine, UserSelect,
-    Val, VisualPropertiesSecondary, WindowStore, define_secondary,
+    ActiveMasksSecondary, CapacityConfig, ChildrenSecondary, ComponentMask, ContInputSparse,
+    ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore, DirtyRenderEntitiesVec, Entity,
+    EventCurrentPointerPos, LastWindowSize, LayoutDirtyEntitiesVec, LayoutPoint,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary,
+    OutRectsSecondary, OutputStore, ParentsSecondary, PendingScrollIntoView, Position, RenderStore,
+    ResolvedGeometry, ScrollAlignment, ScrollbarStylesSparse, SystemStore, TextBufferSparse,
+    TextEngine, UserSelect, Val, VisualPropertiesSecondary, WindowStore, define_secondary,
 };
 use michiu_view::DodStore;
 use slotmap::SecondaryMap;
@@ -485,7 +485,7 @@ impl ScrollStore {
         rnd_visual: &VisualPropertiesSecondary,
         sc_offsets: &mut ScrollOffsetsSecondary,
         out_rects: &OutRectsSecondary,
-        out_clip_rects: &ClipRectsSecondary,
+        out_clip_rects: &OutClipRectsSecondary,
         sc_sizes: &ScrollSizesSecondary,
         debug: &DebugStore,
     ) -> (bool, Option<LayoutPoint>) {
