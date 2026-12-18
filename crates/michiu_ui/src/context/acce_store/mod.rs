@@ -234,3 +234,6 @@ impl AccessibilityStore {
         &mut self.acce_worker_sender
     }
 }
+
+#[cfg(test)]
+mod tests;
