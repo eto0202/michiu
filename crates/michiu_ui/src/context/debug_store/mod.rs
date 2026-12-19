@@ -22,10 +22,10 @@ use crate::{
     TopoParentsSecondary, TopoSessionRootsVec, TopoSessionSpawnedVec, TopoSortCacheVec,
     TopoSortedEntitiesVec, TopoTagRegistry, VirtualKey,
 };
-use crate::{MichiuUiError, MichiuUiResult};
+use crate::{MichiuUiError, MichiuUiResult, TopoIsStructureDirty, WindowIsResized};
 use cosmic_text::Buffer;
 use derive_more::IntoIterator;
-use michiu_view::{ViewStore, view_cols};
+use michiu_view::{ViewRef, ViewStore, view_cols};
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 use std::{
@@ -725,6 +725,25 @@ pub struct DirtyReason {
     pub has_dirty_entities: bool,
     pub is_structure_dirty: bool,
     pub is_empty_output_rect: bool,
+}
+impl DirtyReason {
+    #[inline]
+    pub(crate) fn new(
+        deps: ViewRef<(
+            WindowIsResized,
+            LayoutDirtyEntitiesVec,
+            TopoIsStructureDirty,
+            OutRectsSecondary,
+        )>,
+    ) -> Self {
+        let (is_resized, dirty_entities, is_structure_dirty, rects) = deps.unpack();
+        Self {
+            window_resized: is_resized.0,
+            has_dirty_entities: dirty_entities.is_empty(),
+            is_structure_dirty: is_structure_dirty.0,
+            is_empty_output_rect: !rects.is_empty(),
+        }
+    }
 }
 
 // ================================================================

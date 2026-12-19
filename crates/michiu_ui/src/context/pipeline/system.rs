@@ -11,7 +11,7 @@ use crate::{
     ResolvedGeometry, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse,
     StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize,
     TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary,
-    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize,
+    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowStore,
     WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
     handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
@@ -397,36 +397,28 @@ impl Pipeline {
             add: None,
         });
 
-        // ウィンドウサイズの変更検知
-        let window_resized = cx.window.win_last_size.replace(window_size) != Some(window_size);
-        cx.window.win_is_resized.0 = window_resized;
+        // ウィンドウサイズの変更
+        WindowStore::window_resized(window_size, cx.borrow());
 
-        let no_dirty_entities = cx.layouts.lay_dirty_entities.is_empty();
-        let no_structure_dirty = !cx.topology.topo_is_structure_dirty.0;
-        let not_empty_output_rect = !cx.outputs.out_rects.is_empty();
-
-        if no_dirty_entities && no_structure_dirty && !window_resized && not_empty_output_rect {
+        if !cx.run(TopologyStore::need_re_layout) {
             #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
-                stage: LayoutStage::EarlyReturn(DirtyReason {
-                    window_resized,
-                    has_dirty_entities: no_dirty_entities,
-                    is_structure_dirty: no_structure_dirty,
-                    is_empty_output_rect: not_empty_output_rect
-                }),
-                add: None,
-            });
-
+            {
+                let res = DirtyReason::new(cx.borrow());
+                trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+                    stage: LayoutStage::EarlyReturn(res),
+                    add: None,
+                });
+            }
             return;
         }
 
         // 実際にレイアウト再計算が発生する時だけマーク。それ以外はキャッシュされたカリング結果を使用。
         // スクロール時はレイアウト汚染が発生する
         // トランスフォームはtick_の方でフラグを立てている
-        cx.topology.topo_is_sort_dirty.0 = true;
+        cx.run(TopologyStore::mark_sort_dirty);
 
         // DFSツリーシーケンスの再構築
-        if cx.topology.topo_is_structure_dirty.0 {
+        if cx.run(TopologyStore::structure_dirty) {
             let (target, deps) = cx.borrow();
             TopologyStore::rebuild_dfs_sequence(root, target, deps);
 

@@ -9,10 +9,10 @@ use crate::{
     TopoActiveEntitiesVec, TopoChildrenSecondary, TopoEffectiveZindicesSecondary, TopoEntitiesSlot,
     TopoFlatDfsSequence, TopoIsSortDirty, TopoIsStructureDirty, TopoMasksSecondary,
     TopoParentsSecondary, TopoSessionSpawnedVec, TopoSortCacheVec, TopoSortedEntitiesVec,
-    TopoTagRegistry, TopologyStore, WindowLastSize, WindowStore, WindowVisibilityMargin,
-    a11y::A11yInferenceTag,
+    TopoTagRegistry, TopologyStore, WindowIsResized, WindowLastSize, WindowStore,
+    WindowVisibilityMargin, a11y::A11yInferenceTag,
 };
-use michiu_view::{ViewMut, ViewRef};
+use michiu_view::{ViewMut, ViewRef, view_fn};
 use smallvec::SmallVec;
 
 #[cfg(feature = "trace-lifecycle")]
@@ -385,6 +385,56 @@ impl TopologyStore {
         topo_parents.insert(new_child, Some(parent));
         *topo_is_structure_dirty = true.into();
         *topo_is_sort_dirty = true.into();
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn need_re_layout(
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowIsResized,
+            LayoutDirtyEntitiesVec,
+            TopoIsStructureDirty,
+            OutRectsSecondary,
+        )>,
+    ) -> bool {
+        let is_resized = deps.window_is_resized.0;
+        let is_structure_dirty = deps.topo_is_structure_dirty.0;
+        let has_dirty_entities = !deps.layout_dirty_entities_vec.is_empty();
+        let is_rect_empty = deps.out_rects_secondary.is_empty();
+
+        is_resized || is_structure_dirty || has_dirty_entities || is_rect_empty
+    }
+
+    #[inline]
+    pub(crate) fn mark_sort_dirty(target: ViewMut<TopoIsSortDirty>) {
+        let sort = target.unpack();
+        sort.0 = true;
+    }
+    #[inline]
+    pub(crate) fn mark_structure_dirty(target: ViewMut<TopoIsStructureDirty>) {
+        let structure = target.unpack();
+        structure.0 = true;
+    }
+    #[inline]
+    pub(crate) fn clear_sort_dirty(target: ViewMut<TopoIsSortDirty>) {
+        let sort = target.unpack();
+        sort.0 = false;
+    }
+    #[inline]
+    pub(crate) fn clear_structure_dirty(target: ViewMut<TopoIsStructureDirty>) {
+        let structure = target.unpack();
+        structure.0 = false;
+    }
+    #[inline]
+    pub(crate) fn sort_dirty(deps: ViewRef<TopoIsSortDirty>) -> bool {
+        let sort = deps.unpack();
+        sort.0
+    }
+    #[inline]
+    pub(crate) fn structure_dirty(deps: ViewRef<TopoIsStructureDirty>) -> bool {
+        let structure = deps.unpack();
+        structure.0
     }
 
     /// DFS配列の高速再構築

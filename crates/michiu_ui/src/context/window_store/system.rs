@@ -1,6 +1,17 @@
-use crate::{LayoutRect, LayoutSize, WindowLastSize, WindowStore};
+use michiu_view::ViewMut;
+
+use crate::{LayoutRect, LayoutSize, WindowIsResized, WindowLastSize, WindowStore};
 
 impl WindowStore {
+    #[inline]
+    pub(crate) fn window_resized(
+        window_size: LayoutSize,
+        target: ViewMut<(WindowLastSize, WindowIsResized)>,
+    ) {
+        let (win_last_size, win_is_resized) = target.unpack();
+        let window_resized = win_last_size.replace(window_size) != Some(window_size);
+        win_is_resized.0 = window_resized;
+    }
     /// 与えられたコンテナ矩形の、現在のウィンドウ領域において実際に画面上に見えている物理的な可視サイズを算出
     #[inline]
     pub(crate) fn calc_visible_size(

@@ -145,7 +145,7 @@ pub use content_store::*;
 pub use debug_store::*;
 pub use event_store::*;
 pub use layout_store::*;
-use michiu_view::ViewStore;
+use michiu_view::{ViewStore, prelude::ViewStoreExt};
 pub use output_store::*;
 pub use pipeline::*;
 pub use reactive_store::*;
@@ -736,6 +736,31 @@ impl Context {
             &mut self.topology.topo_active_masks,
             &mut self.renders.rnd_dirty_entities,
         );
+    }
+
+    #[inline]
+    pub fn mark_sort_dirty(&mut self) {
+        self.run(TopologyStore::mark_sort_dirty);
+    }
+    #[inline]
+    pub fn mark_structure_dirty(&mut self) {
+        self.run(TopologyStore::mark_structure_dirty);
+    }
+    #[inline]
+    pub fn clear_sort_dirty(&mut self) {
+        self.run(TopologyStore::clear_sort_dirty);
+    }
+    #[inline]
+    pub fn clear_structure_dirty(&mut self) {
+        self.run(TopologyStore::clear_structure_dirty);
+    }
+    #[inline]
+    pub fn sort_dirty(&mut self) -> bool {
+        self.run(TopologyStore::sort_dirty)
+    }
+    #[inline]
+    pub fn structure_dirty(&mut self) -> bool {
+        self.run(TopologyStore::structure_dirty)
     }
 
     #[inline]
