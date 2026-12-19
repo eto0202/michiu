@@ -10,12 +10,12 @@ help: there is a method `visit` with a similar name
 20 +     view.visit(&mut Despawn(k));
    |
 
-error[E0599]: no method named `visit_mut` found for struct `__DodView_deps<'__dod>` in the current scope
+error[E0599]: no method named `visit_mut` found for struct `__View_deps<'__view>` in the current scope
   --> tests/ui/visit_fail.rs:26:10
    |
-24 | #[michiu_view::dod_fn]
-   | ---------------------- method `visit_mut` not found for this struct
-25 | fn err_dod_fn_visit_mut_on_view_ref(deps: ViewRef<'_, (TestSecondaryMap, TestFxHashMap)>, k: Key) {
+24 | #[michiu_view::view_fn]
+   | ----------------------- method `visit_mut` not found for this struct
+25 | fn err_view_fn_visit_mut_on_view_ref(deps: ViewRef<'_, (TestSecondaryMap, TestFxHashMap)>, k: Key) {
 26 |     deps.visit_mut(&mut Despawn(k));
    |          ^^^^^^^^^
    |
@@ -39,7 +39,7 @@ error[E0277]: the trait bound `common::TestSlotMap: RemoveKey` is not satisfied
 help: the trait `RemoveKey` is not implemented for `common::TestSlotMap`
   --> tests/ui/../common/mod.rs
    |
-   | / dod_cols! {
+   | / view_cols! {
    | |     /// エンティティ生存管理マップ
    | |     #[derive(Debug, Default)]
    | |     pub TestSlotMap(pub SlotMap<Key, ()>);
@@ -80,7 +80,7 @@ note: required by a bound in `michiu_view::visit::<impl michiu_view::ViewMut<'_,
    |     where
    |         T::MutPtrs: VisitMutPtrs<V>,
    |                     ^^^^^^^^^^^^^^^ required by this bound in `michiu_view::visit::<impl ViewMut<'_, T>>::visit_mut`
-   = note: this error originates in the macro `$crate::__private::dod_cols` which comes from the expansion of the macro `dod_cols` (in Nightly builds, run with -Z macro-backtrace for more info)
+   = note: this error originates in the macro `$crate::__private::view_cols` which comes from the expansion of the macro `view_cols` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `common::TestSlotMap: RemoveKey` is not satisfied
   --> tests/ui/visit_fail.rs:44:22
@@ -93,7 +93,7 @@ error[E0277]: the trait bound `common::TestSlotMap: RemoveKey` is not satisfied
 help: the trait `RemoveKey` is not implemented for `common::TestSlotMap`
   --> tests/ui/../common/mod.rs
    |
-   | / dod_cols! {
+   | / view_cols! {
    | |     /// エンティティ生存管理マップ
    | |     #[derive(Debug, Default)]
    | |     pub TestSlotMap(pub SlotMap<Key, ()>);
@@ -125,12 +125,12 @@ note: required for `common::Despawn` to implement `michiu_view::prelude::ViewMut
    = note: required for `*mut common::TestSlotMap` to implement `michiu_view::__private::VisitMutPtrs<common::Despawn>`
    = note: 1 redundant requirement hidden
    = note: required for `(*mut common::TestSlotMap, *mut common::TestSecondaryMap)` to implement `michiu_view::__private::VisitMutPtrs<common::Despawn>`
-note: required by a bound in `__DodView_target::<'__dod>::visit_mut`
+note: required by a bound in `__View_target::<'__view>::visit_mut`
   --> tests/ui/visit_fail.rs:39:1
    |
-39 | #[michiu_view::dod_fn]
-   | ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__DodView_target::<'__dod>::visit_mut`
-   = note: this error originates in the macro `$crate::__private::dod_cols` which comes from the expansion of the attribute macro `michiu_view::dod_fn` (in Nightly builds, run with -Z macro-backtrace for more info)
+39 | #[michiu_view::view_fn]
+   | ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__View_target::<'__view>::visit_mut`
+   = note: this error originates in the macro `$crate::__private::view_cols` which comes from the expansion of the attribute macro `michiu_view::view_fn` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `*const common::TestFxHashMap: michiu_view::__private::VisitMutPtrs<_>` is not satisfied
   --> tests/ui/visit_fail.rs:56:24

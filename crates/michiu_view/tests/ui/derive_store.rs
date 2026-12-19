@@ -10,31 +10,31 @@ use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
 use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 
-// #[derive(DodStore)] マクロ自身の静的ガード
+// #[derive(ViewStore)] マクロ自身の静的ガード
 
 // 同一Store内で通常カラム型（bool）が重複
-#[derive(michiu_view::DodStore)]
+#[derive(michiu_view::ViewStore)]
 pub struct DuplicateColStore {
     pub flag_a: bool,
     pub flag_b: bool,
 }
 
 // 同一Store内で NewType (TestVec) が重複
-#[derive(michiu_view::DodStore)]
+#[derive(michiu_view::ViewStore)]
 pub struct DuplicateNewTypeStore {
     pub vec_a: TestVec,
     pub vec_b: TestVec,
 }
 
-// 同一フィールドに矛盾した #[dod(...)] 属性
-#[derive(michiu_view::DodStore)]
+// 同一フィールドに矛盾した #[view(...)] 属性
+#[derive(michiu_view::ViewStore)]
 pub struct ConflictingAttrStore {
-    #[dod(sub, opaque)]
+    #[view(sub, opaque)]
     pub bad: DeriveLeafStore,
 }
 
-// ジェネリック付き構造体に #[derive(DodStore)]
-#[derive(michiu_view::DodStore)]
+// ジェネリック付き構造体に #[derive(ViewStore)]
+#[derive(michiu_view::ViewStore)]
 pub struct GenericStore<T> {
     pub item: T,
 }

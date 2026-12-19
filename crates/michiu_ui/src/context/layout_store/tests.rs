@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use super::*;
+use crate::*;
 use slotmap::SlotMap;
 use smallvec::SmallVec;
 use std::time::Duration;
@@ -8,12 +9,12 @@ use taffy::{Style, TraversePartialTree};
 
 struct TestFixture {
     entities: SlotMap<Entity, ()>,
-    taffy_tree: TaffyTreeEntity,
-    taffy_nodes: TaffyNodesSecondary,
-    active_masks: ActiveMasksSecondary,
-    parents: ParentsSecondary,
-    children: ChildrenSecondary,
-    dirty_entities: DirtyLayoutEntitiesVec,
+    taffy_tree: LayoutTaffyTree,
+    taffy_nodes: LayoutTaffyNodesSecondary,
+    active_masks: TopoMasksSecondary,
+    parents: TopoParentsSecondary,
+    children: TopoChildrenSecondary,
+    dirty_entities: LayoutDirtyEntitiesVec,
     debug: DebugStore,
 }
 
@@ -21,12 +22,12 @@ impl TestFixture {
     fn new() -> Self {
         Self {
             entities: SlotMap::with_key(),
-            taffy_tree: TaffyTreeEntity::new(),
-            taffy_nodes: TaffyNodesSecondary::default(),
-            active_masks: ActiveMasksSecondary::default(),
-            parents: ParentsSecondary::default(),
-            children: ChildrenSecondary::default(),
-            dirty_entities: DirtyLayoutEntitiesVec::default(),
+            taffy_tree: taffy::TaffyTree::new().into(),
+            taffy_nodes: LayoutTaffyNodesSecondary::default(),
+            active_masks: TopoMasksSecondary::default(),
+            parents: TopoParentsSecondary::default(),
+            children: TopoChildrenSecondary::default(),
+            dirty_entities: LayoutDirtyEntitiesVec::default(),
             debug: DebugStore::new(),
         }
     }
@@ -57,11 +58,11 @@ impl TestFixture {
 //
 // `test_resync_taffy_children_order_reorder`
 //  - 親ノードと複数の子ノード（A, B, C）を作成し、Taffy に初期登録。
-//  - `ChildrenSecondary` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
+//  - `TopoChildrenSecondary` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
 //  - Taffy 側の `lay_taffy_tree.children(parent_node)` の順序が (C, A, B) に正確に同期されることを確認。
 //
 // test_resync_taffy_children_order_empty`
-//  - 子ノードが存在する状態から、`ChildrenSecondary` を空リストに変更して実行。
+//  - 子ノードが存在する状態から、`TopoChildrenSecondary` を空リストに変更して実行。
 //  - Taffy 側の子ノードがすべてデタッチされ、0件になることを確認。
 
 #[test]
@@ -238,8 +239,8 @@ fn test_clear_layout_dirty() {
 }
 
 // `test_flex_direction_and_text_align_lookup`
-//  - `FlexLayoutsSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
-//  - `ResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
+//  - `LayoutFlexSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
+//  - `LayoutResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
 //
 // `test_get_layout_mut_base_vs_interaction`
 //  - `ModTarget::Base` 指定時：`lay_base_basic` / `lay_flex` 側の参照が返ること。
@@ -284,8 +285,8 @@ fn setup_entity() -> (SlotMap<Entity, ()>, Entity) {
 fn test_flex_direction_and_text_align_lookup() {
     let (_sm, e) = setup_entity();
 
-    // FlexLayoutsSecondary::flex_direction
-    let mut flex_sec = FlexLayoutsSecondary::default();
+    // LayoutFlexSecondary::flex_direction
+    let mut flex_sec = LayoutFlexSecondary::default();
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::default());
 
     let fl = FlexLayout {
@@ -295,8 +296,8 @@ fn test_flex_direction_and_text_align_lookup() {
     flex_sec.insert(e, fl);
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::Column);
 
-    // ResolvedFlexSecondary::text_algin
-    let mut res_flex = ResolvedFlexSecondary::default();
+    // LayoutResolvedFlexSecondary::text_algin
+    let mut res_flex = LayoutResolvedFlexSecondary::default();
     assert_eq!(res_flex.text_algin(e), TextAlign::default());
 
     let fl2 = FlexLayout {
@@ -310,14 +311,14 @@ fn test_flex_direction_and_text_align_lookup() {
 #[test]
 fn test_get_layout_mut_base_vs_interaction() {
     let (_sm, e) = setup_entity();
-    let mut lay_base_basic = BaseBasicLayoutsSecondary::default();
-    let mut lay_flex = FlexLayoutsSecondary::default();
-    let mut rnd_interaction = InteractionPropertiesSecondary::default();
+    let mut lay_base_basic = LayoutBaseBasicSecondary::default();
+    let mut lay_flex = LayoutFlexSecondary::default();
+    let mut rnd_interaction = RenderInteractionSecondary::default();
 
     lay_base_basic.insert(e, BasicLayout::default());
     lay_flex.insert(e, FlexLayout::default());
 
-    // ModTarget::Base 指定時 -> BaseBasicLayoutsSecondary から取得
+    // ModTarget::Base 指定時 -> LayoutBaseBasicSecondary から取得
     let basic_base = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Base,
@@ -347,7 +348,7 @@ fn test_get_layout_mut_base_vs_interaction() {
 #[test]
 fn test_is_transition_currently_running() {
     let (_sm, e) = setup_entity();
-    let mut rnd_active_transitions = ActiveTransitionsSparse::default();
+    let mut rnd_active_transitions = RenderActiveTransitionsSparse::default();
 
     // 未登録時
     assert_eq!(
@@ -468,11 +469,11 @@ fn test_set_taffy_style_and_local_rect() {
     let (_sm, e) = setup_entity();
     let debug = DebugStore::new();
 
-    let mut tree = TaffyTreeEntity::new();
-    let mut taffy_nodes = TaffyNodesSecondary::default();
+    let mut tree: LayoutTaffyTree = taffy::TaffyTree::new().into();
+    let mut taffy_nodes = LayoutTaffyNodesSecondary::default();
     let bar_styles = ScrollbarStylesSparse::default();
 
-    let node = tree.new_leaf(taffy::Style::default()).unwrap();
+    let node = tree.0.new_leaf(taffy::Style::default()).unwrap();
     taffy_nodes.insert(e, node);
 
     let basic = BasicLayout {

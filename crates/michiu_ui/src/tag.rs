@@ -1,20 +1,34 @@
 use crate::{
-    Entity, FlatDfsSequence,
+    Entity, TopoFlatDfsSequence,
     a11y::{A11yInferenceTag, InferenceFn},
 };
+use derive_more::{Deref, DerefMut, IntoIterator};
+use michiu_view::{ViewCol, ViewStore};
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 use std::any::TypeId;
 
+#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
+#[into_iterator(owned, ref, ref_mut)]
+pub struct TypeToEntites(pub FxHashMap<TypeId, SmallVec<[Entity; 1]>>);
+
+#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
+#[into_iterator(owned, ref, ref_mut)]
+pub struct EntityToTypes(pub FxHashMap<Entity, SmallVec<[TypeId; 4]>>);
+
+#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
+#[into_iterator(owned, ref, ref_mut)]
+pub struct InferenceHandlers(pub FxHashMap<TypeId, InferenceFn>);
+
 /// Registry for Managing Tags
-#[derive(Default, Debug, Clone)]
-pub struct MichiuTagRegistry {
-    pub type_to_entities: FxHashMap<TypeId, SmallVec<[Entity; 1]>>,
-    pub entity_to_types: FxHashMap<Entity, SmallVec<[TypeId; 4]>>,
-    pub inference_handlers: FxHashMap<TypeId, InferenceFn>,
+#[derive(Default, Debug, Clone, ViewStore)]
+pub struct TopoTagRegistry {
+    pub type_to_entities: TypeToEntites,
+    pub entity_to_types: EntityToTypes,
+    pub inference_handlers: InferenceHandlers,
 }
 
-impl MichiuTagRegistry {
+impl TopoTagRegistry {
     #[inline]
     pub(crate) fn new() -> Self {
         let mut registry = Self::default();
@@ -63,7 +77,7 @@ impl MichiuTagRegistry {
     pub(crate) fn query_descendants_of_type<'a, T: 'static>(
         &'a self,
         parent: Entity,
-        topo_flat_dfs_sequence: &'a FlatDfsSequence,
+        topo_flat_dfs_sequence: &'a TopoFlatDfsSequence,
     ) -> Box<dyn Iterator<Item = Entity> + 'a> {
         let type_id = TypeId::of::<T>();
 
@@ -98,7 +112,7 @@ impl MichiuTagRegistry {
     pub(crate) fn query_first_descendant_of_type<T: 'static>(
         &self,
         parent: Entity,
-        topo_flat_dfs_sequence: &FlatDfsSequence,
+        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) -> Option<Entity> {
         let type_id = TypeId::of::<T>();
 
@@ -192,7 +206,7 @@ mod tests {
     #[test]
     fn test_register_and_get_entities() {
         let (_sm, e) = setup_entities(2);
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
 
         registry.register_entity::<TagA>(e[0]);
         registry.register_entity::<TagB>(e[0]);
@@ -213,7 +227,7 @@ mod tests {
     #[test]
     fn test_unregister_entity() {
         let (_sm, e) = setup_entities(2);
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
 
         registry.register_entity::<TagA>(e[0]);
         registry.register_entity::<TagB>(e[0]);
@@ -253,13 +267,13 @@ mod tests {
         let parent_b = e[4];
         let child_b1 = e[5];
 
-        let mut dfs_seq = FlatDfsSequence::default();
+        let mut dfs_seq = TopoFlatDfsSequence::default();
         dfs_seq
             .entities
             .extend([root, parent_a, child_a1, child_a2, parent_b, child_b1]);
         dfs_seq.subtree_sizes.extend([6, 3, 1, 1, 2, 1]);
 
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
         registry.register_entity::<TagA>(child_a1);
         registry.register_entity::<TagB>(child_a2);
         registry.register_entity::<TagA>(child_b1);
@@ -280,11 +294,11 @@ mod tests {
         let child = e[1];
         let outside = e[2];
 
-        let mut dfs_seq = FlatDfsSequence::default();
+        let mut dfs_seq = TopoFlatDfsSequence::default();
         dfs_seq.entities.extend([root, child]);
         dfs_seq.subtree_sizes.extend([2, 1]);
 
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
         registry.register_entity::<TagA>(child);
 
         // DFS シーケンスに含まれないエンティティを指定した場合は空イテレータ
@@ -313,11 +327,11 @@ mod tests {
         let grandchild = e[2];
         let child2 = e[3];
 
-        let mut dfs_seq = FlatDfsSequence::default();
+        let mut dfs_seq = TopoFlatDfsSequence::default();
         dfs_seq.entities.extend([root, child1, grandchild, child2]);
         dfs_seq.subtree_sizes.extend([4, 2, 1, 1]);
 
-        let mut registry = MichiuTagRegistry::default();
+        let mut registry = TopoTagRegistry::default();
         registry.register_entity::<TagA>(grandchild);
         registry.register_entity::<TagA>(child2);
 
@@ -339,7 +353,7 @@ mod tests {
         let (_sm, e) = setup_entities(1);
         let entity = e[0];
 
-        let registry = MichiuTagRegistry::new();
+        let registry = TopoTagRegistry::new();
 
         // 登録されているビルトインのハンドラが存在する場合、その型をエンティティに付与して検証
         if let Some((&registered_type, &expected_fn)) = registry.inference_handlers.iter().next() {

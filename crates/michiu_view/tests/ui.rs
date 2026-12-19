@@ -16,9 +16,9 @@ fn ui() {
     t.compile_fail("tests/ui/store.rs");
     t.compile_fail("tests/ui/derive_store.rs");
     t.compile_fail("tests/ui/conflict.rs");
-    t.compile_fail("tests/ui/dod_fn.rs");
-    t.compile_fail("tests/ui/dod_fn_conflict.rs");
-    t.compile_fail("tests/ui/dod_fn_method.rs");
-    t.compile_fail("tests/ui/dod_fn_type_check.rs");
+    t.compile_fail("tests/ui/view_fn.rs");
+    t.compile_fail("tests/ui/view_fn_conflict.rs");
+    t.compile_fail("tests/ui/view_fn_method.rs");
+    t.compile_fail("tests/ui/view_fn_type_check.rs");
     t.compile_fail("tests/ui/visit_fail.rs");
 }

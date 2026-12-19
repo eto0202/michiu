@@ -130,7 +130,7 @@ pub trait MichiuSoA {
 macro_rules! define_slotmap {
     ($(#[$meta:meta])* $vis:vis struct $name:ident($key:ty, $item:ty) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut)]
+        #[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
         $vis struct $name(pub(crate) slotmap::SlotMap<$key, $item>);
     };
 }
@@ -139,7 +139,7 @@ macro_rules! define_slotmap {
 macro_rules! define_secondary {
     ($(#[$meta:meta])* $vis:vis struct $name:ident($item:ty) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut)]
+        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
         $vis struct $name(pub(crate) slotmap::SecondaryMap<$crate::Entity, $item>);
 
         impl $crate::MichiuSoA for $name {
@@ -162,7 +162,7 @@ macro_rules! define_secondary {
 macro_rules! define_sparse_secondary {
     ($(#[$meta:meta])* $vis:vis struct $name:ident($item:ty) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut)]
+        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
         $vis struct $name(pub(crate) slotmap::SparseSecondaryMap<$crate::Entity, $item>);
 
         impl $crate::MichiuSoA for $name {
@@ -185,7 +185,7 @@ macro_rules! define_sparse_secondary {
 macro_rules! define_vec {
     ($(#[$meta:meta])* $vis:vis struct $name:ident($item:ty) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
+        #[derive(Debug, Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator, michiu_view::ViewCol)]
         #[into_iterator(owned, ref, ref_mut)]
         $vis struct $name(pub(crate) Vec<$item>);
     };
@@ -196,7 +196,7 @@ macro_rules! define_vec {
 macro_rules! define_smallvec {
     ($(#[$meta:meta])* $vis:vis struct $name:ident($item:ty, $size:expr) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator)]
+        #[derive(Debug, Clone, Default, derive_more::Deref, derive_more::DerefMut, derive_more::IntoIterator, michiu_view::ViewCol)]
         $vis struct $name(pub(crate) smallvec::SmallVec<[$item; $size]>);
     };
 }

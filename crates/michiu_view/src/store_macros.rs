@@ -8,25 +8,25 @@
 // と初期状態を用意して、フィールドを1つ読むたびに後ろに + ... をくっつけていく。
 //
 // - 通常カラムを読んだら `offset` に `+ 1usize` を継ぎ足す
-// - サブStore（sub）を読んだら `step` に `+ 1usize`、`offset` に `+ <SubTy as DodStore>::SLOT_COUNT` を継ぎ足す
+// - サブStore（sub）を読んだら `step` に `+ 1usize`、`offset` に `+ <SubTy as ViewStore>::SLOT_COUNT` を継ぎ足す
 //
 // 最終的に、`BIT_OFFSET` は以下のようになる。
 //
 // ```
-// const BIT_OFFSET: usize = 0usize + 1usize + <PhysicsStore as DodStore>::SLOT_COUNT + 1usize;
+// const BIT_OFFSET: usize = 0usize + 1usize + <PhysicsStore as ViewStore>::SLOT_COUNT + 1usize;
 // ```
 //
 // `Step<{ $($step)* }, Tail>` のように囲んでいるのも Const Generics の引数に計算式をそのまま突っ込むため。
 //
-/// 既存のStore構造体に `DodStore` / `BorrowStoreCol` / `impl_dod_target!` を実装するマクロ。
+/// 既存のStore構造体に `ViewStore` / `BorrowStoreCol` / `impl_view_target!` を実装するマクロ。
 #[macro_export]
-macro_rules! impl_dod_store {
+macro_rules! impl_view_store {
     (
         $Store:ty {
             $($body:tt)*
         }
     ) => {
-        $crate::__private::impl_dod_store!(
+        $crate::__private::impl_view_store!(
             @acc
             store: $Store,
             step: [0usize],
@@ -46,7 +46,7 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [, $($rest:tt)*]
     ) => {
-        $crate::__private::impl_dod_store!(
+        $crate::__private::impl_view_store!(
             @acc
             store: $Store,
             step: [$($step)*],
@@ -65,11 +65,11 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [$fname:ident : sub $SubTy:ty , $($rest:tt)*]
     ) => {
-        $crate::__private::impl_dod_store!(
+        $crate::__private::impl_view_store!(
             @acc
             store: $Store,
             step: [$($step)* + 1usize],
-            offset: [$($offset)* + <$SubTy as $crate::__private::DodStore>::SLOT_COUNT],
+            offset: [$($offset)* + <$SubTy as $crate::__private::ViewStore>::SLOT_COUNT],
             impls: [
                 $($impls)*
                 unsafe impl<Col, Tail> $crate::__private::BorrowStoreCol<Col, $crate::__private::Step<{ $($step)* }, Tail>> for $Store
@@ -100,7 +100,7 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [$fname:ident : opaque $OpaqueTy:ty , $($rest:tt)*]
     ) => {
-        $crate::__private::impl_dod_store!(
+        $crate::__private::impl_view_store!(
             @acc
             store: $Store,
             step: [$($step)*],
@@ -119,7 +119,7 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: [$fname:ident : $ColTy:ty , $($rest:tt)*]
     ) => {
-        $crate::__private::impl_dod_store!(
+        $crate::__private::impl_view_store!(
             @acc
             store: $Store,
             step: [$($step)*],
@@ -149,7 +149,7 @@ macro_rules! impl_dod_store {
         impls: [$($impls:tt)*],
         rest: []
     ) => {
-        impl $crate::__private::DodStore for $Store {
+        impl $crate::__private::ViewStore for $Store {
             const SLOT_COUNT: usize = {
                 const SUM: usize = $($offset)*;
                 if SUM == 0 { 1 } else { SUM }
@@ -158,7 +158,7 @@ macro_rules! impl_dod_store {
 
         unsafe impl $crate::__private::BorrowStoreCol<$Store, $crate::__private::Leaf> for $Store {
             const BIT_OFFSET: usize = 0;
-            const BIT_LEN: usize = <$Store as $crate::__private::DodStore>::SLOT_COUNT;
+            const BIT_LEN: usize = <$Store as $crate::__private::ViewStore>::SLOT_COUNT;
 
             #[inline(always)]
             unsafe fn col_ptr(store: *mut Self) -> *mut $Store {
@@ -166,7 +166,7 @@ macro_rules! impl_dod_store {
             }
         }
 
-        $crate::__private::impl_dod_target!($Store);
+        $crate::__private::impl_view_target!($Store);
         $($impls)*
     };
 }
@@ -174,15 +174,15 @@ macro_rules! impl_dod_store {
 // 第2段階（既存型を束ねる）
 // 第3段階（NewType生成まで一貫して行う）統合Store定義マクロ。
 // `#[derive(Debug, Default)]` がNewTypeの方につく `: new` パターンでは、
-// `$(#[$fmeta:meta])*` は構造体のフィールドではなく `dod_cols!` 側にだけ渡しているので、
+// `$(#[$fmeta:meta])*` は構造体のフィールドではなく `view_cols!` 側にだけ渡しているので、
 // #[derive(...)] を付けてもコンパイルエラーにならない。
 // 一方、もし `: new` フィールドに `///` ドキュメント を書いた場合はNewType側にドキュメントが付く。
-/// DOD Store トレイト実装を一括生成するマクロ
+/// View Store トレイト実装を一括生成するマクロ
 ///
 /// # Examples
 ///
 /// ```ignore
-/// dod_store! {
+/// view_store! {
 ///     #[derive(Default, Debug)]
 ///     pub struct WorldStore in mod cols {
 ///         /// 位置データ（自動で cols::Positions 型が作られる）
@@ -218,22 +218,22 @@ macro_rules! impl_dod_store {
 ///
 /// ## 流れ:
 ///
-/// 1: `dod_cols!` で `: new ...` の NewType を一括生成 (`in mod cols` を付ければ専用モジュールに隔離)
+/// 1: `view_cols!` で `: new ...` の NewType を一括生成 (`in mod cols` を付ければ専用モジュールに隔離)
 ///
 /// 2: `struct $Store` の本体を生成
 ///
-/// 3: `impl_dod_store!` を呼び出してコアトレイトを実装
+/// 3: `impl_view_store!` を呼び出してコアトレイトを実装
 ///
 /// ## **Note**:
 ///
 /// `: new NewTy(...)` のフィールドに `#[derive(Default)]` や `/// ドキュメント` を書いた場合、
 /// それは構造体のフィールド側ではなく、生成される `NewType` (cols::NewTy) 側につく。
 ///
-/// また、`impl_dod_store!` の通常カラムは型だけをキーに `Leaf` で登録するため、
+/// また、`impl_view_store!` の通常カラムは型だけをキーに `Leaf` で登録するため、
 /// 同じ Store の直下に同じ型 (たとえば `a: Vec<f32>, b: Vec<f32>`) を並べることはできない。
 /// そのために `: new` で別々の NewType を作る。
 #[macro_export]
-macro_rules! dod_store {
+macro_rules! view_store {
     // エントリ1: `in mod <cols_mod>` あり（生成した NewType を専用モジュールに隔離）
     (
         $(#[$smeta:meta])*
@@ -241,7 +241,7 @@ macro_rules! dod_store {
             $($body:tt)*
         }
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$(#[$smeta])*],
             svis: $svis,
@@ -261,7 +261,7 @@ macro_rules! dod_store {
             $($body:tt)*
         }
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$(#[$smeta])*],
             svis: $svis,
@@ -286,7 +286,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [, $($rest:tt)*]
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -311,7 +311,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : new $NewTy:ident ( $InnerTy:ty ) , $($rest:tt)*]
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -346,7 +346,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : new $NewTy:ident ( $InnerTy:ty ) , $($rest:tt)*]
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -381,7 +381,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : sub $SubTy:ty , $($rest:tt)*]
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -413,7 +413,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : opaque $OpaqueTy:ty , $($rest:tt)*]
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -445,7 +445,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: [$(#[$fmeta:meta])* $fvis:vis $fname:ident : $ColTy:ty , $($rest:tt)*]
     ) => {
-        $crate::__private::dod_store!(
+        $crate::__private::view_store!(
             @parse
             smeta: [$($smeta)*],
             svis: $svis,
@@ -481,7 +481,7 @@ macro_rules! dod_store {
             #[allow(unused_imports)]
             use super::*;
 
-            $crate::__private::dod_cols! {
+            $crate::__private::view_cols! {
                 $($col_defs)*
             }
         }
@@ -491,7 +491,7 @@ macro_rules! dod_store {
             $($struct_fields)*
         }
 
-        $crate::__private::impl_dod_store! {
+        $crate::__private::impl_view_store! {
             $Store {
                 $($impl_fields)*
             }
@@ -510,7 +510,7 @@ macro_rules! dod_store {
         impl_fields: [$($impl_fields:tt)*],
         rest: []
     ) => {
-        $crate::__private::dod_cols! {
+        $crate::__private::view_cols! {
             $($col_defs)*
         }
 
@@ -519,7 +519,7 @@ macro_rules! dod_store {
             $($struct_fields)*
         }
 
-        $crate::__private::impl_dod_store! {
+        $crate::__private::impl_view_store! {
             $Store {
                 $($impl_fields)*
             }

@@ -1,8 +1,8 @@
 #[cfg(feature = "trace-error")]
 use crate::trace_error;
 use crate::{
-    Context, DebugStore, Effects, Entity, MichiuTaskSender, MichiuTrace, MichiuUiError,
-    OptionTraceExt, with_context,
+    Context, DebugStore, Effects, Entity, MichiuTrace, MichiuUiError, OptionTraceExt,
+    SysTaskSender, with_context,
 };
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
@@ -417,7 +417,7 @@ impl<T: Send + 'static> WriteSignal<T> {
 #[derive(Debug)]
 pub struct SignalSender<T> {
     pub(crate) id: SignalId,
-    pub(crate) sys_task_sender: MichiuTaskSender,
+    pub(crate) sys_task_sender: SysTaskSender,
     pub(crate) _marker: PhantomData<T>,
 }
 
