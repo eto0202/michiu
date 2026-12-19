@@ -10,6 +10,7 @@ use crate::{
     handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
+use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
 use std::ops::Range;
 
 impl EventStore {
@@ -154,40 +155,17 @@ impl EventStore {
         }
 
         // 枠線から外れた、または異なる要素に変わった場合
-        if let Some((prev_id, _)) = prev_resize_hover.0 {
-            let now_id = cx.states.resize.res_active_resize_hover.map(|(id, _)| id);
+        if let Some((prev, _)) = prev_resize_hover.0 {
+            let now = cx.states.resize.res_active_resize_hover.map(|(id, _)| id);
 
             // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
-            if Some(prev_id) != now_id {
+            if Some(prev) != now {
                 // スタイルの再解決を叩き、上書きされていた vis.cursor を本来のカーソル（通常ホバー/ベース等）へ復旧
-                RenderStore::resolve_entity_style_state(
-                    prev_id,
-                    false,
-                    cx.window.win_last_size,
-                    &cx.system.sys_text_buffers,
-                    &cx.reactive.react_entity_effects,
-                    &cx.contents.cont_input_contents,
-                    &mut cx.topology.topo_active_masks,
-                    &mut cx.topology.topo_is_sort_dirty,
-                    &cx.topology.topo_entities,
-                    &cx.topology.topo_parents,
-                    &cx.topology.topo_children,
-                    &mut cx.layouts.lay_dirty_entities,
-                    &mut cx.layouts.lay_taffy_tree,
-                    &mut cx.layouts.lay_basic,
-                    &cx.layouts.lay_taffy_nodes,
-                    &cx.layouts.lay_base_basic,
-                    &mut cx.renders.rnd_dirty_entities,
-                    &mut cx.renders.rnd_visual,
-                    &mut cx.renders.rnd_active_transitions,
-                    &mut cx.renders.rnd_active_animations,
-                    &cx.renders.rnd_base_visual,
-                    &cx.renders.rnd_interaction,
-                    &cx.outputs.out_rects,
-                    &cx.debug,
-                );
+                cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                    RenderStore::resolve_entity_style_state(prev, false, target, deps);
+                });
                 RenderStore::mark_render_dirty(
-                    prev_id,
+                    prev,
                     &mut cx.topology.topo_active_masks,
                     &mut cx.renders.rnd_dirty_entities,
                 );

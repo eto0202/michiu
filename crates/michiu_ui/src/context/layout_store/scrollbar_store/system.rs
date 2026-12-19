@@ -1,5 +1,5 @@
 use crate::{
-    DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, Entity, EventInteractionStates,
+    BasicLayout, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, Entity, EventInteractionStates,
     LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
     LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, OutRectsSecondary, Rect,
@@ -9,6 +9,7 @@ use crate::{
     ScrollbarStylesSparse, Size, TaffyResultTraceExt, TopoMasksSecondary, TopoParentsSecondary,
     Val, WindowLastSize, WindowStore, scrollbar_store::ScrollbarComponent,
 };
+use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn};
 use smallvec::SmallVec;
 use std::time::{Duration, Instant};
 
@@ -178,7 +179,7 @@ impl ScrollbarStore {
 
     // 表示状態と不透明度の計算
     #[inline]
-    fn calculate_visibility_opacity(
+    fn calc_visibility_opacity(
         display: ScrollbarDisplay,
         last_scroll_time: Option<Instant>,
         show_bar: bool,
@@ -269,86 +270,67 @@ impl ScrollbarStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn sync_bar_styles(
-        win_last_size: WindowLastSize,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut LayoutBaseBasicSecondary,
-        lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_flex: &LayoutFlexSecondary,
-        bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &mut RenderVisualSecondary,
-        rnd_base_visual: &mut RenderBaseVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &RenderActiveTransitionsSparse,
-        out_rects: &OutRectsSecondary,
-        sc_offsets: &ScrollOffsetsSecondary,
-        sc_sizes: &ScrollSizesSecondary,
-        debug: &DebugStore,
+        target: ViewMut<(
+            LayoutTaffyTree,
+            LayoutBasicSecondary,
+            LayoutBaseBasicSecondary,
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            RenderVisualSecondary,
+            RenderBaseVisualSecondary,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            LayoutTaffyNodesSecondary,
+            LayoutFlexSecondary,
+            ScrollbarStylesSparse,
+            RenderInteractionSecondary,
+            RenderActiveTransitionsSparse,
+            OutRectsSecondary,
+            ScrollOffsetsSecondary,
+            ScrollSizesSecondary,
+            DebugStore,
+        )>,
     ) {
-        let scrollbar_ids: Vec<Entity> = bar_styles.keys().collect();
+        let debug = deps.debug_store;
+        let scrollbar_ids = deps.scrollbar_styles_sparse.keys();
 
         for id in scrollbar_ids {
-            let sb_state = bar_styles.at(id);
-            let rect = out_rects.find_or_default(id, debug);
-            let scroll_size = sc_sizes.find_or_default(id, debug);
-            let current_scroll = sc_offsets.find_or_default(id, debug);
+            let sb_state = deps.scrollbar_styles_sparse.at(id);
+            let sb_width = sb_state.style.width;
+            let sb_display = sb_state.style.display;
+            let sb_time = sb_state.last_scroll_time;
 
-            let resolved_geom =
-                ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
+            let rect = deps.out_rects_secondary.find_or_default(id, debug);
+            let scroll_size = deps.scroll_sizes_secondary.find_or_default(id, debug);
+            let current_scroll = deps.scroll_offsets_secondary.find_or_default(id, debug);
+
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let resolved_geom = ResolvedGeometry::resolved_new(id, sub_deps);
             let border = resolved_geom.border;
+            let (b_t, b_r, b_b, b_l) = (border.top, border.right, border.bottom, border.left);
 
-            let visible_size = WindowStore::calc_visible_size(rect, win_last_size);
+            let visible_size = WindowStore::calc_visible_size(rect, *deps.window_last_size);
+            let (height, width) = (visible_size.height, visible_size.width);
+
             let content_size = resolved_geom.inner_content_size(visible_size);
 
             let show_v = scroll_size.height > content_size.height;
             let show_h = scroll_size.width > content_size.width;
 
             // トラックデフォルト長の計算
-            let track_h_default = ScrollbarStore::calculate_track_len(
-                visible_size.height,
-                border.top,
-                border.bottom,
-                show_h,
-                sb_state.style.width,
-            );
-            let track_w = ScrollbarStore::calculate_track_len(
-                visible_size.width,
-                border.left,
-                border.right,
-                show_v,
-                sb_state.style.width,
-            );
-
-            let mut ctx = ScrollbarSyncContext {
-                topo_active_masks,
-                topo_parents,
-                lay_taffy_tree,
-                lay_basic,
-                lay_base_basic,
-                lay_resolved_basic,
-                lay_resolved_flex,
-                lay_taffy_nodes,
-                lay_flex,
-                bar_styles,
-                rnd_visual,
-                rnd_base_visual,
-                rnd_interaction,
-                rnd_active_transitions,
-                debug,
-            };
+            let track_h_default =
+                ScrollbarStore::calculate_track_len(height, b_t, b_b, show_h, sb_width);
+            let track_w = ScrollbarStore::calculate_track_len(width, b_l, b_r, show_v, sb_width);
 
             // 縦トラック (V-Track) の同期
             if let Some(v_track) = sb_state.v_track_id {
-                let (visible, opacity) = ScrollbarStore::calculate_visibility_opacity(
-                    sb_state.style.display,
-                    sb_state.last_scroll_time,
-                    show_v,
-                );
+                let (visible, opacity) =
+                    ScrollbarStore::calc_visibility_opacity(sb_display, sb_time, show_v);
                 if visible {
                     let mut track_h = track_h_default;
                     if let Some(ref track_style) = sb_state.style.v_track
@@ -356,167 +338,102 @@ impl ScrollbarStore {
                     {
                         track_h = val;
                     }
-                    ctx.update_el(
+                    ScrollbarStore::update_scrollbar_entity(
                         v_track,
-                        Size::new(Val::Px(sb_state.style.width), Val::Px(track_h)),
+                        Size::new(Val::Px(sb_width), Val::Px(track_h)),
                         Rect::new(Val::Px(0.0), Val::Px(0.0), Val::Auto, Val::Auto),
                         opacity,
+                        target.narrow(),
+                        deps.narrow(),
                     );
                 } else {
-                    ctx.hide_el(v_track);
+                    ScrollbarStore::hide_scrollbar_entity(v_track, target.narrow(), deps.narrow());
                 }
             }
 
             // 縦つまみ (V-Thumb) の同期
             if let Some(v_thumb) = sb_state.v_thumb_id {
-                let (visible, opacity) = ScrollbarStore::calculate_visibility_opacity(
-                    sb_state.style.display,
-                    sb_state.last_scroll_time,
-                    show_v,
-                );
+                let (visible, opacity) =
+                    ScrollbarStore::calc_visibility_opacity(sb_display, sb_time, show_v);
                 if visible {
-                    let mut ext = ExtractedThumb {
-                        initial_len: track_h_default,
-                        min_len: 24.0,
-                        max_len: track_h_default,
-                        margin_start: 0.0,
-                        margin_end: 0.0,
-                        pad_start: 0.0,
-                        pad_end: 0.0,
-                        cross_size_override: None,
-                    };
+                    let mut ext = ExtractedThumb::new(track_h_default);
 
                     if let Some(ref thumb_style) = sb_state.style.v_thumb {
-                        let layout = &thumb_style.inner.basic_layout;
-                        if let Val::Px(val) = layout.size.height {
-                            ext.initial_len = val;
-                        }
-                        if let Val::Px(val) = layout.min_size.height {
-                            ext.min_len = val;
-                        }
-                        if let Val::Px(val) = layout.max_size.height {
-                            ext.max_len = val;
-                        }
-                        if let Val::Px(val) = layout.margin.top {
-                            ext.margin_start = val;
-                        }
-                        if let Val::Px(val) = layout.margin.bottom {
-                            ext.margin_end = val;
-                        }
-                        if let Length::Px(val) = layout.padding.left {
-                            ext.pad_start = val;
-                        }
-                        if let Length::Px(val) = layout.padding.right {
-                            ext.pad_end = val;
-                        }
-                        if let Val::Px(val) = layout.size.width {
-                            ext.cross_size_override = Some(val);
-                        }
+                        let basic = &thumb_style.inner.basic_layout;
+                        ext.thumb(basic, true);
                     }
 
                     let (h, y, w, x) = ScrollbarStore::calculate_thumb_geometry(
                         track_h_default,
-                        visible_size.height,
+                        height,
                         scroll_size.height,
                         current_scroll.y,
-                        sb_state.style.width,
+                        sb_width,
                         &ext,
                     );
 
-                    ctx.update_el(
+                    ScrollbarStore::update_scrollbar_entity(
                         v_thumb,
                         Size::new(Val::Px(w), Val::Px(h)),
                         Rect::new(Val::Px(y), Val::Auto, Val::Auto, Val::Px(x)),
                         opacity,
+                        target.narrow(),
+                        deps.narrow(),
                     );
                 } else {
-                    ctx.hide_el(v_thumb);
+                    ScrollbarStore::hide_scrollbar_entity(v_thumb, target.narrow(), deps.narrow());
                 }
             }
 
             // 横トラック (H-Track) の同期
             if let Some(h_track) = sb_state.h_track_id {
-                let (visible, opacity) = ScrollbarStore::calculate_visibility_opacity(
-                    sb_state.style.display,
-                    sb_state.last_scroll_time,
-                    show_h,
-                );
+                let (visible, opacity) =
+                    ScrollbarStore::calc_visibility_opacity(sb_display, sb_time, show_h);
                 if visible {
-                    ctx.update_el(
+                    ScrollbarStore::update_scrollbar_entity(
                         h_track,
-                        Size::new(Val::Px(track_w), Val::Px(sb_state.style.width)),
+                        Size::new(Val::Px(track_w), Val::Px(sb_width)),
                         Rect::new(Val::Auto, Val::Auto, Val::Px(0.0), Val::Px(0.0)),
                         opacity,
+                        target.narrow(),
+                        deps.narrow(),
                     );
                 } else {
-                    ctx.hide_el(h_track);
+                    ScrollbarStore::hide_scrollbar_entity(h_track, target.narrow(), deps.narrow());
                 }
             }
 
             // 横つまみ (H-Thumb) の同期
             if let Some(h_thumb) = sb_state.h_thumb_id {
-                let (visible, opacity) = ScrollbarStore::calculate_visibility_opacity(
-                    sb_state.style.display,
-                    sb_state.last_scroll_time,
-                    show_h,
-                );
+                let (visible, opacity) =
+                    ScrollbarStore::calc_visibility_opacity(sb_display, sb_time, show_h);
                 if visible {
-                    let mut ext = ExtractedThumb {
-                        initial_len: track_w,
-                        min_len: 24.0,
-                        max_len: track_w,
-                        margin_start: 0.0,
-                        margin_end: 0.0,
-                        pad_start: 0.0,
-                        pad_end: 0.0,
-                        cross_size_override: None,
-                    };
+                    let mut ext = ExtractedThumb::new(track_w);
 
                     if let Some(ref thumb_style) = sb_state.style.h_thumb {
-                        let layout = &thumb_style.inner.basic_layout;
-                        if let Val::Px(val) = layout.size.width {
-                            ext.initial_len = val;
-                        }
-                        if let Val::Px(val) = layout.min_size.width {
-                            ext.min_len = val;
-                        }
-                        if let Val::Px(val) = layout.max_size.width {
-                            ext.max_len = val;
-                        }
-                        if let Val::Px(val) = layout.margin.left {
-                            ext.margin_start = val;
-                        }
-                        if let Val::Px(val) = layout.margin.right {
-                            ext.margin_end = val;
-                        }
-                        if let Length::Px(val) = layout.padding.top {
-                            ext.pad_start = val;
-                        }
-                        if let Length::Px(val) = layout.padding.bottom {
-                            ext.pad_end = val;
-                        }
-                        if let Val::Px(val) = layout.size.height {
-                            ext.cross_size_override = Some(val);
-                        }
+                        let basic = &thumb_style.inner.basic_layout;
+                        ext.thumb(basic, false);
                     }
 
                     let (w, x, h, y) = ScrollbarStore::calculate_thumb_geometry(
                         track_w,
-                        visible_size.width,
+                        width,
                         scroll_size.width,
                         current_scroll.x,
-                        sb_state.style.width,
+                        sb_width,
                         &ext,
                     );
 
-                    ctx.update_el(
+                    ScrollbarStore::update_scrollbar_entity(
                         h_thumb,
                         Size::new(Val::Px(w), Val::Px(h)),
                         Rect::new(Val::Px(y), Val::Auto, Val::Auto, Val::Px(x)),
                         opacity,
+                        target.narrow(),
+                        deps.narrow(),
                     );
                 } else {
-                    ctx.hide_el(h_thumb);
+                    ScrollbarStore::hide_scrollbar_entity(h_thumb, target.narrow(), deps.narrow());
                 }
             }
         }
@@ -556,33 +473,54 @@ impl ScrollbarStore {
 
     /// スクロールバー用要素（TrackやThumb）のレイアウト、不透明度、Taffyスタイルへの反映を一括して同期更新します。
     #[inline]
+    #[view_fn]
     fn update_scrollbar_entity(
-        id: Entity,
+        e: Entity,
         size: Size<Val>,
         inset: Rect<Val>,
         opacity: f32,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut LayoutBaseBasicSecondary,
-        lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_flex: &LayoutFlexSecondary,
-        bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &mut RenderVisualSecondary,
-        rnd_base_visual: &mut RenderBaseVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &RenderActiveTransitionsSparse,
-        debug: &DebugStore,
+        target: ViewMut<(
+            LayoutTaffyTree,
+            LayoutBasicSecondary,
+            LayoutBaseBasicSecondary,
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            RenderVisualSecondary,
+            RenderBaseVisualSecondary,
+        )>,
+        deps: ViewRef<(
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            LayoutTaffyNodesSecondary,
+            LayoutFlexSecondary,
+            ScrollbarStylesSparse,
+            RenderInteractionSecondary,
+            RenderActiveTransitionsSparse,
+            DebugStore,
+        )>,
     ) {
-        ScrollbarStore::update_scrollbar_entity_layout(id, size, inset, lay_basic, lay_base_basic);
-        ScrollbarStore::update_scrollbar_entity_opacity(id, opacity, rnd_visual, rnd_base_visual);
+        let topo_active_masks = deps.topo_masks_secondary;
+        let topo_parents = deps.topo_parents_secondary;
+        let lay_taffy_tree = target.layout_taffy_tree;
+        let lay_basic = target.layout_basic_secondary;
+        let lay_base_basic = target.layout_base_basic_secondary;
+        let lay_resolved_basic = target.layout_resolved_basic_secondary;
+        let lay_resolved_flex = target.layout_resolved_flex_secondary;
+        let lay_taffy_nodes = deps.layout_taffy_nodes_secondary;
+        let lay_flex = deps.layout_flex_secondary;
+        let bar_styles = deps.scrollbar_styles_sparse;
+        let rnd_visual = target.render_visual_secondary;
+        let rnd_base_visual = target.render_base_visual_secondary;
+        let rnd_interaction = deps.render_interaction_secondary;
+        let rnd_active_transitions = deps.render_active_transitions_sparse;
+        let debug = deps.debug_store;
+
+        ScrollbarStore::update_scrollbar_entity_layout(e, size, inset, lay_basic, lay_base_basic);
+        ScrollbarStore::update_scrollbar_entity_opacity(e, opacity, rnd_visual, rnd_base_visual);
 
         // 変更されたスクロールバー要素のキャッシュを更新
         LayoutStore::update_resolved_active_layout_cache(
-            id,
+            e,
             topo_active_masks,
             topo_parents,
             lay_resolved_basic,
@@ -595,11 +533,11 @@ impl ScrollbarStore {
             debug,
         );
 
-        let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
-        let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
+        let basic = lay_resolved_basic.find_or(e, &DEFAULT_BASIC, debug);
+        let flex = lay_resolved_flex.find_or(e, &DEFAULT_FLEX, debug);
 
         LayoutStore::set_taffy_style(
-            id,
+            e,
             basic,
             flex,
             lay_taffy_tree,
@@ -612,23 +550,29 @@ impl ScrollbarStore {
     /// スクロールバー用要素をレイアウト上から安全に隠します。
     #[track_caller]
     #[inline]
+    #[view_fn]
     fn hide_scrollbar_entity(
         id: Entity,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut LayoutBaseBasicSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        debug: &DebugStore,
+        target: ViewMut<(
+            LayoutTaffyTree,
+            LayoutBasicSecondary,
+            LayoutBaseBasicSecondary,
+        )>,
+        deps: ViewRef<(LayoutTaffyNodesSecondary, DebugStore)>,
     ) {
-        let layouts = [lay_basic.find_mut(id), lay_base_basic.find_mut(id)];
+        let layouts = [
+            target.layout_basic_secondary.find_mut(id),
+            target.layout_base_basic_secondary.find_mut(id),
+        ];
 
         for layout in layouts.into_iter().flatten() {
             layout.display = Display::None;
         }
 
         // 非表示パスで、Taffy側ノードスタイルを確実に Display::None にして同期する
-        let node_id = *lay_taffy_nodes.at(id);
-        lay_taffy_tree
+        let node_id = *deps.layout_taffy_nodes_secondary.at(id);
+        target
+            .layout_taffy_tree
             .set_style(
                 node_id,
                 taffy::Style {
@@ -636,7 +580,7 @@ impl ScrollbarStore {
                     ..Default::default()
                 },
             )
-            .unwrap_or_trace(Some(id), debug);
+            .unwrap_or_trace(Some(id), deps.debug_store);
     }
 }
 
@@ -651,59 +595,59 @@ pub(crate) struct ExtractedThumb {
     pad_end: f32,
     cross_size_override: Option<f32>,
 }
+impl ExtractedThumb {
+    pub const THUMB_MIN_LENGTH: f32 = 24.0;
 
-pub(crate) struct ScrollbarSyncContext<'a> {
-    pub topo_active_masks: &'a TopoMasksSecondary,
-    pub topo_parents: &'a TopoParentsSecondary,
-    pub lay_taffy_tree: &'a mut LayoutTaffyTree,
-    pub lay_basic: &'a mut LayoutBasicSecondary,
-    pub lay_base_basic: &'a mut LayoutBaseBasicSecondary,
-    pub lay_resolved_basic: &'a mut LayoutResolvedBasicSecondary,
-    pub lay_resolved_flex: &'a mut LayoutResolvedFlexSecondary,
-    pub lay_taffy_nodes: &'a LayoutTaffyNodesSecondary,
-    pub lay_flex: &'a LayoutFlexSecondary,
-    pub bar_styles: &'a ScrollbarStylesSparse,
-    pub rnd_visual: &'a mut RenderVisualSecondary,
-    pub rnd_base_visual: &'a mut RenderBaseVisualSecondary,
-    pub rnd_interaction: &'a RenderInteractionSecondary,
-    pub rnd_active_transitions: &'a RenderActiveTransitionsSparse,
-    pub debug: &'a DebugStore,
-}
-
-impl ScrollbarSyncContext<'_> {
     #[inline]
-    pub fn update_el(&mut self, el_id: Entity, size: Size<Val>, rect: Rect<Val>, opacity: f32) {
-        ScrollbarStore::update_scrollbar_entity(
-            el_id,
-            size,
-            rect,
-            opacity,
-            self.topo_active_masks,
-            self.topo_parents,
-            self.lay_taffy_tree,
-            self.lay_basic,
-            self.lay_base_basic,
-            self.lay_resolved_basic,
-            self.lay_resolved_flex,
-            self.lay_taffy_nodes,
-            self.lay_flex,
-            self.bar_styles,
-            self.rnd_visual,
-            self.rnd_base_visual,
-            self.rnd_interaction,
-            self.rnd_active_transitions,
-            self.debug,
-        );
+    fn new(len: f32) -> Self {
+        Self {
+            initial_len: len,
+            min_len: Self::THUMB_MIN_LENGTH,
+            max_len: len,
+            margin_start: 0.0,
+            margin_end: 0.0,
+            pad_start: 0.0,
+            pad_end: 0.0,
+            cross_size_override: None,
+        }
     }
     #[inline]
-    pub fn hide_el(&mut self, el_id: Entity) {
-        ScrollbarStore::hide_scrollbar_entity(
-            el_id,
-            self.lay_taffy_tree,
-            self.lay_basic,
-            self.lay_base_basic,
-            self.lay_taffy_nodes,
-            self.debug,
-        );
+    fn thumb(&mut self, basic: &BasicLayout, v_thumb: bool) {
+        if v_thumb {
+            if let Val::Px(val) = basic.size.height {
+                self.initial_len = val;
+            }
+            if let Val::Px(val) = basic.min_size.height {
+                self.min_len = val;
+            }
+            if let Val::Px(val) = basic.max_size.height {
+                self.max_len = val;
+            }
+        } else {
+            if let Val::Px(val) = basic.size.width {
+                self.initial_len = val;
+            }
+            if let Val::Px(val) = basic.min_size.width {
+                self.min_len = val;
+            }
+            if let Val::Px(val) = basic.max_size.width {
+                self.max_len = val;
+            }
+        }
+        if let Val::Px(val) = basic.margin.top {
+            self.margin_start = val;
+        }
+        if let Val::Px(val) = basic.margin.bottom {
+            self.margin_end = val;
+        }
+        if let Length::Px(val) = basic.padding.left {
+            self.pad_start = val;
+        }
+        if let Length::Px(val) = basic.padding.right {
+            self.pad_end = val;
+        }
+        if let Val::Px(val) = basic.size.width {
+            self.cross_size_override = Some(val);
+        }
     }
 }

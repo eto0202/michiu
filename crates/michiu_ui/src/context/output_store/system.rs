@@ -1,3 +1,5 @@
+use michiu_view::{ViewRef, view_fn};
+
 use crate::{
     AlignItems, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, EventCurrentPointerPos,
     EventInteractionStates, LayoutBasicSecondary, LayoutPoint, LayoutRect,
@@ -355,6 +357,35 @@ impl ResolvedGeometry {
         let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
         let rect = out_rects.find_or_default(id, debug);
         let scroll = sc_offsets.find_or_default(id, debug);
+        let (border, padding) =
+            LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
+        Self {
+            rect,
+            border,
+            padding,
+            scroll,
+        }
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn resolved_new(
+        id: Entity,
+        deps: ViewRef<(
+            ScrollOffsetsSecondary,
+            LayoutResolvedBasicSecondary,
+            OutRectsSecondary,
+            DebugStore,
+        )>,
+    ) -> Self {
+        let debug = deps.debug_store;
+
+        let basic = deps
+            .layout_resolved_basic_secondary
+            .find_or(id, &DEFAULT_BASIC, debug);
+        let rect = deps.out_rects_secondary.find_or_default(id, debug);
+        let scroll = deps.scroll_offsets_secondary.find_or_default(id, debug);
+
         let (border, padding) =
             LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
         Self {

@@ -22,6 +22,7 @@ use crate::{
 };
 use accesskit::{Node, Role};
 use cosmic_text::Buffer;
+use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
 use smallvec::SmallVec;
 use std::collections::HashSet;
 #[cfg(feature = "trace-lifecycle")]
@@ -245,8 +246,8 @@ impl Pipeline {
     /// 各インタラクション状態（ステート）を更新し、レイアウト変更を伴うか自動的に判別して Dirty フラグを制御する共通ヘルパー
     #[track_caller]
     #[inline]
-    pub(crate) fn update_state(cx: &mut Context, id: Entity, state_flag: u128, actived: bool) {
-        let mask = cx.topology.topo_active_masks.at_mut(id); // 絶対に生きてるはず
+    pub(crate) fn update_state(cx: &mut Context, e: Entity, state_flag: u128, actived: bool) {
+        let mask = cx.topology.topo_active_masks.at_mut(e); // 絶対に生きてるはず
 
         if mask.has(state_flag) == actived {
             return;
@@ -259,33 +260,6 @@ impl Pipeline {
         }
 
         let resolve_entity = |cx: &mut Context, id: Entity| {
-            RenderStore::resolve_entity_style_state(
-                id,
-                true,
-                cx.window.win_last_size,
-                &cx.system.sys_text_buffers,
-                &cx.reactive.react_entity_effects,
-                &cx.contents.cont_input_contents,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.topology.topo_is_sort_dirty,
-                &cx.topology.topo_entities,
-                &cx.topology.topo_parents,
-                &cx.topology.topo_children,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.lay_basic,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_base_basic,
-                &mut cx.renders.rnd_dirty_entities,
-                &mut cx.renders.rnd_visual,
-                &mut cx.renders.rnd_active_transitions,
-                &mut cx.renders.rnd_active_animations,
-                &cx.renders.rnd_base_visual,
-                &cx.renders.rnd_interaction,
-                &cx.outputs.out_rects,
-                &cx.debug,
-            );
-
             // この要素のアクティブレイアウトキャッシュを差分更新
             LayoutStore::update_resolved_active_layout_cache(
                 id,
@@ -322,10 +296,13 @@ impl Pipeline {
         };
 
         // 状態変化の発生時に即座に動的なスタイルを解決する
-        resolve_entity(cx, id);
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            RenderStore::resolve_entity_style_state(e, true, target, deps);
+        });
+        resolve_entity(cx, e);
 
         // 親から子方向へのスタイル解決の伝播
-        for child_id in cx.topology.topo_children.at(id).clone() {
+        for child_id in cx.topology.topo_children.at(e).clone() {
             let has_parent = cx
                 .topology
                 .topo_active_masks
@@ -333,13 +310,16 @@ impl Pipeline {
                 .has(ComponentMask::STYLE_INTERACTION_PARENT);
 
             if has_parent {
+                cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                    RenderStore::resolve_entity_style_state(e, true, target, deps);
+                });
                 resolve_entity(cx, child_id);
                 mark_dirty(cx, child_id);
             }
         }
 
         // STYLE_INTERACTION_WITHIN マスク判定による親先祖の早期バイパス
-        let mut curr = id;
+        let mut curr = e;
         while let Some(parent_id) = *cx.topology.topo_parents.at(curr) {
             if cx.topology.topo_entities.contains_key(parent_id) {
                 let has_within = cx
@@ -350,6 +330,9 @@ impl Pipeline {
 
                 // 先祖要素が within スタイルを持っている場合のみそのスタイル評価を実行
                 if has_within {
+                    cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                        RenderStore::resolve_entity_style_state(e, true, target, deps);
+                    });
                     resolve_entity(cx, parent_id);
                     mark_dirty(cx, parent_id);
                 }
@@ -358,14 +341,14 @@ impl Pipeline {
         }
 
         // 状態変化による本要素のレイアウト汚染チェック
-        mark_dirty(cx, id);
+        mark_dirty(cx, e);
 
         // 残りの状態遷移イベントの解決
         if actived {
             match state_flag {
-                ComponentMask::STATE_DISABLED => handle_on_disable(cx, id),
-                ComponentMask::STATE_ACTIVED => handle_on_active(cx, id),
-                ComponentMask::STATE_SELECTED => handle_on_select(cx, id),
+                ComponentMask::STATE_DISABLED => handle_on_disable(cx, e),
+                ComponentMask::STATE_ACTIVED => handle_on_active(cx, e),
+                ComponentMask::STATE_SELECTED => handle_on_select(cx, e),
                 _ => {}
             }
         }
@@ -718,27 +701,7 @@ impl Pipeline {
         });
 
         // スクロールバー要素（Track & Thumb）のサイズ・配置・不透明度を一括同期更新
-        ScrollbarStore::sync_bar_styles(
-            cx.window.win_last_size,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.lay_basic,
-            &mut cx.layouts.lay_base_basic,
-            &mut cx.layouts.lay_resolved_basic,
-            &mut cx.layouts.lay_resolved_flex,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_flex,
-            &cx.layouts.scrollbar.bar_styles,
-            &mut cx.renders.rnd_visual,
-            &mut cx.renders.rnd_base_visual,
-            &cx.renders.rnd_interaction,
-            &cx.renders.rnd_active_transitions,
-            &cx.outputs.out_rects,
-            &cx.states.scroll.sc_offsets,
-            &cx.states.scroll.sc_sizes,
-            &cx.debug,
-        );
+        cx.run(ScrollbarStore::sync_bar_styles);
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {

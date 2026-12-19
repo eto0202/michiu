@@ -4,7 +4,8 @@
     clippy::too_many_arguments,
     clippy::too_many_lines,
     clippy::struct_excessive_bools,
-    clippy::doc_markdown
+    clippy::doc_markdown,
+    clippy::type_complexity
 )]
 
 //! # `michiu_ui`
