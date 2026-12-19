@@ -259,21 +259,15 @@ impl Pipeline {
             mask.unset(state_flag);
         }
 
-        let resolve_entity = |cx: &mut Context, id: Entity| {
+        let resolve_entity = |cx: &mut Context, e: Entity| {
+            // 状態変化の発生時に即座に動的なスタイルを解決する
+            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                RenderStore::resolve_entity_style_state(e, true, target, deps);
+            });
             // この要素のアクティブレイアウトキャッシュを差分更新
-            LayoutStore::update_resolved_active_layout_cache(
-                id,
-                &cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_resolved_basic,
-                &mut cx.layouts.lay_resolved_flex,
-                &cx.layouts.lay_basic,
-                &cx.layouts.lay_flex,
-                &cx.renders.rnd_visual,
-                &cx.renders.rnd_interaction,
-                &cx.renders.rnd_active_transitions,
-                &cx.debug,
-            );
+            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                LayoutStore::update_resolved_active_layout_cache(e, target, deps);
+            });
         };
 
         let mark_dirty = |cx: &mut Context, id: Entity| {
@@ -295,10 +289,6 @@ impl Pipeline {
             );
         };
 
-        // 状態変化の発生時に即座に動的なスタイルを解決する
-        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-            RenderStore::resolve_entity_style_state(e, true, target, deps);
-        });
         resolve_entity(cx, e);
 
         // 親から子方向へのスタイル解決の伝播
@@ -310,10 +300,7 @@ impl Pipeline {
                 .has(ComponentMask::STYLE_INTERACTION_PARENT);
 
             if has_parent {
-                cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                    RenderStore::resolve_entity_style_state(e, true, target, deps);
-                });
-                resolve_entity(cx, child_id);
+                resolve_entity(cx, e);
                 mark_dirty(cx, child_id);
             }
         }
@@ -330,10 +317,7 @@ impl Pipeline {
 
                 // 先祖要素が within スタイルを持っている場合のみそのスタイル評価を実行
                 if has_within {
-                    cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                        RenderStore::resolve_entity_style_state(e, true, target, deps);
-                    });
-                    resolve_entity(cx, parent_id);
+                    resolve_entity(cx, e);
                     mark_dirty(cx, parent_id);
                 }
             }
@@ -475,20 +459,22 @@ impl Pipeline {
             &cx.topology.topo_flat_dfs_sequence,
             &cx.layouts.lay_basic,
             &cx.outputs.out_rects,
-            |id| {
-                LayoutStore::update_resolved_active_layout_cache(
-                    id,
-                    &cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
+            |e| {
+                let target = ViewMut::from((
                     &mut cx.layouts.lay_resolved_basic,
                     &mut cx.layouts.lay_resolved_flex,
+                ));
+                let deps = ViewRef::from((
+                    &cx.topology.topo_active_masks,
+                    &cx.topology.topo_parents,
                     &cx.layouts.lay_basic,
                     &cx.layouts.lay_flex,
                     &cx.renders.rnd_visual,
                     &cx.renders.rnd_interaction,
                     &cx.renders.rnd_active_transitions,
                     &cx.debug,
-                );
+                ));
+                LayoutStore::update_resolved_active_layout_cache(e, target, deps);
             },
         );
 

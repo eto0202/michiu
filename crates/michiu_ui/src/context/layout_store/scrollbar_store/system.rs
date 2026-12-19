@@ -444,10 +444,10 @@ impl ScrollbarStore {
         id: Entity,
         size: Size<Val>,
         inset: Rect<Val>,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut LayoutBaseBasicSecondary,
+        target: ViewMut<(LayoutBasicSecondary, LayoutBaseBasicSecondary)>,
     ) {
-        let layouts = [lay_basic.find_mut(id), lay_base_basic.find_mut(id)];
+        let (basic, base_basic) = target.unpack();
+        let layouts = [basic.find_mut(id), base_basic.find_mut(id)];
 
         for layout in layouts.into_iter().flatten() {
             layout.display = Display::Flex;
@@ -461,10 +461,10 @@ impl ScrollbarStore {
     fn update_scrollbar_entity_opacity(
         id: Entity,
         opacity: f32,
-        rnd_visual: &mut RenderVisualSecondary,
-        rnd_base_visual: &mut RenderBaseVisualSecondary,
+        target: ViewMut<(RenderVisualSecondary, RenderBaseVisualSecondary)>,
     ) {
-        let visuals = [rnd_visual.find_mut(id), rnd_base_visual.find_mut(id)];
+        let (visual, base_visual) = target.unpack();
+        let visuals = [visual.find_mut(id), base_visual.find_mut(id)];
 
         for vis in visuals.into_iter().flatten() {
             vis.opacity = Some(opacity);
@@ -499,50 +499,29 @@ impl ScrollbarStore {
             DebugStore,
         )>,
     ) {
-        let topo_active_masks = deps.topo_masks_secondary;
-        let topo_parents = deps.topo_parents_secondary;
-        let lay_taffy_tree = target.layout_taffy_tree;
-        let lay_basic = target.layout_basic_secondary;
-        let lay_base_basic = target.layout_base_basic_secondary;
-        let lay_resolved_basic = target.layout_resolved_basic_secondary;
-        let lay_resolved_flex = target.layout_resolved_flex_secondary;
-        let lay_taffy_nodes = deps.layout_taffy_nodes_secondary;
-        let lay_flex = deps.layout_flex_secondary;
-        let bar_styles = deps.scrollbar_styles_sparse;
-        let rnd_visual = target.render_visual_secondary;
-        let rnd_base_visual = target.render_base_visual_secondary;
-        let rnd_interaction = deps.render_interaction_secondary;
-        let rnd_active_transitions = deps.render_active_transitions_sparse;
         let debug = deps.debug_store;
 
-        ScrollbarStore::update_scrollbar_entity_layout(e, size, inset, lay_basic, lay_base_basic);
-        ScrollbarStore::update_scrollbar_entity_opacity(e, opacity, rnd_visual, rnd_base_visual);
+        ScrollbarStore::update_scrollbar_entity_layout(e, size, inset, target.narrow());
+        ScrollbarStore::update_scrollbar_entity_opacity(e, opacity, target.narrow());
 
         // 変更されたスクロールバー要素のキャッシュを更新
-        LayoutStore::update_resolved_active_layout_cache(
-            e,
-            topo_active_masks,
-            topo_parents,
-            lay_resolved_basic,
-            lay_resolved_flex,
-            lay_basic,
-            lay_flex,
-            rnd_visual,
-            rnd_interaction,
-            rnd_active_transitions,
-            debug,
-        );
+        let (sub_target, sub_deps) = target.with_ref(deps.as_view()).into_split_view();
+        LayoutStore::update_resolved_active_layout_cache(e, sub_target, sub_deps);
 
-        let basic = lay_resolved_basic.find_or(e, &DEFAULT_BASIC, debug);
-        let flex = lay_resolved_flex.find_or(e, &DEFAULT_FLEX, debug);
+        let basic = target
+            .layout_resolved_basic_secondary
+            .find_or(e, &DEFAULT_BASIC, debug);
+        let flex = target
+            .layout_resolved_flex_secondary
+            .find_or(e, &DEFAULT_FLEX, debug);
 
         LayoutStore::set_taffy_style(
             e,
             basic,
             flex,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            bar_styles,
+            target.layout_taffy_tree,
+            deps.layout_taffy_nodes_secondary,
+            deps.scrollbar_styles_sparse,
             debug,
         );
     }

@@ -1,3 +1,5 @@
+use michiu_view::{ViewMut, ViewRef, view_fn};
+
 use crate::{
     BasicLayout, ComponentMask, Context, DebugStore, EdgeInsets, Entity, FlexLayout,
     InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
@@ -13,21 +15,30 @@ impl LayoutStore {
     /// 各スタイルの解決を1回のルックアップと1回のカスケード解決ループに統合
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn resolve_active_layouts(
         id: Entity,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        lay_flex: &LayoutFlexSecondary,
-        rnd_visual: &RenderVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &RenderActiveTransitionsSparse,
-        debug: &DebugStore,
+        deps: ViewRef<(
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            LayoutBasicSecondary,
+            LayoutFlexSecondary,
+            RenderVisualSecondary,
+            RenderInteractionSecondary,
+            RenderActiveTransitionsSparse,
+            DebugStore,
+        )>,
     ) -> (BasicLayout, FlexLayout) {
-        let mut basic = lay_basic.find_or_default(id, debug);
-        let mut flex = lay_flex.find_or_default(id, debug);
+        let topo_parents = deps.topo_parents_secondary;
+        let rnd_visual = deps.render_visual_secondary;
+        let rnd_interaction = deps.render_interaction_secondary;
+        let rnd_active_transitions = deps.render_active_transitions_sparse;
+        let debug = deps.debug_store;
 
-        let active_mask = topo_active_masks.at(id);
+        let mut basic = deps.layout_basic_secondary.find_or_default(id, debug);
+        let mut flex = deps.layout_flex_secondary.find_or_default(id, debug);
+
+        let active_mask = deps.topo_masks_secondary.at(id);
 
         // 幅・高さ・一括サイズに対して、現在トランジションアニメーションが駆動中であるかを走査
         let is_transitioning =
@@ -66,31 +77,23 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn update_resolved_active_layout_cache(
         id: Entity,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_resolved_basic: &mut LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &mut LayoutResolvedFlexSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        lay_flex: &LayoutFlexSecondary,
-        rnd_visual: &RenderVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
-        rnd_active_transitions: &RenderActiveTransitionsSparse,
-        debug: &DebugStore,
+        target: ViewMut<(LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary)>,
+        deps: ViewRef<(
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            LayoutBasicSecondary,
+            LayoutFlexSecondary,
+            RenderVisualSecondary,
+            RenderInteractionSecondary,
+            RenderActiveTransitionsSparse,
+            DebugStore,
+        )>,
     ) {
-        let (basic, flex) = LayoutStore::resolve_active_layouts(
-            id,
-            topo_active_masks,
-            topo_parents,
-            lay_basic,
-            lay_flex,
-            rnd_visual,
-            rnd_interaction,
-            rnd_active_transitions,
-            debug,
-        );
+        let (basic, flex) = LayoutStore::resolve_active_layouts(id, deps.narrow());
 
-        lay_resolved_basic.insert(id, basic);
-        lay_resolved_flex.insert(id, flex);
+        let (resolved_basic, resolved_flex) = target.unpack();
+        resolved_basic.insert(id, basic);
+        resolved_flex.insert(id, flex);
     }
     /// ターゲット状態に応じた `BasicLayout` の可変参照を引き出す
     pub(crate) fn get_basic_layout_mut<'a>(
