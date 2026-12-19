@@ -20,9 +20,9 @@ fn err_visit_mut_on_view_ref() {
     view.visit_mut(&mut Despawn(k));
 }
 
-// #[dod_fn] の ViewRef ローカル構造体からも visit_mut() は呼べない
-#[michiu_view::dod_fn]
-fn err_dod_fn_visit_mut_on_view_ref(deps: ViewRef<'_, (TestSecondaryMap, TestFxHashMap)>, k: Key) {
+// #[view_fn] の ViewRef ローカル構造体からも visit_mut() は呼べない
+#[michiu_view::view_fn]
+fn err_view_fn_visit_mut_on_view_ref(deps: ViewRef<'_, (TestSecondaryMap, TestFxHashMap)>, k: Key) {
     deps.visit_mut(&mut Despawn(k));
 }
 
@@ -35,9 +35,9 @@ fn err_visit_mut_missing_trait_impl() {
     view.visit_mut(&mut Despawn(k));
 }
 
-// #[dod_fn] のローカル構造体経由でも未実装型の混入は弾かれる
-#[michiu_view::dod_fn]
-fn err_dod_fn_visit_mut_missing_trait_impl(
+// #[view_fn] のローカル構造体経由でも未実装型の混入は弾かれる
+#[michiu_view::view_fn]
+fn err_view_fn_visit_mut_missing_trait_impl(
     mut target: ViewMut<'_, (TestSlotMap, TestSecondaryMap)>,
     k: Key,
 ) {

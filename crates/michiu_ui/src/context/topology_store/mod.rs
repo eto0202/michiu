@@ -3,14 +3,14 @@ use crate::{
     define_vec,
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
-use michiu_view::{DodCol, DodStore, dod_cols};
+use michiu_view::{ViewCol, ViewStore, view_cols};
 use slotmap::{SecondaryMap, SlotMap};
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
 
 mod system;
 
-#[derive(Debug, Clone, Default, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Debug, Clone, Default, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct TopoEntitiesSlot(pub(crate) SlotMap<Entity, ()>);
 
@@ -30,7 +30,7 @@ define_smallvec!(pub struct TopoSessionRootsVec(Entity, 4));
 define_smallvec!(pub struct WebviewEntitiesVec(Entity, 4));
 define_smallvec!(pub struct TopoDespawnedQueueVec(Entity, 4));
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
     pub TopoIsStructureDirty(pub bool);
 
@@ -38,7 +38,7 @@ dod_cols! {
     pub TopoIsSortDirty(pub bool);
 }
 
-#[derive(Debug, Clone, Default, DodStore)]
+#[derive(Debug, Clone, Default, ViewStore)]
 pub struct TopoFlatDfsSequence {
     pub(crate) entities: FlatDfsSequenceVec,
     pub(crate) subtree_sizes: SubtreeSizesVec,
@@ -91,7 +91,7 @@ impl DfsSkippableIter<'_> {
     }
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct TopologyStore {
     /// 全要素の生存期間を管理するプライマリマップ
     pub(crate) topo_entities: TopoEntitiesSlot,

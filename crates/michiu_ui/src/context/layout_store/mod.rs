@@ -2,7 +2,7 @@ use crate::{
     BasicLayout, CapacityConfig, Entity, FlexDirection, FlexLayout, MichiuSoA, TextAlign,
     define_secondary, define_vec,
 };
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 use slotmap::SecondaryMap;
 use taffy::TaffyTree;
 
@@ -35,14 +35,14 @@ impl LayoutResolvedFlexSecondary {
 
 define_vec!(pub struct LayoutDirtyEntitiesVec(Entity));
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone)]
     pub LayoutTaffyTree(pub taffy::TaffyTree<Entity>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct LayoutStore {
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) scrollbar: ScrollbarStore,
     pub(crate) lay_dirty_entities: LayoutDirtyEntitiesVec,
     pub(crate) lay_taffy_tree: LayoutTaffyTree,

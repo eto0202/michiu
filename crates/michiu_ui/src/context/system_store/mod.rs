@@ -2,7 +2,7 @@ use crate::{
     CapacityConfig, Context, Entity, MichiuUiError, SysTextEngine, define_sparse_secondary,
 };
 use cosmic_text::Buffer;
-use michiu_view::{DodCol, DodStore, dod_cols};
+use michiu_view::{ViewCol, ViewStore, view_cols};
 use slotmap::SparseSecondaryMap;
 use std::{cell::RefCell, rc::Rc, sync::mpsc::Receiver};
 
@@ -11,7 +11,7 @@ mod system;
 pub(crate) type TaskSenderType =
     std::sync::mpsc::Sender<Box<dyn FnOnce(&mut Context) + Send + 'static>>;
 /// メインスレッド（UIスレッド）に対して、スレッドセーフに任意のタスクを送信する送信端。
-#[derive(Clone, DodCol)]
+#[derive(Clone, ViewCol)]
 pub struct SysTaskSender {
     pub(crate) inner: TaskSenderType,
     // コアから Win32 を隠蔽するためのウェイクアップコールバック
@@ -54,7 +54,7 @@ define_sparse_secondary!(pub struct TextBufferSparseInner(Rc<Buffer>));
 
 pub(crate) type TaskRecv = Box<dyn FnOnce(&mut Context) + Send + 'static>;
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Default)]
     pub SysTextBufferSparse(pub RefCell<TextBufferSparseInner>);
 
@@ -62,7 +62,7 @@ dod_cols! {
     pub SysTaskReceiver(pub Receiver<TaskRecv>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct SystemStore {
     pub(crate) sys_text_engine: SysTextEngine,
     pub(crate) sys_text_buffers: SysTextBufferSparse,

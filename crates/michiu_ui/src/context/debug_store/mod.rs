@@ -25,7 +25,7 @@ use crate::{
 use crate::{MichiuUiError, MichiuUiResult};
 use cosmic_text::Buffer;
 use derive_more::IntoIterator;
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 use std::{
@@ -45,7 +45,7 @@ use std::{cell::RefCell, ops::Deref};
 // ================================================================
 // ================================================================
 
-dod_cols! {
+view_cols! {
     #[cfg(feature = "trace-error")]
     #[derive(Clone, Default, IntoIterator)]
     #[into_iterator(owned, ref, ref_mut)]
@@ -76,7 +76,7 @@ dod_cols! {
 // ================================================================
 
 #[cfg(feature = "trace-error")]
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct DebugStore {
     // Context が起動した時間を0秒とする
     pub(crate) boot_time: DebugBootTime,

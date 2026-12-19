@@ -1,4 +1,4 @@
-error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
  --> src/store.rs
   |
   |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
@@ -29,7 +29,7 @@ note: inside `michiu_view::store::assert_span_vs_node`
   |
   | / ...   assert!(
   | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
-  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
   | | ...   );
   | |_______- in this macro invocation
 
@@ -39,7 +39,7 @@ note: erroneous constant encountered
   |         let () = AssertNoConflict::<Self, F::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn <common::AutoRootContext as michiu_view::prelude::DodStoreExt>::run::<{closure@$DIR/tests/ui/store.rs:25:12: 25:80}, (michiu_view::__private::TagMut<common::OpaqueDebugStore>, michiu_view::__private::TagRef<common::OpaqueDebugStore>), (michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>), ()>`
+note: the above error was encountered while instantiating `fn <common::AutoRootContext as michiu_view::prelude::ViewStoreExt>::run::<{closure@$DIR/tests/ui/store.rs:25:12: 25:80}, (michiu_view::__private::TagMut<common::OpaqueDebugStore>, michiu_view::__private::TagRef<common::OpaqueDebugStore>), (michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>), ()>`
   --> tests/ui/store.rs:25:5
    |
 25 |     cx.run(|_: ViewMut<'_, OpaqueDebugStore>, _: ViewRef<'_, OpaqueDebugStore>| {});

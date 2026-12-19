@@ -1,5 +1,5 @@
 use crate::{CapacityConfig, Entity, LayoutPoint, LayoutRect, define_sparse_secondary};
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 use slotmap::SparseSecondaryMap;
 
 mod system;
@@ -67,12 +67,12 @@ pub(crate) struct PlaceholderAttachment {
 define_sparse_secondary!(pub struct DndDragSparse(DndDragProperty));
 define_sparse_secondary!(pub struct DndDropSparse(DndDropProperty));
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone)]
     pub DndCurrentDragState(pub Option<ActiveDragState>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub(crate) struct DndStore {
     pub(crate) dnd_drag_properties: DndDragSparse,
     pub(crate) dnd_drop_properties: DndDropSparse,

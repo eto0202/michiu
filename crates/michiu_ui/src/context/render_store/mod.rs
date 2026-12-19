@@ -4,7 +4,7 @@ use crate::{
     UserSelect, VisualProperty, define_secondary, define_sparse_secondary, define_vec,
 };
 use derive_more::IntoIterator;
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 use rustc_hash::{FxBuildHasher, FxHashSet};
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 use std::time::{Duration, Instant};
@@ -69,7 +69,7 @@ impl RenderVisualSecondary {
     }
 }
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Default, IntoIterator)]
     #[into_iterator(owned, ref, ref_mut)]
     pub RenderActiveExternalVisualHash(pub FxHashSet<Entity>);
@@ -78,7 +78,7 @@ dod_cols! {
     pub RenderLastTickTime(pub Option<Instant>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct RenderStore {
     pub(crate) rnd_dirty_entities: RenderDirtyEntitiesVec,
     pub(crate) rnd_visual: RenderVisualSecondary,

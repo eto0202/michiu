@@ -4,7 +4,7 @@ use accesskit::{
     TreeUpdate,
 };
 use accesskit_windows::SubclassingAdapter;
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 use slotmap::SparseSecondaryMap;
 use std::{
     borrow::Cow,
@@ -108,7 +108,7 @@ impl ActivationHandler for MichiuActivationHandler {
 
 define_sparse_secondary!(pub struct A11ySparse(Option<Node>));
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Default)]
     pub A11yWorkerSender(pub Option<Sender<AccessibilitySnapshot>>);
 
@@ -122,7 +122,7 @@ dod_cols! {
     pub A11yIsActive(pub Arc<AtomicBool>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct AccessibilityStore {
     pub(crate) acce_worker_sender: A11yWorkerSender,
     pub(crate) acce_buffer: A11yBuffer,

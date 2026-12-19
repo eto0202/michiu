@@ -7,7 +7,7 @@ use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use std::{collections::HashSet, ops::ControlFlow};
 
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn cleanup_and_check(
     mut target: ViewMut<
         '_,
@@ -20,7 +20,7 @@ fn cleanup_and_check(
     >,
     k: Key,
 ) {
-    // #[dod_fn] 内から一斉削除
+    // #[view_fn] 内から一斉削除
     target.visit_mut(&mut Despawn(k));
     assert!(!target.test_secondary_map.contains_key(k));
     assert!(!target.test_fx_hash_map.contains_key(&k));
@@ -51,7 +51,7 @@ fn test_visitor_and_try_visitor() {
         .try_visit(&mut FindFirstHolder(k2));
     assert!(matches!(found, ControlFlow::Break(name) if name.contains("TestFxHashMap")));
 
-    // #[dod_fn] の中で一斉削除を実行
+    // #[view_fn] の中で一斉削除を実行
     cleanup_and_check(view.reborrow(), k1);
     assert_eq!(fx.len(), 1); // k2 だけ残る
 }

@@ -40,9 +40,7 @@ impl Pipeline {
                     *last_pos = pos;
                     return;
                 }
-                cx.events.evt_pending_actions.push(action);
             }
-
             // スクロールの場合は移動量の加算
             EventAction::MouseWheel { scroll_x, scroll_y } => {
                 if let Some(EventAction::MouseWheel {
@@ -54,14 +52,12 @@ impl Pipeline {
                     *last_y += scroll_y;
                     return;
                 }
-                cx.events.evt_pending_actions.push(action);
             }
-
             // それ以外は間引かない
-            _ => {
-                cx.events.evt_pending_actions.push(action);
-            }
+            _ => {}
         }
+
+        cx.events.evt_pending_actions.push(action);
     }
 
     #[track_caller]

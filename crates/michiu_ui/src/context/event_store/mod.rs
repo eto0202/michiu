@@ -2,13 +2,13 @@ use crate::{
     CapacityConfig, Entity, EventAction, EventListeners, LayoutPoint, define_vec, soa::MichiuSoA,
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
-use michiu_view::{DodCol, DodStore, dod_cols};
+use michiu_view::{ViewCol, ViewStore, view_cols};
 use slotmap::SparseSecondaryMap;
 
 mod system;
 
 /// 実行時にウィンドウ内で現在アクティブになっている各状態の `Entity` を管理。
-#[derive(Debug, Clone, Copy, Default, PartialEq, DodCol)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, ViewCol)]
 pub struct EventInteractionStates {
     pub hovered: Option<Entity>,
     pub focused: Option<Entity>,
@@ -40,7 +40,7 @@ impl EventInteractionStates {
 
 define_vec!(pub struct EventPendingActionsVec(EventAction));
 
-#[derive(Debug, Default, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Debug, Default, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct EventListenersSparse(SparseSecondaryMap<Entity, EventListeners>);
 
@@ -56,12 +56,12 @@ impl MichiuSoA for EventListenersSparse {
     }
 }
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Copy, Default)]
     pub EventCurrentPointerPos(pub Option<LayoutPoint>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct EventStore {
     pub(crate) evt_listeners: EventListenersSparse,
     pub(crate) evt_interaction_states: EventInteractionStates,

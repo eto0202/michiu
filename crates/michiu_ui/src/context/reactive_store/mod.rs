@@ -2,7 +2,7 @@ use crate::{
     CapacityConfig, Context, EffectId, Entity, SignalId, define_secondary, define_slotmap,
     define_sparse_secondary, define_vec,
 };
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use smallvec::SmallVec;
@@ -43,7 +43,7 @@ define_sparse_secondary!(pub struct ReactProvidersSparse(FxHashMap<std::any::Typ
 
 define_vec!(pub struct ReactPendingEffectsVec(EffectId));
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct ReactiveStore {
     pub(crate) react_signals: ReactSignalsSlot,
     pub(crate) react_effects: ReactEffectsSlot,

@@ -27,9 +27,9 @@
 /// `Store` の中の `Path` の位置にある `$Ty` について、
 /// `BIT_OFFSET` と `BIT_LEN` から `RangeNode::Span(offset, len)` を作り、ポインタ `col_ptr` で引っ張ってくる実装。
 ///
-/// サブStore自身にも `impl_dod_target!` を当てれば、サブStore丸ごとも 1つの `Span` として安全に借りらる。
+/// サブStore自身にも `impl_view_target!` を当てれば、サブStore丸ごとも 1つの `Span` として安全に借りらる。
 #[macro_export]
-macro_rules! impl_dod_target {
+macro_rules! impl_view_target {
     ($($Ty:ty),* $(,)?) => {
         $(
             impl $crate::__private::RefTarget for $Ty {
@@ -139,12 +139,12 @@ macro_rules! impl_dod_target {
     };
 }
 
-/// NewType定義、干渉しない最小限のトレイト、DODコアトレイト実装を一括生成するマクロ
+/// NewType定義、干渉しない最小限のトレイト、Viewコアトレイト実装を一括生成するマクロ
 ///
 /// # Examples
 ///
 /// ```ignore
-/// dod_cols! {
+/// view_cols! {
 ///     pub Positions(Vec<f32>);
 ///     pub Velocities(Vec<f32>);
 ///     pub Healths(pub(crate) Vec<i32>); // 内側の公開範囲も指定できる
@@ -157,9 +157,9 @@ macro_rules! impl_dod_target {
 ///
 /// 2: `From<Inner>`
 ///
-/// 3: [`impl_dod_target!($Ty)`](crate::impl_dod_target)
+/// 3: [`impl_view_target!($Ty)`](crate::impl_view_target)
 #[macro_export]
-macro_rules! dod_cols {
+macro_rules! view_cols {
     () => {};
 
     // 内部フィールドの可視性を省略した場合（構造体と同じ $vis を使う）
@@ -168,8 +168,8 @@ macro_rules! dod_cols {
         $vis:vis $Ty:ident ( $Inner:ty ) ;
         $($rest:tt)*
     ) => {
-        $crate::__private::dod_cols!(@define $(#[$meta])* $vis struct $Ty ( $vis $Inner ));
-        $crate::__private::dod_cols!($($rest)*);
+        $crate::__private::view_cols!(@define $(#[$meta])* $vis struct $Ty ( $vis $Inner ));
+        $crate::__private::view_cols!($($rest)*);
     };
 
     // 内部フィールドの可視性を明示した場合
@@ -178,8 +178,8 @@ macro_rules! dod_cols {
         $vis:vis $Ty:ident ( $field_vis:vis $Inner:ty ) ;
         $($rest:tt)*
     ) => {
-        $crate::__private::dod_cols!(@define $(#[$meta])* $vis struct $Ty ( $field_vis $Inner ));
-        $crate::__private::dod_cols!($($rest)*);
+        $crate::__private::view_cols!(@define $(#[$meta])* $vis struct $Ty ( $field_vis $Inner ));
+        $crate::__private::view_cols!($($rest)*);
     };
 
     // 実体生成
@@ -213,6 +213,6 @@ macro_rules! dod_cols {
             }
         }
 
-        $crate::__private::impl_dod_target!($Ty);
+        $crate::__private::impl_view_target!($Ty);
     };
 }

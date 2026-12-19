@@ -1,5 +1,5 @@
 use crate::{ByteIndex, CapacityConfig, Entity, LayoutRect, define_sparse_secondary};
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 use slotmap::SparseSecondaryMap;
 use std::ops::Range;
 
@@ -28,7 +28,7 @@ define_sparse_secondary!(pub struct EditSelectedRectsSparse(Vec<LayoutRect>));
 define_sparse_secondary!(pub struct EditTextSelectionsSparse(Range<ByteIndex>));
 define_sparse_secondary!(pub struct EditSelectionStartIdxSparse(ByteIndex));
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub(crate) struct TextEditStore {
     pub(crate) edit_selections: EditTextSelectionsSparse,
     pub(crate) edit_selection_start_index: EditSelectionStartIdxSparse,

@@ -1,5 +1,5 @@
 use crate::{CapacityConfig, Entity, LayoutRect, define_secondary};
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 use slotmap::SecondaryMap;
 
 pub(crate) use system::ResolvedGeometry;
@@ -11,7 +11,7 @@ define_secondary!(pub struct OutClipRectsSecondary(LayoutRect));
 define_secondary!(pub struct OutPrevRectsSecondary(LayoutRect));
 define_secondary!(pub struct OutPrevClipRectsSecondary(LayoutRect));
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct OutputStore {
     pub(crate) out_rects: OutRectsSecondary,
     pub(crate) out_clip_rects: OutClipRectsSecondary,

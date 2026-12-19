@@ -8,19 +8,19 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
     if !input.generics.params.is_empty() {
         return Err(Error::new_spanned(
             &input.generics,
-            "`#[derive(DodCol)]` does not support generic parameters.",
+            "`#[derive(ViewCol)]` does not support generic parameters.",
         ));
     }
 
     let ident = &input.ident;
     let root = crate::private_root();
-    Ok(gen_dod_target_impls(&quote!(#ident), &root))
+    Ok(gen_view_target_impls(&quote!(#ident), &root))
 }
 
-// impl_dod_target! と同じ
+// impl_view_target! と同じ
 /// 指定された型 `ty` に対して `RefTarget` 〜 `FetchMut` のコアトレイトを生成する
-/// `#[derive(DodStore)]` からも共通で利用する
-pub fn gen_dod_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStream {
+/// `#[derive(ViewStore)]` からも共通で利用する
+pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStream {
     quote! {
         impl #root::RefTarget for #ty {
             type ConstPtrs = *const #ty;

@@ -3,25 +3,25 @@ use crate::{
     a11y::{A11yInferenceTag, InferenceFn},
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
-use michiu_view::{DodCol, DodStore};
+use michiu_view::{ViewCol, ViewStore};
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 use std::any::TypeId;
 
-#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct TypeToEntites(pub FxHashMap<TypeId, SmallVec<[Entity; 1]>>);
 
-#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct EntityToTypes(pub FxHashMap<Entity, SmallVec<[TypeId; 4]>>);
 
-#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Debug, Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct InferenceHandlers(pub FxHashMap<TypeId, InferenceFn>);
 
 /// Registry for Managing Tags
-#[derive(Default, Debug, Clone, DodStore)]
+#[derive(Default, Debug, Clone, ViewStore)]
 pub struct TopoTagRegistry {
     pub type_to_entities: TypeToEntites,
     pub entity_to_types: EntityToTypes,

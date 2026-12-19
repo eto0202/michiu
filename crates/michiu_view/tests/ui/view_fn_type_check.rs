@@ -18,8 +18,8 @@ fn sub_step_2(
     let _ = target.unpack();
     let _ = deps.unpack();
 }
-#[michiu_view::dod_fn]
-fn test_dod_fn_mut_and_ref_pair_must_fai(
+#[michiu_view::view_fn]
+fn test_view_fn_mut_and_ref_pair_must_fai(
     mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>,
     deps: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
 ) {
@@ -30,5 +30,5 @@ fn test_dod_fn_mut_and_ref_pair_must_fai(
 }
 
 fn main() {
-    test_dod_fn_mut_and_ref_pair_must_fai();
+    test_view_fn_mut_and_ref_pair_must_fai();
 }

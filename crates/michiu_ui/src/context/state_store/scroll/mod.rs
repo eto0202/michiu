@@ -1,5 +1,5 @@
 use crate::{CapacityConfig, Entity, LayoutPoint, LayoutSize, define_secondary};
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 use slotmap::SecondaryMap;
 
 mod system;
@@ -7,7 +7,7 @@ mod system;
 define_secondary!(pub struct ScrollOffsetsSecondary(LayoutPoint));
 define_secondary!(pub struct ScrollSizesSecondary(LayoutSize));
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub(crate) struct ScrollStore {
     pub(crate) sc_offsets: ScrollOffsetsSecondary,
     pub(crate) sc_sizes: ScrollSizesSecondary,

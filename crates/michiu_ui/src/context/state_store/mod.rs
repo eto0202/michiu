@@ -1,4 +1,4 @@
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 
 pub mod dnd;
 pub mod edit;
@@ -14,17 +14,17 @@ pub use scroll::*;
 
 use crate::{CapacityConfig, Entity};
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct StateStore {
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) dnd: DndStore,
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) resize: ResizeStore,
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) scroll: ScrollStore,
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) edit: TextEditStore,
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) focus: FocusStore,
 }
 

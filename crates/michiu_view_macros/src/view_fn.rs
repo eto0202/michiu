@@ -19,7 +19,7 @@ enum ViewKind {
 // 構造体を作る意味がないため、`let arg = arg.unpack();` して素の  `&mut Positions` (または `&Positions`) にする。
 //
 // - `ViewMut<(A, B)>` でフィールド名が被った場合 (別モジュールの `mod_a::Data` と `mod_b::Data` が両方 `data` になる等):
-//  エラーを出して `#[dod_fn(alias(mod_a::Data = data_a))]` で別名を付けるよう案内する。
+//  エラーを出して `#[view_fn(alias(mod_a::Data = data_a))]` で別名を付けるよう案内する。
 #[expect(clippy::too_many_lines)]
 pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     let aliases = parse_aliases(attr)?;
@@ -39,7 +39,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
         let Pat::Ident(pat_ident) = pat_type.pat.as_mut() else {
             return Err(Error::new_spanned(
                 &pat_type.pat,
-                "`#[dod_fn]` requires a simple identifier pattern (e.g. `target: ViewMut<...>`) for View arguments.",
+                "`#[view_fn]` requires a simple identifier pattern (e.g. `target: ViewMut<...>`) for View arguments.",
             ));
         };
 
@@ -62,7 +62,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
             }
             Type::Tuple(tuple) => {
                 // 2要素以上のタプルはローカル構造体を生成してフィールドアクセス可能にする
-                let struct_ident = format_ident!("__DodView_{arg_ident}");
+                let struct_ident = format_ident!("__View_{arg_ident}");
                 let mut used_names: HashSet<String> = HashSet::new();
                 let mut ty_params: Vec<Ident> = Vec::new();
                 let mut field_base_tys: Vec<TokenStream> = Vec::new();
@@ -79,7 +79,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                         return Err(Error::new_spanned(
                             elem_ty,
                             format!(
-                                "duplicate field name `{name_str}` in `#[dod_fn]` view `{arg_ident}`; specify a custom name via `#[dod_fn(alias({} = custom_name))]`",
+                                "duplicate field name `{name_str}` in `#[view_fn]` view `{arg_ident}`; specify a custom name via `#[view_fn(alias({} = custom_name))]`",
                                 quote!(#elem_ty)
                             ),
                         ));
@@ -89,7 +89,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                     // 通常の具体型はそのまま書いて IDE のホバー型表示・ジャンプを維持する
                     let elem_tokens = quote!(#elem_ty);
                     let field_base_ty = if uses_any_ident(&elem_tokens, &outer_generics) {
-                        let ty_param = format_ident!("__DodT{idx}");
+                        let ty_param = format_ident!("__ViewT{idx}");
                         ty_params.push(ty_param.clone());
                         quote!(#ty_param)
                     } else {
@@ -98,11 +98,11 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                     field_base_tys.push(field_base_ty.clone());
 
                     let field_ty = match kind {
-                        ViewKind::Mut => quote!(&'__dod mut #field_base_ty),
-                        ViewKind::Ref => quote!(&'__dod #field_base_ty),
+                        ViewKind::Mut => quote!(&'__view mut #field_base_ty),
+                        ViewKind::Ref => quote!(&'__view #field_base_ty),
                     };
 
-                    let unpack_var = format_ident!("__dod_{arg_ident}_{idx}");
+                    let unpack_var = format_ident!("__view_{arg_ident}_{idx}");
                     field_defs.push(quote!(#field_ident: #field_ty));
                     field_inits.push(quote!(#field_ident: #unpack_var));
                     field_idents.push(field_ident);
@@ -138,9 +138,9 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
                 };
 
                 let struct_generics = if ty_params.is_empty() {
-                    quote!(<'__dod>)
+                    quote!(<'__view>)
                 } else {
-                    quote!(<'__dod, #(#ty_params),*>)
+                    quote!(<'__view, #(#ty_params),*>)
                 };
 
                 prelude_tokens.push(quote! {
@@ -186,15 +186,15 @@ fn gen_local_view_methods(
     let tuple_ty = quote!((#(#field_base_tys,)*));
 
     let impl_generics = if ty_params.is_empty() {
-        quote!(<'__dod>)
+        quote!(<'__view>)
     } else {
-        quote!(<'__dod, #(#ty_params),*>)
+        quote!(<'__view, #(#ty_params),*>)
     };
 
     let struct_ty_args = if ty_params.is_empty() {
-        quote!(<'__dod>)
+        quote!(<'__view>)
     } else {
-        quote!(<'__dod, #(#ty_params),*>)
+        quote!(<'__view, #(#ty_params),*>)
     };
 
     match kind {
@@ -239,7 +239,7 @@ fn gen_local_view_methods(
                     }
 
                     #[inline(always)]
-                    fn into_view(self) -> #root::ViewMut<'__dod, #tuple_ty>
+                    fn into_view(self) -> #root::ViewMut<'__view, #tuple_ty>
                     where
                         #(#mut_bounds_vec,)*
                     {
@@ -370,7 +370,7 @@ fn gen_local_view_methods(
                 #[allow(dead_code)]
                 impl #impl_generics #struct_ident #struct_ty_args {
                     #[inline(always)]
-                    fn as_view(&self) -> #root::ViewRef<'__dod, #tuple_ty>
+                    fn as_view(&self) -> #root::ViewRef<'__view, #tuple_ty>
                     where
                         #(#ref_bounds,)*
                     {
@@ -378,7 +378,7 @@ fn gen_local_view_methods(
                     }
 
                     #[inline(always)]
-                    fn narrow<Sub, Indices>(&self) -> #root::ViewRef<'__dod, Sub>
+                    fn narrow<Sub, Indices>(&self) -> #root::ViewRef<'__view, Sub>
                     where
                         #(#ref_bounds,)*
                         Sub: #root::ExtractRef<#tuple_ty, Indices>,
@@ -391,7 +391,7 @@ fn gen_local_view_methods(
                     fn split_view<Out, Marker, Indices>(&self) -> Out
                     where
                         #(#ref_bounds,)*
-                        Out: #root::ViewRefSplitOutput<'__dod, #tuple_ty, Marker, Indices>,
+                        Out: #root::ViewRefSplitOutput<'__view, #tuple_ty, Marker, Indices>,
                     {
                         let ptrs = (#(#const_ptrs,)*);
                         unsafe { Out::split_ref_output(ptrs) }
@@ -451,7 +451,7 @@ fn collect_outer_generic_names(generics: &syn::Generics) -> HashSet<String> {
     set
 }
 
-// エディタの補完を機能させるため、外側のジェネリック型や `Self` やライフタイムが含まれているときだけ `__DodT0` に逃がし、普通の型はそのまま書く
+// エディタの補完を機能させるため、外側のジェネリック型や `Self` やライフタイムが含まれているときだけ `__ViewT0` に逃がし、普通の型はそのまま書く
 fn uses_any_ident(tokens: &TokenStream, names: &HashSet<String>) -> bool {
     for tt in tokens.clone() {
         match tt {
@@ -495,7 +495,7 @@ fn parse_aliases(attr: TokenStream) -> Result<HashMap<String, Ident>> {
             }
             Ok(())
         } else {
-            Err(meta.error("unknown attribute in `#[dod_fn]`; expected `alias(...)`"))
+            Err(meta.error("unknown attribute in `#[view_fn]`; expected `alias(...)`"))
         }
     });
 
@@ -538,7 +538,7 @@ fn resolve_field_ident(ty: &Type, aliases: &HashMap<String, Ident>) -> Result<Id
     let Type::Path(type_path) = ty else {
         return Err(Error::new_spanned(
             ty,
-            "cannot infer field name from non-path type; specify an alias via `#[dod_fn(alias(...))]`",
+            "cannot infer field name from non-path type; specify an alias via `#[view_fn(alias(...))]`",
         ));
     };
 

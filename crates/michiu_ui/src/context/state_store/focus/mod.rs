@@ -1,5 +1,5 @@
 use crate::Entity;
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 
 mod system;
 
@@ -106,12 +106,12 @@ pub struct FocusOptions {
     pub scroll_into_view: bool,
 }
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub FocusCurrentScrollReq(pub Option<FocusScrollRequest>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub(crate) struct FocusStore {
     pub(crate) focus_pending_scroll_into_view: FocusCurrentScrollReq,
 }

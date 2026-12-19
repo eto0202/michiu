@@ -1,12 +1,12 @@
 use crate::{CapacityConfig, Entity, LayoutPoint, Modifier, define_sparse_secondary};
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 use slotmap::SparseSecondaryMap;
 
 mod system;
 
 define_sparse_secondary!(pub struct ScrollbarStylesSparse(ScrollBarState));
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub(crate) struct ScrollbarStore {
     pub(crate) bar_styles: ScrollbarStylesSparse,
 }

@@ -3,7 +3,7 @@
 use crate::{
     ViewMut, ViewRef,
     split::{TagMut, TagRef},
-    store::{BorrowAccessSpec, DodBorrowOutput, DodTask, FetchMut, FetchRef, RangeNode},
+    store::{BorrowAccessSpec, BorrowOutput, Task, FetchMut, FetchRef, RangeNode},
 };
 
 impl<Store, T0, P0> BorrowAccessSpec<Store> for ((TagMut<T0>,), (P0,))
@@ -13,7 +13,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0> DodTask<Store, (TagMut<T0>,), (P0,), Out> for F
+impl<Store, F, Out, T0, P0> Task<Store, (TagMut<T0>,), (P0,), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>) -> Out,
     T0: FetchMut<Store, P0>,
@@ -27,7 +27,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0> DodBorrowOutput<'a, Store, (TagMut<T0>,), (P0,)> for ViewMut<'a, T0>
+impl<'a, Store, T0, P0> BorrowOutput<'a, Store, (TagMut<T0>,), (P0,)> for ViewMut<'a, T0>
 where
     T0: FetchMut<Store, P0>,
 {
@@ -46,7 +46,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0> DodTask<Store, (TagRef<T0>,), (P0,), Out> for F
+impl<Store, F, Out, T0, P0> Task<Store, (TagRef<T0>,), (P0,), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>) -> Out,
     T0: FetchRef<Store, P0>,
@@ -60,7 +60,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0> DodBorrowOutput<'a, Store, (TagRef<T0>,), (P0,)> for ViewRef<'a, T0>
+impl<'a, Store, T0, P0> BorrowOutput<'a, Store, (TagRef<T0>,), (P0,)> for ViewRef<'a, T0>
 where
     T0: FetchRef<Store, P0>,
 {
@@ -79,7 +79,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1> DodTask<Store, (TagMut<T0>, TagMut<T1>), (P0, P1), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1> Task<Store, (TagMut<T0>, TagMut<T1>), (P0, P1), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>,
@@ -93,7 +93,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>), (P0, P1)> for (ViewMut<'a, T0>, ViewMut<'a, T1>)
+impl<'a, Store, T0, P0, T1, P1> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>), (P0, P1)> for (ViewMut<'a, T0>, ViewMut<'a, T1>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>,
 {
@@ -112,7 +112,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1> DodTask<Store, (TagMut<T0>, TagRef<T1>), (P0, P1), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1> Task<Store, (TagMut<T0>, TagRef<T1>), (P0, P1), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>,
@@ -126,7 +126,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>), (P0, P1)> for (ViewMut<'a, T0>, ViewRef<'a, T1>)
+impl<'a, Store, T0, P0, T1, P1> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>), (P0, P1)> for (ViewMut<'a, T0>, ViewRef<'a, T1>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>,
 {
@@ -145,7 +145,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1> DodTask<Store, (TagRef<T0>, TagMut<T1>), (P0, P1), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1> Task<Store, (TagRef<T0>, TagMut<T1>), (P0, P1), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>,
@@ -159,7 +159,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>), (P0, P1)> for (ViewRef<'a, T0>, ViewMut<'a, T1>)
+impl<'a, Store, T0, P0, T1, P1> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>), (P0, P1)> for (ViewRef<'a, T0>, ViewMut<'a, T1>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>,
 {
@@ -178,7 +178,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1> DodTask<Store, (TagRef<T0>, TagRef<T1>), (P0, P1), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1> Task<Store, (TagRef<T0>, TagRef<T1>), (P0, P1), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>,
@@ -192,7 +192,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>), (P0, P1)> for (ViewRef<'a, T0>, ViewRef<'a, T1>)
+impl<'a, Store, T0, P0, T1, P1> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>), (P0, P1)> for (ViewRef<'a, T0>, ViewRef<'a, T1>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>,
 {
@@ -211,7 +211,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchMut<Store, P2>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>,
@@ -225,7 +225,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>,
 {
@@ -244,7 +244,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchRef<Store, P2>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>,
@@ -258,7 +258,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>,
 {
@@ -277,7 +277,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchMut<Store, P2>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>,
@@ -291,7 +291,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>,
 {
@@ -310,7 +310,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchRef<Store, P2>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>,
@@ -324,7 +324,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>,
 {
@@ -343,7 +343,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchMut<Store, P2>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>,
@@ -357,7 +357,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>,
 {
@@ -376,7 +376,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchRef<Store, P2>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>,
@@ -390,7 +390,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>,
 {
@@ -409,7 +409,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchMut<Store, P2>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>,
@@ -423,7 +423,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>,
 {
@@ -442,7 +442,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchRef<Store, P2>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2> DodTask<Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2> Task<Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>,
@@ -456,7 +456,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>), (P0, P1, P2)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>,
 {
@@ -475,7 +475,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
@@ -489,7 +489,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -508,7 +508,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
@@ -522,7 +522,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -541,7 +541,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
@@ -555,7 +555,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -574,7 +574,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
@@ -588,7 +588,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -607,7 +607,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
@@ -621,7 +621,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -640,7 +640,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
@@ -654,7 +654,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -673,7 +673,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
@@ -687,7 +687,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -706,7 +706,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchMut<Store, P0>>::RANGES, true), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
@@ -720,7 +720,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagMut<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewMut<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchMut<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -739,7 +739,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
@@ -753,7 +753,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -772,7 +772,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
@@ -786,7 +786,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -805,7 +805,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
@@ -819,7 +819,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -838,7 +838,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchMut<Store, P1>>::RANGES, true), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
@@ -852,7 +852,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagMut<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewMut<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchMut<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -871,7 +871,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
@@ -885,7 +885,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -904,7 +904,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchMut<Store, P2>>::RANGES, true), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
@@ -918,7 +918,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagMut<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewMut<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchMut<Store, P2>, T3: FetchRef<Store, P3>,
 {
@@ -937,7 +937,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchMut<Store, P3>>::RANGES, true)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
@@ -951,7 +951,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagMut<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewMut<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchMut<Store, P3>,
 {
@@ -970,7 +970,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(<T0 as FetchRef<Store, P0>>::RANGES, false), (<T1 as FetchRef<Store, P1>>::RANGES, false), (<T2 as FetchRef<Store, P2>>::RANGES, false), (<T3 as FetchRef<Store, P3>>::RANGES, false)];
 }
 
-impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> DodTask<Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
+impl<Store, F, Out, T0, P0, T1, P1, T2, P2, T3, P3> Task<Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3), Out> for F
 where
     F: for<'a> FnMut(ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>) -> Out,
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
@@ -984,7 +984,7 @@ where
     }
 }
 
-impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> DodBorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
+impl<'a, Store, T0, P0, T1, P1, T2, P2, T3, P3> BorrowOutput<'a, Store, (TagRef<T0>, TagRef<T1>, TagRef<T2>, TagRef<T3>), (P0, P1, P2, P3)> for (ViewRef<'a, T0>, ViewRef<'a, T1>, ViewRef<'a, T2>, ViewRef<'a, T3>)
 where
     T0: FetchRef<Store, P0>, T1: FetchRef<Store, P1>, T2: FetchRef<Store, P2>, T3: FetchRef<Store, P3>,
 {

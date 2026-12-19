@@ -10,19 +10,19 @@ use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
 use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 
-// #[dod_fn] 付きの関数を store.run() した際も Mut/Ref 競合が弾かれるか
-#[michiu_view::dod_fn]
+// #[view_fn] 付きの関数を store.run() した際も Mut/Ref 競合が弾かれるか
+#[michiu_view::view_fn]
 fn err_conflict_fn(
     mut target: ViewMut<'_, (TestVec, TestSecondaryMap)>,
     deps: ViewRef<'_, (TestVec, TestSlotMap)>,
 ) {
     let _ = (target.test_vec.len(), deps.test_slot_map.len());
 }
-fn test_dod_fn_run_conflict_must_fail() {
+fn test_view_fn_run_conflict_must_fail() {
     let mut store = FnTestStore::default();
     store.run(err_conflict_fn);
 }
 
 fn main() {
-    test_dod_fn_run_conflict_must_fail();
+    test_view_fn_run_conflict_must_fail();
 }

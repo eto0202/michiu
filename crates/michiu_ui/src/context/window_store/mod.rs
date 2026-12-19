@@ -1,10 +1,10 @@
 use crate::{Entity, LayoutSize};
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 use windows::Win32::UI::Input::Ime::HIMC;
 
 mod system;
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd)]
     pub WindowScaleFactor(pub f32);
 
@@ -21,7 +21,7 @@ dod_cols! {
     pub WindowVisibilityMargin(pub Option<LayoutSize>);
 }
 
-#[derive(Clone, DodStore)]
+#[derive(Clone, ViewStore)]
 pub struct WindowStore {
     pub(crate) win_scale_factor: WindowScaleFactor,
     pub(crate) win_is_resized: WindowIsResized,

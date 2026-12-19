@@ -3,7 +3,7 @@ use crate::{
     MichiuString, TextSpan, define_sparse_secondary, soa::MichiuSoA,
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
-use michiu_view::{DodCol, DodStore, dod_cols};
+use michiu_view::{ViewCol, ViewStore, view_cols};
 use slotmap::SparseSecondaryMap;
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ define_sparse_secondary!(pub struct ContTextSparse(MichiuString));
 define_sparse_secondary!(pub struct ContTextSpansSparse(Vec<TextSpan>));
 define_sparse_secondary!(pub struct ContInputSparse(InputContents));
 
-#[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct ContExternalTextureSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalTexture>>);
 
@@ -45,7 +45,7 @@ impl std::fmt::Debug for ContExternalTextureSparse {
     }
 }
 
-#[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct ContExternalVisualSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalVisual>>);
 
@@ -77,7 +77,7 @@ impl std::fmt::Debug for ContExternalVisualSparse {
     }
 }
 
-#[derive(Default, Clone, Deref, DerefMut, IntoIterator, DodCol)]
+#[derive(Default, Clone, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
 pub struct ContExternalMaskSparse(pub SparseSecondaryMap<Entity, Arc<dyn ExternalMask>>);
 
@@ -109,12 +109,12 @@ impl std::fmt::Debug for ContExternalMaskSparse {
     }
 }
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Default, Clone)]
     pub ContCutText(pub Option<MichiuString>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct ContentStore {
     pub(crate) cont_text_contents: ContTextSparse,
     pub(crate) cont_text_spans: ContTextSpansSparse,

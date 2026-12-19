@@ -11,23 +11,23 @@ use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 
 // 同名型のフィールド名衝突（alias なし）
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn err_duplicate_field_name(_target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {}
 
 // 未知の属性オプション
-#[michiu_view::dod_fn(foo(TestVec = v))]
+#[michiu_view::view_fn(foo(TestVec = v))]
 fn err_unknown_attr(_target: ViewMut<'_, (TestVec, TestSlotMap)>) {}
 
 // パス型以外（非パス型）を alias なしで指定
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn err_non_path_type(_target: ViewMut<'_, ((TestVec,), TestSlotMap)>) {}
 
 // View引数が識別子パターンでない（タプル分解や _ ワイルドカード）
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn err_non_ident_pat(_: ViewMut<'_, (TestVec, TestSlotMap)>) {}
 
 // 展開後の ViewRef に対する変更がちゃんと弾かれるか
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn err_mutate_via_view_ref(deps: ViewRef<'_, (TestVec, TestSecondaryMap)>, k: Key) {
     deps.test_vec.push(k);
 }

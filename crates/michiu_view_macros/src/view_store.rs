@@ -10,7 +10,7 @@ enum FieldKind {
     Opaque,
 }
 
-// impl_dod_store! と同じ
+// impl_view_store! と同じ
 //
 // `offset_terms` で足し算の式を組み立てている理由:
 //
@@ -22,29 +22,29 @@ enum FieldKind {
 //
 // 型の重複は生成前に `HashSet` で型名 (空白を除去して正規化) をチェックしエラー表示。
 //
-// `crate::dod_col::gen_dod_target_impls(&quote!(#store_ident), &root)` を呼んで、`WorldStore` 自身にも RefTarget 〜 FetchMut の10トレイトを自動付与。
-// これにより、他のさらに大きな Store から `#[dod(sub)]` として丸ごと借りられるようになる。
+// `crate::view_col::gen_view_target_impls(&quote!(#store_ident), &root)` を呼んで、`WorldStore` 自身にも RefTarget 〜 FetchMut の10トレイトを自動付与。
+// これにより、他のさらに大きな Store から `#[view(sub)]` として丸ごと借りられるようになる。
 #[expect(clippy::expect_used)]
 pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
-    // dod_col と同じくジェネリクス禁止
+    // view_col と同じくジェネリクス禁止
     if !input.generics.params.is_empty() {
         return Err(Error::new_spanned(
             &input.generics,
-            "`#[derive(DodStore)]` does not support generic parameters.",
+            "`#[derive(ViewStore)]` does not support generic parameters.",
         ));
     }
 
     let Data::Struct(data_struct) = &input.data else {
         return Err(Error::new_spanned(
             input,
-            "`#[derive(DodStore)]` can only be derived for structs.",
+            "`#[derive(ViewStore)]` can only be derived for structs.",
         ));
     };
 
     let Fields::Named(fields_named) = &data_struct.fields else {
         return Err(Error::new_spanned(
             &data_struct.fields,
-            "`#[derive(DodStore)]` requires a struct with named fields.",
+            "`#[derive(ViewStore)]` requires a struct with named fields.",
         ));
     };
 
@@ -87,7 +87,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
                     }
                 });
 
-                offset_terms.push(quote!(<#fty as #root::DodStore>::SLOT_COUNT));
+                offset_terms.push(quote!(<#fty as #root::ViewStore>::SLOT_COUNT));
             }
             FieldKind::Col => {
                 // トークン列を空白除去して正規化し、同一Store内の重複カラム型を事前検出する
@@ -97,7 +97,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
                     return Err(Error::new_spanned(
                         fty,
                         format!(
-                            "duplicate column type `{}` in DodStore; wrap it in a NewType (e.g. `dod_cols!`) or mark it with `#[dod(opaque)]`",
+                            "duplicate column type `{}` in ViewStore; wrap it in a NewType (e.g. `view_cols!`) or mark it with `#[view(opaque)]`",
                             quote!(#fty)
                         ),
                     ));
@@ -124,10 +124,10 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
     }
 
     let sum_expr = quote!(#(#offset_terms)+*);
-    let dod_target_impls = crate::dod_col::gen_dod_target_impls(&quote!(#store_ident), &root);
+    let view_target_impls = crate::view_col::gen_view_target_impls(&quote!(#store_ident), &root);
 
     Ok(quote! {
-        impl #root::DodStore for #store_ident {
+        impl #root::ViewStore for #store_ident {
             const SLOT_COUNT: usize = {
                 const SUM: usize = #sum_expr;
                 if SUM == 0 { 1 } else { SUM }
@@ -136,7 +136,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
         unsafe impl #root::BorrowStoreCol<#store_ident, #root::Leaf> for #store_ident {
             const BIT_OFFSET: usize = 0;
-            const BIT_LEN: usize = <Self as #root::DodStore>::SLOT_COUNT;
+            const BIT_LEN: usize = <Self as #root::ViewStore>::SLOT_COUNT;
 
             #[inline(always)]
             unsafe fn col_ptr(store: *mut Self) -> *mut Self {
@@ -144,7 +144,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
             }
         }
 
-        #dod_target_impls
+        #view_target_impls
         #(#field_impls)*
     })
 }
@@ -153,7 +153,7 @@ fn parse_field_kind(attrs: &[syn::Attribute]) -> Result<FieldKind> {
     let mut kind: Option<FieldKind> = None;
 
     for attr in attrs {
-        if !attr.path().is_ident("dod") {
+        if !attr.path().is_ident("view") {
             continue;
         }
 
@@ -166,12 +166,12 @@ fn parse_field_kind(attrs: &[syn::Attribute]) -> Result<FieldKind> {
                 FieldKind::Col
             } else {
                 return Err(
-                    meta.error("unknown `dod` attribute; expected `sub`, `opaque`, or `col`")
+                    meta.error("unknown `view` attribute; expected `sub`, `opaque`, or `col`")
                 );
             };
 
             if kind.is_some() {
-                return Err(meta.error("conflicting `dod` attributes on the same field"));
+                return Err(meta.error("conflicting `view` attributes on the same field"));
             }
             kind = Some(next);
             Ok(())

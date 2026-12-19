@@ -145,7 +145,7 @@ pub use content_store::*;
 pub use debug_store::*;
 pub use event_store::*;
 pub use layout_store::*;
-use michiu_view::DodStore;
+use michiu_view::ViewStore;
 pub use output_store::*;
 pub use pipeline::*;
 pub use reactive_store::*;
@@ -185,54 +185,54 @@ use windows::Win32::Foundation::HWND;
 /// | | `outputs` | Absolute coordinate caches across current and previous frames |
 /// | | `acce` | Node tree synchronized with AccessKit |
 /// | **Diagnostics** | `debug` | Logs, profiling traces, and snapshot data for MichiuInspector |
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub struct Context {
     /// Responsibilities & Stored Data: Window properties
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) window: WindowStore,
 
     /// Responsibilities & Stored Data: Text layout engine and task messaging subsystem
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) system: SystemStore,
 
     /// Responsibilities & Stored Data: Signals, reactive dependencies, and effect runtimes
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) reactive: ReactiveStore,
 
     /// Responsibilities & Stored Data: Event listeners and active interaction states (hover, focus, etc.)
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) events: EventStore,
 
     /// Responsibilities & Stored Data: Text strings and dynamic input content
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) contents: ContentStore,
 
     /// Responsibilities & Stored Data: Primary entity lifecycle map and structural tree hierarchies
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) topology: TopologyStore,
 
     /// Responsibilities & Stored Data: Drag-and-drop, resize, scrolling, and text selection state
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) states: StateStore,
 
     /// Responsibilities & Stored Data: Base, current, and resolved layout measurements
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) layouts: LayoutStore,
 
     /// Responsibilities & Stored Data: Non-layout visual properties and animation states
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) renders: RenderStore,
 
     /// Responsibilities & Stored Data: Absolute coordinate caches across current and previous frames
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) outputs: OutputStore,
 
     /// Responsibilities & Stored Data: Node tree synchronized with AccessKit
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) acce: AccessibilityStore,
 
     /// Responsibilities & Stored Data: Logs, profiling traces, and snapshot data for MichiuInspector
-    #[dod(sub)]
+    #[view(sub)]
     pub(crate) debug: DebugStore,
 }
 

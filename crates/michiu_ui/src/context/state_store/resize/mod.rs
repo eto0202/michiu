@@ -1,5 +1,5 @@
 use crate::{Entity, LayoutPoint, LayoutRect, Rect, Val};
-use michiu_view::{DodStore, dod_cols};
+use michiu_view::{ViewStore, view_cols};
 
 mod system;
 
@@ -24,7 +24,7 @@ pub struct ResizingState {
     pub start_inset: Rect<Val>,
 }
 
-dod_cols! {
+view_cols! {
     #[derive(Debug, Clone)]
     pub ResizeCurrentState(pub Option<ResizingState>);
 
@@ -32,7 +32,7 @@ dod_cols! {
     pub ResizeActiveHover(pub Option<(Entity, ResizeDirection)>);
 }
 
-#[derive(DodStore)]
+#[derive(ViewStore)]
 pub(crate) struct ResizeStore {
     pub(crate) res_resizing_state: ResizeCurrentState,
     pub(crate) res_active_resize_hover: ResizeActiveHover,
