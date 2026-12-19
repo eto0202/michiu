@@ -5,6 +5,7 @@ use crate::{
     ReactiveStore, ReadSignal, TopoEntitiesSlot, TopoFlatDfsSequence, TopoParentsSecondary,
     TopologyStore, WriteSignal, execute_effect,
 };
+use michiu_view::{ViewMut, ViewRef};
 use smallvec::SmallVec;
 
 impl ReactiveStore {
@@ -188,19 +189,16 @@ impl ReactiveStore {
 
     #[inline]
     pub(crate) fn evaluate_pending_entity_effects(
-        react_pending_entity_effects: &mut ReactPendingEffectsVec,
-        react_effects: &ReactEffectsSlot,
+        mut target: ViewMut<ReactPendingEffectsVec>,
+        deps: ViewRef<ReactEffectsSlot>,
     ) {
         // レイアウトが再計算される前に、溜まっているすべてのエフェクトを評価完了させる
-        if react_pending_entity_effects.is_empty() {
+        if target.is_empty() {
             return;
         }
 
-        let pending: Vec<EffectId> = std::mem::take(react_pending_entity_effects);
-        for effect_id in pending
-            .into_iter()
-            .filter(|&id| react_effects.contains_key(id))
-        {
+        let pending: Vec<EffectId> = std::mem::take(&mut target.0);
+        for effect_id in pending.into_iter().filter(|&id| deps.contains_key(id)) {
             execute_effect(effect_id);
         }
     }
@@ -266,13 +264,5 @@ impl Context {
                 });
             }
         }
-    }
-
-    #[inline]
-    pub(crate) fn evaluate_pending_entity_effects(&mut self) {
-        ReactiveStore::evaluate_pending_entity_effects(
-            &mut self.reactive.react_pending_entity_effects,
-            &self.reactive.react_effects,
-        );
     }
 }

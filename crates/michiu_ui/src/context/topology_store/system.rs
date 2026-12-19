@@ -12,6 +12,7 @@ use crate::{
     TopoTagRegistry, TopologyStore, WindowLastSize, WindowStore, WindowVisibilityMargin,
     a11y::A11yInferenceTag,
 };
+use michiu_view::{ViewMut, ViewRef};
 use smallvec::SmallVec;
 
 #[cfg(feature = "trace-lifecycle")]
@@ -392,57 +393,56 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn rebuild_dfs_sequence(
         root: Entity,
-        topo_flat_dfs_sequence: &mut TopoFlatDfsSequence,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_children: &TopoChildrenSecondary,
-        debug: &DebugStore,
+        target: ViewMut<(TopoFlatDfsSequence, TopoIsStructureDirty)>,
+        deps: ViewRef<(TopoChildrenSecondary, DebugStore)>,
     ) {
         enum Task {
             Visit(Entity),
-            Finish { index: usize },
+            Finish { idx: usize },
         }
 
-        topo_flat_dfs_sequence.entities.clear();
-        topo_flat_dfs_sequence.subtree_sizes.clear();
+        let (dfs, is_structure_dirty) = target.unpack();
+        let (children, debug) = deps.unpack();
 
-        let mut stack = smallvec::SmallVec::<[Task; 32]>::new();
+        dfs.clear();
+
+        let mut stack = SmallVec::<[Task; 32]>::new();
         stack.push(Task::Visit(root));
 
         while let Some(task) = stack.pop() {
             match task {
-                Task::Visit(id) => {
-                    let index = topo_flat_dfs_sequence.entities.len();
+                Task::Visit(e) => {
+                    let idx = dfs.len();
 
-                    topo_flat_dfs_sequence.entities.push(id);
-                    topo_flat_dfs_sequence.subtree_sizes.push(0);
+                    dfs.push(e, 0);
 
                     // 子孫の処理が終わった後にポップされるよう先に Finish を積む
-                    stack.push(Task::Finish { index });
+                    stack.push(Task::Finish { idx });
 
                     // 子ノードを逆順で積む
-                    let children_list = topo_children.at(id);
+                    let children_list = children.at(e);
                     let len = children_list.len();
                     for i in (0..len).rev() {
                         stack.push(Task::Visit(children_list[i]));
                     }
                 }
-                Task::Finish { index } => {
+                Task::Finish { idx } => {
                     // 子孫がすべて entities に追加し終わったので、
                     // 現在の全体の長さ - 自分が追加されたときのインデックスがそのままサブツリーサイズ
-                    let diff = topo_flat_dfs_sequence.entities.len() - index;
+                    let diff = dfs.entities.len() - idx;
                     let subtree_size: u32 = diff
                         .try_into()
                         .map_err(|e| MichiuUiError::ExceedsSubtreeLimit { source: e })
                         .unwrap_or_trace(None, debug);
-                    topo_flat_dfs_sequence.subtree_sizes[index] = subtree_size;
+                    dfs.subtree_sizes[idx] = subtree_size;
                 }
             }
         }
-        *topo_is_structure_dirty = false.into();
+        *is_structure_dirty = false.into();
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, debug, || MichiuTrace::Dfs {
-            after: Arc::from(topo_flat_dfs_sequence.entities.0.clone()),
+            after: Arc::from(dfs.entities.0.clone()),
             add: Some("Here, the is_structure_dirty flag changes to false.")
         });
     }
@@ -556,15 +556,19 @@ impl TopologyStore {
     ) -> Option<Entity> {
         // すでにフラットシーケンスが構築されていればその先頭、
         // 無ければ topo_parents マップをスキャンして親が None の生存要素をフォールバック解決します
-        topo_flat_dfs_sequence.first().copied().or_else(|| {
-            topo_parents
-                .iter()
-                .find(|&(id, &parent_id)| {
-                    // 親が None かつ、要素 id 自体が topo_entities に生存しているか
-                    parent_id.is_none() && topo_entities.contains_key(id)
-                })
-                .map(|(id, _)| id)
-        })
+        topo_flat_dfs_sequence
+            .entities
+            .first()
+            .copied()
+            .or_else(|| {
+                topo_parents
+                    .iter()
+                    .find(|&(id, &parent_id)| {
+                        // 親が None かつ、要素 id 自体が topo_entities に生存しているか
+                        parent_id.is_none() && topo_entities.contains_key(id)
+                    })
+                    .map(|(id, _)| id)
+            })
     }
 
     /// 直近の親要素（1世代上）が特定のインタラクション状態を持っているか検証

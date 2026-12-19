@@ -6,7 +6,6 @@ use derive_more::{Deref, DerefMut, IntoIterator};
 use michiu_view::{ViewCol, ViewStore, view_cols};
 use slotmap::{SecondaryMap, SlotMap};
 use smallvec::SmallVec;
-use std::ops::{Deref, DerefMut};
 
 mod system;
 
@@ -43,20 +42,22 @@ pub struct TopoFlatDfsSequence {
     pub(crate) entities: FlatDfsSequenceVec,
     pub(crate) subtree_sizes: SubtreeSizesVec,
 }
-impl Deref for TopoFlatDfsSequence {
-    type Target = FlatDfsSequenceVec;
-    #[inline]
-    fn deref(&self) -> &Self::Target {
-        &self.entities
-    }
-}
-impl DerefMut for TopoFlatDfsSequence {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.entities
-    }
-}
 impl TopoFlatDfsSequence {
+    #[inline]
+    pub(crate) fn len(&self) -> usize {
+        self.entities.len()
+    }
+    #[inline]
+    pub(crate) fn push(&mut self, e: Entity, size: u32) {
+        self.entities.push(e);
+        self.subtree_sizes.push(size);
+    }
+    #[inline]
+    pub(crate) fn clear(&mut self) {
+        self.entities.clear();
+        self.subtree_sizes.clear();
+    }
+    #[inline]
     pub(crate) fn iter_skippable(&self) -> DfsSkippableIter<'_> {
         DfsSkippableIter {
             entities: &self.entities,

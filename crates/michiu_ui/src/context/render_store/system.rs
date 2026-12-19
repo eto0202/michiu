@@ -153,9 +153,9 @@ impl RenderStore {
     pub(crate) fn does_state_require_layout(
         id: Entity,
         state_flag: u128,
-        rnd_interaction: &RenderInteractionSecondary,
+        deps: ViewRef<RenderInteractionSecondary>,
     ) -> bool {
-        let Some(interaction) = rnd_interaction.find(id) else {
+        let Some(interaction) = deps.find(id) else {
             return false;
         };
 

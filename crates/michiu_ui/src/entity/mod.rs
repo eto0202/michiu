@@ -267,13 +267,14 @@ pub mod input_func;
 use crate::{
     BasicLayout, ComponentMask, Context, EffectCategory, ExternalMask, ExternalTexture,
     ExternalVisual, FlexLayout, FocusScrollRequest, IntoChildren, IntoEffectProp, IntoOptionProp,
-    IntoProp, IntoTextProp, LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier, ReadSignal,
-    ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle, SystemStore, Val,
-    VisualProperty, a11y::A11yInferenceTag, div_n,
+    IntoProp, IntoTextProp, LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier,
+    ReactiveStore, ReadSignal, ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle,
+    SystemStore, Val, VisualProperty, a11y::A11yInferenceTag, div_n,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, MichiuTrace, trace_lifecycle};
 use accesskit::{Node, Role};
+use michiu_view::prelude::ViewStoreExt;
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
@@ -315,7 +316,7 @@ pub fn build_ui(cx: &mut Context, f: impl FnOnce() -> Entity) -> Entity {
 
         // ツリーのすべてのトポロジーおよび provide 関係が組み上がったこの瞬間に、
         // キューされて保留されていた全子孫要素のエフェクトを一括して初回評価
-        (*current).evaluate_pending_entity_effects();
+        (*current).run(ReactiveStore::evaluate_pending_entity_effects);
     }
 
     #[cfg(feature = "trace-lifecycle")]

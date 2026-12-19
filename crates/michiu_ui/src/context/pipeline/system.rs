@@ -259,19 +259,19 @@ impl Pipeline {
             mask.unset(state_flag);
         }
 
-        let resolve_entity = |cx: &mut Context, e: Entity| {
+        let resolve_layout = |cx: &mut Context, e: Entity| {
             // 状態変化の発生時に即座に動的なスタイルを解決する
-            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                RenderStore::resolve_entity_style_state(e, true, target, deps);
-            });
+            let (target, deps) = cx.borrow();
+            RenderStore::resolve_entity_style_state(e, true, target, deps);
             // この要素のアクティブレイアウトキャッシュを差分更新
-            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                LayoutStore::update_resolved_active_layout_cache(e, target, deps);
-            });
+            let (target, deps) = cx.borrow();
+            LayoutStore::update_resolved_active_layout_cache(e, target, deps);
         };
 
         let mark_dirty = |cx: &mut Context, id: Entity| {
-            if RenderStore::does_state_require_layout(id, state_flag, &cx.renders.rnd_interaction) {
+            let require_layout =
+                RenderStore::does_state_require_layout(id, state_flag, cx.borrow());
+            if require_layout {
                 LayoutStore::mark_layout_dirty(
                     id,
                     &mut cx.topology.topo_active_masks,
@@ -289,7 +289,7 @@ impl Pipeline {
             );
         };
 
-        resolve_entity(cx, e);
+        resolve_layout(cx, e);
 
         // 親から子方向へのスタイル解決の伝播
         for child_id in cx.topology.topo_children.at(e).clone() {
@@ -300,7 +300,7 @@ impl Pipeline {
                 .has(ComponentMask::STYLE_INTERACTION_PARENT);
 
             if has_parent {
-                resolve_entity(cx, e);
+                resolve_layout(cx, e);
                 mark_dirty(cx, child_id);
             }
         }
@@ -317,7 +317,7 @@ impl Pipeline {
 
                 // 先祖要素が within スタイルを持っている場合のみそのスタイル評価を実行
                 if has_within {
-                    resolve_entity(cx, e);
+                    resolve_layout(cx, e);
                     mark_dirty(cx, parent_id);
                 }
             }
@@ -389,10 +389,7 @@ impl Pipeline {
         });
 
         // トポロジーが完全に完成したビルド完了後、または同期直前に、溜めてある初回評価を一挙に実行
-        ReactiveStore::evaluate_pending_entity_effects(
-            &mut cx.reactive.react_pending_entity_effects,
-            &cx.reactive.react_effects,
-        );
+        cx.run(ReactiveStore::evaluate_pending_entity_effects);
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
@@ -430,13 +427,8 @@ impl Pipeline {
 
         // DFSツリーシーケンスの再構築
         if cx.topology.topo_is_structure_dirty.0 {
-            TopologyStore::rebuild_dfs_sequence(
-                root,
-                &mut cx.topology.topo_flat_dfs_sequence,
-                &mut cx.topology.topo_is_structure_dirty,
-                &cx.topology.topo_children,
-                &cx.debug,
-            );
+            let (target, deps) = cx.borrow();
+            TopologyStore::rebuild_dfs_sequence(root, target, deps);
 
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {

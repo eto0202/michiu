@@ -377,13 +377,9 @@ fn test_rebuild_dfs_sequence() {
     let mut dfs_seq = TopoFlatDfsSequence::default();
     f.topo_is_structure_dirty.0 = true;
 
-    TopologyStore::rebuild_dfs_sequence(
-        root,
-        &mut dfs_seq,
-        &mut f.topo_is_structure_dirty,
-        &f.topo_children,
-        &f.debug,
-    );
+    let target = (&mut dfs_seq, &mut f.topo_is_structure_dirty).into();
+    let deps = (&f.topo_children, &f.debug).into();
+    TopologyStore::rebuild_dfs_sequence(root, target, deps);
 
     // 先行順で並んでいること
     assert_eq!(dfs_seq.entities.as_slice(), &[root, c1, gc1, gc2, c2]);

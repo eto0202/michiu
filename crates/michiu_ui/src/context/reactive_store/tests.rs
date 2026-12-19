@@ -1,5 +1,7 @@
 #![expect(clippy::unwrap_used)]
 
+use michiu_view::prelude::ViewStoreExt;
+
 use super::*;
 use crate::*;
 use std::sync::Arc;
@@ -345,12 +347,7 @@ fn test_evaluate_pending_entity_effects() {
     // 評価前は 0 回
     assert_eq!(call_count.load(Ordering::SeqCst), 0);
 
-    with_context(|c| {
-        ReactiveStore::evaluate_pending_entity_effects(
-            &mut c.reactive.react_pending_entity_effects,
-            &c.reactive.react_effects,
-        );
-    });
+    with_context(|c| c.run(ReactiveStore::evaluate_pending_entity_effects));
 
     // 評価されて 1 回になり、キューが空になる
     assert_eq!(call_count.load(Ordering::SeqCst), 1);

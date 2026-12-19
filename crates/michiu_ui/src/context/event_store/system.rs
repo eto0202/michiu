@@ -10,7 +10,7 @@ use crate::{
     handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
-use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
+use michiu_view::prelude::ViewStoreExt;
 use std::ops::Range;
 
 impl EventStore {
@@ -161,9 +161,8 @@ impl EventStore {
             // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
             if Some(prev) != now {
                 // スタイルの再解決を叩き、上書きされていた vis.cursor を本来のカーソル（通常ホバー/ベース等）へ復旧
-                cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                    RenderStore::resolve_entity_style_state(prev, false, target, deps);
-                });
+                let (target, deps) = cx.borrow();
+                RenderStore::resolve_entity_style_state(prev, false, target, deps);
                 RenderStore::mark_render_dirty(
                     prev,
                     &mut cx.topology.topo_active_masks,
@@ -848,7 +847,7 @@ impl EventStore {
 
     /// キーボードフォーカスを次の適格な要素へ巡回
     pub(crate) fn cycle_keyboard_focus_internal(cx: &mut Context, reverse: bool) {
-        if cx.topology.topo_flat_dfs_sequence.is_empty() {
+        if cx.topology.topo_flat_dfs_sequence.entities.is_empty() {
             return;
         }
 
@@ -860,6 +859,7 @@ impl EventStore {
             .and_then(|id| {
                 cx.topology
                     .topo_flat_dfs_sequence
+                    .entities
                     .iter()
                     .position(|&x| x == id)
             })
@@ -874,7 +874,13 @@ impl EventStore {
                 (start_idx + i) % len
             };
 
-            let Some(candidate_id) = cx.topology.topo_flat_dfs_sequence.get(idx).copied() else {
+            let Some(candidate_id) = cx
+                .topology
+                .topo_flat_dfs_sequence
+                .entities
+                .get(idx)
+                .copied()
+            else {
                 continue;
             };
 
