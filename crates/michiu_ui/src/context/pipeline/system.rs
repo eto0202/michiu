@@ -489,16 +489,7 @@ impl Pipeline {
 
         // ダブルバッファをスワップし、1回目の出力座標を決定
         // scroll_size を正しく算出するため、スワップおよび一旦コンテンツの out_rects のみを確定
-        std::mem::swap(
-            &mut cx.outputs.out_rects.0,
-            &mut cx.outputs.out_prev_rects.0,
-        );
-        std::mem::swap(
-            &mut cx.outputs.out_clip_rects.0,
-            &mut cx.outputs.out_prev_clip_rects.0,
-        );
-        cx.outputs.out_rects.clear();
-        cx.outputs.out_clip_rects.clear();
+        OutputStore::swap_buffer(cx.borrow());
 
         Pipeline::resolve_first_pass_rects(
             &scrollbar_els,

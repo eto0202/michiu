@@ -1,4 +1,4 @@
-use michiu_view::{ViewRef, view_fn};
+use michiu_view::{ViewMut, ViewRef, view_fn};
 
 use crate::{
     AlignItems, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, EventCurrentPointerPos,
@@ -11,7 +11,24 @@ use crate::{
 };
 
 impl OutputStore {
+    #[inline]
+    pub(crate) fn swap_buffer(
+        target: ViewMut<(
+            OutRectsSecondary,
+            OutPrevRectsSecondary,
+            OutClipRectsSecondary,
+            OutPrevClipRectsSecondary,
+        )>,
+    ) {
+        let (rects, prev_rects, clip, prev_clip) = target.unpack();
+        std::mem::swap(&mut rects.0, &mut prev_rects.0);
+        std::mem::swap(&mut clip.0, &mut prev_clip.0);
+        rects.clear();
+        clip.clear();
+    }
+
     #[track_caller]
+    #[inline]
     pub(crate) fn has_parent_changed(
         id: Entity,
         topo_active_masks: &TopoMasksSecondary,
@@ -31,6 +48,7 @@ impl OutputStore {
     }
 
     /// ウィンドウ範囲内に要素の可視領域が一部でも重なっているか（可視かどうか）
+    #[inline]
     pub(crate) fn intersects_window(
         id: Entity,
         win_last_size: WindowLastSize,
@@ -65,6 +83,7 @@ impl OutputStore {
     }
 
     /// 指定の要素（target）の可視領域と一部でも重なっているか
+    #[inline]
     pub(crate) fn intersects_rect(
         id: Entity,
         target: Entity,
@@ -308,6 +327,7 @@ impl OutputStore {
 
     /// 現在テキスト選択ドラッグ中かつ、マウスポインタが要素の可視境界外にあるかを判定
     #[track_caller]
+    #[inline]
     pub(crate) fn is_drag_autoscroll_active(
         evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &EventCurrentPointerPos,
