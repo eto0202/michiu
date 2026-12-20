@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::*;
+use michiu_view::{ViewMut, ViewRef};
 use slotmap::SlotMap;
 use smallvec::SmallVec;
 use std::time::Duration;
@@ -434,21 +435,27 @@ fn test_length_to_px_and_edge_insets() {
 #[test]
 fn test_resolve_taffy_style_and_scrollbar() {
     let (_sm, e) = setup_entity();
-    let basic = BasicLayout {
+
+    let mut basic = LayoutResolvedBasicSecondary::default();
+    let flex = LayoutResolvedFlexSecondary::default();
+    let mut bar_styles = ScrollbarStylesSparse::default();
+    let debug = DebugStore::default();
+
+    let layout = BasicLayout {
         aspect_ratio: Some(16.0 / 9.0),
         ..Default::default()
     };
-
-    let flex = FlexLayout::default();
-    let mut bar_styles = ScrollbarStylesSparse::default();
+    basic.insert(e, layout);
 
     // スクロールバーなし
-    let style1 = LayoutStore::resolve_taffy_style(e, &basic, &flex, &bar_styles);
+    let deps = ViewRef::from((&basic, &flex, &bar_styles, &debug));
+    let style1 = LayoutStore::resolve_taffy_style(e, deps);
+
     assert_eq!(style1.aspect_ratio, Some(16.0 / 9.0));
     assert_eq!(style1.scrollbar_width, 0.0);
 
-    // ode::Layout のスクロールバー設定時
-    let s_style = crate::ScrollbarStyle {
+    // ScrollbarMode::Layout のスクロールバー設定時
+    let s_style = ScrollbarStyle {
         mode: ScrollbarMode::Layout,
         display: ScrollbarDisplay::Auto,
         width: 14.0,
@@ -460,38 +467,40 @@ fn test_resolve_taffy_style_and_scrollbar() {
     };
     bar_styles.insert(e, s_state);
 
-    let style2 = LayoutStore::resolve_taffy_style(e, &basic, &flex, &bar_styles);
+    let deps = ViewRef::from((&basic, &flex, &bar_styles, &debug));
+    let style2 = LayoutStore::resolve_taffy_style(e, deps);
+
     assert_eq!(style2.scrollbar_width, 14.0);
 }
 
 #[test]
 fn test_set_taffy_style_and_local_rect() {
     let (_sm, e) = setup_entity();
-    let debug = DebugStore::new();
 
     let mut tree: LayoutTaffyTree = taffy::TaffyTree::new().into();
     let mut taffy_nodes = LayoutTaffyNodesSecondary::default();
+    let mut basic = LayoutResolvedBasicSecondary::default();
+    let mut flex = LayoutResolvedFlexSecondary::default();
     let bar_styles = ScrollbarStylesSparse::default();
+    let debug = DebugStore::default();
 
-    let node = tree.0.new_leaf(taffy::Style::default()).unwrap();
+    let node = tree.new_leaf(taffy::Style::default()).unwrap();
     taffy_nodes.insert(e, node);
 
-    let basic = BasicLayout {
+    let b_layout = BasicLayout {
         aspect_ratio: Some(2.0),
         ..Default::default()
     };
-    let flex = FlexLayout::default();
+    let f_layout = FlexLayout::default();
+
+    basic.insert(e, b_layout);
+    flex.insert(e, f_layout);
 
     // set_taffy_style の呼び出し
-    LayoutStore::set_taffy_style(
-        e,
-        &basic,
-        &flex,
-        &mut tree,
-        &taffy_nodes,
-        &bar_styles,
-        &debug,
-    );
+    let target = ViewMut::from(&mut tree);
+    let deps = ViewRef::from((&taffy_nodes, &basic, &flex, &bar_styles, &debug));
+    LayoutStore::set_taffy_style(e, target, deps);
+
     assert_eq!(tree.style(node).unwrap().aspect_ratio, Some(2.0));
 
     // レイアウト未計算時は ZERO が返る

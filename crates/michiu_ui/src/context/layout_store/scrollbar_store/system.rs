@@ -1,7 +1,7 @@
 use crate::{
-    BasicLayout, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, Entity, EventInteractionStates,
-    LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
-    LayoutPoint, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
+    BasicLayout, DebugStore, Display, Entity, EventInteractionStates, LayoutBaseBasicSecondary,
+    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint,
+    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, OutRectsSecondary, Rect,
     RenderActiveTransitionsSparse, RenderBaseVisualSecondary, RenderDirtyEntitiesVec,
     RenderInteractionSecondary, RenderStore, RenderVisualSecondary, ResolvedGeometry,
@@ -499,8 +499,6 @@ impl ScrollbarStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
-
         ScrollbarStore::update_scrollbar_entity_layout(e, size, inset, target.narrow());
         ScrollbarStore::update_scrollbar_entity_opacity(e, opacity, target.narrow());
 
@@ -508,22 +506,8 @@ impl ScrollbarStore {
         let (sub_target, sub_deps) = target.with_ref(deps.as_view()).into_split_view();
         LayoutStore::update_resolved_active_layout_cache(e, sub_target, sub_deps);
 
-        let basic = target
-            .layout_resolved_basic_secondary
-            .find_or(e, &DEFAULT_BASIC, debug);
-        let flex = target
-            .layout_resolved_flex_secondary
-            .find_or(e, &DEFAULT_FLEX, debug);
-
-        LayoutStore::set_taffy_style(
-            e,
-            basic,
-            flex,
-            target.layout_taffy_tree,
-            deps.layout_taffy_nodes_secondary,
-            deps.scrollbar_styles_sparse,
-            debug,
-        );
+        let (sub_target, sub_deps) = target.with_ref(deps.as_view()).into_split_view();
+        LayoutStore::set_taffy_style(e, sub_target, sub_deps);
     }
 
     /// スクロールバー用要素をレイアウト上から安全に隠します。

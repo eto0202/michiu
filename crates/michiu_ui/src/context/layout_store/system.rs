@@ -1,13 +1,14 @@
 use michiu_view::{ViewMut, ViewRef, view_fn};
 
 use crate::{
-    BasicLayout, ComponentMask, Context, DebugStore, EdgeInsets, Entity, FlexLayout,
-    InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
-    LayoutFlexSecondary, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary,
-    LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, ModTarget,
-    Modifier, PropertyList, Rect, RenderActiveTransitionsSparse, RenderInteractionSecondary,
-    RenderStore, RenderVisualSecondary, ScrollbarDisplay, ScrollbarMode, ScrollbarStylesSparse,
-    TaffyResultTraceExt, TopoChildrenSecondary, TopoMasksSecondary, TopoParentsSecondary,
+    BasicLayout, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EdgeInsets,
+    Entity, FlexLayout, InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary,
+    LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutRect, LayoutResolvedBasicSecondary,
+    LayoutResolvedFlexSecondary, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
+    MichiuSoA, ModTarget, Modifier, PropertyList, Rect, RenderActiveTransitionsSparse,
+    RenderInteractionSecondary, RenderStore, RenderVisualSecondary, ScrollbarDisplay,
+    ScrollbarMode, ScrollbarStylesSparse, TaffyResultTraceExt, TopoChildrenSecondary,
+    TopoMasksSecondary, TopoParentsSecondary,
 };
 use std::sync::Arc;
 
@@ -215,12 +216,18 @@ impl LayoutStore {
 
     // Taffyスタイルを一括解決するヘルパー
     pub(crate) fn resolve_taffy_style(
-        id: Entity,
-        basic: &BasicLayout,
-        flex: &FlexLayout,
-        bar_styles: &ScrollbarStylesSparse,
+        e: Entity,
+        deps: ViewRef<(
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            ScrollbarStylesSparse,
+            DebugStore,
+        )>,
     ) -> taffy::Style {
-        let sb_style = bar_styles.find(id).map(|s| &s.style);
+        let (resolved_basic, resolved_flex, bar_styles, debug) = deps.unpack();
+        let basic = resolved_basic.find_or(e, &DEFAULT_BASIC, debug);
+        let flex = resolved_flex.find_or(e, &DEFAULT_FLEX, debug);
+        let sb_style = bar_styles.find(e).map(|s| &s.style);
 
         let style: taffy::Style = taffy::Style {
             display: basic.display.into(),
@@ -308,19 +315,22 @@ impl LayoutStore {
     #[track_caller]
     #[inline]
     pub(crate) fn set_taffy_style(
-        id: Entity,
-        basic: &BasicLayout,
-        flex: &FlexLayout,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        bar_styles: &ScrollbarStylesSparse,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(
+            LayoutTaffyNodesSecondary,
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            ScrollbarStylesSparse,
+            DebugStore,
+        )>,
     ) {
-        let taffy_style = LayoutStore::resolve_taffy_style(id, basic, flex, bar_styles);
-        let nodes = *lay_taffy_nodes.at(id);
-        lay_taffy_tree
-            .set_style(nodes, taffy_style)
-            .unwrap_or_trace(Some(id), debug);
+        let style = LayoutStore::resolve_taffy_style(e, deps.narrow());
+        let node = *deps.unpack().0.at(e); // LayoutTaffyNodesSecondary
+        target
+            .unpack()
+            .set_style(node, style)
+            .unwrap_or_trace(Some(e), deps.unpack().4);
     }
 
     #[track_caller]

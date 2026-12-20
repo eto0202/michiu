@@ -435,7 +435,7 @@ impl Pipeline {
         // 全アクティブ要素のアクティブレイアウトをクリアしてキャッシュ
         cx.run(LayoutStore::clear_resolve_layouts);
 
-        // `ViewMut<(_, _)>` でタプルの数だけ指定する理由。
+        // 備忘録: `ViewMut<(_, _)>` でタプルの数だけ指定する理由
         // `outer` や `deps` はクロージャ内でそのまま値として渡されているため、呼び出し先関数の引数型から `_` が直接逆推論される。
         // `target` はクロージャ内でメソッド呼び出しを挟んでいるため、推論の順序が以下のようになる。
         // コンパイラが `.reborrow()` を解決する際、`from_deref` フラグがある場合に `ViewMut` に `Deref` 実装があるかつ `FetchMut` の候補も単体カラムから複数タプルまで大量にあるため、後ろの `update_...` の引数型と繋ぐ前に、`target` の型が単体なのか、何要素のタプルなのかを特定しようとする。
@@ -458,19 +458,12 @@ impl Pipeline {
         });
 
         // 全スクロールバー関連IDを一括抽出
-        let scrollbar_el_ids = Pipeline::scrollbar_el_ids(&cx.layouts.scrollbar.bar_styles);
+        let scrollbar_els = cx.run(Pipeline::scrollbar_els);
 
         // Taffy永続ツリーへの差分同期
-        Pipeline::sync_dirty_styles_to_taffy(
-            &scrollbar_el_ids,
-            &mut cx.layouts.lay_taffy_tree,
-            &cx.layouts.lay_dirty_entities,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_resolved_basic,
-            &cx.layouts.lay_resolved_flex,
-            &cx.layouts.scrollbar.bar_styles,
-            &cx.debug,
-        );
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::sync_dirty_styles_to_taffy(&scrollbar_els, target, deps);
+        });
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
@@ -589,7 +582,7 @@ impl Pipeline {
         cx.outputs.out_clip_rects.clear();
 
         Pipeline::resolve_first_pass_rects(
-            &scrollbar_el_ids,
+            &scrollbar_els,
             cx.window.win_last_size,
             cx.window.win_is_resized,
             cx.window.win_visibility_margin,
@@ -1706,9 +1699,8 @@ impl Pipeline {
 impl Pipeline {
     // 全スクロールバー関連IDを一括抽出
     #[inline]
-    pub(crate) fn scrollbar_el_ids(bar_styles: &ScrollbarStylesSparse) -> HashSet<Entity> {
-        bar_styles
-            .values()
+    pub(crate) fn scrollbar_els(deps: ViewRef<ScrollbarStylesSparse>) -> HashSet<Entity> {
+        deps.values()
             .flat_map(|sb_state| {
                 [
                     sb_state.v_track_id,
@@ -1725,33 +1717,23 @@ impl Pipeline {
     /// Taffy永続ツリーへのスタイル差分同期
     #[track_caller]
     pub(crate) fn sync_dirty_styles_to_taffy(
-        scrollbar_el_ids: &HashSet<Entity>,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_dirty_entities: &LayoutDirtyEntitiesVec,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &LayoutResolvedFlexSecondary,
-        bar_styles: &ScrollbarStylesSparse,
-        debug: &DebugStore,
+        scrollbar_els: &HashSet<Entity>,
+        mut target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(
+            LayoutDirtyEntitiesVec,
+            LayoutTaffyNodesSecondary,
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            ScrollbarStylesSparse,
+            DebugStore,
+        )>,
     ) {
-        for &id in lay_dirty_entities {
-            if scrollbar_el_ids.contains(&id) {
+        // LayoutDirtyEntitiesVec
+        for &e in deps.unpack().0 {
+            if scrollbar_els.contains(&e) {
                 continue;
             }
-
-            let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
-            let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
-
-            // トランジション（アニメーション）中プロパティの現在値による上書き
-            // 削除：resolve_active_layouts の段階でアニメーション中のサイズが正しく反映されたレイアウト）が返ってくるため
-            // if let Some(active_list) = rnd_active_transitions.get(id) {}
-
-            let taffy_style = LayoutStore::resolve_taffy_style(id, basic, flex, bar_styles);
-
-            let taffy_node = *lay_taffy_nodes.at(id);
-            lay_taffy_tree
-                .set_style(taffy_node, taffy_style)
-                .unwrap_or_trace(Some(id), debug);
+            LayoutStore::set_taffy_style(e, target.reborrow(), deps.narrow());
         }
     }
 
