@@ -23,7 +23,6 @@ use crate::{
 use accesskit::{Node, Role};
 use cosmic_text::Buffer;
 use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
-use smallvec::SmallVec;
 use std::collections::HashSet;
 #[cfg(feature = "trace-lifecycle")]
 use std::sync::Arc;
@@ -472,92 +471,12 @@ impl Pipeline {
         });
 
         // Taffy 1回目レイアウト計算
-        let root_node = *cx.layouts.lay_taffy_nodes.at(root);
-        // 計測関数をクロージャとして定義
-        let measure_func = |layout: taffy::LayoutInput,
-                            _node_id: taffy::NodeId,
-                            context: Option<&mut Entity>,
-                            _style: &taffy::Style|
-         -> taffy::LayoutOutput {
-            // 幅と高さの両方がすでにスタイル（known_dims）として解決されている場合はそれを最優先する
-            if let (Some(width), Some(height)) = (
-                layout.known_dimensions.width,
-                layout.known_dimensions.height,
-            ) {
-                return taffy::LayoutOutput::from_outer_size(taffy::Size { width, height });
-            }
+        // 不可視の要素は Taffy のツリーからも削除する
+        cx.run(LayoutStore::taffy_skip_children);
 
-            // テキスト内容を持っているかチェック
-            context
-                .as_deref()
-                .copied()
-                .map_or(taffy::LayoutOutput::HIDDEN, |id| {
-                    cx.contents.cont_input_contents.measure_content(
-                        id,
-                        layout.known_dimensions,
-                        layout.available_space,
-                        &cx.topology.topo_active_masks,
-                        &cx.renders.rnd_visual,
-                        |auto_wrap, max_width| {
-                            let text = cx.contents.cont_text_contents.at(id);
-                            let font = cx.renders.rnd_visual.font(id);
-                            let text_align = cx.layouts.lay_resolved_flex.text_algin(id);
-                            let spans = cx.contents.cont_text_spans.span(id);
-                            cx.system
-                                .sys_text_engine
-                                .measure_text(text, &font, text_align, max_width, auto_wrap, spans)
-                        },
-                    )
-                })
-        };
-
-        let mut iter = cx.topology.topo_flat_dfs_sequence.iter_skippable();
-        while let Some(id) = iter.next() {
-            let taffy_node = *cx.layouts.lay_taffy_nodes.at(id);
-
-            if TopologyStore::skip_content_children_if_needed(
-                id,
-                &mut iter,
-                Some(window_size).into(),
-                cx.window.win_visibility_margin,
-                &cx.topology.topo_active_masks,
-                &cx.layouts.lay_basic,
-                &cx.outputs.out_rects,
-            ) {
-                cx.layouts
-                    .lay_taffy_tree
-                    .set_children(taffy_node, &[])
-                    .unwrap_or_trace(Some(id), &cx.debug);
-
-                iter.skip_children();
-            } else {
-                // 通常表示のノードはトポロジー通りの実際の子ノードを接続しておく
-                let real_children: SmallVec<[taffy::NodeId; 8]> = cx
-                    .topology
-                    .topo_children
-                    .at(id)
-                    .iter()
-                    .map(|&child_id| *cx.layouts.lay_taffy_nodes.at(child_id))
-                    .collect();
-
-                cx.layouts
-                    .lay_taffy_tree
-                    .set_children(taffy_node, &real_children)
-                    .unwrap_or_trace(Some(id), &cx.debug);
-            }
-        }
-
-        cx.layouts
-            .lay_taffy_tree
-            .compute_layout_with_measure(
-                root_node,
-                taffy::Size {
-                    width: taffy::AvailableSpace::Definite(window_size.width),
-                    height: taffy::AvailableSpace::Definite(window_size.height),
-                },
-                measure_func,
-            )
-            .unwrap_or_trace(Some(root), &cx.debug);
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            LayoutStore::taffy_first_measure(root, window_size, target, deps);
+        });
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {

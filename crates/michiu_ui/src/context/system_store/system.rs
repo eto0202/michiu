@@ -1,8 +1,10 @@
 use crate::{
-    Entity, InputContents, LayoutPoint, LayoutRect, MichiuSoA, ResolvedGeometry,
-    SysTextBufferSparse, SystemStore, WindowDefaultHimc,
+    ContTextSpansSparse, ContTextSparse, Entity, InputContents, LayoutPoint, LayoutRect,
+    LayoutResolvedFlexSecondary, MichiuSoA, RenderVisualSecondary, ResolvedGeometry,
+    SysTextBufferSparse, SysTextEngine, SystemStore, TextLayoutSize, WindowDefaultHimc,
 };
 use cosmic_text::Buffer;
+use michiu_view::{ViewMut, ViewRef};
 use std::rc::Rc;
 use windows::Win32::UI::Input::{
     Ime::{
@@ -174,5 +176,29 @@ impl SystemStore {
         };
 
         let _ = unsafe { ImmAssociateContext(hwnd, win_default_himc) };
+    }
+
+    #[inline]
+    pub(crate) fn measure_text(
+        e: Entity,
+        auto_wrap: bool,
+        max_width: Option<f32>,
+        target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(
+            ContTextSparse,
+            ContTextSpansSparse,
+            LayoutResolvedFlexSecondary,
+            RenderVisualSecondary,
+        )>,
+    ) -> TextLayoutSize {
+        let (contents, spans, resolved_flex, visuals) = deps.unpack();
+        let text = contents.at(e);
+        let spans = spans.span(e);
+        let text_align = resolved_flex.text_algin(e);
+        let font = visuals.font(e);
+
+        target
+            .unpack()
+            .measure_text(text, &font, text_align, max_width, auto_wrap, spans)
     }
 }

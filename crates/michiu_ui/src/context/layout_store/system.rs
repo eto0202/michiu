@@ -1,14 +1,17 @@
 use michiu_view::{ViewMut, ViewRef, view_fn};
+use smallvec::SmallVec;
 
 use crate::{
-    BasicLayout, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EdgeInsets,
-    Entity, FlexLayout, InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary,
-    LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutRect, LayoutResolvedBasicSecondary,
-    LayoutResolvedFlexSecondary, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
-    MichiuSoA, ModTarget, Modifier, PropertyList, Rect, RenderActiveTransitionsSparse,
+    BasicLayout, ComponentMask, ContInputSparse, ContTextSpansSparse, ContTextSparse, ContentStore,
+    Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EdgeInsets, Entity, FlexLayout,
+    InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec,
+    LayoutFlexSecondary, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary,
+    LayoutSize, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA,
+    ModTarget, Modifier, OutRectsSecondary, PropertyList, Rect, RenderActiveTransitionsSparse,
     RenderInteractionSecondary, RenderStore, RenderVisualSecondary, ScrollbarDisplay,
-    ScrollbarMode, ScrollbarStylesSparse, TaffyResultTraceExt, TopoChildrenSecondary,
-    TopoMasksSecondary, TopoParentsSecondary,
+    ScrollbarMode, ScrollbarStylesSparse, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TopoChildrenSecondary, TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary,
+    TopologyStore, WindowLastSize, WindowVisibilityMargin,
 };
 use std::sync::Arc;
 
@@ -383,6 +386,120 @@ impl LayoutStore {
             lay_taffy_tree
                 .add_child(parent_node, child_node)
                 .unwrap_or_trace(Some(child_id), debug);
+        }
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn taffy_first_measure(
+        root: Entity,
+        window_size: LayoutSize,
+        target: ViewMut<(SysTextEngine, ContInputSparse, LayoutTaffyTree)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasksSecondary,
+            ContTextSparse,
+            ContTextSpansSparse,
+            LayoutTaffyNodesSecondary,
+            LayoutResolvedFlexSecondary,
+            RenderVisualSecondary,
+            DebugStore,
+        )>,
+    ) {
+        let root_node = *deps.layout_taffy_nodes_secondary.at(root);
+
+        target
+            .layout_taffy_tree
+            .compute_layout_with_measure(
+                root_node,
+                taffy::Size {
+                    width: taffy::AvailableSpace::Definite(window_size.width),
+                    height: taffy::AvailableSpace::Definite(window_size.height),
+                },
+                |layout: taffy::LayoutInput, _, context: Option<&mut Entity>, _| {
+                    // 幅と高さの両方がすでにスタイル（known_dims）として解決されている場合はそれを最優先する
+                    if let (Some(width), Some(height)) = (
+                        layout.known_dimensions.width,
+                        layout.known_dimensions.height,
+                    ) {
+                        return taffy::LayoutOutput::from_outer_size(taffy::Size { width, height });
+                    }
+
+                    let Some(&e) = context.as_deref() else {
+                        return taffy::LayoutOutput::HIDDEN;
+                    };
+
+                    // テキスト内容を持っているかチェック
+                    ContentStore::measure_content(
+                        e,
+                        layout.known_dimensions,
+                        layout.available_space,
+                        target.cont_input_sparse.into(),
+                        deps.narrow(),
+                        |auto_wrap, max_width| {
+                            SystemStore::measure_text(
+                                e,
+                                auto_wrap,
+                                max_width,
+                                target.sys_text_engine.into(),
+                                deps.narrow(),
+                            )
+                        },
+                    )
+                },
+            )
+            .unwrap_or_trace(Some(root), deps.debug_store);
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn taffy_skip_children(
+        target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowVisibilityMargin,
+            TopoMasksSecondary,
+            TopoChildrenSecondary,
+            TopoFlatDfsSequence,
+            LayoutTaffyNodesSecondary,
+            LayoutBasicSecondary,
+            OutRectsSecondary,
+            DebugStore,
+        )>,
+    ) {
+        let debug = deps.debug_store;
+
+        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        while let Some(id) = iter.next() {
+            let node = *deps.layout_taffy_nodes_secondary.at(id);
+
+            if TopologyStore::skip_content_children_if_needed(
+                id,
+                &mut iter,
+                *deps.window_last_size,
+                *deps.window_visibility_margin,
+                deps.topo_masks_secondary,
+                deps.layout_basic_secondary,
+                deps.out_rects_secondary,
+            ) {
+                target
+                    .set_children(node, &[])
+                    .unwrap_or_trace(Some(id), debug);
+
+                iter.skip_children();
+            } else {
+                // 通常表示のノードはトポロジー通りの実際の子ノードを接続しておく
+                let real_children: SmallVec<[taffy::NodeId; 8]> = deps
+                    .topo_children_secondary
+                    .at(id)
+                    .iter()
+                    .map(|&child_id| *deps.layout_taffy_nodes_secondary.at(child_id))
+                    .collect();
+
+                target
+                    .set_children(node, &real_children)
+                    .unwrap_or_trace(Some(id), debug);
+            }
         }
     }
 
