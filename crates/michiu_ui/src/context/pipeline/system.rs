@@ -432,33 +432,22 @@ impl Pipeline {
             });
         }
 
-        // 全アクティブ要素のアクティブレイアウトを一度に解決してキャッシュ
-        cx.layouts.lay_resolved_basic.clear();
-        cx.layouts.lay_resolved_flex.clear();
+        // 全アクティブ要素のアクティブレイアウトをクリアしてキャッシュ
+        cx.run(LayoutStore::clear_resolve_layouts);
 
-        TopologyStore::for_each_visibility(
-            Some(window_size).into(),
-            cx.window.win_visibility_margin,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_flat_dfs_sequence,
-            &cx.layouts.lay_basic,
-            &cx.outputs.out_rects,
-            |e| {
-                let target = ViewMut::from((
-                    &mut cx.layouts.lay_resolved_basic,
-                    &mut cx.layouts.lay_resolved_flex,
-                ));
-                let deps = ViewRef::from((
-                    &cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
-                    &cx.layouts.lay_basic,
-                    &cx.layouts.lay_flex,
-                    &cx.renders.rnd_visual,
-                    &cx.renders.rnd_interaction,
-                    &cx.renders.rnd_active_transitions,
-                    &cx.debug,
-                ));
-                LayoutStore::update_resolved_active_layout_cache(e, target, deps);
+        // `ViewMut<(_, _)>` でタプルの数だけ指定する理由。
+        // `outer` や `deps` はクロージャ内でそのまま値として渡されているため、呼び出し先関数の引数型から `_` が直接逆推論される。
+        // `target` はクロージャ内でメソッド呼び出しを挟んでいるため、推論の順序が以下のようになる。
+        // コンパイラが `.reborrow()` を解決する際、`from_deref` フラグがある場合に `ViewMut` に `Deref` 実装があるかつ `FetchMut` の候補も単体カラムから複数タプルまで大量にあるため、後ろの `update_...` の引数型と繋ぐ前に、`target` の型が単体なのか、何要素のタプルなのかを特定しようとする。
+        // `_` だけだと単体カラムなのか、何要素のタプルなのかすら決まらないため、`Deref` 解決や `FetchMut` の候補絞り込みの段階で推論が止まってしまう。
+        // `(_, _)` の場合2要素のタプルであるという構造が確定するため、即座に `Deref` 候補から外れ、`FetchMut` の `impl` も2要素タプル用の1つだけに絞られる。
+        // 結果 `.reborrow()` の解決が通り、中身の2つの型が `update_...` の引数から逆推論される。
+        // タプルの数が多い場合は、`ViewMut::reborrow(&mut target)` と書いてもオッケー。`Deref` を絡めたメソッド探索がスキップされるので推論が通る。
+        cx.run(
+            |outer: ViewRef<_>, mut target: ViewMut<(_, _)>, deps: ViewRef<_>| {
+                TopologyStore::for_each_visibility(outer, |e| {
+                    LayoutStore::update_resolved_active_layout_cache(e, target.reborrow(), deps);
+                });
             },
         );
 
@@ -627,40 +616,12 @@ impl Pipeline {
         });
 
         // 全スクロールコンテナの scroll_size を事前計算
-        cx.states.scroll.sc_sizes.clear();
-        TopologyStore::for_each_visibility(
-            cx.window.win_last_size,
-            cx.window.win_visibility_margin,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_flat_dfs_sequence,
-            &cx.layouts.lay_basic,
-            &cx.outputs.out_rects,
-            |id| {
-                if cx
-                    .topology
-                    .topo_active_masks
-                    .at(id)
-                    .has(ComponentMask::STYLE_OVERFLOW)
-                {
-                    let size = ScrollStore::get_scroll_size(
-                        id,
-                        &mut cx.system.sys_text_engine,
-                        &cx.system.sys_text_buffers,
-                        &cx.contents.cont_text_contents,
-                        &cx.contents.cont_text_spans,
-                        &cx.contents.cont_input_contents,
-                        &cx.topology.topo_active_masks,
-                        &cx.topology.topo_children,
-                        &cx.layouts.lay_resolved_basic,
-                        &cx.layouts.lay_resolved_flex,
-                        &cx.layouts.scrollbar.bar_styles,
-                        &cx.renders.rnd_visual,
-                        &cx.outputs.out_rects,
-                        &cx.states.scroll.sc_offsets,
-                        &cx.debug,
-                    );
-                    cx.states.scroll.sc_sizes.insert(id, size);
-                }
+        cx.run(ScrollStore::clear_scroll_size);
+        cx.run(
+            |outer: ViewRef<_>, mut target: ViewMut<(_, _)>, deps: ViewRef<_>| {
+                TopologyStore::for_each_visibility(outer, |e| {
+                    ScrollStore::resolve_scroll_size(e, target.reborrow(), deps);
+                });
             },
         );
 

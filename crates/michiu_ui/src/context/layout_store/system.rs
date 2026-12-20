@@ -12,6 +12,14 @@ use crate::{
 use std::sync::Arc;
 
 impl LayoutStore {
+    #[inline]
+    pub(crate) fn clear_resolve_layouts(
+        target: ViewMut<(LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary)>,
+    ) {
+        let (basic, flex) = target.unpack();
+        basic.clear();
+        flex.clear();
+    }
     /// 各スタイルの解決を1回のルックアップと1回のカスケード解決ループに統合
     #[track_caller]
     #[inline]

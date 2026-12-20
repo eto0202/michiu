@@ -542,16 +542,19 @@ impl TopologyStore {
     }
 
     #[inline]
+    #[view_fn]
     pub(crate) fn for_each_visibility(
-        win_last_size: WindowLastSize,
-        win_visibility_margin: WindowVisibilityMargin,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
-        lay_basic: &LayoutBasicSecondary,
-        out_rects: &OutRectsSecondary,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowVisibilityMargin,
+            TopoMasksSecondary,
+            TopoFlatDfsSequence,
+            LayoutBasicSecondary,
+            OutRectsSecondary,
+        )>,
         mut f: impl FnMut(Entity),
     ) {
-        let mut iter = topo_flat_dfs_sequence.iter_skippable();
+        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
 
         while let Some(id) = iter.next() {
             f(id);
@@ -559,11 +562,11 @@ impl TopologyStore {
             let _ = TopologyStore::skip_content_children_if_needed(
                 id,
                 &mut iter,
-                win_last_size,
-                win_visibility_margin,
-                topo_active_masks,
-                lay_basic,
-                out_rects,
+                *deps.window_last_size,
+                *deps.window_visibility_margin,
+                deps.topo_masks_secondary,
+                deps.layout_basic_secondary,
+                deps.out_rects_secondary,
             );
         }
     }

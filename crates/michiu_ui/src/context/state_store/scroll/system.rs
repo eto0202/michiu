@@ -1,3 +1,5 @@
+use michiu_view::{ViewMut, ViewRef, view_fn};
+
 use crate::{
     ComponentMask, ContInputSparse, ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore,
     Entity, EventCurrentPointerPos, FocusCurrentScrollReq, LayoutDirtyEntitiesVec, LayoutPoint,
@@ -491,48 +493,66 @@ impl ScrollStore {
 
     /// 指定された要素の子要素全体のスクロール領域を親ローカル座標系で算出します。
     #[track_caller]
+    #[view_fn]
     pub(crate) fn get_scroll_size(
-        id: Entity,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBufferSparse,
-        cont_text_contents: &ContTextSparse,
-        cont_text_spans: &ContTextSpansSparse,
-        cont_input_contents: &ContInputSparse,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_children: &TopoChildrenSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        lay_resolved_flex: &LayoutResolvedFlexSecondary,
-        bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &RenderVisualSecondary,
-        out_rects: &OutRectsSecondary,
-        sc_offsets: &ScrollOffsetsSecondary,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(
+            SysTextBufferSparse,
+            ContTextSparse,
+            ContTextSpansSparse,
+            ContInputSparse,
+            TopoMasksSecondary,
+            TopoChildrenSecondary,
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            ScrollbarStylesSparse,
+            RenderVisualSecondary,
+            OutRectsSecondary,
+            ScrollOffsetsSecondary,
+            DebugStore,
+        )>,
     ) -> LayoutSize {
+        let sys_text_engine = target;
+        let sys_text_buffers = deps.sys_text_buffer_sparse;
+        let cont_text_contents = deps.cont_text_sparse;
+        let cont_text_spans = deps.cont_text_spans_sparse;
+        let cont_input_contents = deps.cont_input_sparse;
+        let topo_active_masks = deps.topo_masks_secondary;
+        let topo_children = deps.topo_children_secondary;
+        let lay_resolved_basic = deps.layout_resolved_basic_secondary;
+        let lay_resolved_flex = deps.layout_resolved_flex_secondary;
+        let bar_styles = deps.scrollbar_styles_sparse;
+        let rnd_visual = deps.render_visual_secondary;
+        let out_rects = deps.out_rects_secondary;
+        let sc_offsets = deps.scroll_offsets_secondary;
+        let debug = deps.debug_store;
+
         let mut max_x = 0.0f32;
         let mut max_y = 0.0f32;
 
         let resolved_geom =
-            ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
+            ResolvedGeometry::resolved(e, sc_offsets, lay_resolved_basic, out_rects, debug);
 
         // 自身に内包されたインラインコンテンツの計測サイズを初期値とする
-        if topo_active_masks.at(id).has_input_content() {
+        if topo_active_masks.at(e).has_input_content() {
             // マスクがあるなら Some のはず
-            let contents = cont_input_contents.at(id);
+            let contents = cont_input_contents.at(e);
             if let Some(layout_rect) = contents.last_layout {
                 max_x = layout_rect.width
                     + contents.caret_width.unwrap_or(contents.default_caret_width);
                 max_y = layout_rect.height;
             }
-        } else if topo_active_masks.at(id).has_text_content() {
-            let auto_wrap = rnd_visual.auto_wrap(id);
+        } else if topo_active_masks.at(e).has_text_content() {
+            let auto_wrap = rnd_visual.auto_wrap(e);
             let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
 
             let buffer =
-                SystemStore::get_or_create_text_buffer(id, max_width_opt, sys_text_buffers, || {
-                    let text = cont_text_contents.at(id);
-                    let font = rnd_visual.font(id);
-                    let spans = cont_text_spans.span(id);
-                    let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
+                SystemStore::get_or_create_text_buffer(e, max_width_opt, sys_text_buffers, || {
+                    let text = cont_text_contents.at(e);
+                    let font = rnd_visual.font(e);
+                    let spans = cont_text_spans.span(e);
+                    let flex = lay_resolved_flex.find_or(e, &DEFAULT_FLEX, debug);
                     sys_text_engine.create_buffer(
                         text,
                         &font,
@@ -551,13 +571,13 @@ impl ScrollStore {
         let offset_y = resolved_geom.border.top + resolved_geom.padding.top;
 
         // スクロールバー要素のIDを取得して除外対象にする
-        let (v_track_opt, h_track_opt) = if let Some(sb_state) = bar_styles.find(id) {
+        let (v_track_opt, h_track_opt) = if let Some(sb_state) = bar_styles.find(e) {
             (sb_state.v_track_id, sb_state.h_track_id)
         } else {
             (None, None)
         };
 
-        let children_list = topo_children.at(id);
+        let children_list = topo_children.at(e);
         for &child_id in children_list {
             // スクロールバーのトラックはサイズ計算から除外
             if Some(child_id) == v_track_opt || Some(child_id) == h_track_opt {
@@ -574,8 +594,8 @@ impl ScrollStore {
             }
 
             let child_rect = *out_rects.at(child_id);
-            let parent_rect = *out_rects.at(id);
-            let scroll_offset = sc_offsets.find_or_default(id, debug);
+            let parent_rect = *out_rects.at(e);
+            let scroll_offset = sc_offsets.find_or_default(e, debug);
 
             // 親の左上（border+padding除外）を原点 (0,0) とした子要素の右下端
             let local_right =
@@ -588,5 +608,43 @@ impl ScrollStore {
         }
 
         LayoutSize::new(max_x, max_y)
+    }
+
+    #[inline]
+    pub(crate) fn clear_scroll_size(target: ViewMut<ScrollSizesSecondary>) {
+        target.unpack().clear();
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn resolve_scroll_size(
+        e: Entity,
+        target: ViewMut<(SysTextEngine, ScrollSizesSecondary)>,
+        deps: ViewRef<(
+            SysTextBufferSparse,
+            ContTextSparse,
+            ContTextSpansSparse,
+            ContInputSparse,
+            TopoMasksSecondary,
+            TopoChildrenSecondary,
+            LayoutResolvedBasicSecondary,
+            LayoutResolvedFlexSecondary,
+            ScrollbarStylesSparse,
+            RenderVisualSecondary,
+            OutRectsSecondary,
+            ScrollOffsetsSecondary,
+            DebugStore,
+        )>,
+    ) {
+        let has_overflow = deps
+            .topo_masks_secondary
+            .at(e)
+            .has(ComponentMask::STYLE_OVERFLOW);
+        if !has_overflow {
+            return;
+        }
+
+        let size = ScrollStore::get_scroll_size(e, target.narrow(), deps.narrow());
+        target.scroll_sizes_secondary.insert(e, size);
     }
 }
