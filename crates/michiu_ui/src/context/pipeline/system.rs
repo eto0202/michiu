@@ -3,19 +3,18 @@ use crate::{
     BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContInputSparse,
     ContTextSpansSparse, ContTextSparse, ContentStore, ContentVisibility, Context, DEFAULT_BASIC,
     DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction, EventStore,
-    FlexLayout, FocusCurrentScrollReq, FocusStore, IDENTITY_MATRIX, InteractionState,
-    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
-    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
-    OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
-    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary,
-    RendererView, ResolvedGeometry, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore,
-    ScrollbarStylesSparse, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
-    TextEditStore, TextLayoutSize, TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence,
-    TopoMasksSecondary, TopoParentsSecondary, TopologyStore, TraceEventList, VisualProperty,
-    WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin, bind_context,
-    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
-    handle_on_ime, handle_on_select,
+    FlexLayout, FocusStore, IDENTITY_MATRIX, InteractionState, LayoutBasicSecondary,
+    LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary,
+    LayoutResolvedFlexSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
+    LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRectsSecondary,
+    OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary, OutputStore, Pipeline,
+    QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary, RendererView,
+    ResolvedGeometry, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse,
+    StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize,
+    TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary,
+    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowStore,
+    WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
+    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -533,52 +532,9 @@ impl Pipeline {
         });
 
         // Taffy の 2回目レイアウト計算（スクロールバー配置確定後）
-        let root_node = *cx.layouts.lay_taffy_nodes.at(root);
-        let measure_func = |layout: taffy::LayoutInput,
-                            _node_id: taffy::NodeId,
-                            context: Option<&mut Entity>,
-                            _style: &taffy::Style|
-         -> taffy::LayoutOutput {
-            context
-                .as_deref()
-                .copied()
-                .map_or(taffy::LayoutOutput::HIDDEN, |id| {
-                    let known_dims = layout.known_dimensions;
-                    let is_input = cx.topology.topo_active_masks.at(id).has_input_content();
-                    if is_input {
-                        // マスクがあるなら Some のはず
-                        let contents = cx.contents.cont_input_contents.at(id);
-                        if let Some(layout_rect) = contents.last_layout {
-                            return taffy::LayoutOutput::from_outer_size(taffy::Size {
-                                width: known_dims.width.unwrap_or(layout_rect.width),
-                                height: known_dims.height.unwrap_or(layout_rect.height),
-                            });
-                        }
-                    }
-
-                    // 2回目パスはキャッシュサイズを即時引き出して高速マッピング
-                    cx.outputs
-                        .out_rects
-                        .find(id)
-                        .map_or(taffy::LayoutOutput::HIDDEN, |rect| {
-                            taffy::LayoutOutput::from_outer_size(taffy::Size {
-                                width: known_dims.width.unwrap_or(rect.width),
-                                height: known_dims.height.unwrap_or(rect.height),
-                            })
-                        })
-                })
-        };
-        cx.layouts
-            .lay_taffy_tree
-            .compute_layout_with_measure(
-                root_node,
-                taffy::Size {
-                    width: taffy::AvailableSpace::Definite(window_size.width),
-                    height: taffy::AvailableSpace::Definite(window_size.height),
-                },
-                measure_func,
-            )
-            .unwrap_or_trace(Some(root), &cx.debug);
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::taffy_final_measure(root, window_size, target, deps);
+        });
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
@@ -642,33 +598,15 @@ impl Pipeline {
 
     #[track_caller]
     #[inline]
-    pub(crate) fn resolve_scroll(cx: &mut Context) {
+    pub(crate) fn resolve_scroll(cx: &mut Context, root: Entity, window_size: LayoutSize) {
         let _context_guard = bind_context(cx);
 
         let mut need_resync = false;
 
-        let pending_scroll_into_view: ViewRef<FocusCurrentScrollReq> = cx.borrow();
-        if pending_scroll_into_view.is_some() {
-            // フォーカス対象が画面外にあるなら自動でスクロール
-            need_resync |= ScrollStore::resolve_pending_scroll_into_view(
-                cx.window.win_last_size,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.scrollbar.bar_styles,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_resolved_basic,
-                &mut cx.states.scroll.sc_offsets,
-                &mut cx.states.focus.focus_pending_scroll_into_view,
-                &cx.outputs.out_rects,
-                &cx.states.scroll.sc_sizes,
-                &cx.debug,
-            );
-        }
+        // フォーカス対象が画面外にあるなら自動でスクロール
+        need_resync |= cx.run(ScrollStore::resolve_pending_scroll_into_view);
 
         let lay_dirty_entities: ViewRef<LayoutDirtyEntitiesVec> = cx.borrow();
-        let no_dirty_entities = lay_dirty_entities.is_empty();
         if lay_dirty_entities.is_empty() {
             return;
         }
@@ -707,14 +645,7 @@ impl Pipeline {
             let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, deps);
         }
 
-        if need_resync && !no_dirty_entities {
-            let window_size = cx.window.win_last_size.unwrap_or_default();
-            let root = TopologyStore::find_root(
-                &cx.topology.topo_entities,
-                &cx.topology.topo_parents,
-                &cx.topology.topo_flat_dfs_sequence,
-            )
-            .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
+        if need_resync {
             Pipeline::sync_layout(cx, root, window_size);
         }
 
@@ -1682,6 +1613,65 @@ impl Pipeline {
                             )
                         },
                     )
+                },
+            )
+            .unwrap_or_trace(Some(root), deps.debug_store);
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn taffy_final_measure(
+        root: Entity,
+        window_size: LayoutSize,
+        target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasksSecondary,
+            ContInputSparse,
+            LayoutTaffyNodesSecondary,
+            OutRectsSecondary,
+            DebugStore,
+        )>,
+    ) {
+        let root_node = *deps.layout_taffy_nodes_secondary.at(root);
+        target
+            .compute_layout_with_measure(
+                root_node,
+                taffy::Size {
+                    width: taffy::AvailableSpace::Definite(window_size.width),
+                    height: taffy::AvailableSpace::Definite(window_size.height),
+                },
+                |layout: taffy::LayoutInput,
+                 _,
+                 context: Option<&mut Entity>,
+                 _|
+                 -> taffy::LayoutOutput {
+                    let Some(&e) = context.as_deref() else {
+                        return taffy::LayoutOutput::HIDDEN;
+                    };
+
+                    let known_dims = layout.known_dimensions;
+                    let is_input = deps.topo_masks_secondary.at(e).has_input_content();
+                    if is_input {
+                        // マスクがあるなら Some のはず
+                        let contents = deps.cont_input_sparse.at(e);
+                        if let Some(layout_rect) = contents.last_layout {
+                            return taffy::LayoutOutput::from_outer_size(taffy::Size {
+                                width: known_dims.width.unwrap_or(layout_rect.width),
+                                height: known_dims.height.unwrap_or(layout_rect.height),
+                            });
+                        }
+                    }
+
+                    // 2回目パスはキャッシュサイズを即時引き出して高速マッピング
+                    deps.out_rects_secondary
+                        .find(e)
+                        .map_or(taffy::LayoutOutput::HIDDEN, |rect| {
+                            taffy::LayoutOutput::from_outer_size(taffy::Size {
+                                width: known_dims.width.unwrap_or(rect.width),
+                                height: known_dims.height.unwrap_or(rect.height),
+                            })
+                        })
                 },
             )
             .unwrap_or_trace(Some(root), deps.debug_store);

@@ -1593,7 +1593,7 @@ impl Context {
     #[inline]
     pub fn sync_layout(&mut self, root: Entity, window_size: LayoutSize) {
         Pipeline::sync_layout(self, root, window_size);
-        Pipeline::resolve_scroll(self);
+        Pipeline::resolve_scroll(self, root, window_size);
     }
 
     #[inline]
