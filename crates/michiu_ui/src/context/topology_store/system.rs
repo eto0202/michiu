@@ -501,18 +501,21 @@ impl TopologyStore {
     pub(crate) fn skip_content_children_if_needed(
         id: Entity,
         iter: &mut DfsSkippableIter,
-        win_last_size: WindowLastSize,
-        win_visibility_margin: WindowVisibilityMargin,
-        topo_active_masks: &TopoMasksSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        out_rects: &OutRectsSecondary,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowVisibilityMargin,
+            TopoMasksSecondary,
+            LayoutBasicSecondary,
+            OutRectsSecondary,
+        )>,
     ) -> bool {
-        let mask = topo_active_masks.at(id);
+        let (win_last_size, win_visibility_margin, masks, basics, rects) = deps.unpack();
+        let mask = masks.at(id);
         if !mask.has_content_visibility() {
             return false;
         }
         // 設定されている場合のみ BasicLayout を見に行く
-        let basic = lay_basic.at(id);
+        let basic = basics.at(id);
 
         let should_skip = match basic.content_visibility {
             ContentVisibility::Visible => false,
@@ -521,12 +524,12 @@ impl TopologyStore {
             // 画面外にある場合のみスキップ
             ContentVisibility::Auto => {
                 // 初回などで rect がまだ無いノードはスキップせず一度レイアウトさせる
-                if out_rects.find(id).is_some() {
+                if rects.find(id).is_some() {
                     !OutputStore::intersects_window(
                         id,
-                        win_last_size,
-                        win_visibility_margin,
-                        out_rects,
+                        *win_last_size,
+                        *win_visibility_margin,
+                        rects,
                     )
                 } else {
                     false
@@ -559,15 +562,7 @@ impl TopologyStore {
         while let Some(id) = iter.next() {
             f(id);
 
-            let _ = TopologyStore::skip_content_children_if_needed(
-                id,
-                &mut iter,
-                *deps.window_last_size,
-                *deps.window_visibility_margin,
-                deps.topo_masks_secondary,
-                deps.layout_basic_secondary,
-                deps.out_rects_secondary,
-            );
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, deps.narrow());
         }
     }
 

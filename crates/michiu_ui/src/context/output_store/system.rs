@@ -31,20 +31,23 @@ impl OutputStore {
     #[inline]
     pub(crate) fn has_parent_changed(
         id: Entity,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        out_rects: &OutRectsSecondary,
-        out_clip_rects: &OutClipRectsSecondary,
-        out_prev_rects: &OutPrevRectsSecondary,
-        out_prev_clip_rects: &OutPrevClipRectsSecondary,
+        deps: ViewRef<(
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            OutRectsSecondary,
+            OutClipRectsSecondary,
+            OutPrevRectsSecondary,
+            OutPrevClipRectsSecondary,
+        )>,
     ) -> bool {
-        let Some(parent_id) = *topo_parents.at(id) else {
+        let (masks, parents, rects, clip, p_rects, p_clip) = deps.unpack();
+        let Some(parent_id) = *parents.at(id) else {
             return false;
         };
 
-        out_prev_rects.find(parent_id) != out_rects.find(parent_id)
-            || out_prev_clip_rects.find(parent_id) != out_clip_rects.find(parent_id)
-            || topo_active_masks.at(parent_id).has_queued_layout()
+        p_rects.find(parent_id) != rects.find(parent_id)
+            || p_clip.find(parent_id) != clip.find(parent_id)
+            || masks.at(parent_id).has_queued_layout()
     }
 
     /// ウィンドウ範囲内に要素の可視領域が一部でも重なっているか（可視かどうか）

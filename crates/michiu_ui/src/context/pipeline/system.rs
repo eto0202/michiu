@@ -1,19 +1,21 @@
 use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveFocusTrigger, BatchType, BorderAlignment,
     BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContInputSparse,
-    ContentVisibility, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch,
-    EdgeInsets, Entity, EventAction, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX,
-    InteractionState, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
+    ContTextSpansSparse, ContTextSparse, ContentStore, ContentVisibility, Context, DEFAULT_BASIC,
+    DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction, EventStore,
+    FlexLayout, FocusCurrentScrollReq, FocusStore, IDENTITY_MATRIX, InteractionState,
+    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect,
     LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
     LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
     OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
-    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RendererView,
-    ResolvedGeometry, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse,
-    StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize,
-    TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary,
-    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowStore,
-    WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
-    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
+    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary,
+    RendererView, ResolvedGeometry, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore,
+    ScrollbarStylesSparse, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TextEditStore, TextLayoutSize, TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence,
+    TopoMasksSecondary, TopoParentsSecondary, TopologyStore, TraceEventList, VisualProperty,
+    WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin, bind_context,
+    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
+    handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -22,7 +24,11 @@ use crate::{
 };
 use accesskit::{Node, Role};
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
+use michiu_view::{
+    ViewMut, ViewRef,
+    prelude::{ViewGroupExt, ViewStoreExt},
+    view_fn,
+};
 use std::collections::HashSet;
 #[cfg(feature = "trace-lifecycle")]
 use std::sync::Arc;
@@ -457,11 +463,11 @@ impl Pipeline {
         });
 
         // 全スクロールバー関連IDを一括抽出
-        let scrollbar_els = cx.run(Pipeline::scrollbar_els);
+        let scrollbar_es = cx.run(Pipeline::scrollbar_es);
 
         // Taffy永続ツリーへの差分同期
         cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-            Pipeline::sync_dirty_styles_to_taffy(&scrollbar_els, target, deps);
+            Pipeline::sync_dirty_styles_to_taffy(&scrollbar_es, target, deps);
         });
 
         #[cfg(feature = "trace-lifecycle")]
@@ -475,7 +481,7 @@ impl Pipeline {
         cx.run(LayoutStore::taffy_skip_children);
 
         cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-            LayoutStore::taffy_first_measure(root, window_size, target, deps);
+            Pipeline::taffy_first_measure(root, window_size, target, deps);
         });
 
         #[cfg(feature = "trace-lifecycle")]
@@ -491,26 +497,9 @@ impl Pipeline {
         // scroll_size を正しく算出するため、スワップおよび一旦コンテンツの out_rects のみを確定
         OutputStore::swap_buffer(cx.borrow());
 
-        Pipeline::resolve_first_pass_rects(
-            &scrollbar_els,
-            cx.window.win_last_size,
-            cx.window.win_is_resized,
-            cx.window.win_visibility_margin,
-            &mut cx.contents.cont_input_contents,
-            &mut cx.topology.topo_active_entities,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &cx.topology.topo_flat_dfs_sequence,
-            &cx.layouts.lay_taffy_tree,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_basic,
-            &mut cx.outputs.out_rects,
-            &mut cx.outputs.out_clip_rects,
-            &cx.outputs.out_prev_rects,
-            &cx.outputs.out_prev_clip_rects,
-            &cx.states.scroll.sc_offsets,
-            &cx.debug,
-        );
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::resolve_first_pass_rects(&scrollbar_es, target, deps);
+        });
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
@@ -598,22 +587,9 @@ impl Pipeline {
         });
 
         // スクロールバーも加えた、最終的な出力座標の決定
-        Pipeline::resolve_final_pass_rects(
-            cx.window.win_last_size,
-            cx.window.win_visibility_margin,
-            &mut cx.contents.cont_input_contents,
-            &mut cx.topology.topo_active_entities,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &cx.topology.topo_flat_dfs_sequence,
-            &cx.layouts.lay_taffy_tree,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_basic,
-            &mut cx.outputs.out_rects,
-            &mut cx.outputs.out_clip_rects,
-            &cx.states.scroll.sc_offsets,
-            &cx.debug,
-        );
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::resolve_final_pass_rects(target, deps);
+        });
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
@@ -671,7 +647,8 @@ impl Pipeline {
 
         let mut need_resync = false;
 
-        if cx.states.focus.focus_pending_scroll_into_view.is_some() {
+        let pending_scroll_into_view: ViewRef<FocusCurrentScrollReq> = cx.borrow();
+        if pending_scroll_into_view.is_some() {
             // フォーカス対象が画面外にあるなら自動でスクロール
             need_resync |= ScrollStore::resolve_pending_scroll_into_view(
                 cx.window.win_last_size,
@@ -690,61 +667,62 @@ impl Pipeline {
             );
         }
 
-        let no_dirty_entities = cx.layouts.lay_dirty_entities.is_empty();
+        let lay_dirty_entities: ViewRef<LayoutDirtyEntitiesVec> = cx.borrow();
+        let no_dirty_entities = lay_dirty_entities.is_empty();
+        if lay_dirty_entities.is_empty() {
+            return;
+        }
 
-        if !no_dirty_entities {
-            // 全アクティブコンテナのスクロールオフセット自動クランプ同期
-            let mut iter = cx.topology.topo_flat_dfs_sequence.iter_skippable();
-            while let Some(id) = iter.next() {
-                if let Some(current) = cx.states.scroll.sc_offsets.find(id).copied() {
-                    // 既存のスクロール処理
-                    // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
-                    need_resync |= ScrollStore::scroll_to(
-                        id,
-                        current.x,
-                        current.y,
-                        cx.window.win_last_size,
-                        &mut cx.topology.topo_active_masks,
-                        &cx.topology.topo_parents,
-                        &mut cx.layouts.lay_dirty_entities,
-                        &mut cx.layouts.lay_taffy_tree,
-                        &mut cx.layouts.scrollbar.bar_styles,
-                        &cx.layouts.lay_taffy_nodes,
-                        &cx.layouts.lay_resolved_basic,
-                        &mut cx.states.scroll.sc_offsets,
-                        &cx.outputs.out_rects,
-                        &cx.states.scroll.sc_sizes,
-                        &cx.debug,
-                    );
-                }
-                let _ = TopologyStore::skip_content_children_if_needed(
+        // 全アクティブコンテナのスクロールオフセット自動クランプ同期
+        let mut iter = cx.topology.topo_flat_dfs_sequence.iter_skippable();
+        while let Some(id) = iter.next() {
+            if let Some(current) = cx.states.scroll.sc_offsets.find(id).copied() {
+                // 既存のスクロール処理
+                // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
+                need_resync |= ScrollStore::scroll_to(
                     id,
-                    &mut iter,
+                    current.x,
+                    current.y,
                     cx.window.win_last_size,
-                    cx.window.win_visibility_margin,
-                    &cx.topology.topo_active_masks,
-                    &cx.layouts.lay_basic,
+                    &mut cx.topology.topo_active_masks,
+                    &cx.topology.topo_parents,
+                    &mut cx.layouts.lay_dirty_entities,
+                    &mut cx.layouts.lay_taffy_tree,
+                    &mut cx.layouts.scrollbar.bar_styles,
+                    &cx.layouts.lay_taffy_nodes,
+                    &cx.layouts.lay_resolved_basic,
+                    &mut cx.states.scroll.sc_offsets,
                     &cx.outputs.out_rects,
+                    &cx.states.scroll.sc_sizes,
+                    &cx.debug,
                 );
             }
-
-            if need_resync && !no_dirty_entities {
-                let window_size = cx.window.win_last_size.unwrap_or_default();
-                let root = TopologyStore::find_root(
-                    &cx.topology.topo_entities,
-                    &cx.topology.topo_parents,
-                    &cx.topology.topo_flat_dfs_sequence,
-                )
-                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
-                Pipeline::sync_layout(cx, root, window_size);
-            }
-
-            #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
-                stage: LayoutStage::SyncScrollOffsets,
-                add: None,
-            });
+            let deps = ViewRef::from((
+                &cx.window.win_last_size,
+                &cx.window.win_visibility_margin,
+                &cx.topology.topo_active_masks,
+                &cx.layouts.lay_basic,
+                &cx.outputs.out_rects,
+            ));
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, deps);
         }
+
+        if need_resync && !no_dirty_entities {
+            let window_size = cx.window.win_last_size.unwrap_or_default();
+            let root = TopologyStore::find_root(
+                &cx.topology.topo_entities,
+                &cx.topology.topo_parents,
+                &cx.topology.topo_flat_dfs_sequence,
+            )
+            .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
+            Pipeline::sync_layout(cx, root, window_size);
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::SyncScrollOffsets,
+            add: None,
+        });
     }
 
     #[inline]
@@ -1609,7 +1587,7 @@ impl Pipeline {
 impl Pipeline {
     // 全スクロールバー関連IDを一括抽出
     #[inline]
-    pub(crate) fn scrollbar_els(deps: ViewRef<ScrollbarStylesSparse>) -> HashSet<Entity> {
+    pub(crate) fn scrollbar_es(deps: ViewRef<ScrollbarStylesSparse>) -> HashSet<Entity> {
         deps.values()
             .flat_map(|sb_state| {
                 [
@@ -1627,7 +1605,7 @@ impl Pipeline {
     /// Taffy永続ツリーへのスタイル差分同期
     #[track_caller]
     pub(crate) fn sync_dirty_styles_to_taffy(
-        scrollbar_els: &HashSet<Entity>,
+        scrollbar_es: &HashSet<Entity>,
         mut target: ViewMut<LayoutTaffyTree>,
         deps: ViewRef<(
             LayoutDirtyEntitiesVec,
@@ -1640,11 +1618,73 @@ impl Pipeline {
     ) {
         // LayoutDirtyEntitiesVec
         for &e in deps.unpack().0 {
-            if scrollbar_els.contains(&e) {
+            if scrollbar_es.contains(&e) {
                 continue;
             }
             LayoutStore::set_taffy_style(e, target.reborrow(), deps.narrow());
         }
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn taffy_first_measure(
+        root: Entity,
+        window_size: LayoutSize,
+        target: ViewMut<(SysTextEngine, ContInputSparse, LayoutTaffyTree)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasksSecondary,
+            ContTextSparse,
+            ContTextSpansSparse,
+            LayoutTaffyNodesSecondary,
+            LayoutResolvedFlexSecondary,
+            RenderVisualSecondary,
+            DebugStore,
+        )>,
+    ) {
+        let root_node = *deps.layout_taffy_nodes_secondary.at(root);
+
+        target
+            .layout_taffy_tree
+            .compute_layout_with_measure(
+                root_node,
+                taffy::Size {
+                    width: taffy::AvailableSpace::Definite(window_size.width),
+                    height: taffy::AvailableSpace::Definite(window_size.height),
+                },
+                |layout: taffy::LayoutInput, _, context: Option<&mut Entity>, _| {
+                    // 幅と高さの両方がすでにスタイル（known_dims）として解決されている場合はそれを最優先する
+                    if let (Some(width), Some(height)) = (
+                        layout.known_dimensions.width,
+                        layout.known_dimensions.height,
+                    ) {
+                        return taffy::LayoutOutput::from_outer_size(taffy::Size { width, height });
+                    }
+
+                    let Some(&e) = context.as_deref() else {
+                        return taffy::LayoutOutput::HIDDEN;
+                    };
+
+                    // テキスト内容を持っているかチェック
+                    ContentStore::measure_content(
+                        e,
+                        layout.known_dimensions,
+                        layout.available_space,
+                        target.cont_input_sparse.into(),
+                        deps.narrow(),
+                        |auto_wrap, max_width| {
+                            SystemStore::measure_text(
+                                e,
+                                auto_wrap,
+                                max_width,
+                                target.sys_text_engine.into(),
+                                deps.narrow(),
+                            )
+                        },
+                    )
+                },
+            )
+            .unwrap_or_trace(Some(root), deps.debug_store);
     }
 
     /// 物理位置を算出して、rects / `clip_rects` と入力状態へマウント
@@ -1697,146 +1737,129 @@ impl Pipeline {
     }
 
     /// 1回目の出力領域決定（静的キャッシュバイパス判定含む）
+    #[view_fn]
     pub(crate) fn resolve_first_pass_rects(
-        scrollbar_el_ids: &HashSet<Entity>,
-        win_last_size: WindowLastSize,
-        win_is_resized: WindowIsResized,
-        win_visibility_margin: WindowVisibilityMargin,
-        cont_input_contents: &mut ContInputSparse,
-        topo_active_entities: &mut TopoActiveEntitiesVec,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
-        lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        out_rects: &mut OutRectsSecondary,
-        out_clip_rects: &mut OutClipRectsSecondary,
-        out_prev_rects: &OutPrevRectsSecondary,
-        out_prev_clip_rects: &OutPrevClipRectsSecondary,
-        sc_offsets: &ScrollOffsetsSecondary,
-        debug: &DebugStore,
+        scrollbar_es: &HashSet<Entity>,
+        target: ViewMut<(
+            ContInputSparse,
+            TopoActiveEntitiesVec,
+            OutRectsSecondary,
+            OutClipRectsSecondary,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowIsResized,
+            WindowVisibilityMargin,
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            TopoFlatDfsSequence,
+            LayoutTaffyTree,
+            LayoutTaffyNodesSecondary,
+            LayoutBasicSecondary,
+            OutPrevRectsSecondary,
+            OutPrevClipRectsSecondary,
+            ScrollOffsetsSecondary,
+            DebugStore,
+        )>,
     ) {
-        topo_active_entities.clear();
+        let debug = deps.debug_store;
 
-        let mut iter = topo_flat_dfs_sequence.iter_skippable();
+        target.topo_active_entities_vec.clear();
 
+        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
             // スクロールバー専用子要素は手動で物理座標を強制更新するため、この走査ループから完全にスルー
-            if scrollbar_el_ids.contains(&id) {
+            if scrollbar_es.contains(&id) {
                 continue;
             }
 
-            let parent_changed = OutputStore::has_parent_changed(
-                id,
-                topo_active_masks,
-                topo_parents,
-                out_rects,
-                out_clip_rects,
-                out_prev_rects,
-                out_prev_clip_rects,
-            );
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let parent_changed = OutputStore::has_parent_changed(id, sub_deps);
 
-            let has_style_changed = topo_active_masks.at(id).has_queued_layout();
+            let has_style_changed = deps.topo_masks_secondary.at(id).has_queued_layout();
 
             // 静的キャッシュの判定と適用
             // 自分自身のスタイルが変わっておらず、親も動いていない、かつモニターリサイズもされていないならキャッシュ利用
-            if !win_is_resized.0 && !has_style_changed && !parent_changed {
-                let cached_rect = out_prev_rects.find_or_default(id, debug);
-                let cached_clip = out_prev_clip_rects.find_or_default(id, debug);
+            if !deps.window_is_resized.0 && !has_style_changed && !parent_changed {
+                let cached_rect = deps.out_prev_rects_secondary.find_or_default(id, debug);
+                let cached_clip = deps
+                    .out_prev_clip_rects_secondary
+                    .find_or_default(id, debug);
 
-                out_rects.insert(id, cached_rect);
-                out_clip_rects.insert(id, cached_clip);
-                topo_active_entities.push(id);
+                target.out_rects_secondary.insert(id, cached_rect);
+                target.out_clip_rects_secondary.insert(id, cached_clip);
+                target.topo_active_entities_vec.push(id);
 
-                let _ = TopologyStore::skip_content_children_if_needed(
-                    id,
-                    &mut iter,
-                    win_last_size,
-                    win_visibility_margin,
-                    topo_active_masks,
-                    lay_basic,
-                    out_rects,
-                );
+                let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+                let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
                 continue;
             }
 
             // キャッシュが無効な場合は共通ヘルパーで再計算
             Pipeline::update_entity_output_rect_and_clip(
                 id,
-                win_last_size,
-                cont_input_contents,
-                topo_active_entities,
-                topo_active_masks,
-                topo_parents,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                lay_basic,
-                out_rects,
-                out_clip_rects,
-                sc_offsets,
+                *deps.window_last_size,
+                target.cont_input_sparse,
+                target.topo_active_entities_vec,
+                deps.topo_masks_secondary,
+                deps.topo_parents_secondary,
+                deps.layout_taffy_tree,
+                deps.layout_taffy_nodes_secondary,
+                deps.layout_basic_secondary,
+                target.out_rects_secondary,
+                target.out_clip_rects_secondary,
+                deps.scroll_offsets_secondary,
                 debug,
             );
 
-            let _ = TopologyStore::skip_content_children_if_needed(
-                id,
-                &mut iter,
-                win_last_size,
-                win_visibility_margin,
-                topo_active_masks,
-                lay_basic,
-                out_rects,
-            );
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
     }
 
     /// 最終的な出力領域とアクセシビリティ用のバッファの構築
+    #[view_fn]
     pub(crate) fn resolve_final_pass_rects(
-        win_last_size: WindowLastSize,
-        win_visibility_margin: WindowVisibilityMargin,
-        cont_input_contents: &mut ContInputSparse,
-        topo_active_entities: &mut TopoActiveEntitiesVec,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
-        lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        out_rects: &mut OutRectsSecondary,
-        out_clip_rects: &mut OutClipRectsSecondary,
-        sc_offsets: &ScrollOffsetsSecondary,
-        debug: &DebugStore,
+        target: ViewMut<(
+            ContInputSparse,
+            TopoActiveEntitiesVec,
+            OutRectsSecondary,
+            OutClipRectsSecondary,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowVisibilityMargin,
+            TopoMasksSecondary,
+            TopoParentsSecondary,
+            TopoFlatDfsSequence,
+            LayoutTaffyTree,
+            LayoutTaffyNodesSecondary,
+            LayoutBasicSecondary,
+            ScrollOffsetsSecondary,
+            DebugStore,
+        )>,
     ) {
-        topo_active_entities.clear();
+        target.topo_active_entities_vec.clear();
 
-        let mut iter = topo_flat_dfs_sequence.iter_skippable();
-
+        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
             Pipeline::update_entity_output_rect_and_clip(
                 id,
-                win_last_size,
-                cont_input_contents,
-                topo_active_entities,
-                topo_active_masks,
-                topo_parents,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                lay_basic,
-                out_rects,
-                out_clip_rects,
-                sc_offsets,
-                debug,
+                *deps.window_last_size,
+                target.cont_input_sparse,
+                target.topo_active_entities_vec,
+                deps.topo_masks_secondary,
+                deps.topo_parents_secondary,
+                deps.layout_taffy_tree,
+                deps.layout_taffy_nodes_secondary,
+                deps.layout_basic_secondary,
+                target.out_rects_secondary,
+                target.out_clip_rects_secondary,
+                deps.scroll_offsets_secondary,
+                deps.debug_store,
             );
-
-            let _ = TopologyStore::skip_content_children_if_needed(
-                id,
-                &mut iter,
-                win_last_size,
-                win_visibility_margin,
-                topo_active_masks,
-                lay_basic,
-                out_rects,
-            );
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
     }
 
