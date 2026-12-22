@@ -12,6 +12,7 @@ use crate::{
     WindowLastSize, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
+use michiu_view::{ViewMut, ViewRef};
 use std::{ops::Range, rc::Rc};
 
 impl TextEditStore {
@@ -820,23 +821,23 @@ impl TextEditStore {
                 scroll_offset.y = 0.0;
             }
 
-            ScrollStore::scroll_to(
-                id,
-                scroll_offset.x,
-                scroll_offset.y,
-                win_last_size,
+            let target = ViewMut::from((
                 topo_active_masks,
-                topo_parents,
                 lay_dirty_entities,
                 lay_taffy_tree,
                 bar_styles,
+                sc_offsets,
+            ));
+            let deps = ViewRef::from((
+                &win_last_size,
+                topo_parents,
                 lay_taffy_nodes,
                 lay_resolved_basic,
-                sc_offsets,
                 out_rects,
                 sc_sizes,
                 debug,
-            );
+            ));
+            ScrollStore::scroll_to(id, scroll_offset.x, scroll_offset.y, target, deps);
 
             contents.needs_scroll_to_caret = false;
         }

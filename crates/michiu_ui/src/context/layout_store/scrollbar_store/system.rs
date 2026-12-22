@@ -139,23 +139,25 @@ impl ScrollbarStore {
                     (target_val, offset.y)
                 };
 
-                ScrollStore::scroll_to(
-                    c_id,
-                    target_x,
-                    target_y,
-                    win_last_size,
+                let mut target = ViewMut::from((
                     topo_active_masks,
-                    topo_parents,
                     lay_dirty_entities,
                     lay_taffy_tree,
                     bar_styles,
+                    sc_offsets,
+                ));
+                let deps = ViewRef::from((
+                    &win_last_size,
+                    topo_parents,
                     lay_taffy_nodes,
                     lay_resolved_basic,
-                    sc_offsets,
                     out_rects,
                     sc_sizes,
                     debug,
-                );
+                ));
+                ScrollStore::scroll_to(c_id, target_x, target_y, target.reborrow(), deps);
+
+                let (topo_active_masks, _, _, bar_styles, sc_offsets) = target.unpack();
 
                 let new_offset = sc_offsets.find_or_default(c_id, debug);
                 if let Some(st) = bar_styles.find_mut(c_id) {

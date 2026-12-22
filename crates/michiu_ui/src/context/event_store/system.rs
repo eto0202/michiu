@@ -10,7 +10,7 @@ use crate::{
     handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
-use michiu_view::prelude::ViewStoreExt;
+use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
 use std::ops::Range;
 
 impl EventStore {
@@ -86,22 +86,9 @@ impl EventStore {
             return; // リサイズドラッグ中は、通常のホバーやドラッグ判定を完全にスキップして早期リターン
         }
 
-        ScrollStore::sync_scrollbar_drag(
-            logical_pos,
-            cx.window.win_last_size,
-            &mut cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_dirty_entities,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.scrollbar.bar_styles,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_resolved_basic,
-            &mut cx.renders.rnd_dirty_entities,
-            &mut cx.states.scroll.sc_offsets,
-            &cx.outputs.out_rects,
-            &cx.states.scroll.sc_sizes,
-            &cx.debug,
-        );
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            ScrollStore::sync_scrollbar_drag(logical_pos, target, deps);
+        });
 
         // ヒットテストのキャッシュ
         let hit_id = TopologyStore::hit_test(

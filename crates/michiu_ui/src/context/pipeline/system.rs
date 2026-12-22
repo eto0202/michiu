@@ -9,12 +9,13 @@ use crate::{
     LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRectsSecondary,
     OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary, OutputStore, Pipeline,
     QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary, RendererView,
-    ResolvedGeometry, ScrollOffsetsSecondary, ScrollStore, ScrollbarStore, ScrollbarStylesSparse,
-    StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize,
-    TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary,
-    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowStore,
-    WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
-    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
+    ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore, ScrollbarStore,
+    ScrollbarStylesSparse, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TextEditStore, TextLayoutSize, TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence,
+    TopoMasksSecondary, TopoParentsSecondary, TopologyStore, TraceEventList, VisualProperty,
+    WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin, bind_context,
+    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
+    handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -612,37 +613,37 @@ impl Pipeline {
         }
 
         // 全アクティブコンテナのスクロールオフセット自動クランプ同期
-        let mut iter = cx.topology.topo_flat_dfs_sequence.iter_skippable();
+        let (dfs, mut target, deps): (
+            ViewRef<TopoFlatDfsSequence>,
+            ViewMut<_>,
+            ViewRef<(
+                WindowLastSize,
+                WindowVisibilityMargin,
+                TopoParentsSecondary,
+                LayoutTaffyNodesSecondary,
+                LayoutResolvedBasicSecondary,
+                LayoutBasicSecondary,
+                ScrollSizesSecondary,
+                OutRectsSecondary,
+                DebugStore,
+            )>,
+        ) = cx.borrow();
+
+        let mut iter = dfs.iter_skippable();
         while let Some(id) = iter.next() {
-            if let Some(current) = cx.states.scroll.sc_offsets.find(id).copied() {
+            // Deref 対策
+            if let Some(current) = ViewMut::narrow_ref::<ScrollOffsetsSecondary, _>(&target)
+                .find(id)
+                .copied()
+            {
                 // 既存のスクロール処理
                 // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
-                need_resync |= ScrollStore::scroll_to(
-                    id,
-                    current.x,
-                    current.y,
-                    cx.window.win_last_size,
-                    &mut cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
-                    &mut cx.layouts.lay_dirty_entities,
-                    &mut cx.layouts.lay_taffy_tree,
-                    &mut cx.layouts.scrollbar.bar_styles,
-                    &cx.layouts.lay_taffy_nodes,
-                    &cx.layouts.lay_resolved_basic,
-                    &mut cx.states.scroll.sc_offsets,
-                    &cx.outputs.out_rects,
-                    &cx.states.scroll.sc_sizes,
-                    &cx.debug,
-                );
+                let sub_target = ViewMut::reborrow(&mut target); // Deref 対策
+                need_resync |=
+                    ScrollStore::scroll_to(id, current.x, current.y, sub_target, deps.narrow());
             }
-            let deps = ViewRef::from((
-                &cx.window.win_last_size,
-                &cx.window.win_visibility_margin,
-                &cx.topology.topo_active_masks,
-                &cx.layouts.lay_basic,
-                &cx.outputs.out_rects,
-            ));
-            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, deps);
+            let sub_deps = (&mut target, deps).split_view(); // + TopoMasksSecondary
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
 
         if need_resync {
