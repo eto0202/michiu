@@ -9,7 +9,7 @@ use crate::{
     TopoMasks, TopoParents, TopologyStore, UserSelect, WindowLastSize, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef};
+use michiu_view::{ViewMut, ViewRef, view_fn};
 use std::{ops::Range, rc::Rc};
 
 impl TextEditStore {
@@ -231,43 +231,47 @@ impl TextEditStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn handle_user_select_text(
-        id: Entity,
+        e: Entity,
         pointer_pos: LayoutPoint,
         pressed_shift: bool,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBuffers,
-        cont_text_contents: &ContTexts,
-        cont_text_spans: &ContTextSpans,
-        cont_input_contents: &ContInputs,
-        topo_active_masks: &mut TopoMasks,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        lay_resolved_flex: &LayoutResolvedFlexes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        rnd_visual: &RenderVisuals,
-        edit_selections: &mut EditTextSelections,
-        edit_selection_start_index: &mut EditSelectionStartIndices,
-        edit_selected_rects: &mut EditSelectedRects,
-        out_rects: &OutRects,
-        sc_offsets: &ScrollOffsets,
-        debug: &DebugStore,
+        target: ViewMut<(
+            SysTextEngine,
+            TopoMasks,
+            RenderDirtyEntities,
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
+        deps: ViewRef<(
+            SysTextBuffers,
+            ContTexts,
+            ContTextSpans,
+            ContInputs,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderVisuals,
+            OutRects,
+            ScrollOffsets,
+            DebugStore,
+        )>,
     ) {
-        let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
-        let auto_wrap = rnd_visual.auto_wrap(id);
+        let debug = deps.debug_store;
+        let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
+        let auto_wrap = deps.render_visuals.auto_wrap(e);
 
-        let resolved_geom =
-            ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
+        let resolved_geom = ResolvedGeometry::resolved_new(e, deps.narrow());
 
         let content_width = resolved_geom.content_width();
         let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
 
         let buffer =
-            SystemStore::get_or_create_text_buffer(id, max_width_opt, sys_text_buffers, || {
-                let text = cont_text_contents.at(id);
-                let font = rnd_visual.font(id);
-
-                let spans = cont_text_spans.span(id);
-                sys_text_engine.create_buffer(
+            SystemStore::get_or_create_text_buffer(e, max_width_opt, deps.sys_text_buffers, || {
+                let text = deps.cont_texts.at(e);
+                let font = deps.render_visuals.font(e);
+                let spans = deps.cont_text_spans.span(e);
+                target.sys_text_engine.create_buffer(
                     text,
                     &font,
                     flex.text_align,
@@ -277,7 +281,7 @@ impl TextEditStore {
                 )
             });
 
-        let text_size = if let Some(c) = cont_input_contents.find(id) {
+        let text_size = if let Some(c) = deps.cont_inputs.find(e) {
             let size = c
                 .last_layout
                 .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
@@ -302,34 +306,37 @@ impl TextEditStore {
 
         if pressed_shift {
             // 共通の Shift選択拡張
-            let anchor = edit_selection_start_index
-                .get(id)
+            let anchor = target
+                .edit_selection_start_indices
+                .get(e)
                 .copied()
                 .unwrap_or(final_index);
-            if !edit_selection_start_index.contains_key(id) {
-                edit_selection_start_index.insert(id, final_index);
+            if !target.edit_selection_start_indices.contains_key(e) {
+                target.edit_selection_start_indices.insert(e, final_index);
             }
             let range = if anchor <= final_index {
                 anchor..final_index
             } else {
                 final_index..anchor
             };
-            edit_selections.insert(id, range);
+            target.edit_text_selections.insert(e, range);
             TextEditStore::update_selection_rects(
-                id,
+                e,
                 &buffer,
-                edit_selected_rects,
-                edit_selections,
-                cont_input_contents,
+                target.edit_selected_rects,
+                target.edit_text_selections,
+                deps.cont_inputs,
             );
         } else {
             // 共通の通常クリックリセット
-            edit_selection_start_index.insert(id, final_index);
-            edit_selections.insert(id, final_index..final_index);
-            edit_selected_rects.remove(id);
+            target.edit_selection_start_indices.insert(e, final_index);
+            target
+                .edit_text_selections
+                .insert(e, final_index..final_index);
+            target.edit_selected_rects.remove(e);
         }
 
-        RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
+        RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
     }
 
     #[track_caller]

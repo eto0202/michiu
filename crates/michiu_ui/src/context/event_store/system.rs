@@ -3,15 +3,15 @@ use crate::{
     EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
     EventCurrentPointerPos, EventInteractionStates, EventStore, FocusOptions, FocusStore,
     InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton,
-    OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeActiveHover, ResizeStore,
+    OptionTraceExt, Overflow, Pipeline, RenderStore, RenderVisuals, ResizeActiveHover, ResizeStore,
     ResolvedGeometry, ScrollStore, ScrollbarStore, SysTextEngine, SystemStore, TextEditStore,
-    TextLayoutSize, TopologyStore, UserSelect, VirtualKey, handle_on_a11y_action, handle_on_click,
-    handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter,
-    handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click,
-    soa::MichiuSoA,
+    TextLayoutSize, TopoMasks, TopologyStore, UserSelect, VirtualKey, handle_on_a11y_action,
+    handle_on_click, handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input,
+    handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel,
+    handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
-use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
+use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt};
 use std::ops::Range;
 
 impl EventStore {
@@ -363,14 +363,12 @@ impl EventStore {
         let current = if target.is_some() {
             target
         } else {
-            let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
-            interaction_states.hovered
+            borrow_ref!(cx, EventInteractionStates).hovered
         };
 
         // リサイズドラッグの開始判定（左クリック時のみ）
-        let res_active_resize: ViewRef<ResizeActiveHover> = cx.borrow();
         if button == MouseButton::Left
-            && let Some((id, dir)) = res_active_resize.0
+            && let Some((id, dir)) = borrow_ref!(cx, ResizeActiveHover).0
         {
             cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
                 ResizeStore::state_pressed_resize_drag(id, dir, target, deps);
@@ -384,8 +382,7 @@ impl EventStore {
         }
 
         // スクロールバーのクリック判定
-        let current_pointer_position: ViewRef<EventCurrentPointerPos> = cx.borrow();
-        if let Some(pointer_pos) = current_pointer_position.0
+        if let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
             && let Some(cur) = current
         {
             let clicked_scrollbar = cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
@@ -401,43 +398,31 @@ impl EventStore {
             return;
         };
 
-        cx.events.evt_interaction_states.pressed = Some(cur);
+        borrow_mut!(cx, EventInteractionStates).pressed = Some(cur);
+
         Pipeline::update_state(cx, cur, ComponentMask::STATE_PRESSED, true);
 
         // テキスト選択処理
-        let user_select = cx.renders.rnd_visual.user_select(cur);
-        let is_input = cx.topology.topo_active_masks.at(cur).has_input_content();
+        let user_select = borrow_ref!(cx, RenderVisuals).user_select(cur);
+        let is_input = borrow_ref!(cx, TopoMasks).at(cur).has_input_content();
 
         if user_select == UserSelect::Text
             && !is_input
-            && let Some(pointer_pos) = cx.events.evt_current_pointer_position.0
+            && let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
         {
-            TextEditStore::handle_user_select_text(
-                cur,
-                pointer_pos,
-                modifiers.shift,
-                &mut cx.system.sys_text_engine,
-                &cx.system.sys_text_buffers,
-                &cx.contents.cont_text_contents,
-                &cx.contents.cont_text_spans,
-                &cx.contents.cont_input_contents,
-                &mut cx.topology.topo_active_masks,
-                &cx.layouts.lay_resolved_basic,
-                &cx.layouts.lay_resolved_flex,
-                &mut cx.renders.rnd_dirty_entities,
-                &cx.renders.rnd_visual,
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selection_start_index,
-                &mut cx.states.edit.edit_selected_rects,
-                &cx.outputs.out_rects,
-                &cx.states.scroll.sc_offsets,
-                &cx.debug,
-            );
+            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                TextEditStore::handle_user_select_text(
+                    cur,
+                    pointer_pos,
+                    modifiers.shift,
+                    target,
+                    deps,
+                );
+            });
         }
 
         // フォーカスの解決
         EventStore::resolve_focus(cx, cur, ActiveFocusTrigger::Mouse);
-
         // ユーザーイベントの発火
         handle_on_mouse_input(cx, cur, button, modifiers, ElementState::Pressed);
     }

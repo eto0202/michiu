@@ -23,7 +23,7 @@ use crate::{
 use accesskit::{Node, Role};
 use cosmic_text::Buffer;
 use michiu_view::{
-    ViewMut, ViewRef,
+    ViewMut, ViewRef, borrow_mut, borrow_ref,
     prelude::{ViewGroupExt, ViewStoreExt},
     view_fn,
 };
@@ -67,7 +67,7 @@ impl Pipeline {
     pub(crate) fn process_events(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
-        let mut pending_actions: ViewMut<EventPendingActions> = cx.borrow();
+        let mut pending_actions = borrow_mut!(cx, EventPendingActions);
         let mut actions = std::mem::take(&mut pending_actions.0);
 
         // 古い順でイテレート
@@ -149,8 +149,7 @@ impl Pipeline {
                     EventStore::inject_keyboard_key(cx, key, state, modifiers);
                 }
                 EventAction::Character(c) => {
-                    let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
-                    let Some(focused_id) = interaction_states.focused else {
+                    let Some(focused_id) = borrow_ref!(cx, EventInteractionStates).focused else {
                         return;
                     };
 
@@ -162,8 +161,7 @@ impl Pipeline {
                     handle_on_char_input(cx, focused_id, c);
                 }
                 EventAction::Ime(ime_state) => {
-                    let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
-                    let Some(focused_id) = interaction_states.focused else {
+                    let Some(focused_id) = borrow_ref!(cx, EventInteractionStates).focused else {
                         return;
                     };
 
@@ -185,8 +183,7 @@ impl Pipeline {
                     handle_on_ime(cx, focused_id, ime_state);
                 }
                 EventAction::FileDropped(path_bufs) => {
-                    let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
-                    let Some(target_id) = interaction_states.hovered else {
+                    let Some(target_id) = borrow_ref!(cx, EventInteractionStates).hovered else {
                         return;
                     };
 
@@ -243,7 +240,7 @@ impl Pipeline {
         }
 
         // 空になったバッファを戻して次のフレームで再アロケーションが発生するのを防ぐ
-        let mut pending_actions: ViewMut<EventPendingActions> = cx.borrow();
+        let mut pending_actions = borrow_mut!(cx, EventPendingActions);
         if pending_actions.is_empty() {
             pending_actions.0 = actions;
         }
@@ -608,8 +605,7 @@ impl Pipeline {
         // フォーカス対象が画面外にあるなら自動でスクロール
         need_resync |= cx.run(ScrollStore::resolve_pending_scroll_into_view);
 
-        let lay_dirty_entities: ViewRef<LayoutDirtyEntities> = cx.borrow();
-        if lay_dirty_entities.is_empty() {
+        if borrow_ref!(cx, LayoutDirtyEntities).is_empty() {
             return;
         }
 
