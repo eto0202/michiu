@@ -17,7 +17,7 @@ pub enum ResizeDirection {
 
 #[derive(Debug, Clone)]
 pub struct ResizingState {
-    pub entity_id: Entity,
+    pub entity: Entity,
     pub direction: ResizeDirection,
     pub start_mouse_pos: LayoutPoint,
     pub start_rect: LayoutRect,

@@ -1,13 +1,13 @@
 use crate::{
     ActiveFocusTrigger, ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DndStore,
     EditSelectedRectsSparse, EditSelectionStartIdxSparse, EditTextSelectionsSparse, ElementState,
-    Entity, EventStore, FocusOptions, FocusStore, InputContents, InputOp, LayoutPoint,
-    MichiuString, MichiuUiError, Modifiers, MouseButton, OptionTraceExt, Overflow, Pipeline,
-    RenderStore, ResizeStore, ResolvedGeometry, ScrollStore, ScrollbarStore, SysTextEngine,
-    SystemStore, TextEditStore, TextLayoutSize, TopologyStore, UserSelect, VirtualKey,
-    handle_on_a11y_action, handle_on_click, handle_on_cursor_moved, handle_on_hover,
-    handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave,
-    handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
+    Entity, EventInteractionStates, EventStore, FocusOptions, FocusStore, InputContents, InputOp,
+    LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton, OptionTraceExt, Overflow,
+    Pipeline, RenderStore, ResizeActiveHover, ResizeStore, ResolvedGeometry, ScrollStore,
+    ScrollbarStore, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize, TopologyStore,
+    UserSelect, VirtualKey, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
+    handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
+    handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
 use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
@@ -362,25 +362,18 @@ impl EventStore {
         let current = if target.is_some() {
             target
         } else {
-            cx.events.evt_interaction_states.hovered
+            let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
+            interaction_states.hovered
         };
 
         // リサイズドラッグの開始判定（左クリック時のみ）
+        let res_active_resize: ViewRef<ResizeActiveHover> = cx.borrow();
         if button == MouseButton::Left
-            && let Some((id, dir)) = cx.states.resize.res_active_resize_hover.0
+            && let Some((id, dir)) = res_active_resize.0
         {
-            ResizeStore::state_pressed_resize_drag(
-                id,
-                dir,
-                &mut cx.events.evt_interaction_states,
-                &mut cx.states.resize.res_resizing_state,
-                cx.events.evt_current_pointer_position,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_basic,
-                &mut cx.layouts.lay_base_basic,
-                &cx.outputs.out_rects,
-                &cx.debug,
-            );
+            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                ResizeStore::state_pressed_resize_drag(id, dir, target, deps);
+            });
             RenderStore::mark_render_dirty(
                 id,
                 &mut cx.topology.topo_active_masks,
@@ -472,7 +465,7 @@ impl EventStore {
     ) {
         // リサイズドラッグの終了処理
         if let Some(state) = cx.states.resize.res_resizing_state.take() {
-            let id = state.entity_id;
+            let id = state.entity;
             cx.events.evt_interaction_states.pressed = None;
 
             if let Some(pos) = cx.events.evt_current_pointer_position.0 {

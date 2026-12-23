@@ -1,3 +1,5 @@
+use michiu_view::{ViewMut, ViewRef, view_fn};
+
 use crate::{
     BasicLayout, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore, Entity,
     EventCurrentPointerPos, EventInteractionStates, LayoutBaseBasicSecondary, LayoutBasicSecondary,
@@ -122,20 +124,28 @@ impl ResizeStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn state_pressed_resize_drag(
         id: Entity,
         dir: ResizeDirection,
-        evt_interaction_states: &mut EventInteractionStates,
-        res_resizing_state: &mut ResizeCurrentState,
-        evt_current_pointer_position: EventCurrentPointerPos,
-        topo_parents: &TopoParentsSecondary,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_base_basic: &mut LayoutBaseBasicSecondary,
-        out_rects: &OutRectsSecondary,
-        debug: &DebugStore,
+        target: ViewMut<(
+            EventInteractionStates,
+            ResizeCurrentState,
+            LayoutBasicSecondary,
+            LayoutBaseBasicSecondary,
+        )>,
+        deps: ViewRef<(
+            EventCurrentPointerPos,
+            TopoParentsSecondary,
+            OutRectsSecondary,
+            DebugStore,
+        )>,
     ) {
-        let rect = out_rects.find_or_default(id, debug);
-        let (position, mut start_inset) = lay_basic
+        let rect = deps
+            .out_rects_secondary
+            .find_or_default(id, deps.debug_store);
+        let (position, mut start_inset) = target
+            .layout_basic_secondary
             .find(id)
             .map_or((Position::default(), BasicLayout::default().inset), |l| {
                 (l.position, l.inset)
@@ -145,21 +155,23 @@ impl ResizeStore {
             Length::Px(v) => v,
             Length::Percent(p) => ref_size * (p / 100.0),
         };
-
         // 親要素の矩形と、その左・上ボーダーの厚みを取得
-        let parent_id = topo_parents.at(id);
+        let parent_id = deps.topo_parents_secondary.at(id);
         let (parent_rect, parent_border_left, parent_border_top) =
             parent_id.map_or((LayoutRect::ZERO, 0.0, 0.0), |p_id| {
-                let p_rect = *out_rects.at(p_id);
+                let p_rect = *deps.out_rects_secondary.at(p_id);
                 // ボーダー幅の抽出
-                let (border_l, border_t) = lay_basic.find(p_id).map_or((0.0, 0.0), |l| {
-                    let left = resolve_length(l.border.left, p_rect.width);
-                    let top = resolve_length(l.border.top, p_rect.height);
-                    (left, top)
-                });
+                let (border_l, border_t) =
+                    target
+                        .layout_basic_secondary
+                        .find(p_id)
+                        .map_or((0.0, 0.0), |l| {
+                            let left = resolve_length(l.border.left, p_rect.width);
+                            let top = resolve_length(l.border.top, p_rect.height);
+                            (left, top)
+                        });
                 (p_rect, border_l, border_t)
             });
-
         // 基準原点の決定（Fixed は画面原点 (0, 0)、それ以外は親コンテナのボーダー内側）
         let (origin_x, origin_y) = if position == Position::Fixed {
             (0.0, 0.0)
@@ -169,7 +181,6 @@ impl ResizeStore {
                 parent_rect.y + parent_border_top,
             )
         };
-
         // 基準点からの相対位置を逆算
         let local_x = rect.x - origin_x;
         let local_y = rect.y - origin_y;
@@ -182,27 +193,22 @@ impl ResizeStore {
                 bottom: Val::Auto,
                 left: Val::Px(local_x),
             };
-
-            let basic = lay_basic.get_mut(id);
-            let base_basic = lay_base_basic.get_mut(id);
+            let basic = target.layout_basic_secondary.get_mut(id);
+            let base_basic = target.layout_base_basic_secondary.get_mut(id);
             for layout in [basic, base_basic].into_iter().flatten() {
                 layout.inset = start_inset;
             }
         }
-
-        let start_pos = evt_current_pointer_position.unwrap_or_default();
-
-        *res_resizing_state = Some(ResizingState {
-            entity_id: id,
+        let start_pos = deps.event_current_pointer_pos.unwrap_or_default();
+        target.resize_current_state.0 = Some(ResizingState {
+            entity: id,
             direction: dir,
             start_mouse_pos: start_pos,
             start_rect: rect,
             start_inset,
-        })
-        .into();
-
+        });
         // リサイズ中の要素は pressed とマーク
-        evt_interaction_states.pressed = Some(id);
+        target.event_interaction_states.pressed = Some(id);
     }
 
     #[track_caller]
@@ -221,7 +227,7 @@ impl ResizeStore {
         out_rects: &OutRectsSecondary,
         debug: &DebugStore,
     ) {
-        let id = state.entity_id;
+        let id = state.entity;
         let delta_x = logical_pos.x - state.start_mouse_pos.x;
         let delta_y = logical_pos.y - state.start_mouse_pos.y;
 

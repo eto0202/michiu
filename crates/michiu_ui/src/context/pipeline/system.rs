@@ -2,20 +2,20 @@ use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveFocusTrigger, BatchType, BorderAlignment,
     BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContInputSparse,
     ContTextSpansSparse, ContTextSparse, ContentStore, ContentVisibility, Context, DEFAULT_BASIC,
-    DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction, EventStore,
-    FlexLayout, FocusStore, IDENTITY_MATRIX, InteractionState, LayoutBasicSecondary,
-    LayoutDirtyEntitiesVec, LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary,
-    LayoutResolvedFlexSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
-    LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRectsSecondary,
-    OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary, OutputStore, Pipeline,
-    QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary, RendererView,
-    ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore, ScrollbarStore,
-    ScrollbarStylesSparse, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
-    TextEditStore, TextLayoutSize, TickType, TopoActiveEntitiesVec, TopoFlatDfsSequence,
-    TopoMasksSecondary, TopoParentsSecondary, TopologyStore, TraceEventList, VisualProperty,
-    WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin, bind_context,
-    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
-    handle_on_ime, handle_on_select,
+    DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction,
+    EventInteractionStates, EventPendingActionsVec, EventStore, FlexLayout, FocusStore,
+    IDENTITY_MATRIX, InteractionState, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
+    LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
+    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
+    OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
+    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary,
+    RendererView, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore,
+    ScrollbarStore, ScrollbarStylesSparse, StateFlag, SysTextEngine, SystemStore,
+    TaffyResultTraceExt, TextEditStore, TextLayoutSize, TickType, TopoActiveEntitiesVec,
+    TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary, TopologyStore, TraceEventList,
+    VisualProperty, WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin,
+    bind_context, handle_on_active, handle_on_char_input, handle_on_disable,
+    handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -37,12 +37,11 @@ impl Pipeline {
     pub(crate) fn inject_action(cx: &mut Context, action: EventAction) {
         let _context_guard = bind_context(cx);
 
+        let mut pending_actions: ViewMut<EventPendingActionsVec> = cx.borrow();
         match action {
             // キューの末尾が PointerMove なら最新座標で上書き
             EventAction::PointerMove(pos) => {
-                if let Some(EventAction::PointerMove(last_pos)) =
-                    cx.events.evt_pending_actions.last_mut()
-                {
+                if let Some(EventAction::PointerMove(last_pos)) = pending_actions.last_mut() {
                     *last_pos = pos;
                     return;
                 }
@@ -52,7 +51,7 @@ impl Pipeline {
                 if let Some(EventAction::MouseWheel {
                     scroll_x: last_x,
                     scroll_y: last_y,
-                }) = cx.events.evt_pending_actions.last_mut()
+                }) = pending_actions.last_mut()
                 {
                     *last_x += scroll_x;
                     *last_y += scroll_y;
@@ -62,8 +61,7 @@ impl Pipeline {
             // それ以外は間引かない
             _ => {}
         }
-
-        cx.events.evt_pending_actions.push(action);
+        pending_actions.push(action);
     }
 
     #[track_caller]
@@ -71,7 +69,8 @@ impl Pipeline {
     pub(crate) fn process_events(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
-        let mut actions = std::mem::take(&mut cx.events.evt_pending_actions.0);
+        let mut pending_actions: ViewMut<EventPendingActionsVec> = cx.borrow();
+        let mut actions = std::mem::take(&mut pending_actions.0);
 
         // 古い順でイテレート
         for action in actions.drain(..) {
@@ -152,7 +151,8 @@ impl Pipeline {
                     EventStore::inject_keyboard_key(cx, key, state, modifiers);
                 }
                 EventAction::Character(c) => {
-                    let Some(focused_id) = cx.events.evt_interaction_states.focused else {
+                    let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
+                    let Some(focused_id) = interaction_states.focused else {
                         return;
                     };
 
@@ -164,7 +164,8 @@ impl Pipeline {
                     handle_on_char_input(cx, focused_id, c);
                 }
                 EventAction::Ime(ime_state) => {
-                    let Some(focused_id) = cx.events.evt_interaction_states.focused else {
+                    let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
+                    let Some(focused_id) = interaction_states.focused else {
                         return;
                     };
 
@@ -186,7 +187,8 @@ impl Pipeline {
                     handle_on_ime(cx, focused_id, ime_state);
                 }
                 EventAction::FileDropped(path_bufs) => {
-                    let Some(target_id) = cx.events.evt_interaction_states.hovered else {
+                    let interaction_states: ViewRef<EventInteractionStates> = cx.borrow();
+                    let Some(target_id) = interaction_states.hovered else {
                         return;
                     };
 
@@ -243,8 +245,9 @@ impl Pipeline {
         }
 
         // 空になったバッファを戻して次のフレームで再アロケーションが発生するのを防ぐ
-        if cx.events.evt_pending_actions.0.is_empty() {
-            cx.events.evt_pending_actions.0 = actions;
+        let mut pending_actions: ViewMut<EventPendingActionsVec> = cx.borrow();
+        if pending_actions.is_empty() {
+            pending_actions.0 = actions;
         }
     }
 
