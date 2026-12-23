@@ -216,3 +216,17 @@ macro_rules! view_cols {
         $crate::__private::impl_view_target!($Ty);
     };
 }
+
+#[macro_export]
+macro_rules! borrow_ref {
+    ($store:expr, $T:ty) => {
+        $crate::__private::ViewStoreExt::borrow_ref::<$T, _>($store)
+    };
+}
+
+#[macro_export]
+macro_rules! borrow_mut {
+    ($store:expr, $T:ty) => {
+        $crate::__private::ViewStoreExt::borrow_mut::<$T, _>($store)
+    };
+}

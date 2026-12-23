@@ -21,4 +21,5 @@ fn ui() {
     t.compile_fail("tests/ui/view_fn_method.rs");
     t.compile_fail("tests/ui/view_fn_type_check.rs");
     t.compile_fail("tests/ui/visit_fail.rs");
+    t.compile_fail("tests/ui/borrow_mut_conflict.rs");
 }

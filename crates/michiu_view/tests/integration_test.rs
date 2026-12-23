@@ -648,3 +648,34 @@ fn test_unordered_4_views_split() {
     let (m_out, r_out1, r_out2) = (r1, &mut m1, r2, &mut m2).split_view();
     assert_eq!(mut_and_ref_pair(m_out, r_out1, r_out2), 1);
 }
+
+fn read_only_helper(cx: &DeriveRootContext, k: Key) -> (bool, f32) {
+    // &Context のまま、Deref 経由で unpack() なしにそのまま読める
+    let flag = cx.borrow_ref::<PlainBoolFlag, _>().0;
+    let val = borrow_ref!(cx, TestSecondaryMap)[k];
+    (flag, val)
+}
+
+#[test]
+fn test_borrow_ref_and_mut() {
+    let mut cx = DeriveRootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: DeriveMidStore::default(),
+        flag: PlainBoolFlag(false),
+        debug: DeriveDebugStore {
+            frame: 10,
+            enabled: true,
+        },
+    };
+
+    let k = cx.borrow_mut::<TestSlotMap, _>().insert(());
+    cx.borrow_mut::<TestSecondaryMap, _>().insert(k, 123.0);
+    borrow_mut!(&mut cx, PlainBoolFlag).0 = true;
+
+    assert_eq!(read_only_helper(&cx, k), (true, 123.0));
+
+    // 複数同時に borrow_ref しても衝突しない（&self 同士）
+    let r1 = cx.borrow_ref::<TestSecondaryMap, _>();
+    let r2 = borrow_ref!(&cx, PlainBoolFlag);
+    assert_eq!((r1[k], r2.0), (123.0, true));
+}

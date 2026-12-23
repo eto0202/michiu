@@ -1,4 +1,7 @@
-use crate::__private::{MutTarget, PhantomData, RefTarget};
+use crate::{
+    __private::{MutTarget, PhantomData, RefTarget},
+    ViewMut, ViewRef,
+};
 
 // ============================================================================
 // 任意階層 Store 借用 & 区間交差検証
@@ -247,6 +250,16 @@ impl<Store> FetchMut<Store, ()> for () {
     unsafe fn fetch_mut_ptrs(_: *mut Store) -> Self::MutPtrs {}
 }
 
+#[doc(hidden)]
+pub struct BorrowMutSpec<M, Path>(PhantomData<(M, Path)>);
+
+impl<Store, M, Path> BorrowAccessSpec<Store> for BorrowMutSpec<M, Path>
+where
+    M: FetchMut<Store, Path>,
+{
+    const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(M::RANGES, true)];
+}
+
 // ============================================================================
 // run() 用タスク実行トレイト（複数 ViewMut / ViewRef 同時受け取り）
 // ============================================================================
@@ -303,6 +316,29 @@ pub trait ViewStoreExt: ViewStore {
     {
         let () = AssertNoConflict::<Self, Out::Spec>::OK;
         unsafe { Out::fetch_output(std::ptr::from_mut(self)) }
+    }
+
+    /// 単体カラム（またはタプル）を `ViewRef` として直接取得する。
+    /// 読み取り専用のため、`&self`（不変参照）のまま呼び出せる。
+    #[inline(always)]
+    #[must_use]
+    fn borrow_ref<R, Path>(&self) -> ViewRef<'_, R>
+    where
+        R: FetchRef<Self, Path>,
+    {
+        unsafe { ViewRef::from_ptrs(R::fetch_ref_ptrs(core::ptr::from_ref(self).cast_mut())) }
+    }
+
+    /// 単体カラム（またはタプル）を `ViewMut` として直接取得する。
+    /// タプル内に重複や親子Store間の競合がある場合はコンパイルエラーになる。
+    #[inline(always)]
+    #[must_use]
+    fn borrow_mut<M, Path>(&mut self) -> ViewMut<'_, M>
+    where
+        M: FetchMut<Self, Path>,
+    {
+        let () = AssertNoConflict::<Self, BorrowMutSpec<M, Path>>::OK;
+        unsafe { ViewMut::from_ptrs(M::fetch_mut_ptrs(core::ptr::from_mut(self))) }
     }
 }
 

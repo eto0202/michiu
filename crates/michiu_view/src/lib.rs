@@ -27,6 +27,10 @@
 //! | :--- | :--- |
 //! | `store.run(fn)` | Store から関数の引数（`ViewMut` / `ViewRef` 1〜4個）を静的検証付きで解決して実行 |
 //! | `store.borrow()` | 戻り値の型推論を用いて `ViewMut` / `ViewRef`（またはそのタプル）を直接取得 |
+//! | `store.borrow_ref::<R, _>()` | `&self` のまま単体（またはタプル）を [`ViewRef`] として直接取得 |
+//! | `borrow_ref(store, R)` | 同上 |
+//! | `store.borrow_mut::<M, _>()` | 単体（またはタプル）を [`ViewMut`] として直接取得（競合時は静的エラー） |
+//! | `borrow_mut(store, M)` | 同上 |
 //!
 //! ### ビューの操作（[`ViewMut`] / [`ViewRef`]）
 //! | メソッド | 概要 |
@@ -688,7 +692,8 @@ pub mod __private {
 
 pub mod prelude {
     pub use crate::{
-        MutTarget, RefTarget, ViewMut, ViewRef, impl_view_store, impl_view_target,
+        MutTarget, RefTarget, ViewMut, ViewRef, borrow_mut, borrow_ref, impl_view_store,
+        impl_view_target,
         index::Idx,
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
         pair_split::{MutPair, RefPair, ViewGroupExt},
