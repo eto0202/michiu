@@ -1,6 +1,7 @@
 use crate::{
     Context, ElementState, Entity, ImeState, LayoutPoint, Modifiers, MouseButton, VirtualKey,
 };
+use michiu_view::borrow_mut;
 use std::path::PathBuf;
 
 macro_rules! define_event_dispatchers {
@@ -18,19 +19,15 @@ macro_rules! define_event_dispatchers {
                 $($arg_name : $arg_type),*
             ) {
                 // events.evt_listeners から該当のハンドラを一時的に take する
-                if let Some(mut handler) = cx
-                    .events
-                    .evt_listeners
+                if let Some(mut handler) = borrow_mut!(cx, crate::EventListeners)
                     .get_mut(e)
                     .and_then(|l| l.$field_name.take())
                 {
                     let _guard = crate::ActiveEntityGuard::new(e);
-
                     // コールバックを安全に実行
                     handler(cx, $($arg_name),*);
-
                     // 実行後コールバックを書き戻す
-                    if let Some(l) = cx.events.evt_listeners.get_mut(e) {
+                    if let Some(l) = borrow_mut!(cx, crate::EventListeners).get_mut(e) {
                         l.$field_name = Some(handler);
                     }
                 }

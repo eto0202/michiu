@@ -29,8 +29,8 @@ impl ContentStore {
     }
 
     #[inline]
-    pub(crate) fn clear_caret_state(e: Entity, cont_input_contents: &mut ContInputs) {
-        if let Some(c) = cont_input_contents.find_mut(e) {
+    pub(crate) fn clear_caret_state(e: Entity, target: ViewMut<ContInputs>) {
+        if let Some(c) = target.unpack().find_mut(e) {
             c.last_caret_visible = None;
         }
     }

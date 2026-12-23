@@ -1,5 +1,5 @@
 use crate::{
-    ContTextSpans, ContTexts, Entity, InputContents, LayoutPoint, LayoutRect, LayoutResolvedFlexes,
+    ContInputs, ContTextSpans, ContTexts, Entity, LayoutPoint, LayoutRect, LayoutResolvedFlexes,
     MichiuSoA, RenderVisuals, ResolvedGeometry, SysTextBuffers, SysTextEngine, SystemStore,
     TextLayoutSize, WindowDefaultHimc,
 };
@@ -136,8 +136,9 @@ impl SystemStore {
 
     #[inline]
     pub(crate) fn unassociate_ime(
-        contents: &InputContents,
-        win_default_himc: &mut WindowDefaultHimc,
+        e: Entity,
+        mut target: ViewMut<WindowDefaultHimc>,
+        deps: ViewRef<ContInputs>,
     ) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
@@ -145,8 +146,8 @@ impl SystemStore {
         }
 
         // IMEが有効な場合、コンテキストを元に戻して早期リターン
-        if contents.is_ime {
-            if let Some(win_default_himc) = win_default_himc.0 {
+        if deps.at(e).is_ime {
+            if let Some(win_default_himc) = target.0 {
                 let _ = unsafe { ImmAssociateContext(hwnd, win_default_himc) };
             }
             return;
@@ -156,26 +157,24 @@ impl SystemStore {
         let old_himc = unsafe { ImmAssociateContext(hwnd, HIMC::default()) };
 
         // 取得した古いコンテキストが無効、またはすでにデフォルト値が保存済みの場合は早期リターン
-        if old_himc.is_invalid() || win_default_himc.is_some() {
+        if old_himc.is_invalid() || target.is_some() {
             return;
         }
 
         // デフォルト値が未保存の場合のみ、ここで新しく保存
-        *win_default_himc = Some(old_himc).into();
+        *target = Some(old_himc).into();
     }
 
     #[inline]
-    pub(crate) fn reset_ime_default_state(win_default_himc: &WindowDefaultHimc) {
+    pub(crate) fn reset_ime_default_state(deps: ViewRef<WindowDefaultHimc>) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
             return;
         }
-
-        let Some(win_default_himc) = win_default_himc.0 else {
+        let Some(himc) = deps.0 else {
             return;
         };
-
-        let _ = unsafe { ImmAssociateContext(hwnd, win_default_himc) };
+        let _ = unsafe { ImmAssociateContext(hwnd, himc) };
     }
 
     #[inline]

@@ -44,24 +44,27 @@ impl TextEditStore {
     }
 
     #[inline]
+    #[view_fn]
     pub(crate) fn clear_selection_highlight_rect(
-        id: Entity,
-        topo_active_masks: &mut TopoMasks,
-        cont_input_contents: &mut ContInputs,
-        cont_text_spans: &mut ContTextSpans,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
+        e: Entity,
+        target: ViewMut<(
+            TopoMasks,
+            ContInputs,
+            ContTextSpans,
+            EditTextSelections,
+            EditSelectedRects,
+        )>,
     ) {
-        edit_selections.remove(id);
-        edit_selected_rects.remove(id);
-        if let Some(contents) = cont_input_contents.find_mut(id) {
+        target.edit_text_selections.remove(e);
+        target.edit_selected_rects.remove(e);
+        if let Some(contents) = target.cont_inputs.find_mut(e) {
             contents.selected_range = ByteIndex(0)..ByteIndex(0);
             // 進行中の IME コンポジションをリセットして波線を消去
             contents.ime_state = None;
             contents.marked_range = None;
         }
-        cont_text_spans.remove(id);
-        let mask = topo_active_masks.at_mut(id);
+        target.cont_text_spans.remove(e);
+        let mask = target.topo_masks.at_mut(e);
         mask.unset(ComponentMask::STYLE_TEXT_SPANS);
     }
 

@@ -1289,7 +1289,7 @@ impl Context {
     /// Clear the blinking state of the caret.
     #[inline]
     pub fn clear_caret_state(&mut self, e: Entity) {
-        ContentStore::clear_caret_state(e, &mut self.contents.cont_input_contents);
+        ContentStore::clear_caret_state(e, self.borrow());
     }
 
     /// Synchronizes the blinking state of the caret.

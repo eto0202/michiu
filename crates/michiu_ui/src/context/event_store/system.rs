@@ -335,11 +335,7 @@ impl EventStore {
         if FocusStore::should_prevent_focus_steal(cx, current) {
             return;
         }
-        let is_focusable = FocusStore::restrict_focusable_entity(
-            current,
-            &cx.topology.topo_active_masks,
-            &cx.renders.rnd_visual,
-        );
+        let is_focusable = FocusStore::restrict_focusable_entity(current, cx.borrow());
         if is_focusable {
             FocusStore::auto_focus_switch_by_trigger(
                 cx,
@@ -1247,16 +1243,17 @@ impl EventStore {
         let target: Entity = req.target_node.into();
         let button = MouseButton::Left;
         let modifiers = Modifiers::default();
+        let trigger = ActiveFocusTrigger::Keyboard;
         match req.action {
             accesskit::Action::Click => {
                 EventStore::handle_pointer_pressed(cx, Some(target), button, modifiers);
                 EventStore::handle_pointer_released(cx, Some(target), button, modifiers);
             }
             accesskit::Action::Focus => {
-                EventStore::resolve_focus(cx, target, ActiveFocusTrigger::Keyboard);
+                EventStore::resolve_focus(cx, target, trigger);
             }
             accesskit::Action::Blur => {
-                FocusStore::handle_remove_focus(cx, ActiveFocusTrigger::Keyboard);
+                FocusStore::handle_remove_focus(cx, trigger);
             }
             _ => handle_on_a11y_action(cx, target, req),
         }

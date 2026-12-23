@@ -1,54 +1,50 @@
 use crate::{
     ActiveFocusTrigger, ComponentMask, ContentStore, ContentVisibility, Context, Display, Entity,
-    FocusOptions, FocusScrollRequest, FocusStore, FocusTrigger, Focusable, LayoutBasics, MichiuSoA,
-    OutRects, OutputStore, Pipeline, RenderStore, RenderVisuals, SystemStore, TextEditStore,
-    TopoEntities, TopoMasks, TopoParents, WindowLastSize, handle_on_blur, handle_on_focus,
+    EventInteractionStates, FocusCurrentScrollReq, FocusOptions, FocusScrollRequest, FocusStore,
+    FocusTrigger, Focusable, LayoutBasics, MichiuSoA, OutRects, OutputStore, Pipeline, RenderStore,
+    RenderVisuals, SystemStore, TextEditStore, TopoEntities, TopoMasks, TopoParents,
+    WindowLastSize, handle_on_blur, handle_on_focus,
 };
+use michiu_view::{ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt};
 
 impl FocusStore {
     /// 指定要素またはその親階層において、フォーカスの略奪を防止すべきか判定
     #[inline]
     #[track_caller]
-    pub(crate) fn should_prevent_focus_steal(cx: &Context, target_id: Entity) -> bool {
-        let mut curr = Some(target_id);
-        while let Some(curr_id) = curr {
-            let mask = cx.topology.topo_active_masks.at(curr_id);
+    pub(crate) fn should_prevent_focus_steal(cx: &Context, target: Entity) -> bool {
+        let mut current = Some(target);
+
+        while let Some(cur) = current {
+            let (masks, visuals) = cx.borrow_ref::<(TopoMasks, RenderVisuals), _>().unpack();
+            let (mask, visual) = (masks.at(cur), visuals.find(cur));
 
             if mask.has(ComponentMask::STYLE_PREVENT_FOCUS_STEAL)
-                && curr_id == target_id
-                && cx
-                    .renders
-                    .rnd_visual
-                    .find(curr_id)
-                    .and_then(|v| v.prevent_focus_steal)
-                    .unwrap_or(false)
+                && cur == target
+                && visual.and_then(|v| v.prevent_focus_steal).unwrap_or(false)
             {
                 return true;
             }
 
             if mask.has(ComponentMask::STYLE_PREVENT_FOCUS_STEAL_WITHIN)
-                && cx
-                    .renders
-                    .rnd_visual
-                    .find(curr_id)
+                && visual
                     .and_then(|v| v.prevent_focus_steal_within)
                     .unwrap_or(false)
             {
                 return true;
             }
 
-            curr = *cx.topology.topo_parents.at(curr_id);
+            current = *borrow_ref!(cx, TopoParents).at(cur);
         }
         false
     }
 
     pub(crate) fn restrict_focusable_entity(
-        id: Entity,
-        topo_active_masks: &TopoMasks,
-        rnd_visual: &RenderVisuals,
+        e: Entity,
+        deps: ViewRef<(TopoMasks, RenderVisuals)>,
     ) -> bool {
-        let focusable = rnd_visual.find(id).and_then(|v| v.focusable).or_else(|| {
-            let mask = topo_active_masks.at(id);
+        let (masks, visuals) = deps.unpack();
+        let focusable = visuals.find(e).and_then(|v| v.focusable).or_else(|| {
+            let mask = masks.at(e);
             if mask.has_input_content() || mask.has_external_visual_content() {
                 Some(Focusable::Inherit(FocusTrigger::Both)) // 未指定時はキーボードフォーカス
             } else {
@@ -68,114 +64,97 @@ impl FocusStore {
     #[inline]
     pub(crate) fn set_focused_by_trigger(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         focused: bool,
         trigger: ActiveFocusTrigger,
     ) {
-        Pipeline::update_state(cx, id, ComponentMask::STATE_FOCUSED, focused);
+        Pipeline::update_state(cx, e, ComponentMask::STATE_FOCUSED, focused);
         let show_visible = focused && (trigger == ActiveFocusTrigger::Keyboard);
-        Pipeline::update_state(cx, id, ComponentMask::STATE_FOCUSED_VISIBLE, show_visible);
+        Pipeline::update_state(cx, e, ComponentMask::STATE_FOCUSED_VISIBLE, show_visible);
     }
 
     #[track_caller]
     pub(crate) fn auto_focus_switch_by_trigger(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         trigger: ActiveFocusTrigger,
         options: FocusOptions,
     ) {
         // すでに同一要素にフォーカスがある場合
-        if cx.events.evt_interaction_states.focused == Some(id) {
-            FocusStore::set_focused_by_trigger(cx, id, true, trigger);
+        if borrow_ref!(cx, EventInteractionStates).focused == Some(e) {
+            FocusStore::set_focused_by_trigger(cx, e, true, trigger);
             // 同一要素でもプログラムや明示指定で画面内に持ってくる場合はリクエストを積む
             if options.scroll_into_view {
-                cx.states.focus.focus_pending_scroll_into_view.0 =
-                    Some(FocusScrollRequest::new(id).margin(8.0));
+                borrow_mut!(cx, FocusCurrentScrollReq).0 =
+                    Some(FocusScrollRequest::new(e).margin(8.0));
             }
             return;
         }
 
-        if let Some(old_focus_id) = cx.events.evt_interaction_states.focused {
-            FocusStore::set_focused_by_trigger(cx, old_focus_id, false, trigger);
+        if let Some(old_focus) = borrow_ref!(cx, EventInteractionStates).focused {
+            FocusStore::set_focused_by_trigger(cx, old_focus, false, trigger);
 
             // 古いフォーカス要素の選択範囲とハイライト矩形をクリア
-            TextEditStore::clear_selection_highlight_rect(
-                old_focus_id,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.contents.cont_input_contents,
-                &mut cx.contents.cont_text_spans,
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selected_rects,
-            );
+            TextEditStore::clear_selection_highlight_rect(old_focus, cx.borrow());
             // 進行中の IME コンポジションを強制的に確定させ候補窓を閉じる
             SystemStore::force_complete_ime_composition();
 
             RenderStore::mark_render_dirty(
-                old_focus_id,
+                old_focus,
                 &mut cx.topology.topo_active_masks,
                 &mut cx.renders.rnd_dirty_entities,
             );
 
-            handle_on_blur(cx, old_focus_id);
+            handle_on_blur(cx, old_focus);
         }
 
         // 新しいフォーカス可能要素にフォーカスを設定
-        FocusStore::set_focused_by_trigger(cx, id, true, trigger);
+        FocusStore::set_focused_by_trigger(cx, e, true, trigger);
 
         // 新しいフォーカス先が is_ime(false) の場合は IME 関連付けを解除
-        let is_input = cx.topology.topo_active_masks.at(id).has_input_content();
+        let is_input = borrow_ref!(cx, TopoMasks).at(e).has_input_content();
         if is_input {
-            let contents = cx.contents.cont_input_contents.at(id);
-            SystemStore::unassociate_ime(contents, &mut cx.window.win_default_himc);
+            let (target, deps) = cx.borrow();
+            SystemStore::unassociate_ime(e, target, deps);
         } else {
-            SystemStore::reset_ime_default_state(&cx.window.win_default_himc);
+            SystemStore::reset_ime_default_state(cx.borrow());
         }
 
-        cx.events.evt_interaction_states.focused = Some(id);
+        borrow_mut!(cx, EventInteractionStates).focused = Some(e);
 
         RenderStore::mark_render_dirty(
-            id,
+            e,
             &mut cx.topology.topo_active_masks,
             &mut cx.renders.rnd_dirty_entities,
         );
 
         if options.scroll_into_view {
-            cx.states.focus.focus_pending_scroll_into_view.0 =
-                Some(FocusScrollRequest::new(id).margin(8.0));
+            borrow_mut!(cx, FocusCurrentScrollReq).0 = Some(FocusScrollRequest::new(e).margin(8.0));
         }
 
-        handle_on_focus(cx, id);
+        handle_on_focus(cx, e);
     }
 
     #[inline]
     pub(crate) fn handle_remove_focus(cx: &mut Context, trigger: ActiveFocusTrigger) {
-        let Some(old_focus_e) = cx.events.evt_interaction_states.focused else {
+        let Some(old_focus_e) = borrow_ref!(cx, EventInteractionStates).focused else {
             return;
         };
-
         // 先にフォーカス状態を解除しておく
         // コールバック内で再フォーカスされても上書きしないため
-        cx.events.evt_interaction_states.focused = None;
+        borrow_mut!(cx, EventInteractionStates).focused = None;
 
         FocusStore::set_focused_by_trigger(cx, old_focus_e, false, trigger);
 
         // 古いフォーカス要素の選択範囲とハイライト矩形をクリア
-        TextEditStore::clear_selection_highlight_rect(
-            old_focus_e,
-            &mut cx.topology.topo_active_masks,
-            &mut cx.contents.cont_input_contents,
-            &mut cx.contents.cont_text_spans,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-        );
+        TextEditStore::clear_selection_highlight_rect(old_focus_e, cx.borrow());
         // 進行中の IME コンポジションを強制的に確定させ候補窓を閉じる
         SystemStore::force_complete_ime_composition();
-
         // IME をデフォルトの有効化状態に戻す
-        SystemStore::reset_ime_default_state(&cx.window.win_default_himc);
+        SystemStore::reset_ime_default_state(cx.borrow());
 
         // キャレットの表示状態を初期化
-        ContentStore::clear_caret_state(old_focus_e, &mut cx.contents.cont_input_contents);
+        ContentStore::clear_caret_state(old_focus_e, cx.borrow());
 
         handle_on_blur(cx, old_focus_e);
     }
