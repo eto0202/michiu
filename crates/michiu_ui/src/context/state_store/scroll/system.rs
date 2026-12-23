@@ -1,15 +1,13 @@
 use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn};
 
 use crate::{
-    ComponentMask, ContInputSparse, ContTextSpansSparse, ContTextSparse, DEFAULT_FLEX, DebugStore,
-    Entity, EventCurrentPointerPos, FocusCurrentScrollReq, LayoutDirtyEntitiesVec, LayoutPoint,
-    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary,
-    OutRectsSecondary, OutputStore, Position, RenderDirtyEntitiesVec, RenderStore,
-    RenderVisualSecondary, ResolvedGeometry, ScrollAlignment, ScrollOffsetsSecondary,
-    ScrollSizesSecondary, ScrollStore, ScrollbarStylesSparse, SysTextBufferSparse, SysTextEngine,
-    SystemStore, TopoChildrenSecondary, TopoMasksSecondary, TopoParentsSecondary, UserSelect, Val,
-    WindowLastSize, WindowStore,
+    ComponentMask, ContInputs, ContTextSpans, ContTexts, DEFAULT_FLEX, DebugStore, Entity,
+    EventCurrentPointerPos, FocusCurrentScrollReq, LayoutDirtyEntities, LayoutPoint,
+    LayoutResolvedBasics, LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes,
+    LayoutTaffyTree, MichiuSoA, OutClipRects, OutRects, OutputStore, Position, RenderDirtyEntities,
+    RenderStore, RenderVisuals, ResolvedGeometry, ScrollAlignment, ScrollOffsets, ScrollSizes,
+    ScrollStore, ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TopoChildren,
+    TopoMasks, TopoParents, UserSelect, Val, WindowLastSize, WindowStore,
 };
 use std::time::Instant;
 
@@ -23,26 +21,26 @@ impl ScrollStore {
         mut x: f32,
         mut y: f32,
         target: ViewMut<(
-            TopoMasksSecondary,
-            LayoutDirtyEntitiesVec,
+            TopoMasks,
+            LayoutDirtyEntities,
             LayoutTaffyTree,
-            ScrollbarStylesSparse,
-            ScrollOffsetsSecondary,
+            ScrollbarStyles,
+            ScrollOffsets,
         )>,
         deps: ViewRef<(
             WindowLastSize,
-            TopoParentsSecondary,
-            LayoutTaffyNodesSecondary,
-            LayoutResolvedBasicSecondary,
-            OutRectsSecondary,
-            ScrollSizesSecondary,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            OutRects,
+            ScrollSizes,
             DebugStore,
         )>,
     ) -> bool {
         let debug = deps.debug_store;
 
-        let rect = deps.out_rects_secondary.find_or_default(id, debug);
-        let scroll_size = deps.scroll_sizes_secondary.find_or_default(id, debug);
+        let rect = deps.out_rects.find_or_default(id, debug);
+        let scroll_size = deps.scroll_sizes.find_or_default(id, debug);
 
         let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
         let resolved_geom = ResolvedGeometry::resolved_new(id, sub_deps);
@@ -58,29 +56,27 @@ impl ScrollStore {
         y = y.clamp(0.0, max_scroll_y);
 
         // スロットが存在しない場合はあらかじめ挿入して初期化
-        if !target.scroll_offsets_secondary.contains_key(id) {
-            target
-                .scroll_offsets_secondary
-                .insert(id, LayoutPoint::ZERO);
+        if !target.scroll_offsets.contains_key(id) {
+            target.scroll_offsets.insert(id, LayoutPoint::ZERO);
         }
         // 上で入れたばっかなので Some のはず
-        let current = target.scroll_offsets_secondary.at_mut(id);
+        let current = target.scroll_offsets.at_mut(id);
         if (current.x - x).abs() > 0.01 || (current.y - y).abs() > 0.01 {
             current.x = x;
             current.y = y;
 
             // スクロールバー状態の最終スクロール時刻を更新
-            if let Some(sb_state) = target.scrollbar_styles_sparse.find_mut(id) {
+            if let Some(sb_state) = target.scrollbar_styles.find_mut(id) {
                 sb_state.last_scroll_time = Some(Instant::now());
             }
             // オフセット変化に伴い、子孫全体の絶対座標を再同期させる
             LayoutStore::mark_layout_dirty(
                 id,
-                target.topo_masks_secondary,
-                deps.topo_parents_secondary,
-                target.layout_dirty_entities_vec,
+                target.topo_masks,
+                deps.topo_parents,
+                target.layout_dirty_entities,
                 target.layout_taffy_tree,
-                deps.layout_taffy_nodes_secondary,
+                deps.layout_taffy_nodes,
                 debug,
             );
             true
@@ -134,20 +130,20 @@ impl ScrollStore {
     #[view_fn]
     pub(crate) fn resolve_pending_scroll_into_view(
         target: ViewMut<(
-            TopoMasksSecondary,
-            LayoutDirtyEntitiesVec,
+            TopoMasks,
+            LayoutDirtyEntities,
             LayoutTaffyTree,
-            ScrollbarStylesSparse,
-            ScrollOffsetsSecondary,
+            ScrollbarStyles,
+            ScrollOffsets,
             FocusCurrentScrollReq,
         )>,
         deps: ViewRef<(
             WindowLastSize,
-            TopoParentsSecondary,
-            LayoutTaffyNodesSecondary,
-            LayoutResolvedBasicSecondary,
-            OutRectsSecondary,
-            ScrollSizesSecondary,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            OutRects,
+            ScrollSizes,
             DebugStore,
         )>,
     ) -> bool {
@@ -155,7 +151,7 @@ impl ScrollStore {
             return false;
         };
 
-        let rects = deps.out_rects_secondary;
+        let rects = deps.out_rects;
         let debug = deps.debug_store;
 
         let Some(mut target_rect) = rects.find(req.target).copied() else {
@@ -163,15 +159,11 @@ impl ScrollStore {
         };
 
         // ターゲットの親からルートへ遡り、スクロールコンテナごとに位置を調整
-        let mut current = deps
-            .topo_parents_secondary
-            .find(req.target)
-            .copied()
-            .flatten();
+        let mut current = deps.topo_parents.find(req.target).copied().flatten();
 
         while let Some(ancestor_id) = current {
             let is_scrollable = target
-                .topo_masks_secondary
+                .topo_masks
                 .find(ancestor_id)
                 .is_some_and(|f| f.has(ComponentMask::STYLE_OVERFLOW));
             // この祖先がスクロール可能コンテナ（sc_sizes やスクロールスタイル等で判定）か確認
@@ -213,7 +205,7 @@ impl ScrollStore {
 
                 if dx != 0.0 || dy != 0.0 {
                     let before = target
-                        .scroll_offsets_secondary
+                        .scroll_offsets
                         .find(ancestor_id)
                         .copied()
                         .unwrap_or_default();
@@ -229,7 +221,7 @@ impl ScrollStore {
                     );
 
                     if changed {
-                        let after = target.scroll_offsets_secondary.at(ancestor_id);
+                        let after = target.scroll_offsets.at(ancestor_id);
                         // クランプ後の実際の移動量分だけ target_rect を逆方向にずらし、さらに外側の親スクロールコンテナの計算へ引き継ぐ
                         target_rect.x -= after.x - before.x;
                         target_rect.y -= after.y - before.y;
@@ -237,11 +229,7 @@ impl ScrollStore {
                 }
             }
 
-            current = deps
-                .topo_parents_secondary
-                .find(ancestor_id)
-                .copied()
-                .flatten();
+            current = deps.topo_parents.find(ancestor_id).copied().flatten();
         }
         true
     }
@@ -251,20 +239,20 @@ impl ScrollStore {
     pub(crate) fn sync_scrollbar_drag(
         logical_pos: LayoutPoint,
         target: ViewMut<(
-            TopoMasksSecondary,
-            LayoutDirtyEntitiesVec,
+            TopoMasks,
+            LayoutDirtyEntities,
             LayoutTaffyTree,
-            ScrollbarStylesSparse,
-            RenderDirtyEntitiesVec,
-            ScrollOffsetsSecondary,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            ScrollOffsets,
         )>,
         deps: ViewRef<(
             WindowLastSize,
-            TopoParentsSecondary,
-            LayoutTaffyNodesSecondary,
-            LayoutResolvedBasicSecondary,
-            OutRectsSecondary,
-            ScrollSizesSecondary,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            OutRects,
+            ScrollSizes,
             DebugStore,
         )>,
     ) {
@@ -286,33 +274,26 @@ impl ScrollStore {
         }
 
         let debug = deps.debug_store;
-        let rects = deps.out_rects_secondary;
+        let rects = deps.out_rects;
 
-        let active_drag_target = target
-            .scrollbar_styles_sparse
-            .iter()
-            .find_map(|(id, state)| {
-                if state.v_thumb_dragged {
-                    Some((id, DragDirection::Vertical))
-                } else if state.h_thumb_dragged {
-                    Some((id, DragDirection::Horizontal))
-                } else {
-                    None
-                }
-            });
+        let active_drag_target = target.scrollbar_styles.iter().find_map(|(id, state)| {
+            if state.v_thumb_dragged {
+                Some((id, DragDirection::Vertical))
+            } else if state.h_thumb_dragged {
+                Some((id, DragDirection::Horizontal))
+            } else {
+                None
+            }
+        });
 
         let Some((current_id, direction)) = active_drag_target else {
             return;
         };
 
         let (sb_state, container_rect, scroll_size) = {
-            let sb_state = target
-                .scrollbar_styles_sparse
-                .find_or_default(current_id, debug);
+            let sb_state = target.scrollbar_styles.find_or_default(current_id, debug);
             let container_rect = rects.find_or_default(current_id, debug);
-            let scroll_size = deps
-                .scroll_sizes_secondary
-                .find_or_default(current_id, debug);
+            let scroll_size = deps.scroll_sizes.find_or_default(current_id, debug);
             (sb_state, container_rect, scroll_size)
         };
 
@@ -385,17 +366,11 @@ impl ScrollStore {
 
             let (target_x, target_y) = match direction {
                 DragDirection::Vertical => {
-                    let current_x = target
-                        .scroll_offsets_secondary
-                        .find(current_id)
-                        .map_or(0.0, |o| o.x);
+                    let current_x = target.scroll_offsets.find(current_id).map_or(0.0, |o| o.x);
                     (current_x, target_scroll)
                 }
                 DragDirection::Horizontal => {
-                    let current_y = target
-                        .scroll_offsets_secondary
-                        .find(current_id)
-                        .map_or(0.0, |o| o.y);
+                    let current_y = target.scroll_offsets.find(current_id).map_or(0.0, |o| o.y);
                     (target_scroll, current_y)
                 }
             };
@@ -404,11 +379,7 @@ impl ScrollStore {
             ScrollStore::scroll_to(current_id, target_x, target_y, target, deps);
         }
 
-        RenderStore::mark_render_dirty(
-            current_id,
-            target.topo_masks_secondary,
-            target.render_dirty_entities_vec,
-        );
+        RenderStore::mark_render_dirty(current_id, target.topo_masks, target.render_dirty_entities);
     }
 
     pub(crate) fn scroll_by(
@@ -416,16 +387,16 @@ impl ScrollStore {
         dx: f32,
         dy: f32,
         win_last_size: WindowLastSize,
-        topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &TopoParents,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStylesSparse,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &OutRectsSecondary,
-        sc_sizes: &ScrollSizesSecondary,
+        bar_styles: &mut ScrollbarStyles,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        lay_resolved_basic: &LayoutResolvedBasics,
+        sc_offsets: &mut ScrollOffsets,
+        out_rects: &OutRects,
+        sc_sizes: &ScrollSizes,
         debug: &DebugStore,
     ) -> bool {
         let current = sc_offsets.find_or_default(id, debug);
@@ -453,18 +424,18 @@ impl ScrollStore {
         id: Entity,
         win_last_size: WindowLastSize,
         evt_current_pointer_position: EventCurrentPointerPos,
-        topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &TopoParents,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStylesSparse,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        rnd_visual: &RenderVisualSecondary,
-        sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &OutRectsSecondary,
-        out_clip_rects: &OutClipRectsSecondary,
-        sc_sizes: &ScrollSizesSecondary,
+        bar_styles: &mut ScrollbarStyles,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        lay_resolved_basic: &LayoutResolvedBasics,
+        rnd_visual: &RenderVisuals,
+        sc_offsets: &mut ScrollOffsets,
+        out_rects: &OutRects,
+        out_clip_rects: &OutClipRects,
+        sc_sizes: &ScrollSizes,
         debug: &DebugStore,
     ) -> (bool, Option<LayoutPoint>) {
         // ポインタ位置、またはクリップ領域がない場合
@@ -522,34 +493,34 @@ impl ScrollStore {
         e: Entity,
         target: ViewMut<SysTextEngine>,
         deps: ViewRef<(
-            SysTextBufferSparse,
-            ContTextSparse,
-            ContTextSpansSparse,
-            ContInputSparse,
-            TopoMasksSecondary,
-            TopoChildrenSecondary,
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            ScrollbarStylesSparse,
-            RenderVisualSecondary,
-            OutRectsSecondary,
-            ScrollOffsetsSecondary,
+            SysTextBuffers,
+            ContTexts,
+            ContTextSpans,
+            ContInputs,
+            TopoMasks,
+            TopoChildren,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollbarStyles,
+            RenderVisuals,
+            OutRects,
+            ScrollOffsets,
             DebugStore,
         )>,
     ) -> LayoutSize {
         let sys_text_engine = target;
-        let sys_text_buffers = deps.sys_text_buffer_sparse;
-        let cont_text_contents = deps.cont_text_sparse;
-        let cont_text_spans = deps.cont_text_spans_sparse;
-        let cont_input_contents = deps.cont_input_sparse;
-        let topo_active_masks = deps.topo_masks_secondary;
-        let topo_children = deps.topo_children_secondary;
-        let lay_resolved_basic = deps.layout_resolved_basic_secondary;
-        let lay_resolved_flex = deps.layout_resolved_flex_secondary;
-        let bar_styles = deps.scrollbar_styles_sparse;
-        let rnd_visual = deps.render_visual_secondary;
-        let out_rects = deps.out_rects_secondary;
-        let sc_offsets = deps.scroll_offsets_secondary;
+        let sys_text_buffers = deps.sys_text_buffers;
+        let cont_text_contents = deps.cont_texts;
+        let cont_text_spans = deps.cont_text_spans;
+        let cont_input_contents = deps.cont_inputs;
+        let topo_active_masks = deps.topo_masks;
+        let topo_children = deps.topo_children;
+        let lay_resolved_basic = deps.layout_resolved_basics;
+        let lay_resolved_flex = deps.layout_resolved_flexes;
+        let bar_styles = deps.scrollbar_styles;
+        let rnd_visual = deps.render_visuals;
+        let out_rects = deps.out_rects;
+        let sc_offsets = deps.scroll_offsets;
         let debug = deps.debug_store;
 
         let mut max_x = 0.0f32;
@@ -635,7 +606,7 @@ impl ScrollStore {
     }
 
     #[inline]
-    pub(crate) fn clear_scroll_size(target: ViewMut<ScrollSizesSecondary>) {
+    pub(crate) fn clear_scroll_size(target: ViewMut<ScrollSizes>) {
         target.unpack().clear();
     }
 
@@ -643,32 +614,29 @@ impl ScrollStore {
     #[view_fn]
     pub(crate) fn resolve_scroll_size(
         e: Entity,
-        target: ViewMut<(SysTextEngine, ScrollSizesSecondary)>,
+        target: ViewMut<(SysTextEngine, ScrollSizes)>,
         deps: ViewRef<(
-            SysTextBufferSparse,
-            ContTextSparse,
-            ContTextSpansSparse,
-            ContInputSparse,
-            TopoMasksSecondary,
-            TopoChildrenSecondary,
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            ScrollbarStylesSparse,
-            RenderVisualSecondary,
-            OutRectsSecondary,
-            ScrollOffsetsSecondary,
+            SysTextBuffers,
+            ContTexts,
+            ContTextSpans,
+            ContInputs,
+            TopoMasks,
+            TopoChildren,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollbarStyles,
+            RenderVisuals,
+            OutRects,
+            ScrollOffsets,
             DebugStore,
         )>,
     ) {
-        let has_overflow = deps
-            .topo_masks_secondary
-            .at(e)
-            .has(ComponentMask::STYLE_OVERFLOW);
+        let has_overflow = deps.topo_masks.at(e).has(ComponentMask::STYLE_OVERFLOW);
         if !has_overflow {
             return;
         }
 
         let size = ScrollStore::get_scroll_size(e, target.narrow(), deps.narrow());
-        target.scroll_sizes_secondary.insert(e, size);
+        target.scroll_sizes.insert(e, size);
     }
 }

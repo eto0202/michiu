@@ -4,13 +4,13 @@ use slotmap::SecondaryMap;
 
 mod system;
 
-define_secondary!(pub struct ScrollOffsetsSecondary(LayoutPoint));
-define_secondary!(pub struct ScrollSizesSecondary(LayoutSize));
+define_secondary!(pub struct ScrollOffsets(LayoutPoint));
+define_secondary!(pub struct ScrollSizes(LayoutSize));
 
 #[derive(ViewStore)]
 pub(crate) struct ScrollStore {
-    pub(crate) sc_offsets: ScrollOffsetsSecondary,
-    pub(crate) sc_sizes: ScrollSizesSecondary,
+    pub(crate) sc_offsets: ScrollOffsets,
+    pub(crate) sc_sizes: ScrollSizes,
 }
 
 impl Default for ScrollStore {
@@ -24,8 +24,8 @@ impl ScrollStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            sc_offsets: ScrollOffsetsSecondary(SecondaryMap::new()),
-            sc_sizes: ScrollSizesSecondary(SecondaryMap::new()),
+            sc_offsets: ScrollOffsets(SecondaryMap::new()),
+            sc_sizes: ScrollSizes(SecondaryMap::new()),
         }
     }
 
@@ -33,8 +33,8 @@ impl ScrollStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            sc_offsets: ScrollOffsetsSecondary(SecondaryMap::with_capacity(c.sc_offsets)),
-            sc_sizes: ScrollSizesSecondary(SecondaryMap::with_capacity(c.sc_sizes)),
+            sc_offsets: ScrollOffsets(SecondaryMap::with_capacity(c.sc_offsets)),
+            sc_sizes: ScrollSizes(SecondaryMap::with_capacity(c.sc_sizes)),
         }
     }
 

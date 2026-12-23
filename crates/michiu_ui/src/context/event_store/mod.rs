@@ -1,5 +1,5 @@
 use crate::{
-    CapacityConfig, Entity, EventAction, EventListeners, LayoutPoint, define_vec, soa::MichiuSoA,
+    CapacityConfig, Entity, EventAction, EventListener, LayoutPoint, define_vec, soa::MichiuSoA,
 };
 use derive_more::{Deref, DerefMut, IntoIterator};
 use michiu_view::{ViewCol, ViewStore, view_cols};
@@ -38,14 +38,14 @@ impl EventInteractionStates {
     }
 }
 
-define_vec!(pub struct EventPendingActionsVec(EventAction));
+define_vec!(pub struct EventPendingActions(EventAction));
 
 #[derive(Debug, Default, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
-pub struct EventListenersSparse(SparseSecondaryMap<Entity, EventListeners>);
+pub struct EventListeners(SparseSecondaryMap<Entity, EventListener>);
 
-impl MichiuSoA for EventListenersSparse {
-    type Item = EventListeners;
+impl MichiuSoA for EventListeners {
+    type Item = EventListener;
     #[inline]
     fn find(&self, id: Entity) -> Option<&Self::Item> {
         self.0.get(id)
@@ -63,10 +63,10 @@ view_cols! {
 
 #[derive(ViewStore)]
 pub struct EventStore {
-    pub(crate) evt_listeners: EventListenersSparse,
+    pub(crate) evt_listeners: EventListeners,
     pub(crate) evt_interaction_states: EventInteractionStates,
     pub(crate) evt_current_pointer_position: EventCurrentPointerPos,
-    pub(crate) evt_pending_actions: EventPendingActionsVec,
+    pub(crate) evt_pending_actions: EventPendingActions,
 }
 
 impl Default for EventStore {
@@ -80,10 +80,10 @@ impl EventStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            evt_listeners: EventListenersSparse(SparseSecondaryMap::new()),
+            evt_listeners: EventListeners(SparseSecondaryMap::new()),
             evt_interaction_states: EventInteractionStates::new(),
             evt_current_pointer_position: None.into(),
-            evt_pending_actions: EventPendingActionsVec(Vec::new()),
+            evt_pending_actions: EventPendingActions(Vec::new()),
         }
     }
 
@@ -91,8 +91,8 @@ impl EventStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            evt_listeners: EventListenersSparse(SparseSecondaryMap::with_capacity(c.evt_listeners)),
-            evt_pending_actions: EventPendingActionsVec(Vec::with_capacity(c.evt_pending_actions)),
+            evt_listeners: EventListeners(SparseSecondaryMap::with_capacity(c.evt_listeners)),
+            evt_pending_actions: EventPendingActions(Vec::with_capacity(c.evt_pending_actions)),
             ..Default::default()
         }
     }
@@ -122,12 +122,12 @@ impl EventStore {
     }
     #[inline]
     #[must_use]
-    pub fn listeners(&self) -> &EventListenersSparse {
+    pub fn listeners(&self) -> &EventListeners {
         &self.evt_listeners
     }
     #[inline]
     #[must_use]
-    pub fn pending_actions(&self) -> &EventPendingActionsVec {
+    pub fn pending_actions(&self) -> &EventPendingActions {
         &self.evt_pending_actions
     }
 
@@ -140,11 +140,11 @@ impl EventStore {
         &mut self.evt_interaction_states
     }
     #[inline]
-    pub fn listeners_mut(&mut self) -> &mut EventListenersSparse {
+    pub fn listeners_mut(&mut self) -> &mut EventListeners {
         &mut self.evt_listeners
     }
     #[inline]
-    pub fn pending_actions_mut(&mut self) -> &mut EventPendingActionsVec {
+    pub fn pending_actions_mut(&mut self) -> &mut EventPendingActions {
         &mut self.evt_pending_actions
     }
 }

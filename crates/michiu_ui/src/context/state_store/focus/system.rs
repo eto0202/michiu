@@ -1,9 +1,8 @@
 use crate::{
     ActiveFocusTrigger, ComponentMask, ContentStore, ContentVisibility, Context, Display, Entity,
-    FocusOptions, FocusScrollRequest, FocusStore, FocusTrigger, Focusable, LayoutBasicSecondary,
-    MichiuSoA, OutRectsSecondary, OutputStore, Pipeline, RenderStore, RenderVisualSecondary,
-    SystemStore, TextEditStore, TopoEntitiesSlot, TopoMasksSecondary, TopoParentsSecondary,
-    WindowLastSize, handle_on_blur, handle_on_focus,
+    FocusOptions, FocusScrollRequest, FocusStore, FocusTrigger, Focusable, LayoutBasics, MichiuSoA,
+    OutRects, OutputStore, Pipeline, RenderStore, RenderVisuals, SystemStore, TextEditStore,
+    TopoEntities, TopoMasks, TopoParents, WindowLastSize, handle_on_blur, handle_on_focus,
 };
 
 impl FocusStore {
@@ -45,8 +44,8 @@ impl FocusStore {
 
     pub(crate) fn restrict_focusable_entity(
         id: Entity,
-        topo_active_masks: &TopoMasksSecondary,
-        rnd_visual: &RenderVisualSecondary,
+        topo_active_masks: &TopoMasks,
+        rnd_visual: &RenderVisuals,
     ) -> bool {
         let focusable = rnd_visual.find(id).and_then(|v| v.focusable).or_else(|| {
             let mask = topo_active_masks.at(id);
@@ -186,12 +185,12 @@ impl FocusStore {
     pub(crate) fn is_keyboard_focusable(
         id: Entity,
         win_last_size: WindowLastSize,
-        topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        rnd_visual: &RenderVisualSecondary,
-        out_rects: &OutRectsSecondary,
+        topo_entities: &TopoEntities,
+        topo_active_masks: &TopoMasks,
+        topo_parents: &TopoParents,
+        lay_basic: &LayoutBasics,
+        rnd_visual: &RenderVisuals,
+        out_rects: &OutRects,
     ) -> bool {
         if !topo_entities.contains_key(id) {
             return false;

@@ -6,17 +6,17 @@ pub(crate) use system::ResolvedGeometry;
 
 mod system;
 
-define_secondary!(pub struct OutRectsSecondary(LayoutRect));
-define_secondary!(pub struct OutClipRectsSecondary(LayoutRect));
-define_secondary!(pub struct OutPrevRectsSecondary(LayoutRect));
-define_secondary!(pub struct OutPrevClipRectsSecondary(LayoutRect));
+define_secondary!(pub struct OutRects(LayoutRect));
+define_secondary!(pub struct OutClipRects(LayoutRect));
+define_secondary!(pub struct OutPrevRects(LayoutRect));
+define_secondary!(pub struct OutPrevClipRects(LayoutRect));
 
 #[derive(ViewStore)]
 pub struct OutputStore {
-    pub(crate) out_rects: OutRectsSecondary,
-    pub(crate) out_clip_rects: OutClipRectsSecondary,
-    pub(crate) out_prev_rects: OutPrevRectsSecondary,
-    pub(crate) out_prev_clip_rects: OutPrevClipRectsSecondary,
+    pub(crate) out_rects: OutRects,
+    pub(crate) out_clip_rects: OutClipRects,
+    pub(crate) out_prev_rects: OutPrevRects,
+    pub(crate) out_prev_clip_rects: OutPrevClipRects,
 }
 
 impl Default for OutputStore {
@@ -30,10 +30,10 @@ impl OutputStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            out_rects: OutRectsSecondary(SecondaryMap::new()),
-            out_clip_rects: OutClipRectsSecondary(SecondaryMap::new()),
-            out_prev_rects: OutPrevRectsSecondary(SecondaryMap::new()),
-            out_prev_clip_rects: OutPrevClipRectsSecondary(SecondaryMap::new()),
+            out_rects: OutRects(SecondaryMap::new()),
+            out_clip_rects: OutClipRects(SecondaryMap::new()),
+            out_prev_rects: OutPrevRects(SecondaryMap::new()),
+            out_prev_clip_rects: OutPrevClipRects(SecondaryMap::new()),
         }
     }
 
@@ -41,10 +41,10 @@ impl OutputStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            out_rects: OutRectsSecondary(SecondaryMap::with_capacity(c.out_rects)),
-            out_clip_rects: OutClipRectsSecondary(SecondaryMap::with_capacity(c.out_clip_rects)),
-            out_prev_rects: OutPrevRectsSecondary(SecondaryMap::with_capacity(c.out_prev_rects)),
-            out_prev_clip_rects: OutPrevClipRectsSecondary(SecondaryMap::with_capacity(
+            out_rects: OutRects(SecondaryMap::with_capacity(c.out_rects)),
+            out_clip_rects: OutClipRects(SecondaryMap::with_capacity(c.out_clip_rects)),
+            out_prev_rects: OutPrevRects(SecondaryMap::with_capacity(c.out_prev_rects)),
+            out_prev_clip_rects: OutPrevClipRects(SecondaryMap::with_capacity(
                 c.out_prev_clip_rects,
             )),
         }
@@ -68,39 +68,39 @@ impl OutputStore {
 
     #[inline]
     #[must_use]
-    pub fn clip_rects(&self) -> &OutClipRectsSecondary {
+    pub fn clip_rects(&self) -> &OutClipRects {
         &self.out_clip_rects
     }
     #[inline]
     #[must_use]
-    pub fn prev_clip_rects(&self) -> &OutPrevClipRectsSecondary {
+    pub fn prev_clip_rects(&self) -> &OutPrevClipRects {
         &self.out_prev_clip_rects
     }
     #[inline]
     #[must_use]
-    pub fn prev_rects(&self) -> &OutPrevRectsSecondary {
+    pub fn prev_rects(&self) -> &OutPrevRects {
         &self.out_prev_rects
     }
     #[inline]
     #[must_use]
-    pub fn rects(&self) -> &OutRectsSecondary {
+    pub fn rects(&self) -> &OutRects {
         &self.out_rects
     }
 
     #[inline]
-    pub fn clip_rects_mut(&mut self) -> &mut OutClipRectsSecondary {
+    pub fn clip_rects_mut(&mut self) -> &mut OutClipRects {
         &mut self.out_clip_rects
     }
     #[inline]
-    pub fn prev_clip_rects_mut(&mut self) -> &mut OutPrevClipRectsSecondary {
+    pub fn prev_clip_rects_mut(&mut self) -> &mut OutPrevClipRects {
         &mut self.out_prev_clip_rects
     }
     #[inline]
-    pub fn prev_rects_mut(&mut self) -> &mut OutPrevRectsSecondary {
+    pub fn prev_rects_mut(&mut self) -> &mut OutPrevRects {
         &mut self.out_prev_rects
     }
     #[inline]
-    pub fn rects_mut(&mut self) -> &mut OutRectsSecondary {
+    pub fn rects_mut(&mut self) -> &mut OutRects {
         &mut self.out_rects
     }
 }

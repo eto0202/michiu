@@ -1,13 +1,12 @@
 use crate::{
     BasicLayout, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EdgeInsets,
-    Entity, FlexLayout, InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary,
-    LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutRect, LayoutResolvedBasicSecondary,
-    LayoutResolvedFlexSecondary, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, Length,
-    MichiuSoA, ModTarget, Modifier, OutRectsSecondary, PropertyList, Rect,
-    RenderActiveTransitionsSparse, RenderInteractionSecondary, RenderStore, RenderVisualSecondary,
-    ScrollbarDisplay, ScrollbarMode, ScrollbarStylesSparse, TaffyResultTraceExt,
-    TopoChildrenSecondary, TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary,
-    TopologyStore, WindowLastSize, WindowVisibilityMargin,
+    Entity, FlexLayout, InteractionStyles, LayoutBaseBasics, LayoutBasics, LayoutDirtyEntities,
+    LayoutFlexes, LayoutRect, LayoutResolvedBasics, LayoutResolvedFlexes, LayoutStore,
+    LayoutTaffyNodes, LayoutTaffyTree, Length, MichiuSoA, ModTarget, Modifier, OutRects,
+    PropertyList, Rect, RenderActiveTransitions, RenderInteractions, RenderStore, RenderVisuals,
+    ScrollbarDisplay, ScrollbarMode, ScrollbarStyles, TaffyResultTraceExt, TopoChildren,
+    TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore, WindowLastSize,
+    WindowVisibilityMargin,
 };
 use michiu_view::{ViewMut, ViewRef, view_fn};
 use smallvec::SmallVec;
@@ -16,7 +15,7 @@ use std::sync::Arc;
 impl LayoutStore {
     #[inline]
     pub(crate) fn clear_resolve_layouts(
-        target: ViewMut<(LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary)>,
+        target: ViewMut<(LayoutResolvedBasics, LayoutResolvedFlexes)>,
     ) {
         let (basic, flex) = target.unpack();
         basic.clear();
@@ -29,26 +28,26 @@ impl LayoutStore {
     pub(crate) fn resolve_active_layouts(
         id: Entity,
         deps: ViewRef<(
-            TopoMasksSecondary,
-            TopoParentsSecondary,
-            LayoutBasicSecondary,
-            LayoutFlexSecondary,
-            RenderVisualSecondary,
-            RenderInteractionSecondary,
-            RenderActiveTransitionsSparse,
+            TopoMasks,
+            TopoParents,
+            LayoutBasics,
+            LayoutFlexes,
+            RenderVisuals,
+            RenderInteractions,
+            RenderActiveTransitions,
             DebugStore,
         )>,
     ) -> (BasicLayout, FlexLayout) {
-        let topo_parents = deps.topo_parents_secondary;
-        let rnd_visual = deps.render_visual_secondary;
-        let rnd_interaction = deps.render_interaction_secondary;
-        let rnd_active_transitions = deps.render_active_transitions_sparse;
+        let topo_parents = deps.topo_parents;
+        let rnd_visual = deps.render_visuals;
+        let rnd_interaction = deps.render_interactions;
+        let rnd_active_transitions = deps.render_active_transitions;
         let debug = deps.debug_store;
 
-        let mut basic = deps.layout_basic_secondary.find_or_default(id, debug);
-        let mut flex = deps.layout_flex_secondary.find_or_default(id, debug);
+        let mut basic = deps.layout_basics.find_or_default(id, debug);
+        let mut flex = deps.layout_flexes.find_or_default(id, debug);
 
-        let active_mask = deps.topo_masks_secondary.at(id);
+        let active_mask = deps.topo_masks.at(id);
 
         // 幅・高さ・一括サイズに対して、現在トランジションアニメーションが駆動中であるかを走査
         let is_transitioning =
@@ -87,15 +86,15 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn update_resolved_active_layout_cache(
         id: Entity,
-        target: ViewMut<(LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary)>,
+        target: ViewMut<(LayoutResolvedBasics, LayoutResolvedFlexes)>,
         deps: ViewRef<(
-            TopoMasksSecondary,
-            TopoParentsSecondary,
-            LayoutBasicSecondary,
-            LayoutFlexSecondary,
-            RenderVisualSecondary,
-            RenderInteractionSecondary,
-            RenderActiveTransitionsSparse,
+            TopoMasks,
+            TopoParents,
+            LayoutBasics,
+            LayoutFlexes,
+            RenderVisuals,
+            RenderInteractions,
+            RenderActiveTransitions,
             DebugStore,
         )>,
     ) {
@@ -109,8 +108,8 @@ impl LayoutStore {
     pub(crate) fn get_basic_layout_mut<'a>(
         id: Entity,
         target: ModTarget,
-        lay_base_basic: &'a mut LayoutBaseBasicSecondary,
-        rnd_interaction: &'a mut RenderInteractionSecondary,
+        lay_base_basic: &'a mut LayoutBaseBasics,
+        rnd_interaction: &'a mut RenderInteractions,
     ) -> &'a mut BasicLayout {
         if target == ModTarget::Base {
             lay_base_basic.at_mut(id)
@@ -128,8 +127,8 @@ impl LayoutStore {
     pub(crate) fn get_flex_layout_mut<'a>(
         id: Entity,
         target: ModTarget,
-        lay_flex: &'a mut LayoutFlexSecondary,
-        rnd_interaction: &'a mut RenderInteractionSecondary,
+        lay_flex: &'a mut LayoutFlexes,
+        rnd_interaction: &'a mut RenderInteractions,
     ) -> &'a mut FlexLayout {
         if target == ModTarget::Base {
             lay_flex.at_mut(id)
@@ -146,7 +145,7 @@ impl LayoutStore {
 
     pub(crate) fn is_transition_currently_running(
         id: Entity,
-        rnd_active_transitions: &RenderActiveTransitionsSparse,
+        rnd_active_transitions: &RenderActiveTransitions,
     ) -> (bool, bool) {
         let Some(list) = rnd_active_transitions.find(id) else {
             return (false, false);
@@ -178,7 +177,7 @@ impl LayoutStore {
         flex: &mut FlexLayout,
         focused_resolved: &[Option<Modifier>; 2],
         is_transitioning: (bool, bool),
-        rnd_interaction: &RenderInteractionSecondary,
+        rnd_interaction: &RenderInteractions,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
             return;
@@ -219,9 +218,9 @@ impl LayoutStore {
     pub(crate) fn resolve_taffy_style(
         e: Entity,
         deps: ViewRef<(
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            ScrollbarStylesSparse,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollbarStyles,
             DebugStore,
         )>,
     ) -> taffy::Style {
@@ -319,15 +318,15 @@ impl LayoutStore {
         e: Entity,
         target: ViewMut<LayoutTaffyTree>,
         deps: ViewRef<(
-            LayoutTaffyNodesSecondary,
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            ScrollbarStylesSparse,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollbarStyles,
             DebugStore,
         )>,
     ) {
         let style = LayoutStore::resolve_taffy_style(e, deps.narrow());
-        let node = *deps.unpack().0.at(e); // LayoutTaffyNodesSecondary
+        let node = *deps.unpack().0.at(e); // LayoutTaffyNodes
         target
             .unpack()
             .set_style(node, style)
@@ -339,7 +338,7 @@ impl LayoutStore {
     pub(crate) fn local_rect_from_taffy(
         id: Entity,
         lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodes,
     ) -> LayoutRect {
         let taffy_node = *lay_taffy_nodes.at(id);
 
@@ -361,9 +360,9 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn resync_taffy_children_order(
         parent_id: Entity,
-        topo_children: &TopoChildrenSecondary,
+        topo_children: &TopoChildren,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodes,
         debug: &DebugStore,
     ) {
         let parent_node = *lay_taffy_nodes.at(parent_id);
@@ -394,12 +393,12 @@ impl LayoutStore {
         deps: ViewRef<(
             WindowLastSize,
             WindowVisibilityMargin,
-            TopoMasksSecondary,
-            TopoChildrenSecondary,
+            TopoMasks,
+            TopoChildren,
             TopoFlatDfsSequence,
-            LayoutTaffyNodesSecondary,
-            LayoutBasicSecondary,
-            OutRectsSecondary,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            OutRects,
             DebugStore,
         )>,
     ) {
@@ -407,7 +406,7 @@ impl LayoutStore {
 
         let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
-            let node = *deps.layout_taffy_nodes_secondary.at(id);
+            let node = *deps.layout_taffy_nodes.at(id);
 
             if TopologyStore::skip_content_children_if_needed(id, &mut iter, deps.narrow()) {
                 target
@@ -417,10 +416,10 @@ impl LayoutStore {
             } else {
                 // 通常表示のノードはトポロジー通りの実際の子ノードを接続しておく
                 let real_children: SmallVec<[taffy::NodeId; 8]> = deps
-                    .topo_children_secondary
+                    .topo_children
                     .at(id)
                     .iter()
-                    .map(|&child_id| *deps.layout_taffy_nodes_secondary.at(child_id))
+                    .map(|&child_id| *deps.layout_taffy_nodes.at(child_id))
                     .collect();
                 target
                     .set_children(node, &real_children)
@@ -431,8 +430,8 @@ impl LayoutStore {
 
     #[inline]
     pub(crate) fn clear_layout_dirty(
-        topo_active_masks: &mut TopoMasksSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
     ) {
         for id in lay_dirty_entities.drain(..) {
             if let Some(mask) = topo_active_masks.find_mut(id) {
@@ -445,11 +444,11 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn mark_layout_dirty(
         id: Entity,
-        topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &TopoParents,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodes,
         debug: &DebugStore,
     ) {
         let mut curr = id;

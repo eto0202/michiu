@@ -4,36 +4,36 @@ use super::*;
 use crate::*;
 
 struct TopologyFixture {
-    topo_entities: TopoEntitiesSlot,
-    topo_active_entities: TopoActiveEntitiesVec,
-    topo_active_masks: TopoMasksSecondary,
-    topo_parents: TopoParentsSecondary,
-    topo_children: TopoChildrenSecondary,
-    topo_session_spawned: TopoSessionSpawnedVec,
+    topo_entities: TopoEntities,
+    topo_active_entities: TopoActiveEntities,
+    topo_active_masks: TopoMasks,
+    topo_parents: TopoParents,
+    topo_children: TopoChildren,
+    topo_session_spawned: TopoSessionSpawns,
     topo_is_structure_dirty: TopoIsStructureDirty,
     topo_is_sort_dirty: TopoIsSortDirty,
-    lay_dirty_entities: LayoutDirtyEntitiesVec,
+    lay_dirty_entities: LayoutDirtyEntities,
     lay_taffy_tree: LayoutTaffyTree,
-    lay_taffy_nodes: LayoutTaffyNodesSecondary,
-    rnd_dirty_entities: RenderDirtyEntitiesVec,
+    lay_taffy_nodes: LayoutTaffyNodes,
+    rnd_dirty_entities: RenderDirtyEntities,
     debug: DebugStore,
 }
 
 impl TopologyFixture {
     fn new() -> Self {
         Self {
-            topo_entities: TopoEntitiesSlot::default(),
-            topo_active_entities: TopoActiveEntitiesVec::default(),
-            topo_active_masks: TopoMasksSecondary::default(),
-            topo_parents: TopoParentsSecondary::default(),
-            topo_children: TopoChildrenSecondary::default(),
-            topo_session_spawned: TopoSessionSpawnedVec::default(),
+            topo_entities: TopoEntities::default(),
+            topo_active_entities: TopoActiveEntities::default(),
+            topo_active_masks: TopoMasks::default(),
+            topo_parents: TopoParents::default(),
+            topo_children: TopoChildren::default(),
+            topo_session_spawned: TopoSessionSpawns::default(),
             topo_is_structure_dirty: false.into(),
             topo_is_sort_dirty: false.into(),
-            lay_dirty_entities: LayoutDirtyEntitiesVec::default(),
+            lay_dirty_entities: LayoutDirtyEntities::default(),
             lay_taffy_tree: taffy::TaffyTree::new().into(),
-            lay_taffy_nodes: LayoutTaffyNodesSecondary::default(),
-            rnd_dirty_entities: RenderDirtyEntitiesVec::default(),
+            lay_taffy_nodes: LayoutTaffyNodes::default(),
+            rnd_dirty_entities: RenderDirtyEntities::default(),
             debug: DebugStore::new(),
         }
     }
@@ -468,8 +468,8 @@ fn test_find_root() {
     assert_eq!(found_from_dfs, Some(root));
 
     // 生存ノードが存在しないとき
-    let empty_entities = TopoEntitiesSlot::default();
-    let empty_parents = TopoParentsSecondary::default();
+    let empty_entities = TopoEntities::default();
+    let empty_parents = TopoParents::default();
     let empty_dfs = TopoFlatDfsSequence::default();
     assert_eq!(
         TopologyStore::find_root(&empty_entities, &empty_parents, &empty_dfs),
@@ -795,7 +795,7 @@ fn test_calculate_insert_index() {
 
     f.topo_children.at_mut(parent).extend([c1, c2, c3]);
 
-    let mut out_rects = OutRectsSecondary::default();
+    let mut out_rects = OutRects::default();
     // 横並び（Row）: 幅100の要素を3つ並べる
     // c1: 0..100 (中心 50)
     // c2: 100..200 (中心 150)
@@ -804,7 +804,7 @@ fn test_calculate_insert_index() {
     out_rects.insert(c2, LayoutRect::new(100.0, 0.0, 100.0, 50.0));
     out_rects.insert(c3, LayoutRect::new(200.0, 0.0, 100.0, 50.0));
 
-    let lay_flex = LayoutFlexSecondary::default();
+    let lay_flex = LayoutFlexes::default();
 
     // 1. c1 の中心(50)より手前 -> インデックス 0
     let p0 = LayoutPoint { x: 30.0, y: 20.0 };
@@ -842,14 +842,14 @@ fn test_prepare_sorted_entities() {
     dfs_seq.entities.extend([root, c1, c2]);
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
-    let mut effective_z = TopoEffectiveZindicesSecondary::default();
-    let mut sorted = TopoSortedEntitiesVec::default();
-    let mut sort_cache = TopoSortCacheVec::default();
+    let mut effective_z = TopoEffectiveZindices::default();
+    let mut sorted = TopoSortedEntities::default();
+    let mut sort_cache = TopoSortCaches::default();
     let mut is_sort_dirty = TopoIsSortDirty(true);
 
-    let lay_basic = LayoutBasicSecondary::default();
+    let lay_basic = LayoutBasics::default();
 
-    let mut rnd_visual = RenderVisualSecondary::default();
+    let mut rnd_visual = RenderVisuals::default();
     // c1 に z_index = 10、c2 に z_index = 1 を付与
     if let Some(v1) = rnd_visual.find_mut(c1) {
         v1.z_index = Some(10);
@@ -870,8 +870,8 @@ fn test_prepare_sorted_entities() {
         rnd_visual.insert(c2, v);
     }
 
-    let mut out_rects = OutRectsSecondary::default();
-    let mut out_clip_rects = OutClipRectsSecondary::default();
+    let mut out_rects = OutRects::default();
+    let mut out_clip_rects = OutClipRects::default();
     let win_size = WindowLastSize(Some(LayoutSize {
         width: 800.0,
         height: 600.0,
@@ -927,18 +927,18 @@ fn test_hit_test() {
     dfs_seq.entities.extend([root, e1, e2]);
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
-    let mut effective_z = TopoEffectiveZindicesSecondary::default();
-    let mut sorted = TopoSortedEntitiesVec::default();
-    let mut sort_cache = TopoSortCacheVec::default();
+    let mut effective_z = TopoEffectiveZindices::default();
+    let mut sorted = TopoSortedEntities::default();
+    let mut sort_cache = TopoSortCaches::default();
     let mut is_sort_dirty = TopoIsSortDirty(true);
 
-    let lay_basic = LayoutBasicSecondary::default();
+    let lay_basic = LayoutBasics::default();
 
-    let rnd_visual = RenderVisualSecondary::default();
-    let rnd_base_visual = RenderBaseVisualSecondary::default();
+    let rnd_visual = RenderVisuals::default();
+    let rnd_base_visual = RenderBaseVisuals::default();
 
-    let mut out_rects = OutRectsSecondary::default();
-    let mut out_clip_rects = OutClipRectsSecondary::default();
+    let mut out_rects = OutRects::default();
+    let mut out_clip_rects = OutClipRects::default();
     let win_size = WindowLastSize(Some(LayoutSize {
         width: 800.0,
         height: 600.0,

@@ -1,9 +1,8 @@
 use crate::{
-    A11ySparse, AccessibilitySnapshot, AccessibilityStore, ComponentMask, ContInputSparse,
-    ContTextSparse, ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity,
-    EventListenersSparse, LayoutBasicSecondary, LayoutResolvedBasicSecondary, MichiuSoA,
-    NodeSnapshot, OutRectsSecondary, Overflow, ROOT_ID, SysTaskSender, TopoChildrenSecondary,
-    TopoMasksSecondary,
+    A11yNodes, AccessibilitySnapshot, AccessibilityStore, ComponentMask, ContInputs, ContTexts,
+    ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventListeners, LayoutBasics,
+    LayoutResolvedBasics, MichiuSoA, NodeSnapshot, OutRects, Overflow, ROOT_ID, SysTaskSender,
+    TopoChildren, TopoMasks,
 };
 use accesskit::{Action, Node, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
 use std::sync::{
@@ -227,15 +226,15 @@ impl AccessibilityStore {
         buffer: &mut Vec<NodeSnapshot>,
         id: Entity,
         user_node: Option<Node>,
-        topo_children: &TopoChildrenSecondary,
-        topo_active_masks: &TopoMasksSecondary,
-        evt_listeners: &EventListenersSparse,
-        cont_text_contents: &ContTextSparse,
-        cont_input_contents: &ContInputSparse,
-        lay_basic: &LayoutBasicSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        out_rects: &OutRectsSecondary,
-        acce_accessibility: &A11ySparse,
+        topo_children: &TopoChildren,
+        topo_active_masks: &TopoMasks,
+        evt_listeners: &EventListeners,
+        cont_text_contents: &ContTexts,
+        cont_input_contents: &ContInputs,
+        lay_basic: &LayoutBasics,
+        lay_resolved_basic: &LayoutResolvedBasics,
+        out_rects: &OutRects,
+        acce_accessibility: &A11yNodes,
         debug: &DebugStore,
     ) {
         let rect = out_rects.find_or_default(id, debug);

@@ -104,8 +104,8 @@
 //!
 //! // 2. Perform split borrows across multiple stores simultaneously
 //! // Example: Access the raw SoA buffers for topology and layout concurrently
-//! let entities: &mut TopoEntitiesSlot = raw.topology.entities_mut();
-//! let basic: &mut LayoutBasicSecondary = raw.layouts.basic_mut();
+//! let entities: &mut TopoEntities = raw.topology.entities_mut();
+//! let basic: &mut LayoutBasics = raw.layouts.basic_mut();
 //!
 //! custom_low_level_pass(entities, basic);
 //! ```
@@ -479,15 +479,15 @@ impl Context {
     }
 
     #[inline]
-    pub fn active_entities(&self) -> &TopoActiveEntitiesVec {
+    pub fn active_entities(&self) -> &TopoActiveEntities {
         &self.topology.topo_active_entities
     }
     #[inline]
-    pub fn layout_dirty_entities(&self) -> &LayoutDirtyEntitiesVec {
+    pub fn layout_dirty_entities(&self) -> &LayoutDirtyEntities {
         &self.layouts.lay_dirty_entities
     }
     #[inline]
-    pub fn render_dirty_entities(&self) -> &RenderDirtyEntitiesVec {
+    pub fn render_dirty_entities(&self) -> &RenderDirtyEntities {
         &self.renders.rnd_dirty_entities
     }
 
@@ -521,7 +521,7 @@ impl Context {
             .find(e)
             .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
                 e,
-                component: "LayoutBasicSecondary",
+                component: "LayoutBasics",
             })
     }
 
@@ -541,7 +541,7 @@ impl Context {
             .find(e)
             .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
                 e,
-                component: "LayoutFlexSecondary",
+                component: "LayoutFlexes",
             })
     }
 
@@ -561,7 +561,7 @@ impl Context {
             .find(e)
             .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
                 e,
-                component: "RenderVisualSecondary",
+                component: "RenderVisuals",
             })
     }
 

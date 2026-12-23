@@ -2,25 +2,21 @@
 use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
 #[allow(unused)]
 use crate::{
-    ActiveDragState, Backdrop, BatchType, CapacityConfig, ComponentMask, ContExternalMaskSparse,
-    ContExternalTextureSparse, ContExternalVisualSparse, ContInputSparse, ContTextSpansSparse,
-    ContTextSparse, Context, DndDragSparse, DndDropSparse, EditSelectedRectsSparse,
-    EditSelectionStartIdxSparse, EditTextSelectionsSparse, EffectId, ElementState, Entity,
-    EventInteractionStates, EventPendingActionsVec, LayoutBaseBasicSecondary,
-    LayoutBaseFlexSecondary, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary,
-    LayoutPoint, LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize,
-    LayoutTaffyNodesSecondary, MichiuString, Modifiers, MouseButton, OutClipRectsSecondary,
-    OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary, QuadInstance,
-    ReactEffectToEntitySecondary, ReactEntityEffectsSecondary, ReactPendingEffectsVec,
-    ReactProvidersSparse, ReactSubscribersSecondary, RenderActiveAnimationsSparse,
-    RenderActiveExternalVisualHash, RenderActiveTransitionsSparse, RenderBaseVisualSecondary,
-    RenderData, RenderDirtyEntitiesVec, RenderInteractionSecondary, RenderVisualSecondary,
-    ResizeActiveHover, ResizingState, ScrollOffsetsSecondary, ScrollSizesSecondary,
-    ScrollbarStylesSparse, SignalId, TextCacheKey, TextCacheValue, TextureAtlas,
-    TopoActiveEntitiesVec, TopoChildrenSecondary, TopoDespawnedQueueVec,
-    TopoEffectiveZindicesSecondary, TopoEntitiesSlot, TopoFlatDfsSequence, TopoMasksSecondary,
-    TopoParentsSecondary, TopoSessionRootsVec, TopoSessionSpawnedVec, TopoSortCacheVec,
-    TopoSortedEntitiesVec, TopoTagRegistry, VirtualKey,
+    ActiveDragState, Backdrop, BatchType, CapacityConfig, ComponentMask, ContExternalMasks,
+    ContExternalTextures, ContExternalVisuals, ContInputs, ContTextSpans, ContTexts, Context,
+    DndDragProperties, DndDropProperties, EditSelectedRects, EditSelectionStartIndices,
+    EditTextSelections, EffectId, ElementState, Entity, EventInteractionStates,
+    EventPendingActions, LayoutBaseBasics, LayoutBaseFlexes, LayoutBasics, LayoutDirtyEntities,
+    LayoutFlexes, LayoutPoint, LayoutRect, LayoutResolvedBasics, LayoutResolvedFlexes, LayoutSize,
+    LayoutTaffyNodes, MichiuString, Modifiers, MouseButton, OutClipRects, OutPrevClipRects,
+    OutPrevRects, OutRects, QuadInstance, ReactEffectToEntities, ReactEntityEffects,
+    ReactPendingEffects, ReactProviders, ReactSubscribers, RenderActiveAnimations,
+    RenderActiveExternalVisuals, RenderActiveTransitions, RenderBaseVisuals, RenderData,
+    RenderDirtyEntities, RenderInteractions, RenderVisuals, ResizeActiveHover, ResizingState,
+    ScrollOffsets, ScrollSizes, ScrollbarStyles, SignalId, TextCacheKey, TextCacheValue,
+    TextureAtlas, TopoActiveEntities, TopoChildren, TopoDespawnedQueue, TopoEffectiveZindices,
+    TopoEntities, TopoFlatDfsSequence, TopoMasks, TopoParents, TopoSessionRoots, TopoSessionSpawns,
+    TopoSortCaches, TopoSortedEntities, TopoTagRegistry, VirtualKey,
 };
 use crate::{MichiuUiError, MichiuUiResult, TopoIsStructureDirty, WindowIsResized};
 use cosmic_text::Buffer;
@@ -731,9 +727,9 @@ impl DirtyReason {
     pub(crate) fn new(
         deps: ViewRef<(
             WindowIsResized,
-            LayoutDirtyEntitiesVec,
+            LayoutDirtyEntities,
             TopoIsStructureDirty,
-            OutRectsSecondary,
+            OutRects,
         )>,
     ) -> Self {
         let (is_resized, dirty_entities, is_structure_dirty, rects) = deps.unpack();
@@ -1158,47 +1154,47 @@ pub struct SystemStoreSnapshot {
 
 #[derive(Clone)]
 pub struct ReactiveStoreSnapshot {
-    pub react_subscribers: ReactSubscribersSecondary,
-    pub react_entity_effects: ReactEntityEffectsSecondary,
-    pub react_effect_to_entity: ReactEffectToEntitySecondary,
-    pub react_pending_entity_effects: ReactPendingEffectsVec,
-    pub react_providers: ReactProvidersSparse,
+    pub react_subscribers: ReactSubscribers,
+    pub react_entity_effects: ReactEntityEffects,
+    pub react_effect_to_entity: ReactEffectToEntities,
+    pub react_pending_entity_effects: ReactPendingEffects,
+    pub react_providers: ReactProviders,
 }
 
 #[derive(Clone)]
 pub struct EventStoreSnapshot {
     pub evt_interaction_states: EventInteractionStates,
     pub evt_current_pointer_position: Option<LayoutPoint>,
-    pub evt_pending_actions: EventPendingActionsVec,
+    pub evt_pending_actions: EventPendingActions,
 }
 
 #[derive(Clone)]
 pub struct ContentStoreSnapshot {
-    pub cont_text_contents: ContTextSparse,
-    pub cont_text_spans: ContTextSpansSparse,
-    pub cont_input_contents: ContInputSparse,
-    pub cont_external_textures: ContExternalTextureSparse,
-    pub cont_external_visual: ContExternalVisualSparse,
-    pub cont_external_masks: ContExternalMaskSparse,
+    pub cont_text_contents: ContTexts,
+    pub cont_text_spans: ContTextSpans,
+    pub cont_input_contents: ContInputs,
+    pub cont_external_textures: ContExternalTextures,
+    pub cont_external_visual: ContExternalVisuals,
+    pub cont_external_masks: ContExternalMasks,
     pub cont_cut_text: Option<MichiuString>,
 }
 
 #[derive(Clone)]
 pub struct TopologyStoreSnapshot {
-    pub topo_entities: TopoEntitiesSlot,
-    pub topo_active_entities: TopoActiveEntitiesVec,
-    pub topo_active_masks: TopoMasksSecondary,
-    pub topo_parents: TopoParentsSecondary,
-    pub topo_children: TopoChildrenSecondary,
-    pub topo_session_spawned: TopoSessionSpawnedVec,
-    pub topo_session_roots: TopoSessionRootsVec,
+    pub topo_entities: TopoEntities,
+    pub topo_active_entities: TopoActiveEntities,
+    pub topo_active_masks: TopoMasks,
+    pub topo_parents: TopoParents,
+    pub topo_children: TopoChildren,
+    pub topo_session_spawned: TopoSessionSpawns,
+    pub topo_session_roots: TopoSessionRoots,
     pub topo_flat_dfs_sequence: TopoFlatDfsSequence,
-    pub topo_effective_z_indices: TopoEffectiveZindicesSecondary,
-    pub topo_sorted_entities: TopoSortedEntitiesVec,
-    pub topo_sort_cache: TopoSortCacheVec,
+    pub topo_effective_z_indices: TopoEffectiveZindices,
+    pub topo_sorted_entities: TopoSortedEntities,
+    pub topo_sort_cache: TopoSortCaches,
     pub topo_is_structure_dirty: bool,
     pub topo_is_sort_dirty: bool,
-    pub topo_despawned_queue: TopoDespawnedQueueVec,
+    pub topo_despawned_queue: TopoDespawnedQueue,
     pub topo_tag_registry: TopoTagRegistry,
 }
 
@@ -1212,8 +1208,8 @@ pub struct StateStoreSnapshot {
 
 #[derive(Clone)]
 pub struct DndStoreSnapshot {
-    pub dnd_drag_properties: DndDragSparse,
-    pub dnd_drop_properties: DndDropSparse,
+    pub dnd_drag_properties: DndDragProperties,
+    pub dnd_drop_properties: DndDropProperties,
     pub dnd_active_drag_state: Option<ActiveDragState>,
 }
 
@@ -1225,29 +1221,29 @@ pub struct ResizeStoreSnapshot {
 
 #[derive(Clone)]
 pub struct ScrollStoreSnapshot {
-    pub sc_offsets: ScrollOffsetsSecondary,
-    pub sc_sizes: ScrollSizesSecondary,
+    pub sc_offsets: ScrollOffsets,
+    pub sc_sizes: ScrollSizes,
 }
 
 #[derive(Clone)]
 pub struct TextEditStoreSnapshot {
-    pub edit_selections: EditTextSelectionsSparse,
-    pub edit_selection_start_index: EditSelectionStartIdxSparse,
-    pub edit_selected_rects: EditSelectedRectsSparse,
+    pub edit_selections: EditTextSelections,
+    pub edit_selection_start_index: EditSelectionStartIndices,
+    pub edit_selected_rects: EditSelectedRects,
 }
 
 #[derive(Clone)]
 pub struct LayoutStoreSnapshot {
     pub scrollbar: ScrollbarStoreSnapshot,
-    pub lay_dirty_entities: LayoutDirtyEntitiesVec,
+    pub lay_dirty_entities: LayoutDirtyEntities,
     pub lay_taffy_tree: SendTaffyTree<Entity>,
-    pub lay_taffy_nodes: LayoutTaffyNodesSecondary,
-    pub lay_basic: LayoutBasicSecondary,
-    pub lay_flex: LayoutFlexSecondary,
-    pub lay_base_basic: LayoutBaseBasicSecondary,
-    pub lay_base_flex: LayoutBaseFlexSecondary,
-    pub lay_resolved_basic: LayoutResolvedBasicSecondary,
-    pub lay_resolved_flex: LayoutResolvedFlexSecondary,
+    pub lay_taffy_nodes: LayoutTaffyNodes,
+    pub lay_basic: LayoutBasics,
+    pub lay_flex: LayoutFlexes,
+    pub lay_base_basic: LayoutBaseBasics,
+    pub lay_base_flex: LayoutBaseFlexes,
+    pub lay_resolved_basic: LayoutResolvedBasics,
+    pub lay_resolved_flex: LayoutResolvedFlexes,
 }
 
 #[derive(Clone, derive_more::Deref, derive_more::DerefMut)]
@@ -1265,28 +1261,28 @@ impl<T> From<taffy::TaffyTree<T>> for SendTaffyTree<T> {
 
 #[derive(Clone)]
 pub struct ScrollbarStoreSnapshot {
-    pub bar_styles: ScrollbarStylesSparse,
+    pub bar_styles: ScrollbarStyles,
 }
 
 #[cfg(feature = "snapshot")]
 #[derive(Clone)]
 pub struct RenderStoreSnapshot {
-    pub rnd_dirty_entities: RenderDirtyEntitiesVec,
-    pub rnd_visual: RenderVisualSecondary,
-    pub rnd_base_visual: RenderBaseVisualSecondary,
-    pub rnd_interaction: RenderInteractionSecondary,
-    pub rnd_active_transitions: RenderActiveTransitionsSparse,
-    pub rnd_active_animations: RenderActiveAnimationsSparse,
-    pub rnd_active_external_visual: RenderActiveExternalVisualHash,
+    pub rnd_dirty_entities: RenderDirtyEntities,
+    pub rnd_visual: RenderVisuals,
+    pub rnd_base_visual: RenderBaseVisuals,
+    pub rnd_interaction: RenderInteractions,
+    pub rnd_active_transitions: RenderActiveTransitions,
+    pub rnd_active_animations: RenderActiveAnimations,
+    pub rnd_active_external_visual: RenderActiveExternalVisuals,
     pub rnd_last_tick_time: Option<Instant>,
 }
 
 #[derive(Clone)]
 pub struct OutputStoreSnapshot {
-    pub out_rects: OutRectsSecondary,
-    pub out_clip_rects: OutClipRectsSecondary,
-    pub out_prev_rects: OutPrevRectsSecondary,
-    pub out_prev_clip_rects: OutPrevClipRectsSecondary,
+    pub out_rects: OutRects,
+    pub out_clip_rects: OutClipRects,
+    pub out_prev_rects: OutPrevRects,
+    pub out_prev_clip_rects: OutPrevClipRects,
 }
 
 // ================================================================

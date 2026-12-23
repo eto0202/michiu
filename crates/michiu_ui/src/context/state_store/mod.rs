@@ -81,27 +81,27 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn drag_properties(&self) -> &DndDragSparse {
+    pub fn drag_properties(&self) -> &DndDragProperties {
         &self.dnd.dnd_drag_properties
     }
     #[inline]
     #[must_use]
-    pub fn drop_properties(&self) -> &DndDropSparse {
+    pub fn drop_properties(&self) -> &DndDropProperties {
         &self.dnd.dnd_drop_properties
     }
     #[inline]
     #[must_use]
-    pub fn selected_rects(&self) -> &EditSelectedRectsSparse {
+    pub fn selected_rects(&self) -> &EditSelectedRects {
         &self.edit.edit_selected_rects
     }
     #[inline]
     #[must_use]
-    pub fn selection_start_index(&self) -> &EditSelectionStartIdxSparse {
+    pub fn selection_start_index(&self) -> &EditSelectionStartIndices {
         &self.edit.edit_selection_start_index
     }
     #[inline]
     #[must_use]
-    pub fn selections(&self) -> &EditTextSelectionsSparse {
+    pub fn selections(&self) -> &EditTextSelections {
         &self.edit.edit_selections
     }
     #[inline]
@@ -116,12 +116,12 @@ impl StateStore {
     }
     #[inline]
     #[must_use]
-    pub fn scroll_offsets(&self) -> &ScrollOffsetsSecondary {
+    pub fn scroll_offsets(&self) -> &ScrollOffsets {
         &self.scroll.sc_offsets
     }
     #[inline]
     #[must_use]
-    pub fn scroll_sizes(&self) -> &ScrollSizesSecondary {
+    pub fn scroll_sizes(&self) -> &ScrollSizes {
         &self.scroll.sc_sizes
     }
 
@@ -130,23 +130,23 @@ impl StateStore {
         &mut self.dnd.dnd_active_drag_state
     }
     #[inline]
-    pub fn drag_properties_mut(&mut self) -> &mut DndDragSparse {
+    pub fn drag_properties_mut(&mut self) -> &mut DndDragProperties {
         &mut self.dnd.dnd_drag_properties
     }
     #[inline]
-    pub fn drop_properties_mut(&mut self) -> &mut DndDropSparse {
+    pub fn drop_properties_mut(&mut self) -> &mut DndDropProperties {
         &mut self.dnd.dnd_drop_properties
     }
     #[inline]
-    pub fn selected_rects_mut(&mut self) -> &mut EditSelectedRectsSparse {
+    pub fn selected_rects_mut(&mut self) -> &mut EditSelectedRects {
         &mut self.edit.edit_selected_rects
     }
     #[inline]
-    pub fn selection_start_index_mut(&mut self) -> &mut EditSelectionStartIdxSparse {
+    pub fn selection_start_index_mut(&mut self) -> &mut EditSelectionStartIndices {
         &mut self.edit.edit_selection_start_index
     }
     #[inline]
-    pub fn selections_mut(&mut self) -> &mut EditTextSelectionsSparse {
+    pub fn selections_mut(&mut self) -> &mut EditTextSelections {
         &mut self.edit.edit_selections
     }
     #[inline]
@@ -158,11 +158,11 @@ impl StateStore {
         &mut self.resize.res_resizing_state
     }
     #[inline]
-    pub fn scroll_offsets_mut(&mut self) -> &mut ScrollOffsetsSecondary {
+    pub fn scroll_offsets_mut(&mut self) -> &mut ScrollOffsets {
         &mut self.scroll.sc_offsets
     }
     #[inline]
-    pub fn scroll_sizes_mut(&mut self) -> &mut ScrollSizesSecondary {
+    pub fn scroll_sizes_mut(&mut self) -> &mut ScrollSizes {
         &mut self.scroll.sc_sizes
     }
 }

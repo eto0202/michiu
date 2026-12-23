@@ -106,7 +106,7 @@ impl ActivationHandler for MichiuActivationHandler {
     }
 }
 
-define_sparse_secondary!(pub struct A11ySparse(Option<Node>));
+define_sparse_secondary!(pub struct A11yNodes(Option<Node>));
 
 view_cols! {
     #[derive(Debug, Clone, Default)]
@@ -128,7 +128,7 @@ pub struct AccessibilityStore {
     pub(crate) acce_buffer: A11yBuffer,
     pub(crate) acce_adapter: A11yAdapter,
     pub(crate) acce_is_active: A11yIsActive,
-    pub(crate) acce_accessibility: A11ySparse,
+    pub(crate) acce_accessibility: A11yNodes,
 }
 impl Default for AccessibilityStore {
     fn default() -> Self {
@@ -145,7 +145,7 @@ impl AccessibilityStore {
             acce_buffer: None.into(),
             acce_adapter: None.into(),
             acce_is_active: Arc::new(AtomicBool::new(false)).into(),
-            acce_accessibility: A11ySparse(SparseSecondaryMap::new()),
+            acce_accessibility: A11yNodes(SparseSecondaryMap::new()),
         }
     }
 
@@ -153,7 +153,7 @@ impl AccessibilityStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            acce_accessibility: A11ySparse(SparseSecondaryMap::with_capacity(c.acce_accessibility)),
+            acce_accessibility: A11yNodes(SparseSecondaryMap::with_capacity(c.acce_accessibility)),
             ..Default::default()
         }
     }
@@ -183,13 +183,13 @@ impl AccessibilityStore {
                 MichiuActionHandler::new(sys_task_sender),
             ))),
             acce_is_active: A11yIsActive(is_active),
-            acce_accessibility: A11ySparse(SparseSecondaryMap::new()),
+            acce_accessibility: A11yNodes(SparseSecondaryMap::new()),
         }
     }
 
     #[inline]
     #[must_use]
-    pub fn acce_accessibility(&self) -> &A11ySparse {
+    pub fn acce_accessibility(&self) -> &A11yNodes {
         &self.acce_accessibility
     }
     #[inline]
@@ -214,7 +214,7 @@ impl AccessibilityStore {
     }
 
     #[inline]
-    pub fn acce_accessibility_mut(&mut self) -> &mut A11ySparse {
+    pub fn acce_accessibility_mut(&mut self) -> &mut A11yNodes {
         &mut self.acce_accessibility
     }
     #[inline]

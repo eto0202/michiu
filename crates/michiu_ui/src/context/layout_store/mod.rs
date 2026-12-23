@@ -11,29 +11,29 @@ pub use scrollbar_store::*;
 pub mod scrollbar_store;
 mod system;
 
-define_secondary!(pub struct LayoutTaffyNodesSecondary(taffy::NodeId));
-define_secondary!(pub struct LayoutBasicSecondary(BasicLayout));
-define_secondary!(pub struct LayoutFlexSecondary(FlexLayout));
-define_secondary!(pub struct LayoutBaseBasicSecondary(BasicLayout));
-define_secondary!(pub struct LayoutBaseFlexSecondary(FlexLayout));
-define_secondary!(pub struct LayoutResolvedBasicSecondary(BasicLayout));
-define_secondary!(pub struct LayoutResolvedFlexSecondary(FlexLayout));
+define_secondary!(pub struct LayoutTaffyNodes(taffy::NodeId));
+define_secondary!(pub struct LayoutBasics(BasicLayout));
+define_secondary!(pub struct LayoutFlexes(FlexLayout));
+define_secondary!(pub struct LayoutBaseBasics(BasicLayout));
+define_secondary!(pub struct LayoutBaseFlexes(FlexLayout));
+define_secondary!(pub struct LayoutResolvedBasics(BasicLayout));
+define_secondary!(pub struct LayoutResolvedFlexes(FlexLayout));
 
-impl LayoutFlexSecondary {
+impl LayoutFlexes {
     #[inline]
     pub(crate) fn flex_direction(&self, id: Entity) -> FlexDirection {
         self.find(id).map_or_default(|f| f.flex_direction)
     }
 }
 
-impl LayoutResolvedFlexSecondary {
+impl LayoutResolvedFlexes {
     #[inline]
     pub(crate) fn text_algin(&self, id: Entity) -> TextAlign {
         self.find(id).map_or_default(|f| f.text_align)
     }
 }
 
-define_vec!(pub struct LayoutDirtyEntitiesVec(Entity));
+define_vec!(pub struct LayoutDirtyEntities(Entity));
 
 view_cols! {
     #[derive(Debug, Clone)]
@@ -44,15 +44,15 @@ view_cols! {
 pub struct LayoutStore {
     #[view(sub)]
     pub(crate) scrollbar: ScrollbarStore,
-    pub(crate) lay_dirty_entities: LayoutDirtyEntitiesVec,
+    pub(crate) lay_dirty_entities: LayoutDirtyEntities,
     pub(crate) lay_taffy_tree: LayoutTaffyTree,
-    pub(crate) lay_taffy_nodes: LayoutTaffyNodesSecondary,
-    pub(crate) lay_basic: LayoutBasicSecondary,
-    pub(crate) lay_flex: LayoutFlexSecondary,
-    pub(crate) lay_base_basic: LayoutBaseBasicSecondary,
-    pub(crate) lay_base_flex: LayoutBaseFlexSecondary,
-    pub(crate) lay_resolved_basic: LayoutResolvedBasicSecondary,
-    pub(crate) lay_resolved_flex: LayoutResolvedFlexSecondary,
+    pub(crate) lay_taffy_nodes: LayoutTaffyNodes,
+    pub(crate) lay_basic: LayoutBasics,
+    pub(crate) lay_flex: LayoutFlexes,
+    pub(crate) lay_base_basic: LayoutBaseBasics,
+    pub(crate) lay_base_flex: LayoutBaseFlexes,
+    pub(crate) lay_resolved_basic: LayoutResolvedBasics,
+    pub(crate) lay_resolved_flex: LayoutResolvedFlexes,
 }
 
 impl Default for LayoutStore {
@@ -67,15 +67,15 @@ impl LayoutStore {
     pub(crate) fn new() -> Self {
         Self {
             scrollbar: ScrollbarStore::new(),
-            lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::new()),
+            lay_dirty_entities: LayoutDirtyEntities(Vec::new()),
             lay_taffy_tree: TaffyTree::new().into(),
-            lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::new()),
-            lay_basic: LayoutBasicSecondary(SecondaryMap::new()),
-            lay_flex: LayoutFlexSecondary(SecondaryMap::new()),
-            lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::new()),
-            lay_base_flex: LayoutBaseFlexSecondary(SecondaryMap::new()),
-            lay_resolved_basic: LayoutResolvedBasicSecondary(SecondaryMap::new()),
-            lay_resolved_flex: LayoutResolvedFlexSecondary(SecondaryMap::new()),
+            lay_taffy_nodes: LayoutTaffyNodes(SecondaryMap::new()),
+            lay_basic: LayoutBasics(SecondaryMap::new()),
+            lay_flex: LayoutFlexes(SecondaryMap::new()),
+            lay_base_basic: LayoutBaseBasics(SecondaryMap::new()),
+            lay_base_flex: LayoutBaseFlexes(SecondaryMap::new()),
+            lay_resolved_basic: LayoutResolvedBasics(SecondaryMap::new()),
+            lay_resolved_flex: LayoutResolvedFlexes(SecondaryMap::new()),
         }
     }
 
@@ -84,19 +84,17 @@ impl LayoutStore {
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
             scrollbar: ScrollbarStore::with_capacity(c),
-            lay_dirty_entities: LayoutDirtyEntitiesVec(Vec::with_capacity(c.lay_dirty_entities)),
+            lay_dirty_entities: LayoutDirtyEntities(Vec::with_capacity(c.lay_dirty_entities)),
             lay_taffy_tree: TaffyTree::with_capacity(c.lay_taffy_tree).into(),
-            lay_taffy_nodes: LayoutTaffyNodesSecondary(SecondaryMap::with_capacity(
-                c.lay_taffy_nodes,
-            )),
-            lay_basic: LayoutBasicSecondary(SecondaryMap::with_capacity(c.lay_basic)),
-            lay_flex: LayoutFlexSecondary(SecondaryMap::with_capacity(c.lay_flex)),
-            lay_base_basic: LayoutBaseBasicSecondary(SecondaryMap::with_capacity(c.lay_base_basic)),
-            lay_base_flex: LayoutBaseFlexSecondary(SecondaryMap::with_capacity(c.lay_base_flex)),
-            lay_resolved_basic: LayoutResolvedBasicSecondary(SecondaryMap::with_capacity(
+            lay_taffy_nodes: LayoutTaffyNodes(SecondaryMap::with_capacity(c.lay_taffy_nodes)),
+            lay_basic: LayoutBasics(SecondaryMap::with_capacity(c.lay_basic)),
+            lay_flex: LayoutFlexes(SecondaryMap::with_capacity(c.lay_flex)),
+            lay_base_basic: LayoutBaseBasics(SecondaryMap::with_capacity(c.lay_base_basic)),
+            lay_base_flex: LayoutBaseFlexes(SecondaryMap::with_capacity(c.lay_base_flex)),
+            lay_resolved_basic: LayoutResolvedBasics(SecondaryMap::with_capacity(
                 c.lay_resolved_basic,
             )),
-            lay_resolved_flex: LayoutResolvedFlexSecondary(SecondaryMap::with_capacity(
+            lay_resolved_flex: LayoutResolvedFlexes(SecondaryMap::with_capacity(
                 c.lay_resolved_flex,
             )),
         }
@@ -133,42 +131,42 @@ impl LayoutStore {
 impl LayoutStore {
     #[inline]
     #[must_use]
-    pub fn base_basic(&self) -> &LayoutBaseBasicSecondary {
+    pub fn base_basic(&self) -> &LayoutBaseBasics {
         &self.lay_base_basic
     }
     #[inline]
     #[must_use]
-    pub fn base_flex(&self) -> &LayoutBaseFlexSecondary {
+    pub fn base_flex(&self) -> &LayoutBaseFlexes {
         &self.lay_base_flex
     }
     #[inline]
     #[must_use]
-    pub fn basic(&self) -> &LayoutBasicSecondary {
+    pub fn basic(&self) -> &LayoutBasics {
         &self.lay_basic
     }
     #[inline]
     #[must_use]
-    pub fn dirty_entities(&self) -> &LayoutDirtyEntitiesVec {
+    pub fn dirty_entities(&self) -> &LayoutDirtyEntities {
         &self.lay_dirty_entities
     }
     #[inline]
     #[must_use]
-    pub fn flex(&self) -> &LayoutFlexSecondary {
+    pub fn flex(&self) -> &LayoutFlexes {
         &self.lay_flex
     }
     #[inline]
     #[must_use]
-    pub fn resolved_basic(&self) -> &LayoutResolvedBasicSecondary {
+    pub fn resolved_basic(&self) -> &LayoutResolvedBasics {
         &self.lay_resolved_basic
     }
     #[inline]
     #[must_use]
-    pub fn resolved_flex(&self) -> &LayoutResolvedFlexSecondary {
+    pub fn resolved_flex(&self) -> &LayoutResolvedFlexes {
         &self.lay_resolved_flex
     }
     #[inline]
     #[must_use]
-    pub fn taffy_nodes(&self) -> &LayoutTaffyNodesSecondary {
+    pub fn taffy_nodes(&self) -> &LayoutTaffyNodes {
         &self.lay_taffy_nodes
     }
     #[inline]
@@ -178,40 +176,40 @@ impl LayoutStore {
     }
     #[inline]
     #[must_use]
-    pub fn bar_styles(&self) -> &ScrollbarStylesSparse {
+    pub fn bar_styles(&self) -> &ScrollbarStyles {
         &self.scrollbar.bar_styles
     }
 
     #[inline]
-    pub fn base_basic_mut(&mut self) -> &mut LayoutBaseBasicSecondary {
+    pub fn base_basic_mut(&mut self) -> &mut LayoutBaseBasics {
         &mut self.lay_base_basic
     }
     #[inline]
-    pub fn base_flex_mut(&mut self) -> &mut LayoutBaseFlexSecondary {
+    pub fn base_flex_mut(&mut self) -> &mut LayoutBaseFlexes {
         &mut self.lay_base_flex
     }
     #[inline]
-    pub fn basic_mut(&mut self) -> &mut LayoutBasicSecondary {
+    pub fn basic_mut(&mut self) -> &mut LayoutBasics {
         &mut self.lay_basic
     }
     #[inline]
-    pub fn dirty_entities_mut(&mut self) -> &mut LayoutDirtyEntitiesVec {
+    pub fn dirty_entities_mut(&mut self) -> &mut LayoutDirtyEntities {
         &mut self.lay_dirty_entities
     }
     #[inline]
-    pub fn flex_mut(&mut self) -> &mut LayoutFlexSecondary {
+    pub fn flex_mut(&mut self) -> &mut LayoutFlexes {
         &mut self.lay_flex
     }
     #[inline]
-    pub fn resolved_basic_mut(&mut self) -> &mut LayoutResolvedBasicSecondary {
+    pub fn resolved_basic_mut(&mut self) -> &mut LayoutResolvedBasics {
         &mut self.lay_resolved_basic
     }
     #[inline]
-    pub fn resolved_flex_mut(&mut self) -> &mut LayoutResolvedFlexSecondary {
+    pub fn resolved_flex_mut(&mut self) -> &mut LayoutResolvedFlexes {
         &mut self.lay_resolved_flex
     }
     #[inline]
-    pub fn taffy_nodes_mut(&mut self) -> &mut LayoutTaffyNodesSecondary {
+    pub fn taffy_nodes_mut(&mut self) -> &mut LayoutTaffyNodes {
         &mut self.lay_taffy_nodes
     }
     #[inline]
@@ -219,7 +217,7 @@ impl LayoutStore {
         &mut self.lay_taffy_tree
     }
     #[inline]
-    pub fn bar_styles_mut(&mut self) -> &mut ScrollbarStylesSparse {
+    pub fn bar_styles_mut(&mut self) -> &mut ScrollbarStyles {
         &mut self.scrollbar.bar_styles
     }
 }

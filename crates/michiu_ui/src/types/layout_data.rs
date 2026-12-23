@@ -4,8 +4,7 @@ use crate::{
     Display, EdgeInsets, Entity, FlexDirection, FlexWrap, Focusable, FontDate, FontFamily,
     FontStyle, FontWeight, JustifyContent, KeyframeAnimation, LayoutOverflow, Length,
     LetterSpacing, LinearGradient, MichiuSoA, ModTarget, Modifier, Point, PointerEvents, Position,
-    Rect, RenderBaseVisualSecondary, RenderVisualSecondary, Size, TextAlign, Transition,
-    UserSelect, Val,
+    Rect, RenderBaseVisuals, RenderVisuals, Size, TextAlign, Transition, UserSelect, Val,
 };
 use std::sync::{Arc, LazyLock};
 
@@ -442,10 +441,7 @@ impl VisualProperty {
 
     /// 現在の描画用データを取得 (Copy可能なプリミティブのみ)
     #[inline]
-    pub(crate) fn get_current_style(
-        id: Entity,
-        rnd_visual: &RenderVisualSecondary,
-    ) -> CurrentStyle {
+    pub(crate) fn get_current_style(id: Entity, rnd_visual: &RenderVisuals) -> CurrentStyle {
         rnd_visual.find(id).map_or_default(|v| CurrentStyle {
             bg_color: v.bg_color.unwrap_or_default(),
             border_color: v.border_color.unwrap_or_default(),
@@ -470,10 +466,7 @@ impl VisualProperty {
 
     /// 目標値を参照経由で構築
     #[inline]
-    pub(crate) fn get_target_style(
-        id: Entity,
-        rnd_base_visual: &RenderBaseVisualSecondary,
-    ) -> TargetStyle {
+    pub(crate) fn get_target_style(id: Entity, rnd_base_visual: &RenderBaseVisuals) -> TargetStyle {
         rnd_base_visual.find(id).map_or_default(|v| TargetStyle {
             pointer_events: v.pointer_events,
             cursor: v.cursor,

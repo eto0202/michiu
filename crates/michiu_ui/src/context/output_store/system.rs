@@ -2,23 +2,17 @@ use michiu_view::{ViewMut, ViewRef, view_fn};
 
 use crate::{
     AlignItems, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, EventCurrentPointerPos,
-    EventInteractionStates, LayoutBasicSecondary, LayoutPoint, LayoutRect,
-    LayoutResolvedBasicSecondary, LayoutSize, LayoutStore, LayoutTaffyNodesSecondary,
-    LayoutTaffyTree, MichiuSoA, OutClipRectsSecondary, OutPrevClipRectsSecondary,
-    OutPrevRectsSecondary, OutRectsSecondary, OutputStore, Position, RenderVisualSecondary,
-    ScrollOffsetsSecondary, TextAlign, TextLayoutSize, TopoMasksSecondary, TopoParentsSecondary,
-    UserSelect, Val, WindowLastSize, WindowVisibilityMargin,
+    EventInteractionStates, LayoutBasics, LayoutPoint, LayoutRect, LayoutResolvedBasics,
+    LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA, OutClipRects,
+    OutPrevClipRects, OutPrevRects, OutRects, OutputStore, Position, RenderVisuals, ScrollOffsets,
+    TextAlign, TextLayoutSize, TopoMasks, TopoParents, UserSelect, Val, WindowLastSize,
+    WindowVisibilityMargin,
 };
 
 impl OutputStore {
     #[inline]
     pub(crate) fn swap_buffer(
-        target: ViewMut<(
-            OutRectsSecondary,
-            OutPrevRectsSecondary,
-            OutClipRectsSecondary,
-            OutPrevClipRectsSecondary,
-        )>,
+        target: ViewMut<(OutRects, OutPrevRects, OutClipRects, OutPrevClipRects)>,
     ) {
         let (rects, prev_rects, clip, prev_clip) = target.unpack();
         std::mem::swap(&mut rects.0, &mut prev_rects.0);
@@ -32,12 +26,12 @@ impl OutputStore {
     pub(crate) fn has_parent_changed(
         id: Entity,
         deps: ViewRef<(
-            TopoMasksSecondary,
-            TopoParentsSecondary,
-            OutRectsSecondary,
-            OutClipRectsSecondary,
-            OutPrevRectsSecondary,
-            OutPrevClipRectsSecondary,
+            TopoMasks,
+            TopoParents,
+            OutRects,
+            OutClipRects,
+            OutPrevRects,
+            OutPrevClipRects,
         )>,
     ) -> bool {
         let (masks, parents, rects, clip, p_rects, p_clip) = deps.unpack();
@@ -56,7 +50,7 @@ impl OutputStore {
         id: Entity,
         win_last_size: WindowLastSize,
         win_visibility_margin: WindowVisibilityMargin,
-        out_rects: &OutRectsSecondary,
+        out_rects: &OutRects,
     ) -> bool {
         let Some(self_rect) = out_rects.find(id) else {
             return false;
@@ -91,7 +85,7 @@ impl OutputStore {
         id: Entity,
         target: Entity,
         win_visibility_margin: WindowVisibilityMargin,
-        out_rects: &OutRectsSecondary,
+        out_rects: &OutRects,
     ) -> bool {
         let Some(self_rect) = out_rects.find(id) else {
             return false;
@@ -124,13 +118,13 @@ impl OutputStore {
     pub(crate) fn calc_local_rect(
         id: Entity,
         win_last_size: WindowLastSize,
-        topo_parents: &TopoParentsSecondary,
+        topo_parents: &TopoParents,
         lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        out_rects: &OutRectsSecondary,
-        out_clip_rects: &OutClipRectsSecondary,
-        sc_offsets: &ScrollOffsetsSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        lay_basic: &LayoutBasics,
+        out_rects: &OutRects,
+        out_clip_rects: &OutClipRects,
+        sc_offsets: &ScrollOffsets,
         debug: &DebugStore,
     ) -> (LayoutRect, LayoutRect) {
         let window_size = win_last_size.unwrap_or_default();
@@ -204,8 +198,8 @@ impl OutputStore {
         val: Val,
         is_width: bool,
         win_last_size: WindowLastSize,
-        topo_parents: &TopoParentsSecondary,
-        out_rects: &OutRectsSecondary,
+        topo_parents: &TopoParents,
+        out_rects: &OutRects,
         debug: &DebugStore,
     ) -> f32 {
         // 親要素（またはウィンドウ）の基準サイズを取得
@@ -334,8 +328,8 @@ impl OutputStore {
     pub(crate) fn is_drag_autoscroll_active(
         evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &EventCurrentPointerPos,
-        rnd_visual: &RenderVisualSecondary,
-        out_clip_rects: &OutClipRectsSecondary,
+        rnd_visual: &RenderVisuals,
+        out_clip_rects: &OutClipRects,
         debug: &DebugStore,
     ) -> bool {
         let Some(id) = evt_interaction_states.pressed else {
@@ -372,9 +366,9 @@ impl ResolvedGeometry {
     #[inline]
     pub(crate) fn resolved(
         id: Entity,
-        sc_offsets: &ScrollOffsetsSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        out_rects: &OutRectsSecondary,
+        sc_offsets: &ScrollOffsets,
+        lay_resolved_basic: &LayoutResolvedBasics,
+        out_rects: &OutRects,
         debug: &DebugStore,
     ) -> Self {
         let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
@@ -394,20 +388,15 @@ impl ResolvedGeometry {
     #[view_fn]
     pub(crate) fn resolved_new(
         id: Entity,
-        deps: ViewRef<(
-            ScrollOffsetsSecondary,
-            LayoutResolvedBasicSecondary,
-            OutRectsSecondary,
-            DebugStore,
-        )>,
+        deps: ViewRef<(ScrollOffsets, LayoutResolvedBasics, OutRects, DebugStore)>,
     ) -> Self {
         let debug = deps.debug_store;
 
         let basic = deps
-            .layout_resolved_basic_secondary
+            .layout_resolved_basics
             .find_or(id, &DEFAULT_BASIC, debug);
-        let rect = deps.out_rects_secondary.find_or_default(id, debug);
-        let scroll = deps.scroll_offsets_secondary.find_or_default(id, debug);
+        let rect = deps.out_rects.find_or_default(id, debug);
+        let scroll = deps.scroll_offsets.find_or_default(id, debug);
 
         let (border, padding) =
             LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);

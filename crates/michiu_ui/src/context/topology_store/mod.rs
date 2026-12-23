@@ -11,23 +11,23 @@ mod system;
 
 #[derive(Debug, Clone, Default, Deref, DerefMut, IntoIterator, ViewCol)]
 #[into_iterator(owned, ref, ref_mut)]
-pub struct TopoEntitiesSlot(pub(crate) SlotMap<Entity, ()>);
+pub struct TopoEntities(pub(crate) SlotMap<Entity, ()>);
 
-define_secondary!(pub struct TopoParentsSecondary(Option<Entity>));
-define_secondary!(pub struct TopoChildrenSecondary(SmallVec<[Entity; 8]>));
-define_secondary!(pub struct TopoMasksSecondary(ComponentMask));
-define_secondary!(pub struct TopoEffectiveZindicesSecondary(i32));
+define_secondary!(pub struct TopoParents(Option<Entity>));
+define_secondary!(pub struct TopoChildren(SmallVec<[Entity; 8]>));
+define_secondary!(pub struct TopoMasks(ComponentMask));
+define_secondary!(pub struct TopoEffectiveZindices(i32));
 
-define_vec!(pub struct TopoActiveEntitiesVec(Entity));
-define_vec!(pub struct TopoSessionSpawnedVec(Entity));
+define_vec!(pub struct TopoActiveEntities(Entity));
+define_vec!(pub struct TopoSessionSpawns(Entity));
 define_vec!(pub struct FlatDfsSequenceVec(Entity));
 define_vec!(pub struct SubtreeSizesVec(u32));
-define_vec!(pub struct TopoSortedEntitiesVec(Entity));
-define_vec!(pub struct TopoSortCacheVec((Entity, i32, u32)));
+define_vec!(pub struct TopoSortedEntities(Entity));
+define_vec!(pub struct TopoSortCaches((Entity, i32, u32)));
 
-define_smallvec!(pub struct TopoSessionRootsVec(Entity, 4));
+define_smallvec!(pub struct TopoSessionRoots(Entity, 4));
 define_smallvec!(pub struct WebviewEntitiesVec(Entity, 4));
-define_smallvec!(pub struct TopoDespawnedQueueVec(Entity, 4));
+define_smallvec!(pub struct TopoDespawnedQueue(Entity, 4));
 
 view_cols! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -95,28 +95,28 @@ impl DfsSkippableIter<'_> {
 #[derive(ViewStore)]
 pub struct TopologyStore {
     /// 全要素の生存期間を管理するプライマリマップ
-    pub(crate) topo_entities: TopoEntitiesSlot,
+    pub(crate) topo_entities: TopoEntities,
     /// 画面に表示されているアクティブな全要素のIDを詰め込んだ1次元配列。
     /// 描画やイベント走査はこの1つの配列のみを回す。
-    pub(crate) topo_active_entities: TopoActiveEntitiesVec,
+    pub(crate) topo_active_entities: TopoActiveEntities,
     /// 各要素がどのSoAプロパティ（コンポーネント）を有効化しているかを示すビットマスク
-    pub(crate) topo_active_masks: TopoMasksSecondary,
+    pub(crate) topo_active_masks: TopoMasks,
     /// 単方向の親ID参照。親子ポインタを排除した木構造の表現
-    pub(crate) topo_parents: TopoParentsSecondary,
+    pub(crate) topo_parents: TopoParents,
     /// 子要素のIDリスト。ヒープ割り当てを防ぐため `SmallVec` を採用
-    pub(crate) topo_children: TopoChildrenSecondary,
+    pub(crate) topo_children: TopoChildren,
     /// 現在のビルドセッションで新しく生成（Spawn）された要素のリスト
-    pub(crate) topo_session_spawned: TopoSessionSpawnedVec,
+    pub(crate) topo_session_spawned: TopoSessionSpawns,
     /// セッション終了時に、親がいなくても破棄してはならないルート要素のリスト
-    pub(crate) topo_session_roots: TopoSessionRootsVec,
+    pub(crate) topo_session_roots: TopoSessionRoots,
     pub(crate) topo_flat_dfs_sequence: TopoFlatDfsSequence,
     // 実効 z-index の作業用マップ
-    pub(crate) topo_effective_z_indices: TopoEffectiveZindicesSecondary,
-    pub(crate) topo_sorted_entities: TopoSortedEntitiesVec,
-    pub(crate) topo_sort_cache: TopoSortCacheVec,
+    pub(crate) topo_effective_z_indices: TopoEffectiveZindices,
+    pub(crate) topo_sorted_entities: TopoSortedEntities,
+    pub(crate) topo_sort_cache: TopoSortCaches,
     pub(crate) topo_is_structure_dirty: TopoIsStructureDirty,
     pub(crate) topo_is_sort_dirty: TopoIsSortDirty,
-    pub(crate) topo_despawned_queue: TopoDespawnedQueueVec,
+    pub(crate) topo_despawned_queue: TopoDespawnedQueue,
     pub(crate) topo_tag_registry: TopoTagRegistry,
 }
 impl Default for TopologyStore {
@@ -130,23 +130,23 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
-            topo_entities: TopoEntitiesSlot(SlotMap::with_key()),
-            topo_active_entities: TopoActiveEntitiesVec(Vec::new()),
-            topo_active_masks: TopoMasksSecondary(SecondaryMap::new()),
-            topo_parents: TopoParentsSecondary(SecondaryMap::new()),
-            topo_children: TopoChildrenSecondary(SecondaryMap::new()),
-            topo_session_spawned: TopoSessionSpawnedVec(Vec::new()),
-            topo_session_roots: TopoSessionRootsVec(SmallVec::new()),
+            topo_entities: TopoEntities(SlotMap::with_key()),
+            topo_active_entities: TopoActiveEntities(Vec::new()),
+            topo_active_masks: TopoMasks(SecondaryMap::new()),
+            topo_parents: TopoParents(SecondaryMap::new()),
+            topo_children: TopoChildren(SecondaryMap::new()),
+            topo_session_spawned: TopoSessionSpawns(Vec::new()),
+            topo_session_roots: TopoSessionRoots(SmallVec::new()),
             topo_flat_dfs_sequence: TopoFlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::new()),
                 subtree_sizes: SubtreeSizesVec(Vec::new()),
             },
-            topo_effective_z_indices: TopoEffectiveZindicesSecondary(SecondaryMap::new()),
-            topo_sorted_entities: TopoSortedEntitiesVec(Vec::new()),
-            topo_sort_cache: TopoSortCacheVec(Vec::new()),
+            topo_effective_z_indices: TopoEffectiveZindices(SecondaryMap::new()),
+            topo_sorted_entities: TopoSortedEntities(Vec::new()),
+            topo_sort_cache: TopoSortCaches(Vec::new()),
             topo_is_structure_dirty: TopoIsStructureDirty(true),
             topo_is_sort_dirty: TopoIsSortDirty(true),
-            topo_despawned_queue: TopoDespawnedQueueVec(SmallVec::new()),
+            topo_despawned_queue: TopoDespawnedQueue(SmallVec::new()),
             topo_tag_registry: TopoTagRegistry::new(),
         }
     }
@@ -155,23 +155,23 @@ impl TopologyStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            topo_entities: TopoEntitiesSlot(SlotMap::with_capacity_and_key(c.topo_entities)),
-            topo_active_entities: TopoActiveEntitiesVec(Vec::with_capacity(c.topo_active_entities)),
-            topo_active_masks: TopoMasksSecondary(SecondaryMap::with_capacity(c.topo_active_masks)),
-            topo_parents: TopoParentsSecondary(SecondaryMap::with_capacity(c.topo_parents)),
-            topo_children: TopoChildrenSecondary(SecondaryMap::with_capacity(c.topo_children)),
-            topo_session_spawned: TopoSessionSpawnedVec(Vec::with_capacity(c.topo_session_spawned)),
-            topo_session_roots: TopoSessionRootsVec(SmallVec::with_capacity(c.topo_session_roots)),
+            topo_entities: TopoEntities(SlotMap::with_capacity_and_key(c.topo_entities)),
+            topo_active_entities: TopoActiveEntities(Vec::with_capacity(c.topo_active_entities)),
+            topo_active_masks: TopoMasks(SecondaryMap::with_capacity(c.topo_active_masks)),
+            topo_parents: TopoParents(SecondaryMap::with_capacity(c.topo_parents)),
+            topo_children: TopoChildren(SecondaryMap::with_capacity(c.topo_children)),
+            topo_session_spawned: TopoSessionSpawns(Vec::with_capacity(c.topo_session_spawned)),
+            topo_session_roots: TopoSessionRoots(SmallVec::with_capacity(c.topo_session_roots)),
             topo_flat_dfs_sequence: TopoFlatDfsSequence {
                 entities: FlatDfsSequenceVec(Vec::with_capacity(c.topo_flat_dfs_sequence)),
                 subtree_sizes: SubtreeSizesVec(Vec::with_capacity(c.topo_children)),
             },
-            topo_effective_z_indices: TopoEffectiveZindicesSecondary(SecondaryMap::with_capacity(
+            topo_effective_z_indices: TopoEffectiveZindices(SecondaryMap::with_capacity(
                 c.topo_effective_z_indices,
             )),
-            topo_sorted_entities: TopoSortedEntitiesVec(Vec::with_capacity(c.topo_sorted_entities)),
-            topo_sort_cache: TopoSortCacheVec(Vec::with_capacity(c.topo_sort_cache)),
-            topo_despawned_queue: TopoDespawnedQueueVec(SmallVec::with_capacity(
+            topo_sorted_entities: TopoSortedEntities(Vec::with_capacity(c.topo_sorted_entities)),
+            topo_sort_cache: TopoSortCaches(Vec::with_capacity(c.topo_sort_cache)),
+            topo_despawned_queue: TopoDespawnedQueue(SmallVec::with_capacity(
                 c.topo_despawned_queue,
             )),
             ..Default::default()
@@ -210,32 +210,32 @@ impl TopologyStore {
 
     #[inline]
     #[must_use]
-    pub fn active_entities(&self) -> &TopoActiveEntitiesVec {
+    pub fn active_entities(&self) -> &TopoActiveEntities {
         &self.topo_active_entities
     }
     #[inline]
     #[must_use]
-    pub fn active_masks(&self) -> &TopoMasksSecondary {
+    pub fn active_masks(&self) -> &TopoMasks {
         &self.topo_active_masks
     }
     #[inline]
     #[must_use]
-    pub fn children(&self) -> &TopoChildrenSecondary {
+    pub fn children(&self) -> &TopoChildren {
         &self.topo_children
     }
     #[inline]
     #[must_use]
-    pub fn despawned_queue(&self) -> &TopoDespawnedQueueVec {
+    pub fn despawned_queue(&self) -> &TopoDespawnedQueue {
         &self.topo_despawned_queue
     }
     #[inline]
     #[must_use]
-    pub fn effective_z_indices(&self) -> &TopoEffectiveZindicesSecondary {
+    pub fn effective_z_indices(&self) -> &TopoEffectiveZindices {
         &self.topo_effective_z_indices
     }
     #[inline]
     #[must_use]
-    pub fn entities(&self) -> &TopoEntitiesSlot {
+    pub fn entities(&self) -> &TopoEntities {
         &self.topo_entities
     }
     #[inline]
@@ -255,27 +255,27 @@ impl TopologyStore {
     }
     #[inline]
     #[must_use]
-    pub fn parents(&self) -> &TopoParentsSecondary {
+    pub fn parents(&self) -> &TopoParents {
         &self.topo_parents
     }
     #[inline]
     #[must_use]
-    pub fn session_roots(&self) -> &TopoSessionRootsVec {
+    pub fn session_roots(&self) -> &TopoSessionRoots {
         &self.topo_session_roots
     }
     #[inline]
     #[must_use]
-    pub fn session_spawned(&self) -> &TopoSessionSpawnedVec {
+    pub fn session_spawned(&self) -> &TopoSessionSpawns {
         &self.topo_session_spawned
     }
     #[inline]
     #[must_use]
-    pub fn sort_cache(&self) -> &TopoSortCacheVec {
+    pub fn sort_cache(&self) -> &TopoSortCaches {
         &self.topo_sort_cache
     }
     #[inline]
     #[must_use]
-    pub fn sorted_entities(&self) -> &TopoSortedEntitiesVec {
+    pub fn sorted_entities(&self) -> &TopoSortedEntities {
         &self.topo_sorted_entities
     }
     #[inline]
@@ -285,27 +285,27 @@ impl TopologyStore {
     }
 
     #[inline]
-    pub fn active_entities_mut(&mut self) -> &mut TopoActiveEntitiesVec {
+    pub fn active_entities_mut(&mut self) -> &mut TopoActiveEntities {
         &mut self.topo_active_entities
     }
     #[inline]
-    pub fn active_masks_mut(&mut self) -> &mut TopoMasksSecondary {
+    pub fn active_masks_mut(&mut self) -> &mut TopoMasks {
         &mut self.topo_active_masks
     }
     #[inline]
-    pub fn children_mut(&mut self) -> &mut TopoChildrenSecondary {
+    pub fn children_mut(&mut self) -> &mut TopoChildren {
         &mut self.topo_children
     }
     #[inline]
-    pub fn despawned_queue_mut(&mut self) -> &mut TopoDespawnedQueueVec {
+    pub fn despawned_queue_mut(&mut self) -> &mut TopoDespawnedQueue {
         &mut self.topo_despawned_queue
     }
     #[inline]
-    pub fn effective_z_indices_mut(&mut self) -> &mut TopoEffectiveZindicesSecondary {
+    pub fn effective_z_indices_mut(&mut self) -> &mut TopoEffectiveZindices {
         &mut self.topo_effective_z_indices
     }
     #[inline]
-    pub fn entities_mut(&mut self) -> &mut TopoEntitiesSlot {
+    pub fn entities_mut(&mut self) -> &mut TopoEntities {
         &mut self.topo_entities
     }
     #[inline]
@@ -321,23 +321,23 @@ impl TopologyStore {
         &mut self.topo_is_structure_dirty
     }
     #[inline]
-    pub fn parents_mut(&mut self) -> &mut TopoParentsSecondary {
+    pub fn parents_mut(&mut self) -> &mut TopoParents {
         &mut self.topo_parents
     }
     #[inline]
-    pub fn session_roots_mut(&mut self) -> &mut TopoSessionRootsVec {
+    pub fn session_roots_mut(&mut self) -> &mut TopoSessionRoots {
         &mut self.topo_session_roots
     }
     #[inline]
-    pub fn session_spawned_mut(&mut self) -> &mut TopoSessionSpawnedVec {
+    pub fn session_spawned_mut(&mut self) -> &mut TopoSessionSpawns {
         &mut self.topo_session_spawned
     }
     #[inline]
-    pub fn sort_cache_mut(&mut self) -> &mut TopoSortCacheVec {
+    pub fn sort_cache_mut(&mut self) -> &mut TopoSortCaches {
         &mut self.topo_sort_cache
     }
     #[inline]
-    pub fn sorted_entities_mut(&mut self) -> &mut TopoSortedEntitiesVec {
+    pub fn sorted_entities_mut(&mut self) -> &mut TopoSortedEntities {
         &mut self.topo_sorted_entities
     }
     #[inline]

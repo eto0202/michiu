@@ -1,11 +1,10 @@
 use crate::{
-    CaretBlinkState, ContInputSparse, ContTextSpansSparse, ContentStore, Entity,
-    EventInteractionStates, LayoutRect, RenderVisualSecondary, TextLayoutSize, TextSpan,
-    TopoMasksSecondary, soa::MichiuSoA,
+    CaretBlinkState, ContInputs, ContTextSpans, ContentStore, Entity, EventInteractionStates,
+    LayoutRect, RenderVisuals, TextLayoutSize, TextSpan, TopoMasks, soa::MichiuSoA,
 };
 use michiu_view::{ViewMut, ViewRef};
 
-impl ContTextSpansSparse {
+impl ContTextSpans {
     pub(crate) fn span(&self, e: Entity) -> &[TextSpan] {
         self.find(e).map_or(&[][..], Vec::as_slice)
     }
@@ -15,7 +14,7 @@ impl ContentStore {
     #[inline]
     pub(crate) fn last_caret_state(
         e: Entity,
-        cont_input_contents: &ContInputSparse,
+        cont_input_contents: &ContInputs,
     ) -> Option<CaretBlinkState> {
         cont_input_contents.find(e)?.last_caret_visible
     }
@@ -23,14 +22,14 @@ impl ContentStore {
     #[inline]
     pub(crate) fn current_caret_state(
         e: Entity,
-        cont_input_contents: &ContInputSparse,
+        cont_input_contents: &ContInputs,
     ) -> Option<CaretBlinkState> {
         let state = cont_input_contents.find(e)?.caret_blink_state();
         Some(state)
     }
 
     #[inline]
-    pub(crate) fn clear_caret_state(e: Entity, cont_input_contents: &mut ContInputSparse) {
+    pub(crate) fn clear_caret_state(e: Entity, cont_input_contents: &mut ContInputs) {
         if let Some(c) = cont_input_contents.find_mut(e) {
             c.last_caret_visible = None;
         }
@@ -39,7 +38,7 @@ impl ContentStore {
     #[inline]
     pub(crate) fn sync_caret_state(
         evt_interaction_states: &EventInteractionStates,
-        cont_input_contents: &mut ContInputSparse,
+        cont_input_contents: &mut ContInputs,
     ) -> bool {
         let Some(e) = evt_interaction_states.focused else {
             return false;
@@ -63,8 +62,8 @@ impl ContentStore {
         e: Entity,
         known_dimensions: taffy::Size<Option<f32>>,
         available_space: taffy::Size<taffy::AvailableSpace>,
-        mut target: ViewMut<ContInputSparse>,
-        deps: ViewRef<(TopoMasksSecondary, RenderVisualSecondary)>,
+        mut target: ViewMut<ContInputs>,
+        deps: ViewRef<(TopoMasks, RenderVisuals)>,
         measure_text: F,
     ) -> taffy::LayoutOutput
     where

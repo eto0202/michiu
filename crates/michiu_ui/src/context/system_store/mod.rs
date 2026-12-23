@@ -56,7 +56,7 @@ pub(crate) type TaskRecv = Box<dyn FnOnce(&mut Context) + Send + 'static>;
 
 view_cols! {
     #[derive(Debug, Clone, Default)]
-    pub SysTextBufferSparse(pub RefCell<TextBufferSparseInner>);
+    pub SysTextBuffers(pub RefCell<TextBufferSparseInner>);
 
     #[derive(Debug)]
     pub SysTaskReceiver(pub Receiver<TaskRecv>);
@@ -65,7 +65,7 @@ view_cols! {
 #[derive(ViewStore)]
 pub struct SystemStore {
     pub(crate) sys_text_engine: SysTextEngine,
-    pub(crate) sys_text_buffers: SysTextBufferSparse,
+    pub(crate) sys_text_buffers: SysTextBuffers,
     pub(crate) sys_task_sender: SysTaskSender,
     pub(crate) sys_task_receiver: SysTaskReceiver,
 }

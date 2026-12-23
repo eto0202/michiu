@@ -66,7 +66,7 @@ pub type A11yActionCallback = Box<dyn FnMut(&mut Context, &accesskit::ActionRequ
 
 /// Events bound to individual entities.
 #[derive(Default)]
-pub struct EventListeners {
+pub struct EventListener {
     pub on_click: Option<ClickCallback>,
     pub on_right_click: Option<SimpleCallback>,
     pub on_mouse_input: Option<MouseCallback>,
@@ -134,7 +134,7 @@ define_event_dispatchers! {
     handle_on_a11y_action, on_a11y_action, req: &accesskit::ActionRequest;
 }
 
-impl std::fmt::Debug for EventListeners {
+impl std::fmt::Debug for EventListener {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EventListeners")
             .field("on_click", &self.on_click.as_ref().map(|_| "FnMut"))

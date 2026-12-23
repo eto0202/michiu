@@ -1,7 +1,7 @@
 use crate::{
     ActiveFocusTrigger, ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DndStore,
-    EditSelectedRectsSparse, EditSelectionStartIdxSparse, EditTextSelectionsSparse, ElementState,
-    Entity, EventInteractionStates, EventStore, FocusOptions, FocusStore, InputContents, InputOp,
+    EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
+    EventInteractionStates, EventStore, FocusOptions, FocusStore, InputContents, InputOp,
     LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton, OptionTraceExt, Overflow,
     Pipeline, RenderStore, ResizeActiveHover, ResizeStore, ResolvedGeometry, ScrollStore,
     ScrollbarStore, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize, TopologyStore,
@@ -897,8 +897,8 @@ impl EventStore {
         focused_id: Entity,
         text: &MichiuString,
         contents: &mut InputContents,
-        edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut EditSelectedRectsSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selected_rects: &mut EditSelectedRects,
     ) {
         let text_val = contents.to_michiu();
         let range = contents.selected_range.clone();
@@ -1032,8 +1032,8 @@ impl EventStore {
         prev_sel: Range<ByteIndex>,
         prev_text: MichiuString,
         contents: &mut InputContents,
-        edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut EditSelectedRectsSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selected_rects: &mut EditSelectedRects,
     ) {
         contents.apply_undo(prev_text, prev_sel.clone());
 
@@ -1111,9 +1111,9 @@ impl EventStore {
         next_sel: Range<ByteIndex>,
         next_text: MichiuString,
         contents: &mut InputContents,
-        edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut EditSelectedRectsSparse,
-        edit_selection_start_index: &mut EditSelectionStartIdxSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selected_rects: &mut EditSelectedRects,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
     ) {
         // InputContents 側の状態復元
         contents.apply_redo(next_text, next_sel.clone());
@@ -1186,8 +1186,8 @@ impl EventStore {
         focused_id: Entity,
         range: Range<ByteIndex>,
         contents: &mut InputContents,
-        edit_selections: &mut EditTextSelectionsSparse,
-        edit_selected_rects: &mut EditSelectedRectsSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selected_rects: &mut EditSelectedRects,
     ) {
         // 削除前の履歴セーブ
         let current_text = contents.to_michiu();

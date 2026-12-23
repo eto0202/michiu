@@ -1,21 +1,19 @@
 use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveFocusTrigger, BatchType, BorderAlignment,
-    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContInputSparse,
-    ContTextSpansSparse, ContTextSparse, ContentStore, ContentVisibility, Context, DEFAULT_BASIC,
-    DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction,
-    EventInteractionStates, EventPendingActionsVec, EventStore, FlexLayout, FocusStore,
-    IDENTITY_MATRIX, InteractionState, LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutPoint,
-    LayoutRect, LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutSize, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt,
-    OutClipRectsSecondary, OutPrevClipRectsSecondary, OutPrevRectsSecondary, OutRectsSecondary,
-    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RenderVisualSecondary,
-    RendererView, ResolvedGeometry, ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore,
-    ScrollbarStore, ScrollbarStylesSparse, StateFlag, SysTextEngine, SystemStore,
-    TaffyResultTraceExt, TextEditStore, TextLayoutSize, TickType, TopoActiveEntitiesVec,
-    TopoFlatDfsSequence, TopoMasksSecondary, TopoParentsSecondary, TopologyStore, TraceEventList,
-    VisualProperty, WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin,
-    bind_context, handle_on_active, handle_on_char_input, handle_on_disable,
-    handle_on_file_dropped, handle_on_ime, handle_on_select,
+    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContInputs, ContTextSpans,
+    ContTexts, ContentStore, ContentVisibility, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore,
+    Display, DrawBatch, EdgeInsets, Entity, EventAction, EventInteractionStates,
+    EventPendingActions, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX, InteractionState,
+    LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics,
+    LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA,
+    MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects, OutPrevRects, OutRects,
+    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RenderVisuals, RendererView,
+    ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore, ScrollbarStyles,
+    StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize,
+    TickType, TopoActiveEntities, TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore,
+    TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowStore,
+    WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
+    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -37,7 +35,7 @@ impl Pipeline {
     pub(crate) fn inject_action(cx: &mut Context, action: EventAction) {
         let _context_guard = bind_context(cx);
 
-        let mut pending_actions: ViewMut<EventPendingActionsVec> = cx.borrow();
+        let mut pending_actions: ViewMut<EventPendingActions> = cx.borrow();
         match action {
             // キューの末尾が PointerMove なら最新座標で上書き
             EventAction::PointerMove(pos) => {
@@ -69,7 +67,7 @@ impl Pipeline {
     pub(crate) fn process_events(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
-        let mut pending_actions: ViewMut<EventPendingActionsVec> = cx.borrow();
+        let mut pending_actions: ViewMut<EventPendingActions> = cx.borrow();
         let mut actions = std::mem::take(&mut pending_actions.0);
 
         // 古い順でイテレート
@@ -245,7 +243,7 @@ impl Pipeline {
         }
 
         // 空になったバッファを戻して次のフレームで再アロケーションが発生するのを防ぐ
-        let mut pending_actions: ViewMut<EventPendingActionsVec> = cx.borrow();
+        let mut pending_actions: ViewMut<EventPendingActions> = cx.borrow();
         if pending_actions.is_empty() {
             pending_actions.0 = actions;
         }
@@ -610,7 +608,7 @@ impl Pipeline {
         // フォーカス対象が画面外にあるなら自動でスクロール
         need_resync |= cx.run(ScrollStore::resolve_pending_scroll_into_view);
 
-        let lay_dirty_entities: ViewRef<LayoutDirtyEntitiesVec> = cx.borrow();
+        let lay_dirty_entities: ViewRef<LayoutDirtyEntities> = cx.borrow();
         if lay_dirty_entities.is_empty() {
             return;
         }
@@ -622,12 +620,12 @@ impl Pipeline {
             ViewRef<(
                 WindowLastSize,
                 WindowVisibilityMargin,
-                TopoParentsSecondary,
-                LayoutTaffyNodesSecondary,
-                LayoutResolvedBasicSecondary,
-                LayoutBasicSecondary,
-                ScrollSizesSecondary,
-                OutRectsSecondary,
+                TopoParents,
+                LayoutTaffyNodes,
+                LayoutResolvedBasics,
+                LayoutBasics,
+                ScrollSizes,
+                OutRects,
                 DebugStore,
             )>,
         ) = cx.borrow();
@@ -635,7 +633,7 @@ impl Pipeline {
         let mut iter = dfs.iter_skippable();
         while let Some(id) = iter.next() {
             // Deref 対策
-            if let Some(current) = ViewMut::narrow_ref::<ScrollOffsetsSecondary, _>(&target)
+            if let Some(current) = ViewMut::narrow_ref::<ScrollOffsets, _>(&target)
                 .find(id)
                 .copied()
             {
@@ -645,7 +643,7 @@ impl Pipeline {
                 need_resync |=
                     ScrollStore::scroll_to(id, current.x, current.y, sub_target, deps.narrow());
             }
-            let sub_deps = (&mut target, deps).split_view(); // + TopoMasksSecondary
+            let sub_deps = (&mut target, deps).split_view(); // + TopoMasks
             let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
 
@@ -1522,7 +1520,7 @@ impl Pipeline {
 impl Pipeline {
     // 全スクロールバー関連IDを一括抽出
     #[inline]
-    pub(crate) fn scrollbar_es(deps: ViewRef<ScrollbarStylesSparse>) -> HashSet<Entity> {
+    pub(crate) fn scrollbar_es(deps: ViewRef<ScrollbarStyles>) -> HashSet<Entity> {
         deps.values()
             .flat_map(|sb_state| {
                 [
@@ -1543,15 +1541,15 @@ impl Pipeline {
         scrollbar_es: &HashSet<Entity>,
         mut target: ViewMut<LayoutTaffyTree>,
         deps: ViewRef<(
-            LayoutDirtyEntitiesVec,
-            LayoutTaffyNodesSecondary,
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            ScrollbarStylesSparse,
+            LayoutDirtyEntities,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollbarStyles,
             DebugStore,
         )>,
     ) {
-        // LayoutDirtyEntitiesVec
+        // LayoutDirtyEntities
         for &e in deps.unpack().0 {
             if scrollbar_es.contains(&e) {
                 continue;
@@ -1565,19 +1563,19 @@ impl Pipeline {
     pub(crate) fn taffy_first_measure(
         root: Entity,
         window_size: LayoutSize,
-        target: ViewMut<(SysTextEngine, ContInputSparse, LayoutTaffyTree)>,
+        target: ViewMut<(SysTextEngine, ContInputs, LayoutTaffyTree)>,
         deps: ViewRef<(
             WindowLastSize,
-            TopoMasksSecondary,
-            ContTextSparse,
-            ContTextSpansSparse,
-            LayoutTaffyNodesSecondary,
-            LayoutResolvedFlexSecondary,
-            RenderVisualSecondary,
+            TopoMasks,
+            ContTexts,
+            ContTextSpans,
+            LayoutTaffyNodes,
+            LayoutResolvedFlexes,
+            RenderVisuals,
             DebugStore,
         )>,
     ) {
-        let root_node = *deps.layout_taffy_nodes_secondary.at(root);
+        let root_node = *deps.layout_taffy_nodes.at(root);
 
         target
             .layout_taffy_tree
@@ -1605,7 +1603,7 @@ impl Pipeline {
                         e,
                         layout.known_dimensions,
                         layout.available_space,
-                        target.cont_input_sparse.into(),
+                        target.cont_inputs.into(),
                         deps.narrow(),
                         |auto_wrap, max_width| {
                             SystemStore::measure_text(
@@ -1630,14 +1628,14 @@ impl Pipeline {
         target: ViewMut<LayoutTaffyTree>,
         deps: ViewRef<(
             WindowLastSize,
-            TopoMasksSecondary,
-            ContInputSparse,
-            LayoutTaffyNodesSecondary,
-            OutRectsSecondary,
+            TopoMasks,
+            ContInputs,
+            LayoutTaffyNodes,
+            OutRects,
             DebugStore,
         )>,
     ) {
-        let root_node = *deps.layout_taffy_nodes_secondary.at(root);
+        let root_node = *deps.layout_taffy_nodes.at(root);
         target
             .compute_layout_with_measure(
                 root_node,
@@ -1655,10 +1653,10 @@ impl Pipeline {
                     };
 
                     let known_dims = layout.known_dimensions;
-                    let is_input = deps.topo_masks_secondary.at(e).has_input_content();
+                    let is_input = deps.topo_masks.at(e).has_input_content();
                     if is_input {
                         // マスクがあるなら Some のはず
-                        let contents = deps.cont_input_sparse.at(e);
+                        let contents = deps.cont_inputs.at(e);
                         if let Some(layout_rect) = contents.last_layout {
                             return taffy::LayoutOutput::from_outer_size(taffy::Size {
                                 width: known_dims.width.unwrap_or(layout_rect.width),
@@ -1668,7 +1666,7 @@ impl Pipeline {
                     }
 
                     // 2回目パスはキャッシュサイズを即時引き出して高速マッピング
-                    deps.out_rects_secondary
+                    deps.out_rects
                         .find(e)
                         .map_or(taffy::LayoutOutput::HIDDEN, |rect| {
                             taffy::LayoutOutput::from_outer_size(taffy::Size {
@@ -1685,16 +1683,16 @@ impl Pipeline {
     pub(crate) fn update_entity_output_rect_and_clip(
         id: Entity,
         win_last_size: WindowLastSize,
-        cont_input_contents: &mut ContInputSparse,
-        topo_active_entities: &mut TopoActiveEntitiesVec,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
+        cont_input_contents: &mut ContInputs,
+        topo_active_entities: &mut TopoActiveEntities,
+        topo_active_masks: &TopoMasks,
+        topo_parents: &TopoParents,
         lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_basic: &LayoutBasicSecondary,
-        out_rects: &mut OutRectsSecondary,
-        out_clip_rects: &mut OutClipRectsSecondary,
-        sc_offsets: &ScrollOffsetsSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        lay_basic: &LayoutBasics,
+        out_rects: &mut OutRects,
+        out_clip_rects: &mut OutClipRects,
+        sc_offsets: &ScrollOffsets,
         debug: &DebugStore,
     ) {
         let (abs_rect, parent_clip) = OutputStore::calc_local_rect(
@@ -1734,31 +1732,26 @@ impl Pipeline {
     #[view_fn]
     pub(crate) fn resolve_first_pass_rects(
         scrollbar_es: &HashSet<Entity>,
-        target: ViewMut<(
-            ContInputSparse,
-            TopoActiveEntitiesVec,
-            OutRectsSecondary,
-            OutClipRectsSecondary,
-        )>,
+        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
         deps: ViewRef<(
             WindowLastSize,
             WindowIsResized,
             WindowVisibilityMargin,
-            TopoMasksSecondary,
-            TopoParentsSecondary,
+            TopoMasks,
+            TopoParents,
             TopoFlatDfsSequence,
             LayoutTaffyTree,
-            LayoutTaffyNodesSecondary,
-            LayoutBasicSecondary,
-            OutPrevRectsSecondary,
-            OutPrevClipRectsSecondary,
-            ScrollOffsetsSecondary,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            OutPrevRects,
+            OutPrevClipRects,
+            ScrollOffsets,
             DebugStore,
         )>,
     ) {
         let debug = deps.debug_store;
 
-        target.topo_active_entities_vec.clear();
+        target.topo_active_entities.clear();
 
         let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
@@ -1770,19 +1763,17 @@ impl Pipeline {
             let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
             let parent_changed = OutputStore::has_parent_changed(id, sub_deps);
 
-            let has_style_changed = deps.topo_masks_secondary.at(id).has_queued_layout();
+            let has_style_changed = deps.topo_masks.at(id).has_queued_layout();
 
             // 静的キャッシュの判定と適用
             // 自分自身のスタイルが変わっておらず、親も動いていない、かつモニターリサイズもされていないならキャッシュ利用
             if !deps.window_is_resized.0 && !has_style_changed && !parent_changed {
-                let cached_rect = deps.out_prev_rects_secondary.find_or_default(id, debug);
-                let cached_clip = deps
-                    .out_prev_clip_rects_secondary
-                    .find_or_default(id, debug);
+                let cached_rect = deps.out_prev_rects.find_or_default(id, debug);
+                let cached_clip = deps.out_prev_clip_rects.find_or_default(id, debug);
 
-                target.out_rects_secondary.insert(id, cached_rect);
-                target.out_clip_rects_secondary.insert(id, cached_clip);
-                target.topo_active_entities_vec.push(id);
+                target.out_rects.insert(id, cached_rect);
+                target.out_clip_rects.insert(id, cached_clip);
+                target.topo_active_entities.push(id);
 
                 let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
                 let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
@@ -1793,16 +1784,16 @@ impl Pipeline {
             Pipeline::update_entity_output_rect_and_clip(
                 id,
                 *deps.window_last_size,
-                target.cont_input_sparse,
-                target.topo_active_entities_vec,
-                deps.topo_masks_secondary,
-                deps.topo_parents_secondary,
+                target.cont_inputs,
+                target.topo_active_entities,
+                deps.topo_masks,
+                deps.topo_parents,
                 deps.layout_taffy_tree,
-                deps.layout_taffy_nodes_secondary,
-                deps.layout_basic_secondary,
-                target.out_rects_secondary,
-                target.out_clip_rects_secondary,
-                deps.scroll_offsets_secondary,
+                deps.layout_taffy_nodes,
+                deps.layout_basics,
+                target.out_rects,
+                target.out_clip_rects,
+                deps.scroll_offsets,
                 debug,
             );
 
@@ -1814,42 +1805,37 @@ impl Pipeline {
     /// 最終的な出力領域とアクセシビリティ用のバッファの構築
     #[view_fn]
     pub(crate) fn resolve_final_pass_rects(
-        target: ViewMut<(
-            ContInputSparse,
-            TopoActiveEntitiesVec,
-            OutRectsSecondary,
-            OutClipRectsSecondary,
-        )>,
+        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
         deps: ViewRef<(
             WindowLastSize,
             WindowVisibilityMargin,
-            TopoMasksSecondary,
-            TopoParentsSecondary,
+            TopoMasks,
+            TopoParents,
             TopoFlatDfsSequence,
             LayoutTaffyTree,
-            LayoutTaffyNodesSecondary,
-            LayoutBasicSecondary,
-            ScrollOffsetsSecondary,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            ScrollOffsets,
             DebugStore,
         )>,
     ) {
-        target.topo_active_entities_vec.clear();
+        target.topo_active_entities.clear();
 
         let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
             Pipeline::update_entity_output_rect_and_clip(
                 id,
                 *deps.window_last_size,
-                target.cont_input_sparse,
-                target.topo_active_entities_vec,
-                deps.topo_masks_secondary,
-                deps.topo_parents_secondary,
+                target.cont_inputs,
+                target.topo_active_entities,
+                deps.topo_masks,
+                deps.topo_parents,
                 deps.layout_taffy_tree,
-                deps.layout_taffy_nodes_secondary,
-                deps.layout_basic_secondary,
-                target.out_rects_secondary,
-                target.out_clip_rects_secondary,
-                deps.scroll_offsets_secondary,
+                deps.layout_taffy_nodes,
+                deps.layout_basics,
+                target.out_rects,
+                target.out_clip_rects,
+                deps.scroll_offsets,
                 deps.debug_store,
             );
             let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
@@ -1887,7 +1873,7 @@ impl Pipeline {
         params: &CommonParameters,
         buffer: &Buffer,
         flex: &FlexLayout,
-        cont_input_contents: &ContInputSparse,
+        cont_input_contents: &ContInputs,
     ) -> LayoutPoint {
         let text_size = if let Some(c) = cont_input_contents.find(id) {
             if let Some(l) = c.last_layout {
@@ -1943,7 +1929,7 @@ impl Pipeline {
     pub(crate) fn resolve_text_color(
         id: Entity,
         visual: &VisualProperty,
-        cont_input_contents: &ContInputSparse,
+        cont_input_contents: &ContInputs,
     ) -> Color {
         // 通常のテキスト色
         let default_color = visual.text_color.unwrap_or(Color::WHITE);

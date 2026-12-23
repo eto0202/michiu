@@ -4,11 +4,11 @@ use slotmap::SparseSecondaryMap;
 
 mod system;
 
-define_sparse_secondary!(pub struct ScrollbarStylesSparse(ScrollBarState));
+define_sparse_secondary!(pub struct ScrollbarStyles(ScrollBarState));
 
 #[derive(ViewStore)]
 pub(crate) struct ScrollbarStore {
-    pub(crate) bar_styles: ScrollbarStylesSparse,
+    pub(crate) bar_styles: ScrollbarStyles,
 }
 
 impl Default for ScrollbarStore {
@@ -22,7 +22,7 @@ impl ScrollbarStore {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
-            bar_styles: ScrollbarStylesSparse(SparseSecondaryMap::new()),
+            bar_styles: ScrollbarStyles(SparseSecondaryMap::new()),
         }
     }
 
@@ -30,7 +30,7 @@ impl ScrollbarStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            bar_styles: ScrollbarStylesSparse(SparseSecondaryMap::with_capacity(c.bar_styles)),
+            bar_styles: ScrollbarStyles(SparseSecondaryMap::with_capacity(c.bar_styles)),
         }
     }
 

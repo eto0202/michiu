@@ -1,13 +1,11 @@
 use crate::{
-    BasicLayout, DebugStore, Display, Entity, EventInteractionStates, LayoutBaseBasicSecondary,
-    LayoutBasicSecondary, LayoutDirtyEntitiesVec, LayoutFlexSecondary, LayoutPoint,
-    LayoutResolvedBasicSecondary, LayoutResolvedFlexSecondary, LayoutStore,
-    LayoutTaffyNodesSecondary, LayoutTaffyTree, Length, MichiuSoA, OutRectsSecondary, Rect,
-    RenderActiveTransitionsSparse, RenderBaseVisualSecondary, RenderDirtyEntitiesVec,
-    RenderInteractionSecondary, RenderStore, RenderVisualSecondary, ResolvedGeometry,
-    ScrollOffsetsSecondary, ScrollSizesSecondary, ScrollStore, ScrollbarDisplay, ScrollbarStore,
-    ScrollbarStylesSparse, Size, TaffyResultTraceExt, TopoMasksSecondary, TopoParentsSecondary,
-    Val, WindowLastSize, WindowStore, scrollbar_store::ScrollbarComponent,
+    BasicLayout, DebugStore, Display, Entity, EventInteractionStates, LayoutBaseBasics,
+    LayoutBasics, LayoutDirtyEntities, LayoutFlexes, LayoutPoint, LayoutResolvedBasics,
+    LayoutResolvedFlexes, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, Length, MichiuSoA,
+    OutRects, Rect, RenderActiveTransitions, RenderBaseVisuals, RenderDirtyEntities,
+    RenderInteractions, RenderStore, RenderVisuals, ResolvedGeometry, ScrollOffsets, ScrollSizes,
+    ScrollStore, ScrollbarDisplay, ScrollbarStore, ScrollbarStyles, Size, TaffyResultTraceExt,
+    TopoMasks, TopoParents, Val, WindowLastSize, WindowStore, scrollbar_store::ScrollbarComponent,
 };
 use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn};
 use smallvec::SmallVec;
@@ -16,7 +14,7 @@ use std::time::{Duration, Instant};
 impl ScrollbarStore {
     #[inline]
     pub(crate) fn get_scrollbar_dirty_ids(
-        bar_styles: &mut ScrollbarStylesSparse,
+        bar_styles: &mut ScrollbarStyles,
     ) -> SmallVec<[Entity; 4]> {
         let mut dirty_ids = SmallVec::<[Entity; 4]>::new();
 
@@ -36,17 +34,17 @@ impl ScrollbarStore {
         pointer_pos: LayoutPoint,
         win_last_size: WindowLastSize,
         evt_interaction_states: &mut EventInteractionStates,
-        topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &TopoParents,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStylesSparse,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_resolved_basic: &LayoutResolvedBasicSecondary,
-        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        sc_offsets: &mut ScrollOffsetsSecondary,
-        out_rects: &OutRectsSecondary,
-        sc_sizes: &ScrollSizesSecondary,
+        bar_styles: &mut ScrollbarStyles,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        lay_resolved_basic: &LayoutResolvedBasics,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
+        sc_offsets: &mut ScrollOffsets,
+        out_rects: &OutRects,
+        sc_sizes: &ScrollSizes,
         debug: &DebugStore,
     ) -> bool {
         let Some((c_id, component)) = bar_styles.iter().find_map(|(c_id, sb_state)| {
@@ -276,40 +274,40 @@ impl ScrollbarStore {
     pub(crate) fn sync_bar_styles(
         target: ViewMut<(
             LayoutTaffyTree,
-            LayoutBasicSecondary,
-            LayoutBaseBasicSecondary,
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            RenderVisualSecondary,
-            RenderBaseVisualSecondary,
+            LayoutBasics,
+            LayoutBaseBasics,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderVisuals,
+            RenderBaseVisuals,
         )>,
         deps: ViewRef<(
             WindowLastSize,
-            TopoMasksSecondary,
-            TopoParentsSecondary,
-            LayoutTaffyNodesSecondary,
-            LayoutFlexSecondary,
-            ScrollbarStylesSparse,
-            RenderInteractionSecondary,
-            RenderActiveTransitionsSparse,
-            OutRectsSecondary,
-            ScrollOffsetsSecondary,
-            ScrollSizesSecondary,
+            TopoMasks,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutFlexes,
+            ScrollbarStyles,
+            RenderInteractions,
+            RenderActiveTransitions,
+            OutRects,
+            ScrollOffsets,
+            ScrollSizes,
             DebugStore,
         )>,
     ) {
         let debug = deps.debug_store;
-        let scrollbar_ids = deps.scrollbar_styles_sparse.keys();
+        let scrollbar_ids = deps.scrollbar_styles.keys();
 
         for id in scrollbar_ids {
-            let sb_state = deps.scrollbar_styles_sparse.at(id);
+            let sb_state = deps.scrollbar_styles.at(id);
             let sb_width = sb_state.style.width;
             let sb_display = sb_state.style.display;
             let sb_time = sb_state.last_scroll_time;
 
-            let rect = deps.out_rects_secondary.find_or_default(id, debug);
-            let scroll_size = deps.scroll_sizes_secondary.find_or_default(id, debug);
-            let current_scroll = deps.scroll_offsets_secondary.find_or_default(id, debug);
+            let rect = deps.out_rects.find_or_default(id, debug);
+            let scroll_size = deps.scroll_sizes.find_or_default(id, debug);
+            let current_scroll = deps.scroll_offsets.find_or_default(id, debug);
 
             let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
             let resolved_geom = ResolvedGeometry::resolved_new(id, sub_deps);
@@ -446,7 +444,7 @@ impl ScrollbarStore {
         id: Entity,
         size: Size<Val>,
         inset: Rect<Val>,
-        target: ViewMut<(LayoutBasicSecondary, LayoutBaseBasicSecondary)>,
+        target: ViewMut<(LayoutBasics, LayoutBaseBasics)>,
     ) {
         let (basic, base_basic) = target.unpack();
         let layouts = [basic.find_mut(id), base_basic.find_mut(id)];
@@ -463,7 +461,7 @@ impl ScrollbarStore {
     fn update_scrollbar_entity_opacity(
         id: Entity,
         opacity: f32,
-        target: ViewMut<(RenderVisualSecondary, RenderBaseVisualSecondary)>,
+        target: ViewMut<(RenderVisuals, RenderBaseVisuals)>,
     ) {
         let (visual, base_visual) = target.unpack();
         let visuals = [visual.find_mut(id), base_visual.find_mut(id)];
@@ -483,21 +481,21 @@ impl ScrollbarStore {
         opacity: f32,
         target: ViewMut<(
             LayoutTaffyTree,
-            LayoutBasicSecondary,
-            LayoutBaseBasicSecondary,
-            LayoutResolvedBasicSecondary,
-            LayoutResolvedFlexSecondary,
-            RenderVisualSecondary,
-            RenderBaseVisualSecondary,
+            LayoutBasics,
+            LayoutBaseBasics,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderVisuals,
+            RenderBaseVisuals,
         )>,
         deps: ViewRef<(
-            TopoMasksSecondary,
-            TopoParentsSecondary,
-            LayoutTaffyNodesSecondary,
-            LayoutFlexSecondary,
-            ScrollbarStylesSparse,
-            RenderInteractionSecondary,
-            RenderActiveTransitionsSparse,
+            TopoMasks,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutFlexes,
+            ScrollbarStyles,
+            RenderInteractions,
+            RenderActiveTransitions,
             DebugStore,
         )>,
     ) {
@@ -518,16 +516,12 @@ impl ScrollbarStore {
     #[view_fn]
     fn hide_scrollbar_entity(
         id: Entity,
-        target: ViewMut<(
-            LayoutTaffyTree,
-            LayoutBasicSecondary,
-            LayoutBaseBasicSecondary,
-        )>,
-        deps: ViewRef<(LayoutTaffyNodesSecondary, DebugStore)>,
+        target: ViewMut<(LayoutTaffyTree, LayoutBasics, LayoutBaseBasics)>,
+        deps: ViewRef<(LayoutTaffyNodes, DebugStore)>,
     ) {
         let layouts = [
-            target.layout_basic_secondary.find_mut(id),
-            target.layout_base_basic_secondary.find_mut(id),
+            target.layout_basics.find_mut(id),
+            target.layout_base_basics.find_mut(id),
         ];
 
         for layout in layouts.into_iter().flatten() {
@@ -535,7 +529,7 @@ impl ScrollbarStore {
         }
 
         // 非表示パスで、Taffy側ノードスタイルを確実に Display::None にして同期する
-        let node_id = *deps.layout_taffy_nodes_secondary.at(id);
+        let node_id = *deps.layout_taffy_nodes.at(id);
         target
             .layout_taffy_tree
             .set_style(

@@ -2,18 +2,16 @@ use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
 
 use crate::{
     ActiveAnimation, ActiveTransition, BasicLayout, BorderAlignment, BorderStyle, CaretBlinkState,
-    CascadeInteractionState, Color, ComponentMask, ContInputSparse, Context, CursorIcon,
-    DEFAULT_BASIC, DebugStore, EdgeInsets, EffectCategory, Entity, EventCurrentPointerPos,
-    EventInteractionStates, FocusTrigger, Focusable, FontDate, GlobalCursorIcon, IDENTITY_MATRIX,
-    InteractionScope, InteractionStyles, LayoutBaseBasicSecondary, LayoutBasicSecondary,
-    LayoutDirtyEntitiesVec, LayoutStore, LayoutTaffyNodesSecondary, LayoutTaffyTree, MichiuSoA,
-    ModTarget, Modifier, OutClipRectsSecondary, OutRectsSecondary, OutputStore, PlaybackCount,
-    Point, PropertyList, ReactEntityEffectsSecondary, RenderActiveAnimationsSparse,
-    RenderActiveTransitionsSparse, RenderBaseVisualSecondary, RenderDirtyEntitiesVec,
-    RenderInteractionSecondary, RenderLastTickTime, RenderStore, RenderVisualSecondary,
-    ScrollbarDisplay, ScrollbarStylesSparse, SysTextBufferSparse, SystemStore, TargetStyle,
-    TopoChildrenSecondary, TopoEntitiesSlot, TopoIsSortDirty, TopoMasksSecondary,
-    TopoParentsSecondary, TopologyStore, TransitionValue, Val, VisualProperty, WindowLastSize,
+    CascadeInteractionState, Color, ComponentMask, ContInputs, Context, CursorIcon, DEFAULT_BASIC,
+    DebugStore, EdgeInsets, EffectCategory, Entity, EventCurrentPointerPos, EventInteractionStates,
+    FocusTrigger, Focusable, FontDate, GlobalCursorIcon, IDENTITY_MATRIX, InteractionScope,
+    InteractionStyles, LayoutBaseBasics, LayoutBasics, LayoutDirtyEntities, LayoutStore,
+    LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA, ModTarget, Modifier, OutClipRects, OutRects,
+    OutputStore, PlaybackCount, Point, PropertyList, ReactEntityEffects, RenderActiveAnimations,
+    RenderActiveTransitions, RenderBaseVisuals, RenderDirtyEntities, RenderInteractions,
+    RenderLastTickTime, RenderStore, RenderVisuals, ScrollbarDisplay, ScrollbarStyles,
+    SysTextBuffers, SystemStore, TargetStyle, TopoChildren, TopoEntities, TopoIsSortDirty,
+    TopoMasks, TopoParents, TopologyStore, TransitionValue, Val, VisualProperty, WindowLastSize,
 };
 use std::{
     sync::Arc,
@@ -24,8 +22,8 @@ impl RenderStore {
     #[inline]
     pub(crate) fn mark_render_dirty(
         id: Entity,
-        topo_active_masks: &mut TopoMasksSecondary,
-        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
     ) {
         let mask = topo_active_masks.at_mut(id);
 
@@ -39,8 +37,8 @@ impl RenderStore {
     /// 描画（レンダー）ダーティ状態として登録された要素をすべてクリアします。
     #[inline]
     pub(crate) fn clear_render_dirty(
-        topo_active_masks: &mut TopoMasksSecondary,
-        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
     ) {
         for id in rnd_dirty_entities.drain(..) {
             // 過去に詰まれたIDのため、破棄されて死んでいる可能性がある
@@ -56,8 +54,8 @@ impl RenderStore {
     pub(crate) fn get_visual_property_mut<'a>(
         id: Entity,
         target: ModTarget,
-        rnd_base_visual: &'a mut RenderBaseVisualSecondary,
-        rnd_interaction: &'a mut RenderInteractionSecondary,
+        rnd_base_visual: &'a mut RenderBaseVisuals,
+        rnd_interaction: &'a mut RenderInteractions,
     ) -> &'a mut VisualProperty {
         if target == ModTarget::Base {
             rnd_base_visual.at_mut(id)
@@ -73,13 +71,13 @@ impl RenderStore {
     }
 
     #[inline]
-    pub(crate) fn has_transitions(rnd_active_transitions: &RenderActiveTransitionsSparse) -> bool {
+    pub(crate) fn has_transitions(rnd_active_transitions: &RenderActiveTransitions) -> bool {
         !rnd_active_transitions.is_empty()
             && rnd_active_transitions.values().any(|list| !list.is_empty())
     }
 
     #[inline]
-    pub(crate) fn has_animations(rnd_active_animations: &RenderActiveAnimationsSparse) -> bool {
+    pub(crate) fn has_animations(rnd_active_animations: &RenderActiveAnimations) -> bool {
         !rnd_active_animations.is_empty()
             && rnd_active_animations.values().any(|list| !list.is_empty())
     }
@@ -87,7 +85,7 @@ impl RenderStore {
     #[inline]
     pub(crate) fn has_blinking_caret(
         evt_interaction_states: &EventInteractionStates,
-        cont_input_contents: &ContInputSparse,
+        cont_input_contents: &ContInputs,
     ) -> bool {
         evt_interaction_states
             .focused
@@ -97,7 +95,7 @@ impl RenderStore {
     }
 
     #[inline]
-    pub(crate) fn has_active_transient_scrollbar(bar_styles: &ScrollbarStylesSparse) -> bool {
+    pub(crate) fn has_active_transient_scrollbar(bar_styles: &ScrollbarStyles) -> bool {
         bar_styles.values().any(|sb_state| {
             sb_state.style.display == ScrollbarDisplay::Transient
                 && sb_state
@@ -110,12 +108,12 @@ impl RenderStore {
     pub(crate) fn has_active_frame(
         evt_interaction_states: &EventInteractionStates,
         evt_current_pointer_position: &EventCurrentPointerPos,
-        cont_input_contents: &ContInputSparse,
-        bar_styles: &ScrollbarStylesSparse,
-        rnd_visual: &RenderVisualSecondary,
-        rnd_active_transitions: &RenderActiveTransitionsSparse,
-        rnd_active_animations: &RenderActiveAnimationsSparse,
-        out_clip_rects: &OutClipRectsSecondary,
+        cont_input_contents: &ContInputs,
+        bar_styles: &ScrollbarStyles,
+        rnd_visual: &RenderVisuals,
+        rnd_active_transitions: &RenderActiveTransitions,
+        rnd_active_animations: &RenderActiveAnimations,
+        out_clip_rects: &OutClipRects,
         debug: &DebugStore,
     ) -> bool {
         // ドラッグ選択中でポインタが可視境界外にある場合も継続
@@ -153,7 +151,7 @@ impl RenderStore {
     pub(crate) fn does_state_require_layout(
         id: Entity,
         state_flag: u128,
-        deps: ViewRef<RenderInteractionSecondary>,
+        deps: ViewRef<RenderInteractions>,
     ) -> bool {
         let Some(interaction) = deps.find(id) else {
             return false;
@@ -180,9 +178,9 @@ impl RenderStore {
         id: Entity,
         active_mask: &ComponentMask,
         flag: u128,
-        topo_parents: &TopoParentsSecondary,
-        rnd_visual: &RenderVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
+        topo_parents: &TopoParents,
+        rnd_visual: &RenderVisuals,
+        rnd_interaction: &RenderInteractions,
     ) -> Option<Modifier> {
         if !active_mask.has(flag) {
             return None;
@@ -298,11 +296,11 @@ impl RenderStore {
         active_mask: &ComponentMask,
         resolved_focus: Option<&Modifier>,
         resolved_focus_visible: Option<&Modifier>,
-        topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        topo_children: &TopoChildrenSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
+        topo_entities: &TopoEntities,
+        topo_active_masks: &TopoMasks,
+        topo_parents: &TopoParents,
+        topo_children: &TopoChildren,
+        rnd_interaction: &RenderInteractions,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
             return;
@@ -360,11 +358,11 @@ impl RenderStore {
         active_mask: &ComponentMask,
         resolved_focus: Option<&Modifier>,
         resolved_focus_visible: Option<&Modifier>,
-        topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        topo_children: &TopoChildrenSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
+        topo_entities: &TopoEntities,
+        topo_active_masks: &TopoMasks,
+        topo_parents: &TopoParents,
+        topo_children: &TopoChildren,
+        rnd_interaction: &RenderInteractions,
     ) {
         let Some(interaction) = rnd_interaction.find(id) else {
             return;
@@ -420,13 +418,13 @@ impl RenderStore {
         id: Entity,
         property: PropertyList,
         value: &TransitionValue,
-        topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &TopoParents,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_visual: &mut RenderVisualSecondary,
+        lay_basic: &mut LayoutBasics,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        rnd_visual: &mut RenderVisuals,
         debug: &DebugStore,
     ) {
         if !rnd_visual.contains_key(id) {
@@ -487,8 +485,8 @@ impl RenderStore {
 
     fn trigger_keyframe_animations_if_needed(
         id: Entity,
-        rnd_active_animations: &mut RenderActiveAnimationsSparse,
-        rnd_visual: &RenderVisualSecondary,
+        rnd_active_animations: &mut RenderActiveAnimations,
+        rnd_visual: &RenderVisuals,
     ) {
         let Some(visual) = rnd_visual.find(id) else {
             return;
@@ -544,51 +542,51 @@ impl RenderStore {
         e: Entity,
         allow_transition: bool,
         target: ViewMut<(
-            TopoMasksSecondary,
+            TopoMasks,
             TopoIsSortDirty,
-            LayoutDirtyEntitiesVec,
+            LayoutDirtyEntities,
             LayoutTaffyTree,
-            LayoutBasicSecondary,
-            RenderDirtyEntitiesVec,
-            RenderVisualSecondary,
-            RenderActiveTransitionsSparse,
-            RenderActiveAnimationsSparse,
+            LayoutBasics,
+            RenderDirtyEntities,
+            RenderVisuals,
+            RenderActiveTransitions,
+            RenderActiveAnimations,
         )>,
         deps: ViewRef<(
             WindowLastSize,
-            SysTextBufferSparse,
-            ReactEntityEffectsSecondary,
-            ContInputSparse,
-            TopoEntitiesSlot,
-            TopoParentsSecondary,
-            TopoChildrenSecondary,
-            LayoutTaffyNodesSecondary,
-            LayoutBaseBasicSecondary,
-            RenderBaseVisualSecondary,
-            RenderInteractionSecondary,
-            OutRectsSecondary,
+            SysTextBuffers,
+            ReactEntityEffects,
+            ContInputs,
+            TopoEntities,
+            TopoParents,
+            TopoChildren,
+            LayoutTaffyNodes,
+            LayoutBaseBasics,
+            RenderBaseVisuals,
+            RenderInteractions,
+            OutRects,
             DebugStore,
         )>,
     ) {
         RenderStore::resolve_visual_styles(
             e,
             allow_transition,
-            deps.sys_text_buffer_sparse,
-            deps.react_entity_effects_secondary,
-            deps.cont_input_sparse,
-            target.topo_masks_secondary,
+            deps.sys_text_buffers,
+            deps.react_entity_effects,
+            deps.cont_inputs,
+            target.topo_masks,
             target.topo_is_sort_dirty,
-            deps.topo_entities_slot,
-            deps.topo_parents_secondary,
-            deps.topo_children_secondary,
-            target.layout_dirty_entities_vec,
+            deps.topo_entities,
+            deps.topo_parents,
+            deps.topo_children,
+            target.layout_dirty_entities,
             target.layout_taffy_tree,
-            deps.layout_taffy_nodes_secondary,
-            target.render_dirty_entities_vec,
-            target.render_visual_secondary,
-            target.render_active_transitions_sparse,
-            deps.render_base_visual_secondary,
-            deps.render_interaction_secondary,
+            deps.layout_taffy_nodes,
+            target.render_dirty_entities,
+            target.render_visuals,
+            target.render_active_transitions,
+            deps.render_base_visuals,
+            deps.render_interactions,
             deps.debug_store,
         );
 
@@ -596,21 +594,21 @@ impl RenderStore {
             e,
             allow_transition,
             *deps.window_last_size,
-            deps.react_entity_effects_secondary,
-            deps.topo_entities_slot,
-            target.topo_masks_secondary,
-            deps.topo_parents_secondary,
-            deps.topo_children_secondary,
-            target.layout_dirty_entities_vec,
+            deps.react_entity_effects,
+            deps.topo_entities,
+            target.topo_masks,
+            deps.topo_parents,
+            deps.topo_children,
+            target.layout_dirty_entities,
             target.layout_taffy_tree,
-            target.layout_basic_secondary,
-            deps.layout_taffy_nodes_secondary,
-            deps.layout_base_basic_secondary,
-            target.render_active_transitions_sparse,
-            target.render_visual_secondary,
-            deps.render_base_visual_secondary,
-            deps.render_interaction_secondary,
-            deps.out_rects_secondary,
+            target.layout_basics,
+            deps.layout_taffy_nodes,
+            deps.layout_base_basics,
+            target.render_active_transitions,
+            target.render_visuals,
+            deps.render_base_visuals,
+            deps.render_interactions,
+            deps.out_rects,
             deps.debug_store,
         );
 
@@ -618,8 +616,8 @@ impl RenderStore {
         // 読み込まれていれば、自動的にそのアニメーションの再生を開始する
         RenderStore::trigger_keyframe_animations_if_needed(
             e,
-            target.render_active_animations_sparse,
-            target.render_visual_secondary,
+            target.render_active_animations,
+            target.render_visuals,
         );
     }
 
@@ -628,21 +626,21 @@ impl RenderStore {
         e: Entity,
         allow_transition: bool,
         win_last_size: WindowLastSize,
-        react_entity_effects: &ReactEntityEffectsSecondary,
-        topo_entities: &TopoEntitiesSlot,
-        topo_active_masks: &mut TopoMasksSecondary,
-        topo_parents: &TopoParentsSecondary,
-        topo_children: &TopoChildrenSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        react_entity_effects: &ReactEntityEffects,
+        topo_entities: &TopoEntities,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &TopoParents,
+        topo_children: &TopoChildren,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        lay_base_basic: &LayoutBaseBasicSecondary,
-        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
-        rnd_visual: &RenderVisualSecondary,
-        rnd_base_visual: &RenderBaseVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
-        out_rects: &OutRectsSecondary,
+        lay_basic: &mut LayoutBasics,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        lay_base_basic: &LayoutBaseBasics,
+        rnd_active_transitions: &mut RenderActiveTransitions,
+        rnd_visual: &RenderVisuals,
+        rnd_base_visual: &RenderBaseVisuals,
+        rnd_interaction: &RenderInteractions,
+        out_rects: &OutRects,
         debug: &DebugStore,
     ) {
         let active_mask = topo_active_masks.at(e);
@@ -786,22 +784,22 @@ impl RenderStore {
     fn resolve_visual_styles(
         e: Entity,
         allow_transition: bool,
-        sys_text_buffers: &SysTextBufferSparse,
-        react_entity_effects: &ReactEntityEffectsSecondary,
-        cont_input_contents: &ContInputSparse,
-        topo_active_masks: &mut TopoMasksSecondary,
+        sys_text_buffers: &SysTextBuffers,
+        react_entity_effects: &ReactEntityEffects,
+        cont_input_contents: &ContInputs,
+        topo_active_masks: &mut TopoMasks,
         topo_is_sort_dirty: &mut TopoIsSortDirty,
-        topo_entities: &TopoEntitiesSlot,
-        topo_parents: &TopoParentsSecondary,
-        topo_children: &TopoChildrenSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_entities: &TopoEntities,
+        topo_parents: &TopoParents,
+        topo_children: &TopoChildren,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
-        rnd_base_visual: &RenderBaseVisualSecondary,
-        rnd_interaction: &RenderInteractionSecondary,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
+        rnd_visual: &mut RenderVisuals,
+        rnd_active_transitions: &mut RenderActiveTransitions,
+        rnd_base_visual: &RenderBaseVisuals,
+        rnd_interaction: &RenderInteractions,
         debug: &DebugStore,
     ) {
         let active_mask = topo_active_masks.at(e);
@@ -1092,9 +1090,9 @@ impl RenderStore {
         property_list: PropertyList,
         start_value: TransitionValue,
         end_value: TransitionValue,
-        react_entity_effects: &ReactEntityEffectsSecondary,
-        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
-        rnd_base_visual: &RenderBaseVisualSecondary,
+        react_entity_effects: &ReactEntityEffects,
+        rnd_active_transitions: &mut RenderActiveTransitions,
+        rnd_base_visual: &RenderBaseVisuals,
     ) -> bool {
         // スタイルの再評価エフェクトの実行中であるか
         let is_style_evaluating = crate::signal::ACTIVE_EFFECT.with(|cell| {
@@ -1179,9 +1177,9 @@ impl RenderStore {
     pub(crate) fn resolve_cursor(
         hovered_id: Entity,
         evt_interaction_states: &EventInteractionStates,
-        topo_parents: &TopoParentsSecondary,
-        rnd_visual: &RenderVisualSecondary,
-        rnd_base_visual: &RenderBaseVisualSecondary,
+        topo_parents: &TopoParents,
+        rnd_visual: &RenderVisuals,
+        rnd_base_visual: &RenderBaseVisuals,
     ) -> CursorIcon {
         // 現在プレス中の要素（pressed）があればそれを最優先で探索の基点にする
         let start_id = evt_interaction_states.pressed.unwrap_or(hovered_id);
@@ -1236,8 +1234,8 @@ impl RenderStore {
     #[track_caller]
     pub(crate) fn resolve_effective_transform(
         id: Entity,
-        topo_parents: &TopoParentsSecondary,
-        rnd_visual: &RenderVisualSecondary,
+        topo_parents: &TopoParents,
+        rnd_visual: &RenderVisuals,
     ) -> [[f32; 4]; 4] {
         let mut curr = Some(id);
         let mut result = IDENTITY_MATRIX;
@@ -1319,16 +1317,16 @@ impl RenderStore {
 
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなキーフレームアニメーションを 1 Tick 進めます
     pub(crate) fn tick_animations(
-        topo_active_masks: &mut TopoMasksSecondary,
+        topo_active_masks: &mut TopoMasks,
         topo_is_sort_dirty: &mut TopoIsSortDirty,
-        topo_parents: &TopoParentsSecondary,
+        topo_parents: &TopoParents,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_animations: &mut RenderActiveAnimationsSparse,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
+        lay_basic: &mut LayoutBasics,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
+        rnd_visual: &mut RenderVisuals,
+        rnd_active_animations: &mut RenderActiveAnimations,
         debug: &DebugStore,
     ) {
         let now = Instant::now();
@@ -1409,16 +1407,16 @@ impl RenderStore {
 
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなトランジションを 1 Tick 進めます
     pub(crate) fn tick_transitions(
-        topo_active_masks: &mut TopoMasksSecondary,
+        topo_active_masks: &mut TopoMasks,
         topo_is_sort_dirty: &mut TopoIsSortDirty,
-        topo_parents: &TopoParentsSecondary,
-        lay_dirty_entities: &mut LayoutDirtyEntitiesVec,
+        topo_parents: &TopoParents,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
         lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasicSecondary,
-        lay_taffy_nodes: &LayoutTaffyNodesSecondary,
-        rnd_dirty_entities: &mut RenderDirtyEntitiesVec,
-        rnd_visual: &mut RenderVisualSecondary,
-        rnd_active_transitions: &mut RenderActiveTransitionsSparse,
+        lay_basic: &mut LayoutBasics,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
+        rnd_visual: &mut RenderVisuals,
+        rnd_active_transitions: &mut RenderActiveTransitions,
         rnd_last_tick_time: &mut RenderLastTickTime,
         debug: &DebugStore,
     ) {

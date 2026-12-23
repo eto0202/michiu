@@ -53,8 +53,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 //  - 紐づいていた全エフェクトが `react_effects`, `react_effect_to_entity`, `react_pending_entity_effects` から除去されること。
 //  - `react_providers` から対象エンティティのエントリが削除されること。
 
-fn setup_entities(count: usize) -> (TopoEntitiesSlot, Vec<Entity>) {
-    let mut es = TopoEntitiesSlot::default();
+fn setup_entities(count: usize) -> (TopoEntities, Vec<Entity>) {
+    let mut es = TopoEntities::default();
     let entities = (0..count).map(|_| es.insert(())).collect();
     (es, entities)
 }
@@ -80,7 +80,7 @@ fn test_provide_and_use_r_provided_hierarchical() {
     let child = e[1];
     let grandchild = e[2];
 
-    let mut parents = TopoParentsSecondary::default();
+    let mut parents = TopoParents::default();
     parents.insert(parent, None);
     parents.insert(child, Some(parent));
     parents.insert(grandchild, Some(child));
@@ -92,7 +92,7 @@ fn test_provide_and_use_r_provided_hierarchical() {
         &mut store.react_subscribers,
     );
 
-    let topo_entities = TopoEntitiesSlot::default();
+    let topo_entities = TopoEntities::default();
     let dfs_seq = TopoFlatDfsSequence::default();
 
     // 親に provide
@@ -128,7 +128,7 @@ fn test_provide_shadowing() {
     let child = e[1];
     let grandchild = e[2];
 
-    let mut parents = TopoParentsSecondary::default();
+    let mut parents = TopoParents::default();
     parents.insert(parent, None);
     parents.insert(child, Some(parent));
     parents.insert(grandchild, Some(child));
@@ -145,7 +145,7 @@ fn test_provide_shadowing() {
         &mut store.react_subscribers,
     );
 
-    let topo_entities = TopoEntitiesSlot::default();
+    let topo_entities = TopoEntities::default();
     let dfs_seq = TopoFlatDfsSequence::default();
 
     ReactiveStore::provide(
@@ -177,7 +177,7 @@ fn test_provide_to_root_fallback() {
     let root = e[0];
     let child = e[1];
 
-    let mut parents = TopoParentsSecondary::default();
+    let mut parents = TopoParents::default();
     parents.insert(root, None);
     parents.insert(child, Some(root));
 
@@ -375,8 +375,8 @@ fn test_reactive_despawn() {
 
     let (read_sig, _) =
         ReactiveStore::create_signal(1, &mut store.react_signals, &mut store.react_subscribers);
-    let topo_entities = TopoEntitiesSlot::default();
-    let parents = TopoParentsSecondary::default();
+    let topo_entities = TopoEntities::default();
+    let parents = TopoParents::default();
     let dfs_seq = TopoFlatDfsSequence::default();
 
     ReactiveStore::provide(
@@ -402,10 +402,10 @@ fn test_reactive_despawn() {
 fn custom_none_allows_multiple_effects() {
     let (_, entities) = setup_entities(1);
     let entity = entities[0];
-    let mut effects = ReactEffectsSlot::default();
-    let mut entity_effects = ReactEntityEffectsSecondary::default();
-    let mut effect_to_entity = ReactEffectToEntitySecondary::default();
-    let mut pending = ReactPendingEffectsVec::default();
+    let mut effects = ReactEffects::default();
+    let mut entity_effects = ReactEntityEffects::default();
+    let mut effect_to_entity = ReactEffectToEntities::default();
+    let mut pending = ReactPendingEffects::default();
 
     let id1 = ReactiveStore::create_entity_effect(
         entity,
@@ -445,10 +445,10 @@ fn custom_none_allows_multiple_effects() {
 fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
     let (_, entities) = setup_entities(1);
     let entity = entities[0];
-    let mut effects = ReactEffectsSlot::default();
-    let mut entity_effects = ReactEntityEffectsSecondary::default();
-    let mut effect_to_entity = ReactEffectToEntitySecondary::default();
-    let mut pending = ReactPendingEffectsVec::default();
+    let mut effects = ReactEffects::default();
+    let mut entity_effects = ReactEntityEffects::default();
+    let mut effect_to_entity = ReactEffectToEntities::default();
+    let mut pending = ReactPendingEffects::default();
 
     let key = 42;
 
@@ -495,10 +495,10 @@ fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
 fn custom_some_different_keys_coexist() {
     let (_, entities) = setup_entities(1);
     let entity = entities[0];
-    let mut effects = ReactEffectsSlot::default();
-    let mut entity_effects = ReactEntityEffectsSecondary::default();
-    let mut effect_to_entity = ReactEffectToEntitySecondary::default();
-    let mut pending = ReactPendingEffectsVec::default();
+    let mut effects = ReactEffects::default();
+    let mut entity_effects = ReactEntityEffects::default();
+    let mut effect_to_entity = ReactEffectToEntities::default();
+    let mut pending = ReactPendingEffects::default();
 
     let id1 = ReactiveStore::create_entity_effect(
         entity,

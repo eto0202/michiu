@@ -1,5 +1,5 @@
 use crate::{
-    Context, EffectCategory, ElementState, Entity, EventListeners, ImeState, IntoEffectProp,
+    Context, EffectCategory, ElementState, Entity, EventListener, ImeState, IntoEffectProp,
     IntoProp, LayoutPoint, MichiuSoA, Modifiers, MouseButton, Pipeline, StateFlag, VirtualKey,
     with_context,
 };
@@ -9,13 +9,13 @@ impl Entity {
     /// この要素に対応する `EventListeners` が `SoA` 上に存在しない場合は新規に作成し、
     /// 可変参照を取得して渡されたクロージャを実行。
     #[inline]
-    pub(crate) fn get_or_create_listeners<R>(self, f: impl FnOnce(&mut EventListeners) -> R) -> R {
+    pub(crate) fn get_or_create_listeners<R>(self, f: impl FnOnce(&mut EventListener) -> R) -> R {
         with_context(|cx| {
             // SparseSecondaryMap にキーが存在しない場合は Default (すべて None) で差し込む
             if !cx.events.evt_listeners.contains_key(self) {
                 cx.events
                     .evt_listeners
-                    .insert(self, EventListeners::default());
+                    .insert(self, EventListener::default());
             }
             let listeners = cx.events.evt_listeners.at_mut(self);
             f(listeners)

@@ -1,10 +1,10 @@
 use crate::{
-    AtlasTypes, Color, CommonParameters, ContExternalMaskSparse, ContExternalTextureSparse,
-    ContInputSparse, DebugStore, Entity, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
-    FlexLayout, GradientType, LayoutPoint, LayoutRect, LinearGradientInner, MichiuSoA,
-    MichiuUiError, OptionTraceExt, Pipeline, QuadInstance, RenderBaseVisualSecondary, RenderData,
-    RendererView, StrikethroughStyle, SysTextEngine, TextEditStore, TextLayoutSize, TextSpan,
-    UnderlineStyle, VisualProperty,
+    AtlasTypes, Color, CommonParameters, ContExternalMasks, ContExternalTextures, ContInputs,
+    DebugStore, Entity, ExternalTextureAlphaMode, ExternalTextureCompositingMode, FlexLayout,
+    GradientType, LayoutPoint, LayoutRect, LinearGradientInner, MichiuSoA, MichiuUiError,
+    OptionTraceExt, Pipeline, QuadInstance, RenderBaseVisuals, RenderData, RendererView,
+    StrikethroughStyle, SysTextEngine, TextEditStore, TextLayoutSize, TextSpan, UnderlineStyle,
+    VisualProperty,
 };
 use cosmic_text::Buffer;
 
@@ -165,7 +165,7 @@ impl Pipeline {
         view: &mut RendererView,
         params: &CommonParameters,
         visual: &VisualProperty,
-        external_masks: &ContExternalMaskSparse,
+        external_masks: &ContExternalMasks,
         scale_factor: f32,
         debug: &DebugStore,
     ) {
@@ -506,8 +506,8 @@ impl Pipeline {
         flex: &FlexLayout,
         visual: &VisualProperty,
         win_scale_factor: f32,
-        cont_input_contents: &ContInputSparse,
-        rnd_base_visual: &RenderBaseVisualSecondary,
+        cont_input_contents: &ContInputs,
+        rnd_base_visual: &RenderBaseVisuals,
     ) {
         // キャレットがあるなら入力コンポーネントもあるはず
         let contents = cont_input_contents.at(id);
@@ -589,7 +589,7 @@ impl Pipeline {
         id: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
-        cont_external_textures: &ContExternalTextureSparse,
+        cont_external_textures: &ContExternalTextures,
     ) {
         let provider = cont_external_textures.at(id);
         let meta = provider.metadata();

@@ -24,15 +24,15 @@ pub enum InputOp {
     Redo,
 }
 
-define_sparse_secondary!(pub struct EditSelectedRectsSparse(Vec<LayoutRect>));
-define_sparse_secondary!(pub struct EditTextSelectionsSparse(Range<ByteIndex>));
-define_sparse_secondary!(pub struct EditSelectionStartIdxSparse(ByteIndex));
+define_sparse_secondary!(pub struct EditSelectedRects(Vec<LayoutRect>));
+define_sparse_secondary!(pub struct EditTextSelections(Range<ByteIndex>));
+define_sparse_secondary!(pub struct EditSelectionStartIndices(ByteIndex));
 
 #[derive(ViewStore)]
 pub(crate) struct TextEditStore {
-    pub(crate) edit_selections: EditTextSelectionsSparse,
-    pub(crate) edit_selection_start_index: EditSelectionStartIdxSparse,
-    pub(crate) edit_selected_rects: EditSelectedRectsSparse,
+    pub(crate) edit_selections: EditTextSelections,
+    pub(crate) edit_selection_start_index: EditSelectionStartIndices,
+    pub(crate) edit_selected_rects: EditSelectedRects,
 }
 
 impl Default for TextEditStore {
@@ -46,9 +46,9 @@ impl TextEditStore {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::new()),
-            edit_selection_start_index: EditSelectionStartIdxSparse(SparseSecondaryMap::new()),
-            edit_selected_rects: EditSelectedRectsSparse(SparseSecondaryMap::new()),
+            edit_selections: EditTextSelections(SparseSecondaryMap::new()),
+            edit_selection_start_index: EditSelectionStartIndices(SparseSecondaryMap::new()),
+            edit_selected_rects: EditSelectedRects(SparseSecondaryMap::new()),
         }
     }
 
@@ -56,13 +56,13 @@ impl TextEditStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            edit_selections: EditTextSelectionsSparse(SparseSecondaryMap::with_capacity(
+            edit_selections: EditTextSelections(SparseSecondaryMap::with_capacity(
                 c.edit_selections,
             )),
-            edit_selected_rects: EditSelectedRectsSparse(SparseSecondaryMap::with_capacity(
+            edit_selected_rects: EditSelectedRects(SparseSecondaryMap::with_capacity(
                 c.edit_selected_rects,
             )),
-            edit_selection_start_index: EditSelectionStartIdxSparse(
+            edit_selection_start_index: EditSelectionStartIndices(
                 SparseSecondaryMap::with_capacity(c.edit_selection_start_index),
             ),
         }

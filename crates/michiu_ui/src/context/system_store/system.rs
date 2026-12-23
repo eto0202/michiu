@@ -1,7 +1,7 @@
 use crate::{
-    ContTextSpansSparse, ContTextSparse, Entity, InputContents, LayoutPoint, LayoutRect,
-    LayoutResolvedFlexSecondary, MichiuSoA, RenderVisualSecondary, ResolvedGeometry,
-    SysTextBufferSparse, SysTextEngine, SystemStore, TextLayoutSize, WindowDefaultHimc,
+    ContTextSpans, ContTexts, Entity, InputContents, LayoutPoint, LayoutRect, LayoutResolvedFlexes,
+    MichiuSoA, RenderVisuals, ResolvedGeometry, SysTextBuffers, SysTextEngine, SystemStore,
+    TextLayoutSize, WindowDefaultHimc,
 };
 use cosmic_text::Buffer;
 use michiu_view::{ViewMut, ViewRef};
@@ -18,7 +18,7 @@ use windows::Win32::UI::Input::{
 impl SystemStore {
     /// テキスト変更やスタイル更新時にキャッシュを安全に破棄します。
     #[inline]
-    pub(crate) fn clear_text_buffer_cache(id: Entity, sys_text_buffers: &SysTextBufferSparse) {
+    pub(crate) fn clear_text_buffer_cache(id: Entity, sys_text_buffers: &SysTextBuffers) {
         sys_text_buffers.borrow_mut().remove(id);
     }
 
@@ -27,7 +27,7 @@ impl SystemStore {
     pub(crate) fn get_or_create_text_buffer<F>(
         id: Entity,
         max_width_opt: Option<f32>,
-        sys_text_buffers: &SysTextBufferSparse,
+        sys_text_buffers: &SysTextBuffers,
         create_buffer: F,
     ) -> Rc<Buffer>
     where
@@ -185,10 +185,10 @@ impl SystemStore {
         max_width: Option<f32>,
         target: ViewMut<SysTextEngine>,
         deps: ViewRef<(
-            ContTextSparse,
-            ContTextSpansSparse,
-            LayoutResolvedFlexSecondary,
-            RenderVisualSecondary,
+            ContTexts,
+            ContTextSpans,
+            LayoutResolvedFlexes,
+            RenderVisuals,
         )>,
     ) -> TextLayoutSize {
         let (contents, spans, resolved_flex, visuals) = deps.unpack();

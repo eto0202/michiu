@@ -11,11 +11,11 @@ use taffy::{Style, TraversePartialTree};
 struct TestFixture {
     entities: SlotMap<Entity, ()>,
     taffy_tree: LayoutTaffyTree,
-    taffy_nodes: LayoutTaffyNodesSecondary,
-    active_masks: TopoMasksSecondary,
-    parents: TopoParentsSecondary,
-    children: TopoChildrenSecondary,
-    dirty_entities: LayoutDirtyEntitiesVec,
+    taffy_nodes: LayoutTaffyNodes,
+    active_masks: TopoMasks,
+    parents: TopoParents,
+    children: TopoChildren,
+    dirty_entities: LayoutDirtyEntities,
     debug: DebugStore,
 }
 
@@ -24,11 +24,11 @@ impl TestFixture {
         Self {
             entities: SlotMap::with_key(),
             taffy_tree: taffy::TaffyTree::new().into(),
-            taffy_nodes: LayoutTaffyNodesSecondary::default(),
-            active_masks: TopoMasksSecondary::default(),
-            parents: TopoParentsSecondary::default(),
-            children: TopoChildrenSecondary::default(),
-            dirty_entities: LayoutDirtyEntitiesVec::default(),
+            taffy_nodes: LayoutTaffyNodes::default(),
+            active_masks: TopoMasks::default(),
+            parents: TopoParents::default(),
+            children: TopoChildren::default(),
+            dirty_entities: LayoutDirtyEntities::default(),
             debug: DebugStore::new(),
         }
     }
@@ -59,11 +59,11 @@ impl TestFixture {
 //
 // `test_resync_taffy_children_order_reorder`
 //  - 親ノードと複数の子ノード（A, B, C）を作成し、Taffy に初期登録。
-//  - `TopoChildrenSecondary` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
+//  - `TopoChildren` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
 //  - Taffy 側の `lay_taffy_tree.children(parent_node)` の順序が (C, A, B) に正確に同期されることを確認。
 //
 // test_resync_taffy_children_order_empty`
-//  - 子ノードが存在する状態から、`TopoChildrenSecondary` を空リストに変更して実行。
+//  - 子ノードが存在する状態から、`TopoChildren` を空リストに変更して実行。
 //  - Taffy 側の子ノードがすべてデタッチされ、0件になることを確認。
 
 #[test]
@@ -240,8 +240,8 @@ fn test_clear_layout_dirty() {
 }
 
 // `test_flex_direction_and_text_align_lookup`
-//  - `LayoutFlexSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
-//  - `LayoutResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
+//  - `LayoutFlexes::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
+//  - `LayoutResolvedFlexes::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
 //
 // `test_get_layout_mut_base_vs_interaction`
 //  - `ModTarget::Base` 指定時：`lay_base_basic` / `lay_flex` 側の参照が返ること。
@@ -286,8 +286,8 @@ fn setup_entity() -> (SlotMap<Entity, ()>, Entity) {
 fn test_flex_direction_and_text_align_lookup() {
     let (_sm, e) = setup_entity();
 
-    // LayoutFlexSecondary::flex_direction
-    let mut flex_sec = LayoutFlexSecondary::default();
+    // LayoutFlexes::flex_direction
+    let mut flex_sec = LayoutFlexes::default();
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::default());
 
     let fl = FlexLayout {
@@ -297,8 +297,8 @@ fn test_flex_direction_and_text_align_lookup() {
     flex_sec.insert(e, fl);
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::Column);
 
-    // LayoutResolvedFlexSecondary::text_algin
-    let mut res_flex = LayoutResolvedFlexSecondary::default();
+    // LayoutResolvedFlexes::text_algin
+    let mut res_flex = LayoutResolvedFlexes::default();
     assert_eq!(res_flex.text_algin(e), TextAlign::default());
 
     let fl2 = FlexLayout {
@@ -312,14 +312,14 @@ fn test_flex_direction_and_text_align_lookup() {
 #[test]
 fn test_get_layout_mut_base_vs_interaction() {
     let (_sm, e) = setup_entity();
-    let mut lay_base_basic = LayoutBaseBasicSecondary::default();
-    let mut lay_flex = LayoutFlexSecondary::default();
-    let mut rnd_interaction = RenderInteractionSecondary::default();
+    let mut lay_base_basic = LayoutBaseBasics::default();
+    let mut lay_flex = LayoutFlexes::default();
+    let mut rnd_interaction = RenderInteractions::default();
 
     lay_base_basic.insert(e, BasicLayout::default());
     lay_flex.insert(e, FlexLayout::default());
 
-    // ModTarget::Base 指定時 -> LayoutBaseBasicSecondary から取得
+    // ModTarget::Base 指定時 -> LayoutBaseBasics から取得
     let basic_base = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Base,
@@ -349,7 +349,7 @@ fn test_get_layout_mut_base_vs_interaction() {
 #[test]
 fn test_is_transition_currently_running() {
     let (_sm, e) = setup_entity();
-    let mut rnd_active_transitions = RenderActiveTransitionsSparse::default();
+    let mut rnd_active_transitions = RenderActiveTransitions::default();
 
     // 未登録時
     assert_eq!(
@@ -436,9 +436,9 @@ fn test_length_to_px_and_edge_insets() {
 fn test_resolve_taffy_style_and_scrollbar() {
     let (_sm, e) = setup_entity();
 
-    let mut basic = LayoutResolvedBasicSecondary::default();
-    let flex = LayoutResolvedFlexSecondary::default();
-    let mut bar_styles = ScrollbarStylesSparse::default();
+    let mut basic = LayoutResolvedBasics::default();
+    let flex = LayoutResolvedFlexes::default();
+    let mut bar_styles = ScrollbarStyles::default();
     let debug = DebugStore::default();
 
     let layout = BasicLayout {
@@ -478,10 +478,10 @@ fn test_set_taffy_style_and_local_rect() {
     let (_sm, e) = setup_entity();
 
     let mut tree: LayoutTaffyTree = taffy::TaffyTree::new().into();
-    let mut taffy_nodes = LayoutTaffyNodesSecondary::default();
-    let mut basic = LayoutResolvedBasicSecondary::default();
-    let mut flex = LayoutResolvedFlexSecondary::default();
-    let bar_styles = ScrollbarStylesSparse::default();
+    let mut taffy_nodes = LayoutTaffyNodes::default();
+    let mut basic = LayoutResolvedBasics::default();
+    let mut flex = LayoutResolvedFlexes::default();
+    let bar_styles = ScrollbarStyles::default();
     let debug = DebugStore::default();
 
     let node = tree.new_leaf(taffy::Style::default()).unwrap();

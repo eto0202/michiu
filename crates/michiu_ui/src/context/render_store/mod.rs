@@ -25,16 +25,16 @@ pub struct ActiveAnimation {
     pub end_value: TransitionValue,
 }
 
-define_secondary!(pub struct RenderVisualSecondary(VisualProperty));
-define_secondary!(pub struct RenderBaseVisualSecondary(VisualProperty));
-define_secondary!(pub struct RenderInteractionSecondary(InteractionStyles));
+define_secondary!(pub struct RenderVisuals(VisualProperty));
+define_secondary!(pub struct RenderBaseVisuals(VisualProperty));
+define_secondary!(pub struct RenderInteractions(InteractionStyles));
 
-define_sparse_secondary!(pub struct RenderActiveTransitionsSparse(Vec<ActiveTransition>));
-define_sparse_secondary!(pub struct RenderActiveAnimationsSparse(Vec<ActiveAnimation>));
+define_sparse_secondary!(pub struct RenderActiveTransitions(Vec<ActiveTransition>));
+define_sparse_secondary!(pub struct RenderActiveAnimations(Vec<ActiveAnimation>));
 
-define_vec!(pub struct RenderDirtyEntitiesVec(Entity));
+define_vec!(pub struct RenderDirtyEntities(Entity));
 
-impl RenderVisualSecondary {
+impl RenderVisuals {
     #[inline]
     pub(crate) fn auto_wrap(&self, id: Entity) -> bool {
         self.find(id).and_then(|v| v.auto_wrap).unwrap_or(false)
@@ -55,7 +55,7 @@ impl RenderVisualSecondary {
     pub(crate) fn pointer_events(
         &self,
         id: Entity,
-        rnd_base_visual: &RenderBaseVisualSecondary,
+        rnd_base_visual: &RenderBaseVisuals,
     ) -> PointerEvents {
         self.find(id)
             .and_then(|v| v.pointer_events)
@@ -72,7 +72,7 @@ impl RenderVisualSecondary {
 view_cols! {
     #[derive(Debug, Clone, Default, IntoIterator)]
     #[into_iterator(owned, ref, ref_mut)]
-    pub RenderActiveExternalVisualHash(pub FxHashSet<Entity>);
+    pub RenderActiveExternalVisuals(pub FxHashSet<Entity>);
 
     #[derive(Debug, Clone, Default)]
     pub RenderLastTickTime(pub Option<Instant>);
@@ -80,13 +80,13 @@ view_cols! {
 
 #[derive(ViewStore)]
 pub struct RenderStore {
-    pub(crate) rnd_dirty_entities: RenderDirtyEntitiesVec,
-    pub(crate) rnd_visual: RenderVisualSecondary,
-    pub(crate) rnd_base_visual: RenderBaseVisualSecondary,
-    pub(crate) rnd_interaction: RenderInteractionSecondary,
-    pub(crate) rnd_active_transitions: RenderActiveTransitionsSparse,
-    pub(crate) rnd_active_animations: RenderActiveAnimationsSparse,
-    pub(crate) rnd_active_external_visual: RenderActiveExternalVisualHash,
+    pub(crate) rnd_dirty_entities: RenderDirtyEntities,
+    pub(crate) rnd_visual: RenderVisuals,
+    pub(crate) rnd_base_visual: RenderBaseVisuals,
+    pub(crate) rnd_interaction: RenderInteractions,
+    pub(crate) rnd_active_transitions: RenderActiveTransitions,
+    pub(crate) rnd_active_animations: RenderActiveAnimations,
+    pub(crate) rnd_active_external_visual: RenderActiveExternalVisuals,
     pub(crate) rnd_last_tick_time: RenderLastTickTime,
 }
 
@@ -101,12 +101,12 @@ impl RenderStore {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
-            rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::new()),
-            rnd_visual: RenderVisualSecondary(SecondaryMap::new()),
-            rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::new()),
-            rnd_interaction: RenderInteractionSecondary(SecondaryMap::new()),
-            rnd_active_transitions: RenderActiveTransitionsSparse(SparseSecondaryMap::new()),
-            rnd_active_animations: RenderActiveAnimationsSparse(SparseSecondaryMap::new()),
+            rnd_dirty_entities: RenderDirtyEntities(Vec::new()),
+            rnd_visual: RenderVisuals(SecondaryMap::new()),
+            rnd_base_visual: RenderBaseVisuals(SecondaryMap::new()),
+            rnd_interaction: RenderInteractions(SecondaryMap::new()),
+            rnd_active_transitions: RenderActiveTransitions(SparseSecondaryMap::new()),
+            rnd_active_animations: RenderActiveAnimations(SparseSecondaryMap::new()),
             rnd_active_external_visual: FxHashSet::default().into(),
             rnd_last_tick_time: None.into(),
         }
@@ -116,18 +116,14 @@ impl RenderStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            rnd_dirty_entities: RenderDirtyEntitiesVec(Vec::with_capacity(c.rnd_dirty_entities)),
-            rnd_visual: RenderVisualSecondary(SecondaryMap::with_capacity(c.rnd_visual)),
-            rnd_base_visual: RenderBaseVisualSecondary(SecondaryMap::with_capacity(
-                c.rnd_base_visual,
+            rnd_dirty_entities: RenderDirtyEntities(Vec::with_capacity(c.rnd_dirty_entities)),
+            rnd_visual: RenderVisuals(SecondaryMap::with_capacity(c.rnd_visual)),
+            rnd_base_visual: RenderBaseVisuals(SecondaryMap::with_capacity(c.rnd_base_visual)),
+            rnd_interaction: RenderInteractions(SecondaryMap::with_capacity(c.rnd_interaction)),
+            rnd_active_transitions: RenderActiveTransitions(SparseSecondaryMap::with_capacity(
+                c.rnd_active_transitions,
             )),
-            rnd_interaction: RenderInteractionSecondary(SecondaryMap::with_capacity(
-                c.rnd_interaction,
-            )),
-            rnd_active_transitions: RenderActiveTransitionsSparse(
-                SparseSecondaryMap::with_capacity(c.rnd_active_transitions),
-            ),
-            rnd_active_animations: RenderActiveAnimationsSparse(SparseSecondaryMap::with_capacity(
+            rnd_active_animations: RenderActiveAnimations(SparseSecondaryMap::with_capacity(
                 c.rnd_active_animations,
             )),
             rnd_active_external_visual: FxHashSet::with_capacity_and_hasher(
@@ -164,12 +160,12 @@ impl RenderStore {
 
     #[inline]
     #[must_use]
-    pub fn active_animations(&self) -> &RenderActiveAnimationsSparse {
+    pub fn active_animations(&self) -> &RenderActiveAnimations {
         &self.rnd_active_animations
     }
     #[inline]
     #[must_use]
-    pub fn active_transitions(&self) -> &RenderActiveTransitionsSparse {
+    pub fn active_transitions(&self) -> &RenderActiveTransitions {
         &self.rnd_active_transitions
     }
     #[inline]
@@ -179,17 +175,17 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn base_visual(&self) -> &RenderBaseVisualSecondary {
+    pub fn base_visual(&self) -> &RenderBaseVisuals {
         &self.rnd_base_visual
     }
     #[inline]
     #[must_use]
-    pub fn dirty_entities(&self) -> &RenderDirtyEntitiesVec {
+    pub fn dirty_entities(&self) -> &RenderDirtyEntities {
         &self.rnd_dirty_entities
     }
     #[inline]
     #[must_use]
-    pub fn interaction(&self) -> &RenderInteractionSecondary {
+    pub fn interaction(&self) -> &RenderInteractions {
         &self.rnd_interaction
     }
     #[inline]
@@ -199,16 +195,16 @@ impl RenderStore {
     }
     #[inline]
     #[must_use]
-    pub fn visual(&self) -> &RenderVisualSecondary {
+    pub fn visual(&self) -> &RenderVisuals {
         &self.rnd_visual
     }
 
     #[inline]
-    pub fn active_animations_mut(&mut self) -> &mut RenderActiveAnimationsSparse {
+    pub fn active_animations_mut(&mut self) -> &mut RenderActiveAnimations {
         &mut self.rnd_active_animations
     }
     #[inline]
-    pub fn active_transitions_mut(&mut self) -> &mut RenderActiveTransitionsSparse {
+    pub fn active_transitions_mut(&mut self) -> &mut RenderActiveTransitions {
         &mut self.rnd_active_transitions
     }
     #[inline]
@@ -216,15 +212,15 @@ impl RenderStore {
         &mut self.rnd_active_external_visual
     }
     #[inline]
-    pub fn base_visual_mut(&mut self) -> &mut RenderBaseVisualSecondary {
+    pub fn base_visual_mut(&mut self) -> &mut RenderBaseVisuals {
         &mut self.rnd_base_visual
     }
     #[inline]
-    pub fn dirty_entities_mut(&mut self) -> &mut RenderDirtyEntitiesVec {
+    pub fn dirty_entities_mut(&mut self) -> &mut RenderDirtyEntities {
         &mut self.rnd_dirty_entities
     }
     #[inline]
-    pub fn interaction_mut(&mut self) -> &mut RenderInteractionSecondary {
+    pub fn interaction_mut(&mut self) -> &mut RenderInteractions {
         &mut self.rnd_interaction
     }
     #[inline]
@@ -232,7 +228,7 @@ impl RenderStore {
         &mut self.rnd_last_tick_time
     }
     #[inline]
-    pub fn visual_mut(&mut self) -> &mut RenderVisualSecondary {
+    pub fn visual_mut(&mut self) -> &mut RenderVisuals {
         &mut self.rnd_visual
     }
 }

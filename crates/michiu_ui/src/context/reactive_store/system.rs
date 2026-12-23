@@ -1,9 +1,8 @@
 use crate::{
     Context, EffectCategory, EffectId, Effects, Entity, IntoEffectProp, MichiuSoA, Prop,
-    ReactEffectToEntitySecondary, ReactEffectsSlot, ReactEntityEffectsSecondary,
-    ReactPendingEffectsVec, ReactProvidersSparse, ReactSignalsSlot, ReactSubscribersSecondary,
-    ReactiveStore, ReadSignal, TopoEntitiesSlot, TopoFlatDfsSequence, TopoParentsSecondary,
-    TopologyStore, WriteSignal, execute_effect,
+    ReactEffectToEntities, ReactEffects, ReactEntityEffects, ReactPendingEffects, ReactProviders,
+    ReactSignals, ReactSubscribers, ReactiveStore, ReadSignal, TopoEntities, TopoFlatDfsSequence,
+    TopoParents, TopologyStore, WriteSignal, execute_effect,
 };
 use michiu_view::{ViewMut, ViewRef};
 use smallvec::SmallVec;
@@ -14,8 +13,8 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn use_r_provided_from<T: 'static>(
         id: Entity,
-        react_providers: &ReactProvidersSparse,
-        topo_parents: &TopoParentsSecondary,
+        react_providers: &ReactProviders,
+        topo_parents: &TopoParents,
     ) -> Option<ReadSignal<T>> {
         let type_id = std::any::TypeId::of::<T>();
 
@@ -30,7 +29,7 @@ impl ReactiveStore {
 
     #[track_caller]
     pub(crate) fn resolve_entity_effect(
-        react_effect_to_entity: &ReactEffectToEntitySecondary,
+        react_effect_to_entity: &ReactEffectToEntities,
     ) -> Option<Entity> {
         // ACTIVE_EFFECT（エフェクト実行中）から解決
         if let Some(effect_id) = crate::ACTIVE_EFFECT.with(std::cell::Cell::get) {
@@ -50,8 +49,8 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn use_w_provided_from<T: Send + 'static>(
         e: Entity,
-        react_providers: &ReactProvidersSparse,
-        topo_parents: &TopoParentsSecondary,
+        react_providers: &ReactProviders,
+        topo_parents: &TopoParents,
     ) -> Option<WriteSignal<T>> {
         let type_id = std::any::TypeId::of::<T>();
 
@@ -67,9 +66,9 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn remove_entity_effect_by_category(
         old_id: EffectId,
-        react_effects: &mut ReactEffectsSlot,
-        react_effect_to_entity: &mut ReactEffectToEntitySecondary,
-        react_pending_entity_effects: &mut ReactPendingEffectsVec,
+        react_effects: &mut ReactEffects,
+        react_effect_to_entity: &mut ReactEffectToEntities,
+        react_pending_entity_effects: &mut ReactPendingEffects,
     ) {
         react_effects.remove(old_id); // エフェクト実体を削除
         react_effect_to_entity.remove(old_id); // 要素との紐付けを解除
@@ -84,10 +83,10 @@ impl ReactiveStore {
         entity: Entity,
         category: EffectCategory,
         effect_id: EffectId,
-        react_effects: &mut ReactEffectsSlot,
-        react_entity_effects: &mut ReactEntityEffectsSecondary,
-        react_effect_to_entity: &mut ReactEffectToEntitySecondary,
-        react_pending_entity_effects: &mut ReactPendingEffectsVec,
+        react_effects: &mut ReactEffects,
+        react_entity_effects: &mut ReactEntityEffects,
+        react_effect_to_entity: &mut ReactEffectToEntities,
+        react_pending_entity_effects: &mut ReactPendingEffects,
     ) {
         // 既に登録済みの場合は、更新処理を行って早期リターン
         if let Some(e) = react_entity_effects.find_mut(entity) {
@@ -113,10 +112,10 @@ impl ReactiveStore {
     pub(crate) fn create_entity_effect<F>(
         entity: Entity,
         category: EffectCategory,
-        react_effects: &mut ReactEffectsSlot,
-        react_entity_effects: &mut ReactEntityEffectsSecondary,
-        react_effect_to_entity: &mut ReactEffectToEntitySecondary,
-        react_pending_entity_effects: &mut ReactPendingEffectsVec,
+        react_effects: &mut ReactEffects,
+        react_entity_effects: &mut ReactEntityEffects,
+        react_effect_to_entity: &mut ReactEffectToEntities,
+        react_pending_entity_effects: &mut ReactPendingEffects,
         f: F,
     ) -> EffectId
     where
@@ -149,9 +148,9 @@ impl ReactiveStore {
     pub(crate) fn provide<T: Send + 'static>(
         id: Option<Entity>,
         read_signal: ReadSignal<T>,
-        react_providers: &mut ReactProvidersSparse,
-        topo_entities: &TopoEntitiesSlot,
-        topo_parents: &TopoParentsSecondary,
+        react_providers: &mut ReactProviders,
+        topo_entities: &TopoEntities,
+        topo_parents: &TopoParents,
         topo_flat_dfs_sequence: &TopoFlatDfsSequence,
     ) {
         let id = if let Some(i) = id {
@@ -177,8 +176,8 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn create_signal<T: Send + 'static>(
         initial_value: T,
-        react_signals: &mut ReactSignalsSlot,
-        react_subscribers: &mut ReactSubscribersSecondary,
+        react_signals: &mut ReactSignals,
+        react_subscribers: &mut ReactSubscribers,
     ) -> (ReadSignal<T>, WriteSignal<T>) {
         let id = react_signals.insert(Box::new(initial_value));
 
@@ -189,8 +188,8 @@ impl ReactiveStore {
 
     #[inline]
     pub(crate) fn evaluate_pending_entity_effects(
-        mut target: ViewMut<ReactPendingEffectsVec>,
-        deps: ViewRef<ReactEffectsSlot>,
+        mut target: ViewMut<ReactPendingEffects>,
+        deps: ViewRef<ReactEffects>,
     ) {
         // レイアウトが再計算される前に、溜まっているすべてのエフェクトを評価完了させる
         if target.is_empty() {
