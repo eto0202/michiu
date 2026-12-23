@@ -1,13 +1,14 @@
 use crate::{
     ActiveFocusTrigger, ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DndStore,
     EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
-    EventInteractionStates, EventStore, FocusOptions, FocusStore, InputContents, InputOp,
-    LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton, OptionTraceExt, Overflow,
-    Pipeline, RenderStore, ResizeActiveHover, ResizeStore, ResolvedGeometry, ScrollStore,
-    ScrollbarStore, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize, TopologyStore,
-    UserSelect, VirtualKey, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
-    handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
-    handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
+    EventCurrentPointerPos, EventInteractionStates, EventStore, FocusOptions, FocusStore,
+    InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton,
+    OptionTraceExt, Overflow, Pipeline, RenderStore, ResizeActiveHover, ResizeStore,
+    ResolvedGeometry, ScrollStore, ScrollbarStore, SysTextEngine, SystemStore, TextEditStore,
+    TextLayoutSize, TopologyStore, UserSelect, VirtualKey, handle_on_a11y_action, handle_on_click,
+    handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter,
+    handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click,
+    soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
 use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt};
@@ -383,28 +384,13 @@ impl EventStore {
         }
 
         // スクロールバーのクリック判定
-        if let Some(pointer_pos) = cx.events.evt_current_pointer_position.0
+        let current_pointer_position: ViewRef<EventCurrentPointerPos> = cx.borrow();
+        if let Some(pointer_pos) = current_pointer_position.0
             && let Some(cur) = current
         {
-            let clicked_scrollbar = ScrollbarStore::hit_decision_entity_scrollbar(
-                cur,
-                pointer_pos,
-                cx.window.win_last_size,
-                &mut cx.events.evt_interaction_states,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.scrollbar.bar_styles,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_resolved_basic,
-                &mut cx.renders.rnd_dirty_entities,
-                &mut cx.states.scroll.sc_offsets,
-                &cx.outputs.out_rects,
-                &cx.states.scroll.sc_sizes,
-                &cx.debug,
-            );
-
+            let clicked_scrollbar = cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+                ScrollbarStore::hit_decision_entity_scrollbar(cur, pointer_pos, target, deps)
+            });
             if clicked_scrollbar {
                 return; // スクロールバー上の場合は背後への透過を防ぐ
             }

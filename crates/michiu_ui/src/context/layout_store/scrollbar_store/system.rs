@@ -29,50 +29,58 @@ impl ScrollbarStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn hit_decision_entity_scrollbar(
         target_id: Entity,
         pointer_pos: LayoutPoint,
-        win_last_size: WindowLastSize,
-        evt_interaction_states: &mut EventInteractionStates,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        sc_offsets: &mut ScrollOffsets,
-        out_rects: &OutRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        target: ViewMut<(
+            EventInteractionStates,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            ScrollOffsets,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) -> bool {
-        let Some((c_id, component)) = bar_styles.iter().find_map(|(c_id, sb_state)| {
-            if sb_state.v_thumb_id == Some(target_id) {
-                Some((c_id, ScrollbarComponent::VThumb))
-            } else if sb_state.h_thumb_id == Some(target_id) {
-                Some((c_id, ScrollbarComponent::HThumb))
-            } else if sb_state.v_track_id == Some(target_id) {
-                Some((c_id, ScrollbarComponent::VTrack))
-            } else if sb_state.h_track_id == Some(target_id) {
-                Some((c_id, ScrollbarComponent::HTrack))
-            } else {
-                None
-            }
-        }) else {
+        let Some((c_id, component)) =
+            target.scrollbar_styles.iter().find_map(|(c_id, sb_state)| {
+                if sb_state.v_thumb_id == Some(target_id) {
+                    Some((c_id, ScrollbarComponent::VThumb))
+                } else if sb_state.h_thumb_id == Some(target_id) {
+                    Some((c_id, ScrollbarComponent::HThumb))
+                } else if sb_state.v_track_id == Some(target_id) {
+                    Some((c_id, ScrollbarComponent::VTrack))
+                } else if sb_state.h_track_id == Some(target_id) {
+                    Some((c_id, ScrollbarComponent::HTrack))
+                } else {
+                    None
+                }
+            })
+        else {
             return false;
         };
 
+        let debug = deps.debug_store;
         // 親スクロールコンテナ
-        let sb_state = bar_styles.at(c_id);
-        let container_rect = out_rects.find_or_default(c_id, debug);
-        let scroll_size = sc_sizes.find_or_default(c_id, debug);
-        let offset = sc_offsets.find_or_default(c_id, debug);
+        let sb_state = target.scrollbar_styles.at(c_id);
+        let container_rect = deps.out_rects.find_or_default(c_id, debug);
+        let scroll_size = deps.scroll_sizes.find_or_default(c_id, debug);
+        let offset = target.scroll_offsets.find_or_default(c_id, debug);
 
         match component {
             ScrollbarComponent::VThumb | ScrollbarComponent::HThumb => {
                 // サムをクリックした場合：ドラッグを開始
-                if let Some(st) = bar_styles.find_mut(c_id) {
+                if let Some(st) = target.scrollbar_styles.find_mut(c_id) {
                     if component == ScrollbarComponent::VThumb {
                         st.v_thumb_dragged = true;
                     } else {
@@ -81,8 +89,12 @@ impl ScrollbarStore {
                     st.drag_start_mouse = pointer_pos;
                     st.drag_start_offset = offset;
                 }
-                evt_interaction_states.pressed = Some(target_id);
-                RenderStore::mark_render_dirty(target_id, topo_active_masks, rnd_dirty_entities);
+                target.event_interaction_states.pressed = Some(target_id);
+                RenderStore::mark_render_dirty(
+                    target_id,
+                    target.topo_masks,
+                    target.render_dirty_entities,
+                );
             }
             ScrollbarComponent::VTrack | ScrollbarComponent::HTrack => {
                 // レールをクリックした場合：ダイレクトジャンプスクロールを実行
@@ -94,11 +106,12 @@ impl ScrollbarStore {
                 };
 
                 // ヒット先があるなら Some のはず
-                let track_rect = out_rects.find_or_default(target_id, debug);
+                let track_rect = deps.out_rects.find_or_default(target_id, debug);
                 let thumb_rect = thumb_id
-                    .and_then(|i| out_rects.find(i).copied())
+                    .and_then(|i| deps.out_rects.find(i).copied())
                     .unwrap_or_default();
-                let visible_size = WindowStore::calc_visible_size(container_rect, win_last_size);
+                let visible_size =
+                    WindowStore::calc_visible_size(container_rect, *deps.window_last_size);
 
                 // 縦・横の計算用パラメータ
                 let (pointer_coord, track_coord, track_len, thumb_len, scroll_total, visible_total) =
@@ -137,28 +150,10 @@ impl ScrollbarStore {
                     (target_val, offset.y)
                 };
 
-                let mut target = ViewMut::from((
-                    topo_active_masks,
-                    lay_dirty_entities,
-                    lay_taffy_tree,
-                    bar_styles,
-                    sc_offsets,
-                ));
-                let deps = ViewRef::from((
-                    &win_last_size,
-                    topo_parents,
-                    lay_taffy_nodes,
-                    lay_resolved_basic,
-                    out_rects,
-                    sc_sizes,
-                    debug,
-                ));
-                ScrollStore::scroll_to(c_id, target_x, target_y, target.reborrow(), deps);
+                ScrollStore::scroll_to(c_id, target_x, target_y, target.narrow(), deps.narrow());
 
-                let (topo_active_masks, _, _, bar_styles, sc_offsets) = target.unpack();
-
-                let new_offset = sc_offsets.find_or_default(c_id, debug);
-                if let Some(st) = bar_styles.find_mut(c_id) {
+                let new_offset = target.scroll_offsets.find_or_default(c_id, debug);
+                if let Some(st) = target.scrollbar_styles.find_mut(c_id) {
                     if is_vertical {
                         st.v_thumb_dragged = true;
                     } else {
@@ -168,9 +163,13 @@ impl ScrollbarStore {
                     st.drag_start_offset = new_offset;
                 }
 
-                evt_interaction_states.pressed = thumb_id;
+                target.event_interaction_states.pressed = thumb_id;
                 if let Some(tid) = thumb_id {
-                    RenderStore::mark_render_dirty(tid, topo_active_masks, rnd_dirty_entities);
+                    RenderStore::mark_render_dirty(
+                        tid,
+                        target.topo_masks,
+                        target.render_dirty_entities,
+                    );
                 }
             }
         }
