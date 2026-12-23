@@ -23,9 +23,9 @@ impl ResizeStore {
     pub(crate) fn apply_resizable_cursor_style(
         id: Entity,
         dir: ResizeDirection,
-        rnd_visual: &mut RenderVisuals,
+        mut target: ViewMut<RenderVisuals>,
     ) {
-        let Some(vis) = rnd_visual.get_mut(id) else {
+        let Some(vis) = target.get_mut(id) else {
             return;
         };
         // 方向に対応する配列インデックス
@@ -88,21 +88,21 @@ impl ResizeStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn found_resize_hover(
-        target_id: Option<Entity>,
+        target: Option<Entity>,
         logical_pos: LayoutPoint,
-        topo_active_masks: &TopoMasks,
-        topo_parents: &TopoParents,
-        lay_basic: &LayoutBasics,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        deps: ViewRef<(TopoMasks, TopoParents, LayoutBasics, OutRects, DebugStore)>,
     ) -> (Option<Entity>, Option<(Entity, ResizeDirection)>) {
-        let mut current_id = target_id;
+        let mut current = target;
         let mut found_resize_hover = None;
-        while let Some(id) = current_id {
-            if topo_active_masks.at(id).has(ComponentMask::STYLE_RESIZABLE) {
-                let rect = out_rects.find_or_default(id, debug);
-                let resizable_flags = lay_basic.find(id).map_or([false; 4], |l| l.resizable);
+        while let Some(e) = current {
+            if deps.topo_masks.at(e).has(ComponentMask::STYLE_RESIZABLE) {
+                let rect = deps.out_rects.find_or_default(e, deps.debug_store);
+                let resizable_flags = deps
+                    .layout_basics
+                    .find(e)
+                    .map_or([false; 4], |l| l.resizable);
 
                 // 境界外周に 6.0px のあそびを持たせてヒット判定
                 let detect_border = 6.0f32;
@@ -113,13 +113,13 @@ impl ResizeStore {
                     detect_border,
                 );
                 if let Some(dir) = direction {
-                    found_resize_hover = Some((id, dir));
+                    found_resize_hover = Some((e, dir));
                     break; // 最も前面寄りのリサイズ親要素を優先採用
                 }
             }
-            current_id = *topo_parents.at(id);
+            current = *deps.topo_parents.at(e);
         }
-        (current_id, found_resize_hover)
+        (current, found_resize_hover)
     }
 
     #[track_caller]
@@ -201,32 +201,37 @@ impl ResizeStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn sync_resizing_drag(
         logical_pos: LayoutPoint,
         state: &ResizingState,
-        win_last_size: WindowLastSize,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasics,
-        lay_base_basic: &mut LayoutBaseBasics,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutBasics,
+            LayoutBaseBasics,
+            RenderDirtyEntities,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoParents,
+            LayoutTaffyNodes,
+            OutRects,
+            DebugStore,
+        )>,
     ) {
-        let id = state.entity;
+        let debug = deps.debug_store;
+        let e = state.entity;
+        let start_rect = state.start_rect;
         let delta_x = logical_pos.x - state.start_mouse_pos.x;
         let delta_y = logical_pos.y - state.start_mouse_pos.y;
 
-        let basic = lay_basic.find_or(id, &DEFAULT_BASIC, debug);
-
-        let start_rect = state.start_rect;
+        let basic = target.layout_basics.find_or(e, &DEFAULT_BASIC, debug);
 
         // 最小サイズ・最大クランプ値の解決
         let (min_w, max_w, min_h, max_h) = {
-            let rect = *out_rects.at(id);
+            let rect = *deps.out_rects.at(e);
             let (border, padding) =
                 LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
 
@@ -241,12 +246,12 @@ impl ResizeStore {
 
                 // FitContentPercent もドラッグ制限の境界壁としては親の % と同等
                 Val::Percent(p) | Val::FitContentPercent(p) => OutputStore::val_to_px(
-                    id,
+                    e,
                     Val::Percent(p),
                     is_width,
-                    win_last_size,
-                    topo_parents,
-                    out_rects,
+                    *deps.window_last_size,
+                    deps.topo_parents,
+                    deps.out_rects,
                     debug,
                 ),
 
@@ -306,7 +311,10 @@ impl ResizeStore {
             }
         }
 
-        let layouts = [lay_basic.get_mut(id), lay_base_basic.get_mut(id)];
+        let layouts = [
+            target.layout_basics.get_mut(e),
+            target.layout_base_basics.get_mut(e),
+        ];
 
         for layout in layouts.into_iter().flatten() {
             layout.size.width = Val::Px(new_w);
@@ -326,13 +334,13 @@ impl ResizeStore {
             layout.inset.bottom = Val::Auto;
         }
         TopologyStore::mark_dirty(
-            id,
-            topo_active_masks,
-            topo_parents,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            rnd_dirty_entities,
+            e,
+            target.topo_masks,
+            deps.topo_parents,
+            target.layout_dirty_entities,
+            target.layout_taffy_tree,
+            deps.layout_taffy_nodes,
+            target.render_dirty_entities,
             debug,
         );
     }

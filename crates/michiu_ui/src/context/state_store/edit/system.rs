@@ -344,7 +344,7 @@ impl TextEditStore {
 
     #[track_caller]
     pub(crate) fn handle_text_selection_click(
-        id: Entity,
+        e: Entity,
         start_pos: ByteIndex,
         local: LayoutPoint,
         buffer: &Rc<Buffer>,
@@ -376,7 +376,7 @@ impl TextEditStore {
         let (display_index, is_trailing) = SysTextEngine::hit_test_point(buffer, local);
 
         // 表示テキストの文字境界を進める
-        let display_text = cont_text_contents.at(id);
+        let display_text = cont_text_contents.at(e);
         let final_display_index = if is_trailing {
             display_text.next_char_boundary(display_index)
         } else {
@@ -384,7 +384,7 @@ impl TextEditStore {
         };
 
         // 生テキストのバイト位置に逆算
-        let final_raw_index = if let Some(contents) = cont_input_contents.get(id) {
+        let final_raw_index = if let Some(contents) = cont_input_contents.get(e) {
             let raw_text = contents.to_michiu();
             contents.display_byte_to_raw_byte(final_display_index, &raw_text)
         } else {
@@ -398,22 +398,22 @@ impl TextEditStore {
             (final_raw_index..start_pos, true)
         };
 
-        edit_selections.insert(id, range.clone());
+        edit_selections.insert(e, range.clone());
 
         TextEditStore::update_selection_rects(
-            id,
+            e,
             buffer,
             edit_selected_rects,
             edit_selections,
             cont_input_contents,
         );
 
-        if let Some(contents) = cont_input_contents.find_mut(id) {
+        if let Some(contents) = cont_input_contents.find_mut(e) {
             contents.selection_reversed = is_reversed;
             contents.selected_range = range;
 
             TextEditStore::apply_input_update(
-                id,
+                e,
                 InputOp::MousePress,
                 win_scale_factor,
                 win_last_size,
@@ -441,7 +441,7 @@ impl TextEditStore {
                 debug,
             );
         } else {
-            RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
+            RenderStore::mark_render_dirty(e, topo_active_masks, rnd_dirty_entities);
         }
     }
 

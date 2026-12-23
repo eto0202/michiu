@@ -45,7 +45,7 @@ impl ScrollStore {
         let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
         let resolved_geom = ResolvedGeometry::resolved_new(id, sub_deps);
 
-        let visible_size = WindowStore::calc_visible_size(rect, *deps.window_last_size);
+        let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
         let content_size = resolved_geom.inner_content_size(visible_size);
 
         // コンテンツサイズと内枠表示領域サイズの差分として、正確な最大スクロール量を算出
@@ -175,7 +175,7 @@ impl ScrollStore {
                 let rect = rects.find_or_default(ancestor_id, debug);
 
                 // scroll_to と同じ基準で内枠の表示領域サイズを算出
-                let visible_size = WindowStore::calc_visible_size(rect, *deps.window_last_size);
+                let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
                 let content_size = resolved_geom.inner_content_size(visible_size);
 
                 // 内枠の左上座標
@@ -297,7 +297,7 @@ impl ScrollStore {
             (sb_state, container_rect, scroll_size)
         };
 
-        let visible_size = WindowStore::calc_visible_size(container_rect, *deps.window_last_size);
+        let visible_size = WindowStore::calc_visible_size(container_rect, deps.narrow());
 
         let date = match direction {
             DragDirection::Vertical => {

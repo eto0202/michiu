@@ -1,42 +1,48 @@
 use crate::{
-    ActiveFocusTrigger, ByteIndex, ComponentMask, ContInputs, Context, DEFAULT_BASIC, DEFAULT_FLEX,
-    DndCurrentDragState, DndStore, EditSelectedRects, EditSelectionStartIndices,
-    EditTextSelections, ElementState, Entity, EventCurrentPointerPos, EventInteractionStates,
-    EventStore, FocusOptions, FocusStore, InputContents, InputOp, LayoutPoint, MichiuString,
-    MichiuUiError, Modifiers, MouseButton, OptionTraceExt, Overflow, Pipeline, RenderStore,
-    RenderVisuals, ResizeActiveHover, ResizeCurrentState, ResizeStore, ResolvedGeometry,
-    ScrollStore, ScrollbarStore, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
-    TopoMasks, TopologyStore, UserSelect, VirtualKey, handle_on_a11y_action, handle_on_click,
-    handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter,
-    handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click,
-    soa::MichiuSoA,
+    ActiveFocusTrigger, ByteIndex, ComponentMask, ContInputs, ContTextSpans, ContTexts, Context,
+    DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, DndCurrentDragState, DndDragProperties, DndStore,
+    EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
+    EventCurrentPointerPos, EventInteractionStates, EventListeners, EventStore, FocusOptions,
+    FocusStore, InputContents, InputOp, LayoutDirtyEntities, LayoutPoint, LayoutResolvedBasics,
+    LayoutResolvedFlexes, LayoutTaffyNodes, LayoutTaffyTree, MichiuString, MichiuUiError,
+    Modifiers, MouseButton, OptionTraceExt, OutRects, Overflow, Pipeline, RenderBaseVisuals,
+    RenderDirtyEntities, RenderStore, RenderVisuals, ResizeActiveHover, ResizeCurrentState,
+    ResizeStore, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore,
+    ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
+    TopoMasks, TopoParents, TopologyStore, UserSelect, VirtualKey, WindowLastSize,
+    WindowScaleFactor, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
+    handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
+    handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
-use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt};
+use michiu_view::{
+    ViewMut, ViewRef, borrow_mut, borrow_ref,
+    prelude::{ViewGroupExt, ViewStoreExt},
+    view_fn,
+};
 use std::ops::Range;
 
 impl EventStore {
-    fn resolve_hover_state(cx: &mut Context, target_id: Option<Entity>) {
-        let old_id = cx.events.evt_interaction_states.hovered;
+    fn resolve_hover_state(cx: &mut Context, target: Option<Entity>) {
+        let old = borrow_ref!(cx, EventInteractionStates).hovered;
 
-        if old_id == target_id {
+        if old == target {
             return;
         }
 
-        // evt_interaction_states のメソッドにする
-        cx.events.evt_interaction_states.hovered = target_id;
+        borrow_mut!(cx, EventInteractionStates).hovered = target;
 
         // 旧ホバー要素からマウスが去った
-        if let Some(old_id) = old_id {
-            Pipeline::update_state(cx, old_id, ComponentMask::STATE_HOVERED, false);
-            handle_on_mouse_leave(cx, old_id);
+        if let Some(e) = old {
+            Pipeline::update_state(cx, e, ComponentMask::STATE_HOVERED, false);
+            handle_on_mouse_leave(cx, e);
         }
 
         // 新ホバー要素にマウスが入った
-        if let Some(new_id) = target_id {
-            Pipeline::update_state(cx, new_id, ComponentMask::STATE_HOVERED, true);
-            handle_on_mouse_enter(cx, new_id);
-            handle_on_hover(cx, new_id);
+        if let Some(new) = target {
+            Pipeline::update_state(cx, new, ComponentMask::STATE_HOVERED, true);
+            handle_on_mouse_enter(cx, new);
+            handle_on_hover(cx, new);
         }
     }
 
@@ -44,20 +50,18 @@ impl EventStore {
     #[inline]
     fn propagate_cursor_move_events(
         cx: &mut Context,
-        target_id: Option<Entity>,
+        target_e: Option<Entity>,
         logical_pos: LayoutPoint,
     ) {
-        let Some(id) = target_id else {
+        let Some(id) = target_e else {
             return;
         };
 
-        let has_listener = cx
-            .events
-            .evt_listeners
+        let has_listener = borrow_ref!(cx, EventListeners)
             .find(id)
             .is_some_and(|l| l.on_cursor_moved.is_some());
 
-        if has_listener && let Some(&rect) = cx.outputs.out_rects.find(id) {
+        if has_listener && let Some(&rect) = borrow_ref!(cx, OutRects).find(id) {
             let relative_pos = LayoutPoint::new(logical_pos.x - rect.x, logical_pos.y - rect.y);
             handle_on_cursor_moved(cx, id, relative_pos);
         }
@@ -65,35 +69,21 @@ impl EventStore {
 
     #[track_caller]
     pub(crate) fn inject_pointer_move(cx: &mut Context, logical_pos: LayoutPoint) {
-        let prev_pos = cx.events.evt_current_pointer_position;
-        cx.events.evt_current_pointer_position.0 = Some(logical_pos);
+        let prev_pos = borrow_ref!(cx, EventCurrentPointerPos).0;
+        borrow_mut!(cx, EventCurrentPointerPos).0 = Some(logical_pos);
 
         // リサイズ中のドラッグ同期処理
-        if let Some(ref state) = cx.states.resize.res_resizing_state.0 {
-            ResizeStore::sync_resizing_drag(
-                logical_pos,
-                state,
-                cx.window.win_last_size,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.lay_basic,
-                &mut cx.layouts.lay_base_basic,
-                &cx.layouts.lay_taffy_nodes,
-                &mut cx.renders.rnd_dirty_entities,
-                &cx.outputs.out_rects,
-                &cx.debug,
-            );
+        let (resizing_state, target, deps): (ViewRef<ResizeCurrentState>, _, _) = cx.borrow();
+        if let Some(ref state) = resizing_state.0 {
+            ResizeStore::sync_resizing_drag(logical_pos, state, target, deps);
             return; // リサイズドラッグ中は、通常のホバーやドラッグ判定を完全にスキップして早期リターン
         }
 
-        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-            ScrollStore::sync_scrollbar_drag(logical_pos, target, deps);
-        });
+        let (target, deps) = cx.borrow();
+        ScrollStore::sync_scrollbar_drag(logical_pos, target, deps);
 
         // ヒットテストのキャッシュ
-        let hit_id = TopologyStore::hit_test(
+        let hit = TopologyStore::hit_test(
             logical_pos,
             cx.window.win_last_size,
             &cx.events.evt_interaction_states,
@@ -114,27 +104,20 @@ impl EventStore {
         );
 
         // マウスボタン押し下げ中は、他の要素へのインタラクション漏洩を防ぐためヒット先を押し下げ要素に強制ロック
-        let target_id = cx.events.evt_interaction_states.pressed.or(hit_id);
+        let pressed_e = borrow_ref!(cx, EventInteractionStates).pressed.or(hit);
 
         // 直前のリサイズホバー対象を退避
-        let prev_resize_hover = cx.states.resize.res_active_resize_hover;
+        let prev_resize_hover = borrow_mut!(cx, ResizeActiveHover).take();
         // リサイズホバー情報を一旦リセット
-        cx.states.resize.res_active_resize_hover.0 = None;
+        borrow_mut!(cx, ResizeActiveHover).0 = None;
 
         // ヒットした要素、およびその親先祖に向かってツリーを遡上
-        let (_, found_resize_hover) = ResizeStore::found_resize_hover(
-            target_id,
-            logical_pos,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &cx.layouts.lay_basic,
-            &cx.outputs.out_rects,
-            &cx.debug,
-        );
+        let (_, found_resize_hover) =
+            ResizeStore::found_resize_hover(pressed_e, logical_pos, cx.borrow());
 
         if let Some((id, dir)) = found_resize_hover {
-            cx.states.resize.res_active_resize_hover.0 = Some((id, dir));
-            ResizeStore::apply_resizable_cursor_style(id, dir, &mut cx.renders.rnd_visual);
+            borrow_mut!(cx, ResizeActiveHover).0 = Some((id, dir));
+            ResizeStore::apply_resizable_cursor_style(id, dir, cx.borrow());
 
             RenderStore::mark_render_dirty(
                 id,
@@ -144,8 +127,8 @@ impl EventStore {
         }
 
         // 枠線から外れた、または異なる要素に変わった場合
-        if let Some((prev, _)) = prev_resize_hover.0 {
-            let now = cx.states.resize.res_active_resize_hover.map(|(id, _)| id);
+        if let Some((prev, _)) = prev_resize_hover {
+            let now = borrow_ref!(cx, ResizeActiveHover).map(|(id, _)| id);
 
             // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
             if Some(prev) != now {
@@ -160,126 +143,22 @@ impl EventStore {
             }
         }
 
-        if let Some(pressed_id) = cx.events.evt_interaction_states.pressed {
-            let user_select = cx.renders.rnd_visual.user_select(pressed_id);
-
-            if user_select == UserSelect::Text
-                && let Some(start_pos) = cx
-                    .states
-                    .edit
-                    .edit_selection_start_index
-                    .find(pressed_id)
-                    .copied()
-            {
-                // プレースホルダー選択のドラッグ遮断
-                if let Some(contents) = cx.contents.cont_input_contents.find(pressed_id) {
-                    let is_placeholder = contents.to_michiu().is_empty();
-                    let is_ime = contents
-                        .ime_state
-                        .as_ref()
-                        .is_none_or(|s| s.composition_text.is_empty());
-
-                    if is_placeholder && is_ime && !contents.placeholder_select {
-                        return;
-                    }
-                }
-
-                let flex =
-                    cx.layouts
-                        .lay_resolved_flex
-                        .find_or(pressed_id, &DEFAULT_FLEX, &cx.debug);
-
-                let resolved_geom = ResolvedGeometry::resolved(
-                    pressed_id,
-                    &cx.states.scroll.sc_offsets,
-                    &cx.layouts.lay_resolved_basic,
-                    &cx.outputs.out_rects,
-                    &cx.debug,
-                );
-
-                let auto_wrap = cx.renders.rnd_visual.auto_wrap(pressed_id);
-                let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
-
-                let buffer = SystemStore::get_or_create_text_buffer(
-                    pressed_id,
-                    max_width_opt,
-                    &cx.system.sys_text_buffers,
-                    || {
-                        let text = cx.contents.cont_text_contents.at(pressed_id);
-                        let font = cx.renders.rnd_visual.font(pressed_id);
-                        let spans = cx.contents.cont_text_spans.span(pressed_id);
-                        cx.system.sys_text_engine.create_buffer(
-                            text,
-                            &font,
-                            flex.text_align,
-                            max_width_opt,
-                            auto_wrap,
-                            spans,
-                        )
-                    },
-                );
-                let text_size =
-                    if let Some(contents) = &cx.contents.cont_input_contents.find(pressed_id) {
-                        contents.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
-                            TextLayoutSize::new(r.width, r.height, Some(contents.is_multiline))
-                        })
-                    } else {
-                        SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
-                    };
-
-                let local = resolved_geom.pressed_local_point(
-                    logical_pos,
-                    flex.text_align,
-                    flex.align_items,
-                    text_size,
-                );
-
-                TextEditStore::handle_text_selection_click(
-                    pressed_id,
-                    start_pos,
-                    local,
-                    &buffer,
-                    cx.window.win_scale_factor,
-                    cx.window.win_last_size,
-                    &mut cx.system.sys_text_engine,
-                    &cx.system.sys_text_buffers,
-                    &mut cx.contents.cont_text_contents,
-                    &mut cx.contents.cont_input_contents,
-                    &cx.contents.cont_text_spans,
-                    &mut cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
-                    &mut cx.layouts.lay_dirty_entities,
-                    &mut cx.layouts.lay_taffy_tree,
-                    &mut cx.layouts.scrollbar.bar_styles,
-                    &cx.layouts.lay_taffy_nodes,
-                    &cx.layouts.lay_resolved_basic,
-                    &cx.layouts.lay_resolved_flex,
-                    &mut cx.renders.rnd_dirty_entities,
-                    &mut cx.renders.rnd_visual,
-                    &cx.renders.rnd_base_visual,
-                    &mut cx.states.scroll.sc_offsets,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selected_rects,
-                    &cx.outputs.out_rects,
-                    &cx.states.scroll.sc_sizes,
-                    &cx.debug,
-                );
-            }
-        }
+        let (target, deps) = cx.borrow();
+        EventStore::resolve_text_selection(logical_pos, target, deps);
 
         // ホバー（Enter/Leave）状態の解決
-        if hit_id != cx.events.evt_interaction_states.hovered {
-            EventStore::resolve_hover_state(cx, hit_id);
+        if hit != borrow_ref!(cx, EventInteractionStates).hovered {
+            EventStore::resolve_hover_state(cx, hit);
         }
 
         // カーソル移動イベントの伝播
-        EventStore::propagate_cursor_move_events(cx, hit_id, logical_pos);
+        EventStore::propagate_cursor_move_events(cx, hit, logical_pos);
 
         // ドラッグイベントの伝播
-        DndStore::propagate_dnd_drag_events(cx, *prev_pos, logical_pos);
+        DndStore::propagate_dnd_drag_events(cx, prev_pos, logical_pos);
 
         // D&D プレースホルダーの移動とドロップ先ホバー検知
-        let Some(ref drag_state) = cx.states.dnd.dnd_active_drag_state.0 else {
+        let Some(ref drag_state) = borrow_ref!(cx, DndCurrentDragState).0 else {
             return;
         };
 
@@ -291,43 +170,160 @@ impl EventStore {
         )
         .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
 
-        let src_id = drag_state.source;
-        let placeholder_id = drag_state.placeholder;
-
-        let drag_prop = *cx.states.dnd.dnd_drag_properties.at(src_id);
+        let src = drag_state.source;
+        let placeholder = drag_state.placeholder;
+        let click_offset = drag_state.click_offset;
+        let drag_prop = *borrow_ref!(cx, DndDragProperties).at(src);
 
         // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従
+        let (target, deps) = cx.borrow();
         DndStore::update_inset_based_relative_local(
             root,
-            placeholder_id,
+            placeholder,
             logical_pos,
             &drag_prop,
-            drag_state,
-            &mut cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_dirty_entities,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.lay_basic,
-            &mut cx.layouts.lay_base_basic,
-            &cx.layouts.lay_taffy_nodes,
-            &mut cx.renders.rnd_dirty_entities,
-            &cx.outputs.out_rects,
-            &cx.debug,
+            click_offset,
+            target,
+            deps,
         );
 
         // 現在ホバー侵入中のドロップターゲット要素を検知
-        let found_drop_target = DndStore::detect_drop_target_during_intrusion(
-            src_id,
-            hit_id,
-            placeholder_id,
-            &cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-        );
+        let found_drop_target =
+            DndStore::detect_drop_target_during_intrusion(src, hit, placeholder, cx.borrow());
 
         // ドロップ先のホバー切り替えイベントを解決（STATE_DRAG_IN の同期）
         DndStore::sync_state_drag_in(cx, found_drop_target);
 
-        DndStore::callback_drag_prop(cx, src_id, found_drop_target, &drag_prop);
+        DndStore::callback_drag_prop(cx, src, found_drop_target, &drag_prop);
+    }
+
+    #[view_fn]
+    pub(crate) fn resolve_text_selection(
+        logical_pos: LayoutPoint,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            RenderVisuals,
+            ScrollOffsets,
+            EditTextSelections,
+            EditSelectedRects,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowScaleFactor,
+            SysTextBuffers,
+            ContTextSpans,
+            TopoParents,
+            EventInteractionStates,
+            EditSelectionStartIndices,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
+    ) {
+        let Some(pressed_e) = deps.event_interaction_states.pressed else {
+            return;
+        };
+        if UserSelect::Text != target.render_visuals.user_select(pressed_e) {
+            return;
+        }
+        let Some(start_pos) = deps.edit_selection_start_indices.find(pressed_e).copied() else {
+            return;
+        };
+
+        // プレースホルダー選択のドラッグ遮断
+        if let Some(contents) = target.cont_inputs.find(pressed_e) {
+            let is_placeholder = contents.to_michiu().is_empty();
+            let is_ime = contents
+                .ime_state
+                .as_ref()
+                .is_none_or(|s| s.composition_text.is_empty());
+
+            if is_placeholder && is_ime && !contents.placeholder_select {
+                return;
+            }
+        }
+
+        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let resolved_geom = ResolvedGeometry::resolved_new(pressed_e, sub_deps);
+
+        let flex = deps
+            .layout_resolved_flexes
+            .find_or(pressed_e, &DEFAULT_FLEX, deps.debug_store);
+
+        let (text_align, align_items) = (flex.text_align, flex.align_items);
+        let auto_wrap = target.render_visuals.auto_wrap(pressed_e);
+        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+
+        let buffer = SystemStore::get_or_create_text_buffer(
+            pressed_e,
+            max_width_opt,
+            deps.sys_text_buffers,
+            || {
+                let text = target.cont_texts.at(pressed_e);
+                let font = target.render_visuals.font(pressed_e);
+                let spans = deps.cont_text_spans.span(pressed_e);
+                target.sys_text_engine.create_buffer(
+                    text,
+                    &font,
+                    text_align,
+                    max_width_opt,
+                    auto_wrap,
+                    spans,
+                )
+            },
+        );
+        let text_size = if let Some(contents) = target.cont_inputs.find(pressed_e) {
+            contents.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
+                TextLayoutSize::new(r.width, r.height, Some(contents.is_multiline))
+            })
+        } else {
+            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
+        };
+
+        let local =
+            resolved_geom.pressed_local_point(logical_pos, text_align, align_items, text_size);
+
+        TextEditStore::handle_text_selection_click(
+            pressed_e,
+            start_pos,
+            local,
+            &buffer,
+            *deps.window_scale_factor,
+            *deps.window_last_size,
+            target.sys_text_engine,
+            deps.sys_text_buffers,
+            target.cont_texts,
+            target.cont_inputs,
+            deps.cont_text_spans,
+            target.topo_masks,
+            deps.topo_parents,
+            target.layout_dirty_entities,
+            target.layout_taffy_tree,
+            target.scrollbar_styles,
+            deps.layout_taffy_nodes,
+            deps.layout_resolved_basics,
+            deps.layout_resolved_flexes,
+            target.render_dirty_entities,
+            target.render_visuals,
+            deps.render_base_visuals,
+            target.scroll_offsets,
+            target.edit_text_selections,
+            target.edit_selected_rects,
+            deps.out_rects,
+            deps.scroll_sizes,
+            deps.debug_store,
+        );
     }
 
     #[inline]

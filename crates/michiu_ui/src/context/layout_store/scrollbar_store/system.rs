@@ -31,7 +31,7 @@ impl ScrollbarStore {
     #[track_caller]
     #[view_fn]
     pub(crate) fn hit_decision_entity_scrollbar(
-        target_id: Entity,
+        target_e: Entity,
         pointer_pos: LayoutPoint,
         target: ViewMut<(
             EventInteractionStates,
@@ -54,13 +54,13 @@ impl ScrollbarStore {
     ) -> bool {
         let Some((c_id, component)) =
             target.scrollbar_styles.iter().find_map(|(c_id, sb_state)| {
-                if sb_state.v_thumb_id == Some(target_id) {
+                if sb_state.v_thumb_id == Some(target_e) {
                     Some((c_id, ScrollbarComponent::VThumb))
-                } else if sb_state.h_thumb_id == Some(target_id) {
+                } else if sb_state.h_thumb_id == Some(target_e) {
                     Some((c_id, ScrollbarComponent::HThumb))
-                } else if sb_state.v_track_id == Some(target_id) {
+                } else if sb_state.v_track_id == Some(target_e) {
                     Some((c_id, ScrollbarComponent::VTrack))
-                } else if sb_state.h_track_id == Some(target_id) {
+                } else if sb_state.h_track_id == Some(target_e) {
                     Some((c_id, ScrollbarComponent::HTrack))
                 } else {
                     None
@@ -89,9 +89,9 @@ impl ScrollbarStore {
                     st.drag_start_mouse = pointer_pos;
                     st.drag_start_offset = offset;
                 }
-                target.event_interaction_states.pressed = Some(target_id);
+                target.event_interaction_states.pressed = Some(target_e);
                 RenderStore::mark_render_dirty(
-                    target_id,
+                    target_e,
                     target.topo_masks,
                     target.render_dirty_entities,
                 );
@@ -106,12 +106,11 @@ impl ScrollbarStore {
                 };
 
                 // ヒット先があるなら Some のはず
-                let track_rect = deps.out_rects.find_or_default(target_id, debug);
+                let track_rect = deps.out_rects.find_or_default(target_e, debug);
                 let thumb_rect = thumb_id
                     .and_then(|i| deps.out_rects.find(i).copied())
                     .unwrap_or_default();
-                let visible_size =
-                    WindowStore::calc_visible_size(container_rect, *deps.window_last_size);
+                let visible_size = WindowStore::calc_visible_size(container_rect, deps.narrow());
 
                 // 縦・横の計算用パラメータ
                 let (pointer_coord, track_coord, track_len, thumb_len, scroll_total, visible_total) =
@@ -313,7 +312,7 @@ impl ScrollbarStore {
             let border = resolved_geom.border;
             let (b_t, b_r, b_b, b_l) = (border.top, border.right, border.bottom, border.left);
 
-            let visible_size = WindowStore::calc_visible_size(rect, *deps.window_last_size);
+            let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
             let (height, width) = (visible_size.height, visible_size.width);
 
             let content_size = resolved_geom.inner_content_size(visible_size);

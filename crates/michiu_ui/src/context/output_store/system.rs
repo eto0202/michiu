@@ -387,16 +387,16 @@ impl ResolvedGeometry {
     #[inline]
     #[view_fn]
     pub(crate) fn resolved_new(
-        id: Entity,
+        e: Entity,
         deps: ViewRef<(ScrollOffsets, LayoutResolvedBasics, OutRects, DebugStore)>,
     ) -> Self {
         let debug = deps.debug_store;
 
         let basic = deps
             .layout_resolved_basics
-            .find_or(id, &DEFAULT_BASIC, debug);
-        let rect = deps.out_rects.find_or_default(id, debug);
-        let scroll = deps.scroll_offsets.find_or_default(id, debug);
+            .find_or(e, &DEFAULT_BASIC, debug);
+        let rect = deps.out_rects.find_or_default(e, debug);
+        let scroll = deps.scroll_offsets.find_or_default(e, debug);
 
         let (border, padding) =
             LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);

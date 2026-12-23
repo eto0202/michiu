@@ -1,4 +1,4 @@
-use michiu_view::ViewMut;
+use michiu_view::{ViewMut, ViewRef};
 
 use crate::{LayoutRect, LayoutSize, WindowIsResized, WindowLastSize, WindowStore};
 
@@ -16,10 +16,9 @@ impl WindowStore {
     #[inline]
     pub(crate) fn calc_visible_size(
         container_rect: LayoutRect,
-        win_last_size: WindowLastSize,
+        deps: ViewRef<WindowLastSize>,
     ) -> LayoutSize {
-        let window_size = win_last_size.unwrap_or_default();
-
+        let window_size = deps.unwrap_or_default();
         // 幅または高さにおける可視領域の長さを計算
         let calc_visible_len = |pos: f32, size: f32, max_dim: f32| -> f32 {
             if max_dim > 0.0 {
