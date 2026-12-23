@@ -235,7 +235,7 @@ impl TextEditStore {
     pub(crate) fn handle_user_select_text(
         e: Entity,
         pointer_pos: LayoutPoint,
-        pressed_shift: bool,
+        has_shift: bool,
         target: ViewMut<(
             SysTextEngine,
             TopoMasks,
@@ -304,7 +304,7 @@ impl TextEditStore {
             clicked_index
         };
 
-        if pressed_shift {
+        if has_shift {
             // 共通の Shift選択拡張
             let anchor = target
                 .edit_selection_start_indices

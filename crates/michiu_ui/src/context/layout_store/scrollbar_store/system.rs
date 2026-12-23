@@ -14,11 +14,11 @@ use std::time::{Duration, Instant};
 impl ScrollbarStore {
     #[inline]
     pub(crate) fn get_scrollbar_dirty_ids(
-        bar_styles: &mut ScrollbarStyles,
+        mut target: ViewMut<ScrollbarStyles>,
     ) -> SmallVec<[Entity; 4]> {
         let mut dirty_ids = SmallVec::<[Entity; 4]>::new();
 
-        for (id, state) in bar_styles.iter_mut() {
+        for (id, state) in target.iter_mut() {
             if state.v_thumb_dragged || state.h_thumb_dragged {
                 state.v_thumb_dragged = false;
                 state.h_thumb_dragged = false;

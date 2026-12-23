@@ -1,14 +1,15 @@
 use crate::{
-    ActiveFocusTrigger, ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DndStore,
-    EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
-    EventCurrentPointerPos, EventInteractionStates, EventStore, FocusOptions, FocusStore,
-    InputContents, InputOp, LayoutPoint, MichiuString, MichiuUiError, Modifiers, MouseButton,
-    OptionTraceExt, Overflow, Pipeline, RenderStore, RenderVisuals, ResizeActiveHover, ResizeStore,
-    ResolvedGeometry, ScrollStore, ScrollbarStore, SysTextEngine, SystemStore, TextEditStore,
-    TextLayoutSize, TopoMasks, TopologyStore, UserSelect, VirtualKey, handle_on_a11y_action,
-    handle_on_click, handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input,
-    handle_on_mouse_enter, handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel,
-    handle_on_right_click, soa::MichiuSoA,
+    ActiveFocusTrigger, ByteIndex, ComponentMask, ContInputs, Context, DEFAULT_BASIC, DEFAULT_FLEX,
+    DndCurrentDragState, DndStore, EditSelectedRects, EditSelectionStartIndices,
+    EditTextSelections, ElementState, Entity, EventCurrentPointerPos, EventInteractionStates,
+    EventStore, FocusOptions, FocusStore, InputContents, InputOp, LayoutPoint, MichiuString,
+    MichiuUiError, Modifiers, MouseButton, OptionTraceExt, Overflow, Pipeline, RenderStore,
+    RenderVisuals, ResizeActiveHover, ResizeCurrentState, ResizeStore, ResolvedGeometry,
+    ScrollStore, ScrollbarStore, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
+    TopoMasks, TopologyStore, UserSelect, VirtualKey, handle_on_a11y_action, handle_on_click,
+    handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter,
+    handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click,
+    soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
 use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt};
@@ -411,13 +412,8 @@ impl EventStore {
             && let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
         {
             cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                TextEditStore::handle_user_select_text(
-                    cur,
-                    pointer_pos,
-                    modifiers.shift,
-                    target,
-                    deps,
-                );
+                let has_shift = modifiers.shift;
+                TextEditStore::handle_user_select_text(cur, pointer_pos, has_shift, target, deps);
             });
         }
 
@@ -435,15 +431,14 @@ impl EventStore {
         modifiers: Modifiers,
     ) {
         // リサイズドラッグの終了処理
-        if let Some(state) = cx.states.resize.res_resizing_state.take() {
-            let id = state.entity;
+        if let Some(state) = borrow_mut!(cx, ResizeCurrentState).take() {
             cx.events.evt_interaction_states.pressed = None;
 
-            if let Some(pos) = cx.events.evt_current_pointer_position.0 {
+            if let Some(pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
                 EventStore::inject_pointer_move(cx, pos);
             }
             RenderStore::mark_render_dirty(
-                id,
+                state.entity,
                 &mut cx.topology.topo_active_masks,
                 &mut cx.renders.rnd_dirty_entities,
             );
@@ -451,14 +446,13 @@ impl EventStore {
         }
 
         // D&D ドラッグ終了・ドロップ確定処理
-        if let Some(drag_state) = cx.states.dnd.dnd_active_drag_state.take() {
+        if let Some(drag_state) = borrow_mut!(cx, DndCurrentDragState).take() {
             DndStore::handle_dnd_drop(cx, &drag_state);
             return;
         }
 
         // スクロールバーの表示更新
-        let dirty_ids =
-            ScrollbarStore::get_scrollbar_dirty_ids(&mut cx.layouts.scrollbar.bar_styles);
+        let dirty_ids = ScrollbarStore::get_scrollbar_dirty_ids(cx.borrow());
         for id in dirty_ids {
             RenderStore::mark_render_dirty(
                 id,
@@ -468,34 +462,36 @@ impl EventStore {
         }
 
         // 通常要素のリリース
-        if let Some(pressed_id) = cx.events.evt_interaction_states.pressed {
-            Pipeline::update_state(cx, pressed_id, ComponentMask::STATE_PRESSED, false);
-            Pipeline::update_state(cx, pressed_id, ComponentMask::STATE_DRAGGED, false);
-            cx.events.evt_interaction_states.dragged = None;
+        let Some(pressed_e) = borrow_ref!(cx, EventInteractionStates).pressed else {
+            return;
+        };
 
-            if let Some(contents) = cx.contents.cont_input_contents.find_mut(pressed_id) {
-                contents.is_selecting = false;
-            }
+        Pipeline::update_state(cx, pressed_e, ComponentMask::STATE_PRESSED, false);
+        Pipeline::update_state(cx, pressed_e, ComponentMask::STATE_DRAGGED, false);
 
-            // マウスリリースイベントの発火
-            handle_on_mouse_input(cx, pressed_id, button, modifiers, ElementState::Released);
+        borrow_mut!(cx, EventInteractionStates).dragged = None;
 
-            // 同一要素上で離された場合のクリックイベント解決
-            let current = if target.is_some() {
-                target
-            } else {
-                cx.events.evt_interaction_states.hovered
-            };
-            if current == Some(pressed_id) {
-                match button {
-                    MouseButton::Left => handle_on_click(cx, pressed_id),
-                    MouseButton::Right => handle_on_right_click(cx, pressed_id),
-                    _ => {}
-                }
-            }
-
-            cx.events.evt_interaction_states.pressed = None;
+        if let Some(contents) = borrow_mut!(cx, ContInputs).find_mut(pressed_e) {
+            contents.is_selecting = false;
         }
+
+        // マウスリリースイベントの発火
+        handle_on_mouse_input(cx, pressed_e, button, modifiers, ElementState::Released);
+
+        // 同一要素上で離された場合のクリックイベント解決
+        let current = if target.is_some() {
+            target
+        } else {
+            borrow_ref!(cx, EventInteractionStates).hovered
+        };
+        if current == Some(pressed_e) {
+            match button {
+                MouseButton::Left => handle_on_click(cx, pressed_e),
+                MouseButton::Right => handle_on_right_click(cx, pressed_e),
+                _ => {}
+            }
+        }
+        borrow_mut!(cx, EventInteractionStates).pressed = None;
     }
 
     #[inline]
@@ -1249,20 +1245,12 @@ impl EventStore {
     #[inline]
     pub(crate) fn inject_a11y(cx: &mut Context, req: &ActionRequest) {
         let target: Entity = req.target_node.into();
+        let button = MouseButton::Left;
+        let modifiers = Modifiers::default();
         match req.action {
             accesskit::Action::Click => {
-                EventStore::handle_pointer_pressed(
-                    cx,
-                    Some(target),
-                    MouseButton::Left,
-                    Modifiers::default(),
-                );
-                EventStore::handle_pointer_released(
-                    cx,
-                    Some(target),
-                    MouseButton::Left,
-                    Modifiers::default(),
-                );
+                EventStore::handle_pointer_pressed(cx, Some(target), button, modifiers);
+                EventStore::handle_pointer_released(cx, Some(target), button, modifiers);
             }
             accesskit::Action::Focus => {
                 EventStore::resolve_focus(cx, target, ActiveFocusTrigger::Keyboard);

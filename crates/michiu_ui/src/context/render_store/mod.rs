@@ -36,36 +36,34 @@ define_vec!(pub struct RenderDirtyEntities(Entity));
 
 impl RenderVisuals {
     #[inline]
-    pub(crate) fn auto_wrap(&self, id: Entity) -> bool {
-        self.find(id).and_then(|v| v.auto_wrap).unwrap_or(false)
+    pub(crate) fn auto_wrap(&self, e: Entity) -> bool {
+        self.find(e).and_then(|v| v.auto_wrap).unwrap_or(false)
     }
     #[inline]
-    pub(crate) fn font(&self, id: Entity) -> FontDate {
-        self.find(id).map_or_default(|v| v.font.clone())
+    pub(crate) fn font(&self, e: Entity) -> FontDate {
+        self.find(e).map_or_default(|v| v.font.clone())
     }
 
     #[inline]
-    pub(crate) fn user_select(&self, id: Entity) -> UserSelect {
-        self.find(id)
-            .and_then(|v| v.user_select)
-            .unwrap_or_default()
+    pub(crate) fn user_select(&self, e: Entity) -> UserSelect {
+        self.find(e).and_then(|v| v.user_select).unwrap_or_default()
     }
 
     #[inline]
     pub(crate) fn pointer_events(
         &self,
-        id: Entity,
+        e: Entity,
         rnd_base_visual: &RenderBaseVisuals,
     ) -> PointerEvents {
-        self.find(id)
+        self.find(e)
             .and_then(|v| v.pointer_events)
-            .or_else(|| rnd_base_visual.find(id).and_then(|v| v.pointer_events))
+            .or_else(|| rnd_base_visual.find(e).and_then(|v| v.pointer_events))
             .unwrap_or_default()
     }
 
     #[inline]
-    pub(crate) fn focusable(&self, id: Entity) -> Focusable {
-        self.find(id).and_then(|v| v.focusable).unwrap_or_default()
+    pub(crate) fn focusable(&self, e: Entity) -> Focusable {
+        self.find(e).and_then(|v| v.focusable).unwrap_or_default()
     }
 }
 
