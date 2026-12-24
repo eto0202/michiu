@@ -477,22 +477,19 @@ impl EventStore {
 
     #[track_caller]
     pub(crate) fn inject_pointer_double_click(cx: &mut Context) {
-        let current_hovered = cx.events.evt_interaction_states.hovered;
+        let current_hovered = borrow_ref!(cx, EventInteractionStates).hovered;
 
-        let Some(target_id) = current_hovered else {
+        let Some(target_e) = current_hovered else {
             return;
         };
-
-        let user_select = cx.renders.rnd_visual.user_select(target_id);
-        if user_select != UserSelect::Text {
+        if UserSelect::Text != borrow_ref!(cx, RenderVisuals).user_select(target_e) {
             return;
         }
-
-        let Some(pointer_pos) = cx.events.evt_current_pointer_position.0 else {
+        let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0 else {
             return;
         };
 
-        if let Some(contents) = cx.contents.cont_input_contents.find(target_id) {
+        if let Some(contents) = borrow_ref!(cx, ContInputs).find(target_e) {
             let is_placeholder = contents.to_michiu().is_empty()
                 && contents
                     .ime_state
@@ -504,31 +501,31 @@ impl EventStore {
             }
         }
 
-        let resolved_geom = ResolvedGeometry::resolved(
-            target_id,
-            &cx.states.scroll.sc_offsets,
-            &cx.layouts.lay_resolved_basic,
-            &cx.outputs.out_rects,
-            &cx.debug,
-        );
-
-        let auto_wrap = cx.renders.rnd_visual.auto_wrap(target_id);
+        let resolved_geom = ResolvedGeometry::resolved_new(target_e, cx.borrow());
+        let auto_wrap = borrow_ref!(cx, RenderVisuals).auto_wrap(target_e);
         let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
 
-        let text = cx.contents.cont_text_contents.at(target_id);
+        let (mut target, deps): (
+            ViewMut<SysTextEngine>,
+            ViewRef<(
+                ContTexts,
+                SysTextBuffers,
+                RenderVisuals,
+                ContTextSpans,
+                LayoutResolvedFlexes,
+                DebugStore,
+            )>,
+        ) = cx.borrow();
+        let (texts, buffers, visuals, spans, resolved_flex, debug) = deps.unpack();
 
-        let buffer = SystemStore::get_or_create_text_buffer(
-            target_id,
-            max_width_opt,
-            &cx.system.sys_text_buffers,
-            || {
-                let font = cx.renders.rnd_visual.font(target_id);
-                let spans = cx.contents.cont_text_spans.span(target_id);
-                let flex =
-                    cx.layouts
-                        .lay_resolved_flex
-                        .find_or(target_id, &DEFAULT_FLEX, &cx.debug);
-                cx.system.sys_text_engine.create_buffer(
+        let text = texts.at(target_e);
+
+        let buffer =
+            SystemStore::get_or_create_text_buffer(target_e, max_width_opt, buffers, || {
+                let font = visuals.font(target_e);
+                let spans = spans.span(target_e);
+                let flex = resolved_flex.find_or(target_e, &DEFAULT_FLEX, debug);
+                target.reborrow().create_buffer(
                     text,
                     &font,
                     flex.text_align,
@@ -536,8 +533,7 @@ impl EventStore {
                     auto_wrap,
                     spans,
                 )
-            },
-        );
+            });
 
         let rect = resolved_geom.rect;
         let border = resolved_geom.border;
@@ -547,32 +543,26 @@ impl EventStore {
 
         let (clicked_index, _) =
             SysTextEngine::hit_test_point(&buffer, LayoutPoint::new(local_x, local_y));
-
         let range = text.find_word_boundaries(clicked_index);
 
-        cx.states
-            .edit
-            .edit_selections
-            .insert(target_id, range.clone());
+        borrow_mut!(cx, EditTextSelections).insert(target_e, range.clone());
         // アンカー開始を文節左端にセット
-        cx.states
-            .edit
-            .edit_selection_start_index
-            .insert(target_id, range.start);
+        borrow_mut!(cx, EditSelectionStartIndices).insert(target_e, range.start);
+
         // 選択矩形を更新
         TextEditStore::update_selection_rects(
-            target_id,
+            target_e,
             &buffer,
             &mut cx.states.edit.edit_selected_rects,
             &cx.states.edit.edit_selections,
             &cx.contents.cont_input_contents,
         );
 
-        if let Some(contents) = cx.contents.cont_input_contents.find_mut(target_id) {
+        if let Some(contents) = cx.contents.cont_input_contents.find_mut(target_e) {
             contents.selected_range = range;
             contents.selection_reversed = false; // キャレットは右端に配置
             TextEditStore::apply_input_update(
-                target_id,
+                target_e,
                 InputOp::MousePress,
                 cx.window.win_scale_factor,
                 cx.window.win_last_size,
@@ -601,7 +591,7 @@ impl EventStore {
             );
         } else {
             RenderStore::mark_render_dirty(
-                target_id,
+                target_e,
                 &mut cx.topology.topo_active_masks,
                 &mut cx.renders.rnd_dirty_entities,
             );
