@@ -600,33 +600,28 @@ impl EventStore {
 
     #[track_caller]
     pub(crate) fn inject_mouse_wheel(cx: &mut Context, scroll_x: f32, scroll_y: f32) {
-        let mut curr = cx.events.evt_interaction_states.hovered;
+        let mut current = borrow_ref!(cx, EventInteractionStates).hovered;
 
         // ホバー要素から親へ辿る
-        while let Some(curr_id) = curr {
+        while let Some(cur) = current {
             // 個別に定義された `on_mouse_wheel` ハンドラがあれば最優先実行
-            let has_listener = cx
-                .events
-                .evt_listeners
-                .find(curr_id)
+            let has_listener = borrow_ref!(cx, EventListeners)
+                .find(cur)
                 .is_some_and(|l| l.on_mouse_wheel.is_some());
 
             if has_listener {
-                handle_on_mouse_wheel(cx, curr_id, scroll_x, scroll_y);
+                handle_on_mouse_wheel(cx, cur, scroll_x, scroll_y);
                 break; // イベントが消費されたため、これ以上の伝播やコンテナスクロールは行わない
             }
 
             // ユーザーハンドラがない場合、要素がスクロールコンテナであるか判定
-            let has_overflow = cx
-                .topology
-                .topo_active_masks
-                .at(curr_id)
+            let has_overflow = borrow_ref!(cx, TopoMasks)
+                .at(cur)
                 .has(ComponentMask::STYLE_OVERFLOW);
             if has_overflow {
-                let basic =
-                    cx.layouts
-                        .lay_resolved_basic
-                        .find_or(curr_id, &DEFAULT_BASIC, &cx.debug);
+                let (resolved_basic, debug) =
+                    borrow_ref!(cx, (LayoutResolvedBasics, DebugStore)).unpack();
+                let basic = resolved_basic.find_or(cur, &DEFAULT_BASIC, debug);
 
                 // スクロール可能な軸の移動量
                 let dy = if scroll_y != 0.0
@@ -647,31 +642,14 @@ impl EventStore {
                     0.0
                 };
 
-                if (dx != 0.0 || dy != 0.0)
-                    && ScrollStore::scroll_by(
-                        curr_id,
-                        dx,
-                        dy,
-                        cx.window.win_last_size,
-                        &mut cx.topology.topo_active_masks,
-                        &cx.topology.topo_parents,
-                        &mut cx.layouts.lay_dirty_entities,
-                        &mut cx.layouts.lay_taffy_tree,
-                        &mut cx.layouts.scrollbar.bar_styles,
-                        &cx.layouts.lay_taffy_nodes,
-                        &cx.layouts.lay_resolved_basic,
-                        &mut cx.states.scroll.sc_offsets,
-                        &cx.outputs.out_rects,
-                        &cx.states.scroll.sc_sizes,
-                        &cx.debug,
-                    )
-                {
+                let (target, deps) = cx.borrow();
+                if (dx != 0.0 || dy != 0.0) && ScrollStore::scroll_by(cur, dx, dy, target, deps) {
                     break; // スクロールを実行したためバブリングを終了
                 }
             }
 
             // 先祖へ伝播
-            curr = *cx.topology.topo_parents.at(curr_id);
+            current = *borrow_ref!(cx, TopoParents).at(cur);
         }
     }
 

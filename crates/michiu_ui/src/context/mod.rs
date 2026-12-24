@@ -962,23 +962,8 @@ impl Context {
     /// Moves relative to the current scroll position.
     #[inline]
     pub fn scroll_by(&mut self, e: Entity, dx: f32, dy: f32) -> bool {
-        ScrollStore::scroll_by(
-            e,
-            dx,
-            dy,
-            self.window.win_last_size,
-            &mut self.topology.topo_active_masks,
-            &self.topology.topo_parents,
-            &mut self.layouts.lay_dirty_entities,
-            &mut self.layouts.lay_taffy_tree,
-            &mut self.layouts.scrollbar.bar_styles,
-            &self.layouts.lay_taffy_nodes,
-            &self.layouts.lay_resolved_basic,
-            &mut self.states.scroll.sc_offsets,
-            &self.outputs.out_rects,
-            &self.states.scroll.sc_sizes,
-            &self.debug,
-        )
+        let (target, deps) = self.borrow();
+        ScrollStore::scroll_by(e, dx, dy, target, deps)
     }
 
     /// Get the cut text

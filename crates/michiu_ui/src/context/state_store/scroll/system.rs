@@ -383,40 +383,31 @@ impl ScrollStore {
     }
 
     pub(crate) fn scroll_by(
-        id: Entity,
+        e: Entity,
         dx: f32,
         dy: f32,
-        win_last_size: WindowLastSize,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        sc_offsets: &mut ScrollOffsets,
-        out_rects: &OutRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        mut target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            ScrollOffsets,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) -> bool {
-        let current = sc_offsets.find_or_default(id, debug);
-        let target = ViewMut::from((
-            topo_active_masks,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            bar_styles,
-            sc_offsets,
-        ));
-        let deps = ViewRef::from((
-            &win_last_size,
-            topo_parents,
-            lay_taffy_nodes,
-            lay_resolved_basic,
-            out_rects,
-            sc_sizes,
-            debug,
-        ));
-        ScrollStore::scroll_to(id, current.x + dx, current.y + dy, target, deps)
+        let offsets = target.narrow_ref::<ScrollOffsets, _>();
+        let debug = deps.narrow::<DebugStore, _>().unpack();
+        let current = offsets.find_or_default(e, debug);
+        let (x, y) = (current.x + dx, current.y + dy);
+        ScrollStore::scroll_to(e, x, y, target.narrow(), deps.narrow())
     }
 
     #[track_caller]
@@ -461,25 +452,24 @@ impl ScrollStore {
         let dx = distance.x * speed_factor;
         let dy = distance.y * speed_factor;
 
-        let scroll = ScrollStore::scroll_by(
-            id,
-            dx,
-            dy,
-            win_last_size,
+        let target = ViewMut::from((
             topo_active_masks,
-            topo_parents,
             lay_dirty_entities,
             lay_taffy_tree,
             bar_styles,
+            sc_offsets,
+        ));
+        let deps = ViewRef::from((
+            &win_last_size,
+            topo_parents,
             lay_taffy_nodes,
             lay_resolved_basic,
-            sc_offsets,
             out_rects,
             sc_sizes,
             debug,
-        );
+        ));
 
-        if scroll {
+        if ScrollStore::scroll_by(id, dx, dy, target, deps) {
             (true, Some(pointer_pos))
         } else {
             (false, None)
