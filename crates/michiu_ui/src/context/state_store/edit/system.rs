@@ -9,7 +9,7 @@ use crate::{
     TopoMasks, TopoParents, TopologyStore, UserSelect, WindowLastSize, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef, view_fn};
+use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
 use std::{ops::Range, rc::Rc};
 
 impl TextEditStore {
@@ -420,30 +420,8 @@ impl TextEditStore {
             TextEditStore::apply_input_update(
                 e,
                 InputOp::MousePress,
-                *deps.window_scale_factor,
-                *deps.window_last_size,
-                target.sys_text_engine,
-                deps.sys_text_buffers,
-                target.cont_texts,
-                target.cont_inputs,
-                deps.cont_text_spans,
-                target.topo_masks,
-                deps.topo_parents,
-                target.layout_dirty_entities,
-                target.layout_taffy_tree,
-                target.scrollbar_styles,
-                deps.layout_taffy_nodes,
-                deps.layout_resolved_basics,
-                deps.layout_resolved_flexes,
-                target.render_dirty_entities,
-                target.render_visuals,
-                deps.render_base_visuals,
-                target.scroll_offsets,
-                target.edit_text_selections,
-                target.edit_selected_rects,
-                deps.out_rects,
-                deps.scroll_sizes,
-                deps.debug_store,
+                target.narrow(),
+                deps.narrow(),
             );
         } else {
             RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
@@ -452,58 +430,64 @@ impl TextEditStore {
 
     /// 指定されたテキスト要素の内容をすべて選択状態に
     #[track_caller]
+    #[view_fn]
     pub(crate) fn handle_select_all(
-        id: Entity,
-        win_scale_factor: WindowScaleFactor,
-        win_last_size: WindowLastSize,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBuffers,
-        cont_text_contents: &mut ContTexts,
-        cont_input_contents: &mut ContInputs,
-        cont_text_spans: &ContTextSpans,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        lay_resolved_flex: &LayoutResolvedFlexes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        rnd_visual: &mut RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        sc_offsets: &mut ScrollOffsets,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
-        out_rects: &OutRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            RenderVisuals,
+            ScrollOffsets,
+            EditTextSelections,
+            EditSelectedRects,
+        )>,
+        deps: ViewRef<(
+            WindowScaleFactor,
+            WindowLastSize,
+            SysTextBuffers,
+            ContTextSpans,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) {
-        let auto_wrap = rnd_visual.auto_wrap(id);
-        let resolved_geom =
-            ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
-
-        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+        let auto_wrap = target.render_visuals.auto_wrap(e);
+        let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let resolved_geom = ResolvedGeometry::resolved_new(e, sub_deps);
+        let max_width = resolved_geom.calc_max_width(auto_wrap);
 
         let buffer =
-            SystemStore::get_or_create_text_buffer(id, max_width_opt, sys_text_buffers, || {
-                let text = cont_text_contents.at(id);
-                let font = rnd_visual.font(id);
-                let spans = cont_text_spans.span(id);
-                let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
+            SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
+                let text = target.cont_texts.at(e);
+                let font = target.render_visuals.font(e);
+                let spans = deps.cont_text_spans.span(e);
+                let flex = deps
+                    .layout_resolved_flexes
+                    .find_or(e, &DEFAULT_FLEX, deps.debug_store);
 
-                sys_text_engine.create_buffer(
+                target.sys_text_engine.create_buffer(
                     text,
                     &font,
                     flex.text_align,
-                    max_width_opt,
+                    max_width,
                     auto_wrap,
                     spans,
                 )
             });
 
         // Input 要素の場合は生テキストの長さで全選択範囲を作る
-        let input_full_range = if let Some(contents) = cont_input_contents.find_mut(id) {
+        let input_full_range = if let Some(contents) = target.cont_inputs.find_mut(e) {
             let raw_text = contents.to_michiu();
             let full_range = ByteIndex(0)..raw_text.byte_len();
 
@@ -515,201 +499,140 @@ impl TextEditStore {
         };
 
         if let Some(full_range) = input_full_range {
-            edit_selections.insert(id, full_range);
+            target.edit_text_selections.insert(e, full_range);
 
             TextEditStore::update_selection_rects(
-                id,
+                e,
                 &buffer,
-                edit_selected_rects,
-                edit_selections,
-                cont_input_contents,
+                target.edit_selected_rects,
+                target.edit_text_selections,
+                target.cont_inputs,
             );
 
             TextEditStore::apply_input_update(
-                id,
+                e,
                 InputOp::SelectAll,
-                win_scale_factor,
-                win_last_size,
-                sys_text_engine,
-                sys_text_buffers,
-                cont_text_contents,
-                cont_input_contents,
-                cont_text_spans,
-                topo_active_masks,
-                topo_parents,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                bar_styles,
-                lay_taffy_nodes,
-                lay_resolved_basic,
-                lay_resolved_flex,
-                rnd_dirty_entities,
-                rnd_visual,
-                rnd_base_visual,
-                sc_offsets,
-                edit_selections,
-                edit_selected_rects,
-                out_rects,
-                sc_sizes,
-                debug,
+                target.narrow(),
+                deps.narrow(),
             );
         } else {
             // 通常のテキスト要素
-            let text_len = cont_text_contents.at(id).byte_len();
-            edit_selections.insert(id, ByteIndex(0)..text_len);
+            let text_len = target.cont_texts.at(e).byte_len();
+            target
+                .edit_text_selections
+                .insert(e, ByteIndex(0)..text_len);
             TextEditStore::update_selection_rects(
-                id,
+                e,
                 &buffer,
-                edit_selected_rects,
-                edit_selections,
-                cont_input_contents,
+                target.edit_selected_rects,
+                target.edit_text_selections,
+                target.cont_inputs,
             );
-            RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
+            RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
         }
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn apply_input_update(
-        id: Entity,
+        e: Entity,
         op: InputOp,
-        win_scale_factor: WindowScaleFactor,
-        win_last_size: WindowLastSize,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBuffers,
-        cont_text_contents: &mut ContTexts,
-        cont_input_contents: &mut ContInputs,
-        cont_text_spans: &ContTextSpans,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        lay_resolved_flex: &LayoutResolvedFlexes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        rnd_visual: &mut RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        sc_offsets: &mut ScrollOffsets,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
-        out_rects: &OutRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            RenderVisuals,
+            ScrollOffsets,
+            EditTextSelections,
+            EditSelectedRects,
+        )>,
+        deps: ViewRef<(
+            WindowScaleFactor,
+            WindowLastSize,
+            SysTextBuffers,
+            ContTextSpans,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) {
         // 直前までハイライトが描画されていたか
-        let has_selection_before = edit_selected_rects.contains_key(id);
-
+        let has_before = target.edit_selected_rects.contains_key(e);
         // 現在（操作後）に範囲選択されているか
-        let has_selection_after = cont_input_contents
-            .get(id)
+        let has_after = target
+            .cont_inputs
+            .get(e)
             .is_some_and(|c| c.selected_range.start != c.selected_range.end);
 
         // 選択範囲の描画を更新
-        if has_selection_before || has_selection_after {
-            let auto_wrap = rnd_visual.auto_wrap(id);
-            let resolved_geom =
-                ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
-            let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+        if has_before || has_after {
+            let auto_wrap = target.render_visuals.auto_wrap(e);
+            let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
+            let resolved_geom = ResolvedGeometry::resolved_new(e, sub_deps);
+            let max_width = resolved_geom.calc_max_width(auto_wrap);
 
             let buffer =
-                SystemStore::get_or_create_text_buffer(id, max_width_opt, sys_text_buffers, || {
-                    let text = cont_text_contents.at(id);
-                    let font = rnd_visual.font(id);
-                    let spans = cont_text_spans.span(id);
-                    let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
-                    sys_text_engine.create_buffer(
+                SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
+                    let text = target.cont_texts.at(e);
+                    let font = target.render_visuals.font(e);
+                    let spans = deps.cont_text_spans.span(e);
+                    let flex =
+                        deps.layout_resolved_flexes
+                            .find_or(e, &DEFAULT_FLEX, deps.debug_store);
+                    target.sys_text_engine.create_buffer(
                         text,
                         &font,
                         flex.text_align,
-                        max_width_opt,
+                        max_width,
                         auto_wrap,
                         spans,
                     )
                 });
             TextEditStore::update_selection_rects(
-                id,
+                e,
                 &buffer,
-                edit_selected_rects,
-                edit_selections,
-                cont_input_contents,
+                target.edit_selected_rects,
+                target.edit_text_selections,
+                target.cont_inputs,
             );
         }
 
-        if let Some(c) = cont_input_contents.find_mut(id) {
+        if let Some(c) = target.cont_inputs.find_mut(e) {
             c.needs_scroll_to_caret = true;
         }
 
         match op {
             // コンテンツのサイズに変動がない（Taffyレイアウトの再計算が不要）操作
             InputOp::MousePress | InputOp::ArrowMove | InputOp::SelectAll => {
-                TextEditStore::update_input_caret_position(
-                    id,
-                    win_scale_factor,
-                    win_last_size,
-                    sys_text_engine,
-                    sys_text_buffers,
-                    cont_text_contents,
-                    cont_input_contents,
-                    cont_text_spans,
-                    topo_active_masks,
-                    topo_parents,
-                    lay_dirty_entities,
-                    lay_taffy_tree,
-                    bar_styles,
-                    lay_taffy_nodes,
-                    lay_resolved_basic,
-                    lay_resolved_flex,
-                    rnd_visual,
-                    rnd_base_visual,
-                    sc_offsets,
-                    edit_selections,
-                    out_rects,
-                    sc_sizes,
-                    debug,
-                );
-                RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
+                TextEditStore::update_input_caret_position(e, target.narrow(), deps.narrow());
+                RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
             }
 
             // Taffy計算前に表示用テキストの同期が必須
             // 未確定文字の伸縮時はシグナルが更新されないため ImeUpdated を含める
             InputOp::Init | InputOp::TextEffect | InputOp::ImeUpdated => {
                 // IMEやタイピング中の古いキャッシュを破棄
-                SystemStore::clear_text_buffer_cache(id, sys_text_buffers);
-                TextEditStore::update_input_caret_position(
-                    id,
-                    win_scale_factor,
-                    win_last_size,
-                    sys_text_engine,
-                    sys_text_buffers,
-                    cont_text_contents,
-                    cont_input_contents,
-                    cont_text_spans,
-                    topo_active_masks,
-                    topo_parents,
-                    lay_dirty_entities,
-                    lay_taffy_tree,
-                    bar_styles,
-                    lay_taffy_nodes,
-                    lay_resolved_basic,
-                    lay_resolved_flex,
-                    rnd_visual,
-                    rnd_base_visual,
-                    sc_offsets,
-                    edit_selections,
-                    out_rects,
-                    sc_sizes,
-                    debug,
-                );
+                SystemStore::clear_text_buffer_cache(e, deps.narrow());
+                TextEditStore::update_input_caret_position(e, target.narrow(), deps.narrow());
                 TopologyStore::mark_dirty(
-                    id,
-                    topo_active_masks,
-                    topo_parents,
-                    lay_dirty_entities,
-                    lay_taffy_tree,
-                    lay_taffy_nodes,
-                    rnd_dirty_entities,
-                    debug,
+                    e,
+                    target.topo_masks,
+                    deps.topo_parents,
+                    target.layout_dirty_entities,
+                    target.layout_taffy_tree,
+                    deps.layout_taffy_nodes,
+                    target.render_dirty_entities,
+                    deps.debug_store,
                 );
             }
 
@@ -723,16 +646,16 @@ impl TextEditStore {
             | InputOp::Undo
             | InputOp::Redo => {
                 // IMEやタイピング中の古いキャッシュを破棄
-                SystemStore::clear_text_buffer_cache(id, sys_text_buffers);
+                SystemStore::clear_text_buffer_cache(e, deps.narrow());
                 TopologyStore::mark_dirty(
-                    id,
-                    topo_active_masks,
-                    topo_parents,
-                    lay_dirty_entities,
-                    lay_taffy_tree,
-                    lay_taffy_nodes,
-                    rnd_dirty_entities,
-                    debug,
+                    e,
+                    target.topo_masks,
+                    deps.topo_parents,
+                    target.layout_dirty_entities,
+                    target.layout_taffy_tree,
+                    deps.layout_taffy_nodes,
+                    target.render_dirty_entities,
+                    deps.debug_store,
                 );
             }
         }
@@ -740,65 +663,57 @@ impl TextEditStore {
 
     /// 現在のテキスト・IME状態・フォントサイズから、
     /// キャレットの物理座標や最終表示テキスト、レイアウト矩形を正確に再計算して `SoA` を更新。
+    #[view_fn]
     pub(crate) fn update_input_caret_position(
-        id: Entity,
-        win_scale_factor: WindowScaleFactor,
-        win_last_size: WindowLastSize,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBuffers,
-        cont_text_contents: &mut ContTexts,
-        cont_input_contents: &mut ContInputs,
-        cont_text_spans: &ContTextSpans,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        lay_resolved_flex: &LayoutResolvedFlexes,
-        rnd_visual: &mut RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        sc_offsets: &mut ScrollOffsets,
-        edit_selections: &mut EditTextSelections,
-        out_rects: &OutRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderVisuals,
+            ScrollOffsets,
+            EditTextSelections,
+        )>,
+        deps: ViewRef<(
+            WindowScaleFactor,
+            WindowLastSize,
+            SysTextBuffers,
+            ContTextSpans,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) {
-        let ime_caret_info = TextEditStore::ime_caret_info(
-            id,
-            sys_text_engine,
-            sys_text_buffers,
-            cont_text_contents,
-            cont_input_contents,
-            cont_text_spans,
-            lay_resolved_basic,
-            lay_resolved_flex,
-            rnd_visual,
-            rnd_base_visual,
-            edit_selections,
-            out_rects,
-            sc_offsets,
-            debug,
-        );
+        let debug = deps.debug_store;
+
+        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let ime_caret_info = TextEditStore::ime_caret_info(e, sub_target, sub_deps);
 
         let Some((caret, caret_offset, is_multiline)) = ime_caret_info else {
             return;
         };
-        let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
 
-        let resolved_geom =
-            ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
+        let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
+        let geom = ResolvedGeometry::resolved_new(e, sub_deps.narrow());
 
         // キャレットがあるなら Some のはず
-        let contents = cont_input_contents.at_mut(id);
+        let contents = target.cont_inputs.at_mut(e);
 
         let should_scroll = contents.needs_scroll_to_caret;
 
-        let mut scroll_offset = sc_offsets.find_or_default(id, debug);
+        let mut scroll_offset = target.scroll_offsets.find_or_default(e, debug);
 
-        if should_scroll && resolved_geom.rect.width > 0.0 && resolved_geom.rect.height > 0.0 {
-            let viewport = resolved_geom.viewport_size();
+        if should_scroll && geom.rect.width > 0.0 && geom.rect.height > 0.0 {
+            let viewport = geom.viewport_size();
 
             let text_size = if let Some(layout_rect) = contents.last_layout {
                 TextLayoutSize::new(layout_rect.width, layout_rect.height, None)
@@ -806,23 +721,20 @@ impl TextEditStore {
                 TextLayoutSize::DEFAULT
             };
 
-            let align_offset =
-                resolved_geom.calc_align_offset(text_size, flex.text_align, flex.align_items);
-
+            let align_offset = geom.calc_align_offset(text_size, flex.text_align, flex.align_items);
             let aligned_caret_x = caret.x + align_offset.x;
             let aligned_caret_y = caret.y + align_offset.y;
 
             // マージンを設定するとキー移動時にキャレット位置がずれるため削除
             // let margin_x = 0.0; // 左右端のあそび（マージン）
 
-            // 1. 横方向スクロール (X軸)
+            // 横方向スクロール (X軸)
             if aligned_caret_x < scroll_offset.x {
                 scroll_offset.x = aligned_caret_x.max(0.0);
             } else if aligned_caret_x + caret.width > scroll_offset.x + viewport.width {
                 scroll_offset.x = (aligned_caret_x + caret.width - viewport.width).max(0.0);
             }
-
-            // 2. 縦方向スクロール (Y軸 - マルチラインのみ)
+            // 縦方向スクロール (Y軸 - マルチラインのみ)
             if is_multiline {
                 if aligned_caret_y < scroll_offset.y {
                     scroll_offset.y = aligned_caret_y.max(0.0);
@@ -833,31 +745,21 @@ impl TextEditStore {
                 scroll_offset.y = 0.0;
             }
 
-            let target = ViewMut::from((
-                topo_active_masks,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                bar_styles,
-                sc_offsets,
-            ));
-            let deps = ViewRef::from((
-                &win_last_size,
-                topo_parents,
-                lay_taffy_nodes,
-                lay_resolved_basic,
-                out_rects,
-                sc_sizes,
-                debug,
-            ));
-            ScrollStore::scroll_to(id, scroll_offset.x, scroll_offset.y, target, deps);
-
             contents.needs_scroll_to_caret = false;
+
+            ScrollStore::scroll_to(
+                e,
+                scroll_offset.x,
+                scroll_offset.y,
+                target.narrow(),
+                deps.narrow(),
+            );
         }
 
         // IMM32 による IME 変換候補ウィンドウの位置同期を自動実行
         SystemStore::sync_imm_window_position(
-            &resolved_geom,
-            win_scale_factor.0,
+            &geom,
+            *deps.window_scale_factor,
             caret,
             caret_offset,
             scroll_offset,
@@ -865,25 +767,32 @@ impl TextEditStore {
     }
 
     #[inline]
+    #[view_fn]
     pub(crate) fn ime_caret_info(
-        id: Entity,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBuffers,
-        cont_text_contents: &mut ContTexts,
-        cont_input_contents: &mut ContInputs,
-        cont_text_spans: &ContTextSpans,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        lay_resolved_flex: &LayoutResolvedFlexes,
-        rnd_visual: &mut RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        edit_selections: &mut EditTextSelections,
-        out_rects: &OutRects,
-        sc_offsets: &ScrollOffsets,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            RenderVisuals,
+            EditTextSelections,
+        )>,
+        deps: ViewRef<(
+            SysTextBuffers,
+            ContTextSpans,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollOffsets,
+            DebugStore,
+        )>,
     ) -> Option<(LayoutRect, f32, bool)> {
-        let contents = cont_input_contents.find_mut(id)?;
+        let contents = target.cont_inputs.find_mut(e)?;
         // 入力エンジン側の最新カーソル位置を描画SoA側に同期
-        edit_selections.insert(id, contents.selected_range.clone());
+        target
+            .edit_text_selections
+            .insert(e, contents.selected_range.clone());
 
         let text_val = contents.to_michiu();
 
@@ -944,24 +853,25 @@ impl TextEditStore {
             text_val_for_display.to_string().into()
         };
 
-        cont_text_contents.insert(id, display_text.clone());
+        target.cont_texts.insert(e, display_text.clone());
 
-        let auto_wrap = rnd_visual.auto_wrap(id);
-        let resolved_geom =
-            ResolvedGeometry::resolved(id, sc_offsets, lay_resolved_basic, out_rects, debug);
-        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+        let auto_wrap = target.render_visuals.auto_wrap(e);
+        let geom = ResolvedGeometry::resolved_new(e, deps.narrow());
+        let max_width = geom.calc_max_width(auto_wrap);
 
         let buffer =
-            SystemStore::get_or_create_text_buffer(id, max_width_opt, sys_text_buffers, || {
-                let text = cont_text_contents.at(id);
-                let font = rnd_visual.font(id);
-                let spans = cont_text_spans.span(id);
-                let flex = lay_resolved_flex.find_or(id, &DEFAULT_FLEX, debug);
-                sys_text_engine.create_buffer(
+            SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
+                let text = target.cont_texts.at(e);
+                let font = target.render_visuals.font(e);
+                let spans = deps.cont_text_spans.span(e);
+                let flex = deps
+                    .layout_resolved_flexes
+                    .find_or(e, &DEFAULT_FLEX, deps.debug_store);
+                target.sys_text_engine.create_buffer(
                     text,
                     &font,
                     flex.text_align,
-                    max_width_opt,
+                    max_width,
                     auto_wrap,
                     spans,
                 )
@@ -1014,9 +924,9 @@ impl TextEditStore {
         contents.current_line_index = curr_line;
 
         // 最終表示用テキストを Context 側に反映
-        cont_text_contents.insert(id, display_text);
+        target.cont_texts.insert(e, display_text);
 
-        let visual = rnd_visual.find_mut(id)?;
+        let visual = target.render_visuals.find_mut(e)?;
         let is_ime_active = contents
             .ime_state
             .as_ref()
@@ -1026,8 +936,9 @@ impl TextEditStore {
             // 確定文字列が空で、かつ未確定文字列も存在しない状態のみグレー表示
             visual.text_color = contents.placeholder_color;
         } else {
-            let base_color = rnd_base_visual
-                .get(id)
+            let base_color = deps
+                .render_base_visuals
+                .get(e)
                 .and_then(|v| v.text_color)
                 .unwrap_or(Color::WHITE);
             visual.text_color = Some(base_color);
@@ -1048,34 +959,8 @@ impl TextEditStore {
 
 impl Context {
     #[inline]
-    pub(crate) fn apply_input_update(&mut self, id: Entity, op: InputOp) {
-        TextEditStore::apply_input_update(
-            id,
-            op,
-            self.window.win_scale_factor,
-            self.window.win_last_size,
-            &mut self.system.sys_text_engine,
-            &self.system.sys_text_buffers,
-            &mut self.contents.cont_text_contents,
-            &mut self.contents.cont_input_contents,
-            &self.contents.cont_text_spans,
-            &mut self.topology.topo_active_masks,
-            &self.topology.topo_parents,
-            &mut self.layouts.lay_dirty_entities,
-            &mut self.layouts.lay_taffy_tree,
-            &mut self.layouts.scrollbar.bar_styles,
-            &self.layouts.lay_taffy_nodes,
-            &self.layouts.lay_resolved_basic,
-            &self.layouts.lay_resolved_flex,
-            &mut self.renders.rnd_dirty_entities,
-            &mut self.renders.rnd_visual,
-            &self.renders.rnd_base_visual,
-            &mut self.states.scroll.sc_offsets,
-            &mut self.states.edit.edit_selections,
-            &mut self.states.edit.edit_selected_rects,
-            &self.outputs.out_rects,
-            &self.states.scroll.sc_sizes,
-            &self.debug,
-        );
+    pub(crate) fn apply_input_update(&mut self, e: Entity, op: InputOp) {
+        let (target, deps) = self.borrow();
+        TextEditStore::apply_input_update(e, op, target, deps);
     }
 }

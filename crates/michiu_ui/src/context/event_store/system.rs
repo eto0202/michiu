@@ -558,37 +558,11 @@ impl EventStore {
             &cx.contents.cont_input_contents,
         );
 
-        if let Some(contents) = cx.contents.cont_input_contents.find_mut(target_e) {
+        if let Some(contents) = borrow_mut!(cx, ContInputs).find_mut(target_e) {
             contents.selected_range = range;
             contents.selection_reversed = false; // キャレットは右端に配置
-            TextEditStore::apply_input_update(
-                target_e,
-                InputOp::MousePress,
-                cx.window.win_scale_factor,
-                cx.window.win_last_size,
-                &mut cx.system.sys_text_engine,
-                &cx.system.sys_text_buffers,
-                &mut cx.contents.cont_text_contents,
-                &mut cx.contents.cont_input_contents,
-                &cx.contents.cont_text_spans,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.scrollbar.bar_styles,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_resolved_basic,
-                &cx.layouts.lay_resolved_flex,
-                &mut cx.renders.rnd_dirty_entities,
-                &mut cx.renders.rnd_visual,
-                &cx.renders.rnd_base_visual,
-                &mut cx.states.scroll.sc_offsets,
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selected_rects,
-                &cx.outputs.out_rects,
-                &cx.states.scroll.sc_sizes,
-                &cx.debug,
-            );
+            let (target, deps) = cx.borrow();
+            TextEditStore::apply_input_update(target_e, InputOp::MousePress, target, deps);
         } else {
             RenderStore::mark_render_dirty(
                 target_e,
@@ -660,67 +634,36 @@ impl EventStore {
         state: ElementState,
         modifiers: Modifiers,
     ) {
+        let is_pressed = state == ElementState::Pressed;
+
         // Tabキー押下時は個別のフォーカス対象へのイベント配信前に巡回処理を実行
-        if state == ElementState::Pressed && key == VirtualKey::TAB {
+        if is_pressed && key == VirtualKey::TAB {
             EventStore::cycle_keyboard_focus_internal(cx, modifiers.shift);
             return;
         }
-
-        let Some(focused_id) = cx.events.evt_interaction_states.focused else {
+        let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
             return;
         };
-
         // フォーカス中に Enter または Space が押されたらクリックをエミュレート
-        if state == ElementState::Pressed && (key == VirtualKey::RETURN || key == VirtualKey::SPACE)
-        {
-            let has_input_contents = cx
-                .topology
-                .topo_active_masks
-                .at(focused_id)
-                .has_input_content();
-
+        if is_pressed && (key == VirtualKey::RETURN || key == VirtualKey::SPACE) {
+            let has_input_contents = borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content();
             if !has_input_contents {
-                handle_on_click(cx, focused_id);
+                handle_on_click(cx, focused_e);
                 return;
             }
         }
 
         // 内部で完結する全選択（Ctrl+A）のみを自動処理
-        if state == ElementState::Pressed && modifiers.ctrl && key == VirtualKey::A {
-            let user_select = cx.renders.rnd_visual.user_select(focused_id);
+        if is_pressed && modifiers.ctrl && key == VirtualKey::A {
+            let user_select = borrow_ref!(cx, RenderVisuals).user_select(focused_e);
             if user_select == UserSelect::Text {
-                TextEditStore::handle_select_all(
-                    focused_id,
-                    cx.window.win_scale_factor,
-                    cx.window.win_last_size,
-                    &mut cx.system.sys_text_engine,
-                    &cx.system.sys_text_buffers,
-                    &mut cx.contents.cont_text_contents,
-                    &mut cx.contents.cont_input_contents,
-                    &cx.contents.cont_text_spans,
-                    &mut cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
-                    &mut cx.layouts.lay_dirty_entities,
-                    &mut cx.layouts.lay_taffy_tree,
-                    &mut cx.layouts.scrollbar.bar_styles,
-                    &cx.layouts.lay_taffy_nodes,
-                    &cx.layouts.lay_resolved_basic,
-                    &cx.layouts.lay_resolved_flex,
-                    &mut cx.renders.rnd_dirty_entities,
-                    &mut cx.renders.rnd_visual,
-                    &cx.renders.rnd_base_visual,
-                    &mut cx.states.scroll.sc_offsets,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selected_rects,
-                    &cx.outputs.out_rects,
-                    &cx.states.scroll.sc_sizes,
-                    &cx.debug,
-                );
+                let (target, deps) = cx.borrow();
+                TextEditStore::handle_select_all(focused_e, target, deps);
                 return;
             }
         }
         // それ以外の通常のキー入力
-        handle_on_keyboard_input(cx, focused_id, key, modifiers, state);
+        handle_on_keyboard_input(cx, focused_e, key, modifiers, state);
     }
 
     /// キーボードフォーカスを次の適格な要素へ巡回
@@ -792,12 +735,13 @@ impl EventStore {
     }
 
     fn handle_paste(
-        focused_id: Entity,
+        focused_e: Entity,
         text: &MichiuString,
-        contents: &mut InputContents,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
+        target: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
     ) {
+        let (inputs, selections, rects) = target.unpack();
+        let contents = inputs.at_mut(focused_e); // マスクがあるなら Some のはず
+
         let text_val = contents.to_michiu();
         let range = contents.selected_range.clone();
 
@@ -843,86 +787,24 @@ impl EventStore {
 
         let new_range = new_caret..new_caret;
         contents.selected_range = new_range.clone();
-        edit_selections.insert(focused_id, new_range);
-        edit_selected_rects.remove(focused_id);
+        selections.insert(focused_e, new_range);
+        rects.remove(focused_e);
     }
 
     #[track_caller]
     pub(crate) fn inject_paste(cx: &mut Context, text: &MichiuString) {
-        let Some(focused_id) = cx.events.evt_interaction_states.focused else {
+        let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
             return;
         };
-        if !cx
-            .topology
-            .topo_active_masks
-            .at(focused_id)
-            .has_input_content()
-        {
+        if !borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content() {
             return;
         }
-        // マスクがあるなら Some のはず
-        let contents = cx.contents.cont_input_contents.at_mut(focused_id);
 
-        EventStore::handle_paste(
-            focused_id,
-            text,
-            contents,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-        );
-        TextEditStore::update_input_caret_position(
-            focused_id,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
-            &mut cx.system.sys_text_engine,
-            &cx.system.sys_text_buffers,
-            &mut cx.contents.cont_text_contents,
-            &mut cx.contents.cont_input_contents,
-            &cx.contents.cont_text_spans,
-            &mut cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_dirty_entities,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.scrollbar.bar_styles,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_resolved_basic,
-            &cx.layouts.lay_resolved_flex,
-            &mut cx.renders.rnd_visual,
-            &cx.renders.rnd_base_visual,
-            &mut cx.states.scroll.sc_offsets,
-            &mut cx.states.edit.edit_selections,
-            &cx.outputs.out_rects,
-            &cx.states.scroll.sc_sizes,
-            &cx.debug,
-        );
-        TextEditStore::apply_input_update(
-            focused_id,
-            InputOp::Paste,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
-            &mut cx.system.sys_text_engine,
-            &cx.system.sys_text_buffers,
-            &mut cx.contents.cont_text_contents,
-            &mut cx.contents.cont_input_contents,
-            &cx.contents.cont_text_spans,
-            &mut cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_dirty_entities,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.scrollbar.bar_styles,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_resolved_basic,
-            &cx.layouts.lay_resolved_flex,
-            &mut cx.renders.rnd_dirty_entities,
-            &mut cx.renders.rnd_visual,
-            &cx.renders.rnd_base_visual,
-            &mut cx.states.scroll.sc_offsets,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-            &cx.outputs.out_rects,
-            &cx.states.scroll.sc_sizes,
-            &cx.debug,
-        );
+        EventStore::handle_paste(focused_e, text, cx.borrow());
+        let (target, deps) = cx.borrow();
+        TextEditStore::update_input_caret_position(focused_e, target, deps);
+        let (target, deps) = cx.borrow();
+        TextEditStore::apply_input_update(focused_e, InputOp::Paste, target, deps);
     }
 
     fn handle_undo(
@@ -974,34 +856,8 @@ impl EventStore {
             .edit_selection_start_index
             .insert(focused_id, prev_sel.start);
 
-        TextEditStore::apply_input_update(
-            focused_id,
-            InputOp::Undo,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
-            &mut cx.system.sys_text_engine,
-            &cx.system.sys_text_buffers,
-            &mut cx.contents.cont_text_contents,
-            &mut cx.contents.cont_input_contents,
-            &cx.contents.cont_text_spans,
-            &mut cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_dirty_entities,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.scrollbar.bar_styles,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_resolved_basic,
-            &cx.layouts.lay_resolved_flex,
-            &mut cx.renders.rnd_dirty_entities,
-            &mut cx.renders.rnd_visual,
-            &cx.renders.rnd_base_visual,
-            &mut cx.states.scroll.sc_offsets,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-            &cx.outputs.out_rects,
-            &cx.states.scroll.sc_sizes,
-            &cx.debug,
-        );
+        let (target, deps) = cx.borrow();
+        TextEditStore::apply_input_update(focused_id, InputOp::Undo, target, deps);
     }
 
     fn handle_redo(
@@ -1050,34 +906,8 @@ impl EventStore {
             &mut cx.states.edit.edit_selection_start_index,
         );
 
-        TextEditStore::apply_input_update(
-            focused_id,
-            InputOp::Redo,
-            cx.window.win_scale_factor,
-            cx.window.win_last_size,
-            &mut cx.system.sys_text_engine,
-            &cx.system.sys_text_buffers,
-            &mut cx.contents.cont_text_contents,
-            &mut cx.contents.cont_input_contents,
-            &cx.contents.cont_text_spans,
-            &mut cx.topology.topo_active_masks,
-            &cx.topology.topo_parents,
-            &mut cx.layouts.lay_dirty_entities,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.scrollbar.bar_styles,
-            &cx.layouts.lay_taffy_nodes,
-            &cx.layouts.lay_resolved_basic,
-            &cx.layouts.lay_resolved_flex,
-            &mut cx.renders.rnd_dirty_entities,
-            &mut cx.renders.rnd_visual,
-            &cx.renders.rnd_base_visual,
-            &mut cx.states.scroll.sc_offsets,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-            &cx.outputs.out_rects,
-            &cx.states.scroll.sc_sizes,
-            &cx.debug,
-        );
+        let (target, deps) = cx.borrow();
+        TextEditStore::apply_input_update(focused_id, InputOp::Redo, target, deps);
     }
 
     fn inject_cut_internal(
@@ -1140,34 +970,8 @@ impl EventStore {
                 &mut cx.states.edit.edit_selections,
                 &mut cx.states.edit.edit_selected_rects,
             );
-            TextEditStore::apply_input_update(
-                focused_id,
-                InputOp::Cut,
-                cx.window.win_scale_factor,
-                cx.window.win_last_size,
-                &mut cx.system.sys_text_engine,
-                &cx.system.sys_text_buffers,
-                &mut cx.contents.cont_text_contents,
-                &mut cx.contents.cont_input_contents,
-                &cx.contents.cont_text_spans,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.scrollbar.bar_styles,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_resolved_basic,
-                &cx.layouts.lay_resolved_flex,
-                &mut cx.renders.rnd_dirty_entities,
-                &mut cx.renders.rnd_visual,
-                &cx.renders.rnd_base_visual,
-                &mut cx.states.scroll.sc_offsets,
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selected_rects,
-                &cx.outputs.out_rects,
-                &cx.states.scroll.sc_sizes,
-                &cx.debug,
-            );
+            let (target, deps) = cx.borrow();
+            TextEditStore::apply_input_update(focused_id, InputOp::Cut, target, deps);
         }
         // Input・非Inputに関わらず切り出されたテキストを返す
         Some(cut_text.into())

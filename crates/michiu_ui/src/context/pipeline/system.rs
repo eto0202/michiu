@@ -149,7 +149,7 @@ impl Pipeline {
                     EventStore::inject_keyboard_key(cx, key, state, modifiers);
                 }
                 EventAction::Character(c) => {
-                    let Some(focused_id) = borrow_ref!(cx, EventInteractionStates).focused else {
+                    let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
                         return;
                     };
 
@@ -158,10 +158,10 @@ impl Pipeline {
                         event_trace = TraceEventList::Character { char: c };
                     }
 
-                    handle_on_char_input(cx, focused_id, c);
+                    handle_on_char_input(cx, focused_e, c);
                 }
                 EventAction::Ime(ime_state) => {
-                    let Some(focused_id) = borrow_ref!(cx, EventInteractionStates).focused else {
+                    let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
                         return;
                     };
 
@@ -180,10 +180,10 @@ impl Pipeline {
                         };
                     }
 
-                    handle_on_ime(cx, focused_id, ime_state);
+                    handle_on_ime(cx, focused_e, ime_state);
                 }
                 EventAction::FileDropped(path_bufs) => {
-                    let Some(target_id) = borrow_ref!(cx, EventInteractionStates).hovered else {
+                    let Some(hovered_e) = borrow_ref!(cx, EventInteractionStates).hovered else {
                         return;
                     };
 
@@ -194,7 +194,7 @@ impl Pipeline {
                         };
                     }
 
-                    handle_on_file_dropped(cx, target_id, path_bufs);
+                    handle_on_file_dropped(cx, hovered_e, path_bufs);
                 }
                 EventAction::Paste(text) => {
                     #[cfg(feature = "trace-lifecycle")]
@@ -554,38 +554,11 @@ impl Pipeline {
 
         // リサイズ追従に伴い、インプットのキャレット・選択ハイライトを同期
         // フォーカスを得ている入力要素のみ、レイアウト確定後にキャレット・スクロールを同期
-        if let Some(focused_id) = cx.events.evt_interaction_states.focused
-            && cx
-                .topology
-                .topo_active_masks
-                .at(focused_id)
-                .has_input_content()
+        if let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused
+            && borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content()
         {
-            TextEditStore::update_input_caret_position(
-                focused_id,
-                cx.window.win_scale_factor,
-                cx.window.win_last_size,
-                &mut cx.system.sys_text_engine,
-                &cx.system.sys_text_buffers,
-                &mut cx.contents.cont_text_contents,
-                &mut cx.contents.cont_input_contents,
-                &cx.contents.cont_text_spans,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.scrollbar.bar_styles,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_resolved_basic,
-                &cx.layouts.lay_resolved_flex,
-                &mut cx.renders.rnd_visual,
-                &cx.renders.rnd_base_visual,
-                &mut cx.states.scroll.sc_offsets,
-                &mut cx.states.edit.edit_selections,
-                &cx.outputs.out_rects,
-                &cx.states.scroll.sc_sizes,
-                &cx.debug,
-            );
+            let (target, deps) = cx.borrow();
+            TextEditStore::update_input_caret_position(focused_e, target, deps);
         }
 
         #[cfg(feature = "trace-lifecycle")]

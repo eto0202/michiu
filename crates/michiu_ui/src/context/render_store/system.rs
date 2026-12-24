@@ -1064,7 +1064,7 @@ impl RenderStore {
             }
 
             if font_changed {
-                SystemStore::clear_text_buffer_cache(e, sys_text_buffers);
+                SystemStore::clear_text_buffer_cache(e, sys_text_buffers.into());
                 LayoutStore::mark_layout_dirty(
                     e,
                     topo_active_masks,

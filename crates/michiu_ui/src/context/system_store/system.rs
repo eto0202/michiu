@@ -1,7 +1,7 @@
 use crate::{
     ContInputs, ContTextSpans, ContTexts, Entity, LayoutPoint, LayoutRect, LayoutResolvedFlexes,
     MichiuSoA, RenderVisuals, ResolvedGeometry, SysTextBuffers, SysTextEngine, SystemStore,
-    TextLayoutSize, WindowDefaultHimc,
+    TextLayoutSize, WindowDefaultHimc, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
 use michiu_view::{ViewMut, ViewRef};
@@ -18,8 +18,8 @@ use windows::Win32::UI::Input::{
 impl SystemStore {
     /// テキスト変更やスタイル更新時にキャッシュを安全に破棄します。
     #[inline]
-    pub(crate) fn clear_text_buffer_cache(id: Entity, sys_text_buffers: &SysTextBuffers) {
-        sys_text_buffers.borrow_mut().remove(id);
+    pub(crate) fn clear_text_buffer_cache(e: Entity, deps: ViewRef<SysTextBuffers>) {
+        deps.borrow_mut().remove(e);
     }
 
     /// キャッシュされたレイアウトがあればそれを返し、無ければ安全に生成して保持。
@@ -51,7 +51,7 @@ impl SystemStore {
             }
         }
 
-        SystemStore::clear_text_buffer_cache(id, sys_text_buffers);
+        SystemStore::clear_text_buffer_cache(id, sys_text_buffers.into());
         let buffer = Rc::new(create_buffer());
         sys_text_buffers.borrow_mut().insert(id, buffer.clone());
         buffer
@@ -61,7 +61,7 @@ impl SystemStore {
     #[inline]
     pub(crate) fn sync_imm_window_position(
         geom: &ResolvedGeometry,
-        scale: f32,
+        win_scale: WindowScaleFactor,
         caret: LayoutRect,
         caret_offset: f32,
         scroll: LayoutPoint,
@@ -79,6 +79,7 @@ impl SystemStore {
         let rect = geom.rect;
         let border = geom.border;
         let padding = geom.padding;
+        let scale = win_scale.0;
 
         // スクロールオフセット（scroll.x / scroll.y）を正確に引いた実座標で同期
         let caret_phys_x =

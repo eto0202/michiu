@@ -1017,7 +1017,7 @@ impl Entity {
                 .topo_active_masks
                 .at_mut(id)
                 .set(ComponentMask::COMP_TEXT_CONTENT);
-            SystemStore::clear_text_buffer_cache(id, &cx.system.sys_text_buffers);
+            SystemStore::clear_text_buffer_cache(id, cx.borrow());
             cx.mark_dirty(id);
         })
     }
