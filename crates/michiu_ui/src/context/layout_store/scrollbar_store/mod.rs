@@ -148,7 +148,7 @@ impl ScrollbarStyle {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum ScrollbarComponent {
+pub(crate) enum ScrollbarComponent {
     VThumb,
     HThumb,
     VTrack,

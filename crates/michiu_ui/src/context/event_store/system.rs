@@ -334,9 +334,8 @@ impl EventStore {
         if button == MouseButton::Left
             && let Some((id, dir)) = borrow_ref!(cx, ResizeActiveHover).0
         {
-            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                ResizeStore::state_pressed_resize_drag(id, dir, target, deps);
-            });
+            let (target, deps) = cx.borrow();
+            ResizeStore::state_pressed_resize_drag(id, dir, target, deps);
             RenderStore::mark_render_dirty(
                 id,
                 &mut cx.topology.topo_active_masks,
@@ -349,9 +348,9 @@ impl EventStore {
         if let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
             && let Some(cur) = current
         {
-            let clicked_scrollbar = cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                ScrollbarStore::hit_decision_entity_scrollbar(cur, pointer_pos, target, deps)
-            });
+            let (target, deps) = cx.borrow();
+            let clicked_scrollbar =
+                ScrollbarStore::hit_decision_entity_scrollbar(cur, pointer_pos, target, deps);
             if clicked_scrollbar {
                 return; // スクロールバー上の場合は背後への透過を防ぐ
             }
@@ -374,10 +373,9 @@ impl EventStore {
             && !is_input
             && let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
         {
-            cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-                let has_shift = modifiers.shift;
-                TextEditStore::handle_user_select_text(cur, pointer_pos, has_shift, target, deps);
-            });
+            let has_shift = modifiers.shift;
+            let (target, deps) = cx.borrow();
+            TextEditStore::handle_user_select_text(cur, pointer_pos, has_shift, target, deps);
         }
 
         // フォーカスの解決
