@@ -145,7 +145,7 @@ pub use content_store::*;
 pub use debug_store::*;
 pub use event_store::*;
 pub use layout_store::*;
-use michiu_view::{ViewStore, prelude::ViewStoreExt};
+use michiu_view::{ViewStore, borrow_ref, prelude::ViewStoreExt};
 pub use output_store::*;
 pub use pipeline::*;
 pub use reactive_store::*;
@@ -1541,22 +1541,15 @@ impl Context {
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
     #[inline]
     pub fn try_find_root(&self) -> Option<Entity> {
-        TopologyStore::find_root(
-            &self.topology.topo_entities,
-            &self.topology.topo_parents,
-            &self.topology.topo_flat_dfs_sequence,
-        )
+        TopologyStore::find_root(self.borrow_ref())
     }
 
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
     #[inline]
     pub fn find_root(&self) -> Entity {
-        TopologyStore::find_root(
-            &self.topology.topo_entities,
-            &self.topology.topo_parents,
-            &self.topology.topo_flat_dfs_sequence,
-        )
-        .unwrap_or_trace(None, &self.debug, || MichiuUiError::RootEntityNotFound)
+        let debug = borrow_ref!(self, DebugStore);
+        TopologyStore::find_root(self.borrow_ref())
+            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound)
     }
 
     /// Retrieves the coordinates of the current pointer.

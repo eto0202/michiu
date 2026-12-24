@@ -458,13 +458,14 @@ fn test_find_root() {
     let mut dfs_seq = TopoFlatDfsSequence::default();
 
     // DFS シーケンスが空のとき（topo_parents からのフォールバック解決）
-    let found = TopologyStore::find_root(&f.topo_entities, &f.topo_parents, &dfs_seq);
+    let found = TopologyStore::find_root((&f.topo_entities, &f.topo_parents, &dfs_seq).into());
     assert_eq!(found, Some(root));
 
     // DFS シーケンスが存在するとき（先頭要素を優先）
     dfs_seq.entities.push(root);
     dfs_seq.entities.push(child);
-    let found_from_dfs = TopologyStore::find_root(&f.topo_entities, &f.topo_parents, &dfs_seq);
+    let found_from_dfs =
+        TopologyStore::find_root((&f.topo_entities, &f.topo_parents, &dfs_seq).into());
     assert_eq!(found_from_dfs, Some(root));
 
     // 生存ノードが存在しないとき
@@ -472,7 +473,7 @@ fn test_find_root() {
     let empty_parents = TopoParents::default();
     let empty_dfs = TopoFlatDfsSequence::default();
     assert_eq!(
-        TopologyStore::find_root(&empty_entities, &empty_parents, &empty_dfs),
+        TopologyStore::find_root((&empty_entities, &empty_parents, &empty_dfs).into()),
         None
     );
 }

@@ -596,25 +596,20 @@ impl TopologyStore {
     /// ウィンドウ内の最上位ルート要素の `Entity` を自律解決して返します。
     #[inline]
     pub(crate) fn find_root(
-        topo_entities: &TopoEntities,
-        topo_parents: &TopoParents,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
+        deps: ViewRef<(TopoEntities, TopoParents, TopoFlatDfsSequence)>,
     ) -> Option<Entity> {
+        let (entities, parents, dfs) = deps.unpack();
         // すでにフラットシーケンスが構築されていればその先頭、
         // 無ければ topo_parents マップをスキャンして親が None の生存要素をフォールバック解決します
-        topo_flat_dfs_sequence
-            .entities
-            .first()
-            .copied()
-            .or_else(|| {
-                topo_parents
-                    .iter()
-                    .find(|&(id, &parent_id)| {
-                        // 親が None かつ、要素 id 自体が topo_entities に生存しているか
-                        parent_id.is_none() && topo_entities.contains_key(id)
-                    })
-                    .map(|(id, _)| id)
-            })
+        dfs.entities.first().copied().or_else(|| {
+            parents
+                .iter()
+                .find(|&(id, &parent)| {
+                    // 親が None かつ、要素 id 自体が entities に生存しているか
+                    parent.is_none() && entities.contains_key(id)
+                })
+                .map(|(id, _)| id)
+        })
     }
 
     /// 直近の親要素（1世代上）が特定のインタラクション状態を持っているか検証

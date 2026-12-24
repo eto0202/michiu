@@ -163,12 +163,9 @@ impl EventStore {
         };
 
         // ウィンドウのルート要素を解決
-        let root = TopologyStore::find_root(
-            &cx.topology.topo_entities,
-            &cx.topology.topo_parents,
-            &cx.topology.topo_flat_dfs_sequence,
-        )
-        .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
+        let debug = borrow_ref!(cx, DebugStore);
+        let root = TopologyStore::find_root(cx.borrow_ref())
+            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound);
 
         let src = drag_state.source;
         let placeholder = drag_state.placeholder;
@@ -294,35 +291,9 @@ impl EventStore {
         let local =
             resolved_geom.pressed_local_point(logical_pos, text_align, align_items, text_size);
 
+        let (target, deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
         TextEditStore::handle_text_selection_click(
-            pressed_e,
-            start_pos,
-            local,
-            &buffer,
-            *deps.window_scale_factor,
-            *deps.window_last_size,
-            target.sys_text_engine,
-            deps.sys_text_buffers,
-            target.cont_texts,
-            target.cont_inputs,
-            deps.cont_text_spans,
-            target.topo_masks,
-            deps.topo_parents,
-            target.layout_dirty_entities,
-            target.layout_taffy_tree,
-            target.scrollbar_styles,
-            deps.layout_taffy_nodes,
-            deps.layout_resolved_basics,
-            deps.layout_resolved_flexes,
-            target.render_dirty_entities,
-            target.render_visuals,
-            deps.render_base_visuals,
-            target.scroll_offsets,
-            target.edit_text_selections,
-            target.edit_selected_rects,
-            deps.out_rects,
-            deps.scroll_sizes,
-            deps.debug_store,
+            pressed_e, start_pos, local, &buffer, target, deps,
         );
     }
 

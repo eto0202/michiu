@@ -1,4 +1,4 @@
-use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, view_fn};
+use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
 
 use crate::{
     ActiveDragState, ComponentMask, Context, DebugStore, DndCurrentDragState, DndDragMode,
@@ -208,12 +208,9 @@ impl DndStore {
             LayoutPoint::new(logical_pos.x - start_rect.x, logical_pos.y - start_rect.y);
 
         // ウィンドウのルート要素を自己解決
-        let root = TopologyStore::find_root(
-            &cx.topology.topo_entities,
-            &cx.topology.topo_parents,
-            &cx.topology.topo_flat_dfs_sequence,
-        )
-        .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
+        let debug = borrow_ref!(cx, DebugStore);
+        let root = TopologyStore::find_root(cx.borrow_ref())
+            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound);
 
         // プレースホルダーをアタッチ先親の直下へ spawn して生成
         let placeholder_id = DndStore::spawn_dnd_placeholder(

@@ -343,40 +343,45 @@ impl TextEditStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn handle_text_selection_click(
         e: Entity,
         start_pos: ByteIndex,
         local: LayoutPoint,
         buffer: &Rc<Buffer>,
-        win_scale_factor: WindowScaleFactor,
-        win_last_size: WindowLastSize,
-        sys_text_engine: &mut SysTextEngine,
-        sys_text_buffers: &SysTextBuffers,
-        cont_text_contents: &mut ContTexts,
-        cont_input_contents: &mut ContInputs,
-        cont_text_spans: &ContTextSpans,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        lay_resolved_flex: &LayoutResolvedFlexes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        rnd_visual: &mut RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        sc_offsets: &mut ScrollOffsets,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
-        out_rects: &OutRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            RenderVisuals,
+            ScrollOffsets,
+            EditTextSelections,
+            EditSelectedRects,
+        )>,
+        deps: ViewRef<(
+            WindowScaleFactor,
+            WindowLastSize,
+            SysTextBuffers,
+            ContTextSpans,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) {
         let (display_index, is_trailing) = SysTextEngine::hit_test_point(buffer, local);
 
         // 表示テキストの文字境界を進める
-        let display_text = cont_text_contents.at(e);
+        let display_text = target.cont_texts.at(e);
         let final_display_index = if is_trailing {
             display_text.next_char_boundary(display_index)
         } else {
@@ -384,7 +389,7 @@ impl TextEditStore {
         };
 
         // 生テキストのバイト位置に逆算
-        let final_raw_index = if let Some(contents) = cont_input_contents.get(e) {
+        let final_raw_index = if let Some(contents) = target.cont_inputs.get(e) {
             let raw_text = contents.to_michiu();
             contents.display_byte_to_raw_byte(final_display_index, &raw_text)
         } else {
@@ -398,50 +403,50 @@ impl TextEditStore {
             (final_raw_index..start_pos, true)
         };
 
-        edit_selections.insert(e, range.clone());
+        target.edit_text_selections.insert(e, range.clone());
 
         TextEditStore::update_selection_rects(
             e,
             buffer,
-            edit_selected_rects,
-            edit_selections,
-            cont_input_contents,
+            target.edit_selected_rects,
+            target.edit_text_selections,
+            target.cont_inputs,
         );
 
-        if let Some(contents) = cont_input_contents.find_mut(e) {
+        if let Some(contents) = target.cont_inputs.find_mut(e) {
             contents.selection_reversed = is_reversed;
             contents.selected_range = range;
 
             TextEditStore::apply_input_update(
                 e,
                 InputOp::MousePress,
-                win_scale_factor,
-                win_last_size,
-                sys_text_engine,
-                sys_text_buffers,
-                cont_text_contents,
-                cont_input_contents,
-                cont_text_spans,
-                topo_active_masks,
-                topo_parents,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                bar_styles,
-                lay_taffy_nodes,
-                lay_resolved_basic,
-                lay_resolved_flex,
-                rnd_dirty_entities,
-                rnd_visual,
-                rnd_base_visual,
-                sc_offsets,
-                edit_selections,
-                edit_selected_rects,
-                out_rects,
-                sc_sizes,
-                debug,
+                *deps.window_scale_factor,
+                *deps.window_last_size,
+                target.sys_text_engine,
+                deps.sys_text_buffers,
+                target.cont_texts,
+                target.cont_inputs,
+                deps.cont_text_spans,
+                target.topo_masks,
+                deps.topo_parents,
+                target.layout_dirty_entities,
+                target.layout_taffy_tree,
+                target.scrollbar_styles,
+                deps.layout_taffy_nodes,
+                deps.layout_resolved_basics,
+                deps.layout_resolved_flexes,
+                target.render_dirty_entities,
+                target.render_visuals,
+                deps.render_base_visuals,
+                target.scroll_offsets,
+                target.edit_text_selections,
+                target.edit_selected_rects,
+                deps.out_rects,
+                deps.scroll_sizes,
+                deps.debug_store,
             );
         } else {
-            RenderStore::mark_render_dirty(e, topo_active_masks, rnd_dirty_entities);
+            RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
         }
     }
 
