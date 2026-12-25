@@ -890,12 +890,12 @@ impl EventStore {
     }
 
     fn inject_cut_internal(
-        focused_id: Entity,
+        focused_e: Entity,
         range: Range<ByteIndex>,
-        contents: &mut InputContents,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
+        target: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
     ) {
+        let (inputs, selections, rects) = target.unpack();
+        let contents = inputs.at_mut(focused_e); // マスクがあるなら Some のはず
         // 削除前の履歴セーブ
         let current_text = contents.to_michiu();
         let current_range = contents.selected_range.clone();
@@ -907,50 +907,40 @@ impl EventStore {
         // キャレット位置・選択状態の更新
         let new_range = new_caret..new_caret;
         contents.selected_range = new_range.clone();
-        edit_selections.insert(focused_id, new_range);
-        edit_selected_rects.remove(focused_id);
+        selections.insert(focused_e, new_range);
+        rects.remove(focused_e);
     }
 
     #[track_caller]
     pub(crate) fn inject_cut(cx: &mut Context) -> Option<MichiuString> {
-        let focused_id = cx.events.evt_interaction_states.focused?;
-        let user_select = cx.renders.rnd_visual.user_select(focused_id);
+        let focused = borrow_ref!(cx, EventInteractionStates).focused?;
+        let user_select = borrow_ref!(cx, RenderVisuals).user_select(focused);
 
         if user_select != UserSelect::Text {
             return None;
         }
 
         // テキストを選択してるなら Some のはず
-        let range = cx.states.edit.edit_selections.at(focused_id);
+        let range = borrow_ref!(cx, EditTextSelections).at(focused).clone();
 
         // 空の選択範囲の場合
         if range.start >= range.end {
             return None;
         }
 
-        let text = cx.contents.cont_text_contents.at(focused_id);
-        let cut_text = text.slice(range.clone()).to_string();
+        let cut_text = borrow_ref!(cx, ContTexts)
+            .at(focused)
+            .slice(range.clone())
+            .to_string();
 
         // 対象が Input コントロールである場合のみ書き換え
-        let is_input = cx
-            .topology
-            .topo_active_masks
-            .at(focused_id)
-            .has_input_content();
+        let is_input = borrow_ref!(cx, TopoMasks).at(focused).has_input_content();
 
         // Input 用のコンテンツが実際に存在する場合のみ実行
         if is_input {
-            // is_input が ture なら Some のはず
-            let contents = cx.contents.cont_input_contents.at_mut(focused_id);
-            EventStore::inject_cut_internal(
-                focused_id,
-                range.clone(),
-                contents,
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selected_rects,
-            );
+            EventStore::inject_cut_internal(focused, range, cx.borrow());
             let (target, deps) = cx.borrow();
-            TextEditStore::apply_input_update(focused_id, InputOp::Cut, target, deps);
+            TextEditStore::apply_input_update(focused, InputOp::Cut, target, deps);
         }
         // Input・非Inputに関わらず切り出されたテキストを返す
         Some(cut_text.into())

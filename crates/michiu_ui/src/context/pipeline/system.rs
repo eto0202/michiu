@@ -1,18 +1,18 @@
 use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveFocusTrigger, BatchType, BorderAlignment,
-    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContInputs, ContTextSpans,
-    ContTexts, ContentStore, ContentVisibility, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore,
-    Display, DrawBatch, EdgeInsets, Entity, EventAction, EventInteractionStates,
-    EventPendingActions, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX, InteractionState,
-    LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics,
-    LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA,
-    MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects, OutPrevRects, OutRects,
-    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore, RenderVisuals, RendererView,
-    ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore, ScrollbarStyles,
-    StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize,
-    TickType, TopoActiveEntities, TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore,
-    TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowStore,
-    WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
+    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContCutText, ContInputs,
+    ContTextSpans, ContTexts, ContentStore, ContentVisibility, Context, DEFAULT_BASIC,
+    DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction,
+    EventInteractionStates, EventPendingActions, EventStore, FlexLayout, FocusStore,
+    IDENTITY_MATRIX, InteractionState, LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect,
+    LayoutResolvedBasics, LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes,
+    LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects,
+    OutPrevRects, OutRects, OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore,
+    RenderVisuals, RendererView, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
+    ScrollbarStore, ScrollbarStyles, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoFlatDfsSequence, TopoMasks,
+    TopoParents, TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize,
+    WindowStore, WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
     handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
@@ -212,7 +212,7 @@ impl Pipeline {
                         event_trace = TraceEventList::Cut { text: text.0 };
                     }
 
-                    cx.contents.cont_cut_text.0 = cut;
+                    borrow_mut!(cx, ContCutText).0 = cut;
                 }
                 EventAction::Undo => {
                     EventStore::inject_undo(cx);
