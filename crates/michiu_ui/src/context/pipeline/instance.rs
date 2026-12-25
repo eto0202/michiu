@@ -4,15 +4,16 @@ use crate::{
     GradientType, LayoutPoint, LayoutRect, LinearGradientInner, MichiuSoA, MichiuUiError,
     OptionTraceExt, Pipeline, QuadInstance, RenderBaseVisuals, RenderData, RendererView,
     StrikethroughStyle, SysTextEngine, TextEditStore, TextLayoutSize, TextSpan, UnderlineStyle,
-    VisualProperty,
+    VisualProperty, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
+use michiu_view::{ViewMut, ViewRef};
 
 impl Pipeline {
     /// パンチアウト用インスタンスを追加
     #[inline]
     pub(crate) fn push_punchout_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
     ) {
@@ -26,13 +27,13 @@ impl Pipeline {
             ..Default::default()
         };
 
-        render_data.push(id, punchout_instance);
+        render_data.push(e, punchout_instance);
     }
 
     /// 前面装飾用インスタンスを追加
     #[inline]
     pub(crate) fn push_front_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
     ) {
@@ -52,13 +53,13 @@ impl Pipeline {
             ..Default::default()
         };
 
-        render_data.push(id, front_instance);
+        render_data.push(e, front_instance);
     }
 
     /// 静止時用前面インスタンスを追加
     #[inline]
     pub(crate) fn push_static_front_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
     ) {
@@ -78,13 +79,13 @@ impl Pipeline {
             outline_offset_and_flags: params.outline_offset_and_flags,
             ..Default::default()
         };
-        render_data.push(id, border_instance);
+        render_data.push(e, border_instance);
     }
 
     /// 選択されているテキストの背景ハイライトを計算してインスタンスを追加
     #[inline]
     pub(crate) fn push_selection_highlight_instances(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
         align_offset: LayoutPoint,
@@ -115,14 +116,14 @@ impl Pipeline {
                 opacity_mode_sizing_border: [params.opacity, -1.0, 0.0, 0.0],
                 ..Default::default()
             };
-            render_data.push(id, sel_instance);
+            render_data.push(e, sel_instance);
         }
     }
 
     /// 一般要素の背景のインスタンスを追加
     #[inline]
     pub(crate) fn push_background_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
         visual: &VisualProperty,
@@ -155,21 +156,20 @@ impl Pipeline {
             outline_offset_and_flags: params.outline_offset_and_flags,
             ..Default::default()
         };
-        render_data.push(id, bg_instance);
+        render_data.push(e, bg_instance);
     }
 
     #[inline]
     #[expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
     pub(crate) fn push_external_mask_instance(
-        id: Entity,
+        e: Entity,
         view: &mut RendererView,
         params: &CommonParameters,
         visual: &VisualProperty,
-        external_masks: &ContExternalMasks,
-        scale_factor: f32,
-        debug: &DebugStore,
+        deps: ViewRef<(WindowScaleFactor, ContExternalMasks, DebugStore)>,
     ) {
-        let Some(mask_entry) = external_masks.find(id) else {
+        let (scale, masks, debug) = deps.unpack();
+        let Some(mask_entry) = masks.find(e) else {
             return;
         };
 
@@ -183,8 +183,8 @@ impl Pipeline {
         let content_h =
             (rect.height - border.top - border.bottom - padding.top - padding.bottom).max(0.0);
 
-        let physical_w = (content_w * scale_factor).round() as u32;
-        let physical_h = (content_h * scale_factor).round() as u32;
+        let physical_w = (content_w * scale.0).round() as u32;
+        let physical_h = (content_h * scale.0).round() as u32;
 
         if physical_w == 0 || physical_h == 0 {
             return;
@@ -210,7 +210,7 @@ impl Pipeline {
                 .atlases
                 .user_atlas
                 .allocate(image.width, image.height)
-                .unwrap_or_trace(Some(id), debug, || MichiuUiError::GlyphAllocationFailed {
+                .unwrap_or_trace(Some(e), debug, || MichiuUiError::GlyphAllocationFailed {
                     width: image.width,
                     height: image.height,
                     atlas_w: view.atlases.user_atlas.size,
@@ -253,13 +253,13 @@ impl Pipeline {
             ..Default::default()
         };
 
-        view.render_data.push(id, mask_instance);
+        view.render_data.push(e, mask_instance);
     }
 
     /// テキスト用背面インスタンスを追加
     #[inline]
     pub(crate) fn push_text_background_instances(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
         buffer: &Buffer,
@@ -296,7 +296,7 @@ impl Pipeline {
                         opacity_mode_sizing_border: [params.opacity, -1.0, 0.0, 0.0],
                         ..Default::default()
                     };
-                    render_data.push(id, sel_instance);
+                    render_data.push(e, sel_instance);
                 }
             }
         }
@@ -306,16 +306,16 @@ impl Pipeline {
     #[inline]
     #[expect(clippy::cast_precision_loss)]
     pub(crate) fn push_text_metric_instances(
-        id: Entity,
+        e: Entity,
         view: &mut RendererView,
         params: &CommonParameters,
         buffer: &Buffer,
         resolved_color: Color,
         align_offset: LayoutPoint,
-        win_scale_factor: f32,
-        sys_text_engine: &mut SysTextEngine,
-        debug: &DebugStore,
+        mut target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(WindowScaleFactor, DebugStore)>,
     ) {
+        let (scale, debug) = deps.unpack();
         let rect = params.geom.rect;
         let border = params.geom.border;
         let padding = params.geom.padding;
@@ -324,29 +324,25 @@ impl Pipeline {
         for run in buffer.layout_runs() {
             for glyph in run.glyphs {
                 //  グリフ原点 ＝ テキストブロック位置 ＋ 行・文字位置を丸めたもの
-                let base_phys_x = (rect.x + border.left + padding.left + align_offset.x - scroll.x)
-                    * win_scale_factor;
+                let base_phys_x =
+                    (rect.x + border.left + padding.left + align_offset.x - scroll.x) * scale.0;
                 let base_phys_y = (rect.y + border.top + padding.top + align_offset.y + run.line_y
                     - scroll.y)
-                    * win_scale_factor;
-                let physical = glyph.physical((base_phys_x, base_phys_y), win_scale_factor);
+                    * scale.0;
+                let physical = glyph.physical((base_phys_x, base_phys_y), scale.0);
 
                 // アトラスにパッキングされた文字がUIの画面上で縦横何ピクセルの大きさで描画されるべきかを逆算
                 // アトラス上の UV 座標を取得
-                let (value, _cleared) = sys_text_engine.get_or_create_glyph_uv(
-                    physical.cache_key,
-                    view,
-                    win_scale_factor,
-                    debug,
-                );
+                let (value, _cleared) =
+                    target.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
 
                 // 最終的なポリゴンの左上 ＝ グリフ原点 ＋ 画像オフセット
                 let char_phys_x = physical.x + value.offset_x;
                 let char_phys_y = physical.y - value.offset_y; // Swash の top は上向き正のため減算
 
                 // 論理座標に戻す
-                let char_x = char_phys_x as f32 / win_scale_factor;
-                let char_y = char_phys_y as f32 / win_scale_factor;
+                let char_x = char_phys_x as f32 / scale.0;
+                let char_y = char_phys_y as f32 / scale.0;
 
                 // 文字の矩形
                 let char_rect = LayoutRect::new(char_x, char_y, value.width, value.height);
@@ -377,14 +373,14 @@ impl Pipeline {
                     ..Default::default()
                 };
 
-                view.render_data.push(id, glyph_instance);
+                view.render_data.push(e, glyph_instance);
             }
         }
     }
 
     /// テキスト用前面インスタンスを追加
     pub(crate) fn push_text_front_instances(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
         spans: &[TextSpan],
@@ -437,7 +433,7 @@ impl Pipeline {
                         opacity_mode_sizing_border: [params.opacity, -1.0, 0.0, 0.0],
                         ..Default::default()
                     };
-                    render_data.push(id, st_instance);
+                    render_data.push(e, st_instance);
                 }
 
                 // 下線
@@ -475,7 +471,7 @@ impl Pipeline {
                                 opacity_mode_sizing_border: [params.opacity, -1.0, 0.0, 0.0],
                                 ..Default::default()
                             };
-                            render_data.push(id, wave_instance);
+                            render_data.push(e, wave_instance);
 
                             temp_x += wave_step;
                             y_up = !y_up;
@@ -490,7 +486,7 @@ impl Pipeline {
                             opacity_mode_sizing_border: [params.opacity, -1.0, 0.0, 0.0],
                             ..Default::default()
                         };
-                        render_data.push(id, ul_instance);
+                        render_data.push(e, ul_instance);
                     }
                 }
             }
@@ -500,17 +496,16 @@ impl Pipeline {
     /// キャレット用インスタンスを追加
     #[inline]
     pub(crate) fn push_caret_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
         flex: &FlexLayout,
         visual: &VisualProperty,
-        win_scale_factor: f32,
-        cont_input_contents: &ContInputs,
-        rnd_base_visual: &RenderBaseVisuals,
+        deps: ViewRef<(WindowScaleFactor, ContInputs, RenderBaseVisuals)>,
     ) {
+        let (scale, inputs, base_visuals) = deps.unpack();
         // キャレットがあるなら入力コンポーネントもあるはず
-        let contents = cont_input_contents.at(id);
+        let contents = inputs.at(e);
 
         if !contents.caret_blink_state().is_visible() {
             return;
@@ -531,16 +526,12 @@ impl Pipeline {
                 .geom
                 .calc_align_offset(text_size, flex.text_align, flex.align_items);
 
-        let caret_rect = TextEditStore::calculate_caret_rect(
-            &params.geom,
-            contents,
-            win_scale_factor,
-            align_offset,
-        );
+        let caret_rect =
+            TextEditStore::calculate_caret_rect(&params.geom, contents, scale.0, align_offset);
 
         let c_color = contents
             .caret_color
-            .or(rnd_base_visual.find(id).and_then(|v| v.text_color))
+            .or(base_visuals.find(e).and_then(|v| v.text_color))
             .or(visual.text_color)
             .unwrap_or(Color::WHITE);
 
@@ -552,13 +543,13 @@ impl Pipeline {
             ..Default::default()
         };
 
-        render_data.push(id, caret_instance);
+        render_data.push(e, caret_instance);
     }
 
     /// ボーダーのみ描画が必要な要素のためのフォールバック用インスタンスを追加
     #[inline]
     pub(crate) fn push_fallback_border_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
     ) {
@@ -579,19 +570,19 @@ impl Pipeline {
             ..Default::default()
         };
 
-        render_data.push(id, instance);
+        render_data.push(e, instance);
     }
 
     /// 外部テクスチャ用インスタンスを追加
     #[track_caller]
     #[inline]
     pub(crate) fn push_external_texture_instance(
-        id: Entity,
+        e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
-        cont_external_textures: &ContExternalTextures,
+        deps: ViewRef<ContExternalTextures>,
     ) {
-        let provider = cont_external_textures.at(id);
+        let provider = deps.unpack().at(e);
         let meta = provider.metadata();
 
         let alpha_val = match meta.alpha_mode {
@@ -618,6 +609,6 @@ impl Pipeline {
             ..Default::default()
         };
 
-        render_data.push(id, ex_instance);
+        render_data.push(e, ex_instance);
     }
 }

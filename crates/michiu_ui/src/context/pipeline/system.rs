@@ -8,14 +8,15 @@ use crate::{
     LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics,
     LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA,
     MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects, OutPrevRects, OutRects,
-    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderBaseVisuals, RenderStore,
-    RenderVisuals, RendererView, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
-    ScrollbarStore, ScrollbarStyles, StateFlag, SysTextBuffers, SysTextEngine, SystemStore,
-    TaffyResultTraceExt, TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoChildren,
-    TopoEntities, TopoFlatDfsSequence, TopoMasks, TopoParents, TopoSortedEntities, TopologyStore,
-    TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowScaleFactor,
-    WindowStore, WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
-    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
+    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderActiveExternalVisuals,
+    RenderBaseVisuals, RenderStore, RenderVisuals, RendererView, ResolvedGeometry, ScrollOffsets,
+    ScrollSizes, ScrollStore, ScrollbarStore, ScrollbarStyles, StateFlag, SysTextBuffers,
+    SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize, TickType,
+    TopoActiveEntities, TopoChildren, TopoEntities, TopoFlatDfsSequence, TopoMasks, TopoParents,
+    TopoSortedEntities, TopologyStore, TraceEventList, VisualProperty, WindowIsResized,
+    WindowLastSize, WindowScaleFactor, WindowStore, WindowVisibilityMargin, bind_context,
+    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
+    handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -717,16 +718,14 @@ impl Pipeline {
         e: Entity,
         instance: &QuadInstance,
     ) -> QuadInstance {
-        let basic = &cx
-            .layouts
-            .lay_resolved_basic
-            .find_or(e, &DEFAULT_BASIC, &cx.debug);
-        let _flex = &cx
-            .layouts
-            .lay_resolved_flex
-            .find_or(e, &DEFAULT_FLEX, &cx.debug);
+        let debug = borrow_ref!(cx, DebugStore).unpack();
+        let basics = borrow_ref!(cx, LayoutResolvedBasics).unpack();
+        let flexes = borrow_ref!(cx, LayoutResolvedFlexes).unpack();
+        let visuals = borrow_ref!(cx, RenderVisuals).unpack();
+        let basic = basics.find_or(e, &DEFAULT_BASIC, debug);
+        let _flex = flexes.find_or(e, &DEFAULT_FLEX, debug);
         let default_visual = VisualProperty::default();
-        let visual = cx.renders.rnd_visual.find(e).unwrap_or(&default_visual);
+        let visual = visuals.find(e).unwrap_or(&default_visual);
 
         let origin = visual.transform_origin.map_or([0.5, 0.5], |p| [p.x, p.y]);
         let opacity = visual.opacity.unwrap_or(1.0);
@@ -775,19 +774,17 @@ impl Pipeline {
                 let mut color = visual.shadow_color.unwrap_or_default();
                 // DCompブレンド時の濃さの補正
                 let mut has_active_visual_parent = false;
-                let mut curr_id = e;
-                while let Some(parent_id) = *cx.topology.topo_parents.at(curr_id) {
-                    if cx
-                        .topology
-                        .topo_active_masks
-                        .at(parent_id)
+                let mut cur = e;
+                while let Some(parent) = *borrow_ref!(cx, TopoParents).at(cur) {
+                    if borrow_ref!(cx, TopoMasks)
+                        .at(parent)
                         .has_external_visual_content()
-                        && cx.renders.rnd_active_external_visual.contains(&parent_id)
+                        && borrow_ref!(cx, RenderActiveExternalVisuals).contains(&parent)
                     {
                         has_active_visual_parent = true;
                         break;
                     }
-                    curr_id = parent_id;
+                    cur = parent;
                 }
                 if has_active_visual_parent {
                     color.a *= 0.45;
@@ -806,14 +803,11 @@ impl Pipeline {
             }
         };
 
-        let packed_transform = instance.transform;
-
         // モード、座標、UV は呼び出し元で既に決定されているためそのまま転送
-
         #[expect(clippy::cast_precision_loss)]
         QuadInstance {
             rect: instance.rect,
-            transform: packed_transform,
+            transform: instance.transform,
             transform_origin: origin,
             color: instance.color,
             corner_radius: visual.corner_radius.unwrap_or_default(),
@@ -1092,41 +1086,31 @@ impl Pipeline {
     }
 
     /// 物理位置を算出して、rects / `clip_rects` と入力状態へマウント
+    #[view_fn]
     pub(crate) fn update_entity_output_rect_and_clip(
-        id: Entity,
-        win_last_size: WindowLastSize,
-        cont_input_contents: &mut ContInputs,
-        topo_active_entities: &mut TopoActiveEntities,
-        topo_active_masks: &TopoMasks,
-        topo_parents: &TopoParents,
-        lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_basic: &LayoutBasics,
-        out_rects: &mut OutRects,
-        out_clip_rects: &mut OutClipRects,
-        sc_offsets: &ScrollOffsets,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasks,
+            TopoParents,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            ScrollOffsets,
+            DebugStore,
+        )>,
     ) {
-        let (abs_rect, parent_clip) = OutputStore::calc_local_rect(
-            id,
-            win_last_size,
-            topo_parents,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            lay_basic,
-            out_rects,
-            out_clip_rects,
-            sc_offsets,
-            debug,
-        );
+        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let (abs_rect, parent_clip) = OutputStore::calc_local_rect(e, sub_deps);
 
-        out_rects.insert(id, abs_rect);
+        target.out_rects.insert(e, abs_rect);
 
-        let mask = topo_active_masks.at(id);
+        let mask = deps.topo_masks.at(e);
 
         if mask.has_input_content() {
             // マスクがあるなら Some のはず
-            let contents = cont_input_contents.at_mut(id);
+            let contents = target.cont_inputs.at_mut(e);
             contents.last_bounds = Some(abs_rect);
         }
 
@@ -1136,8 +1120,8 @@ impl Pipeline {
             parent_clip
         };
 
-        out_clip_rects.insert(id, current_clip);
-        topo_active_entities.push(id);
+        target.out_clip_rects.insert(e, current_clip);
+        target.topo_active_entities.push(e);
     }
 
     /// 1回目の出力領域決定（静的キャッシュバイパス判定含む）
@@ -1193,21 +1177,7 @@ impl Pipeline {
             }
 
             // キャッシュが無効な場合は共通ヘルパーで再計算
-            Pipeline::update_entity_output_rect_and_clip(
-                id,
-                *deps.window_last_size,
-                target.cont_inputs,
-                target.topo_active_entities,
-                deps.topo_masks,
-                deps.topo_parents,
-                deps.layout_taffy_tree,
-                deps.layout_taffy_nodes,
-                deps.layout_basics,
-                target.out_rects,
-                target.out_clip_rects,
-                deps.scroll_offsets,
-                debug,
-            );
+            Pipeline::update_entity_output_rect_and_clip(id, target.narrow(), deps.narrow());
 
             let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
             let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
@@ -1235,21 +1205,7 @@ impl Pipeline {
 
         let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
-            Pipeline::update_entity_output_rect_and_clip(
-                id,
-                *deps.window_last_size,
-                target.cont_inputs,
-                target.topo_active_entities,
-                deps.topo_masks,
-                deps.topo_parents,
-                deps.layout_taffy_tree,
-                deps.layout_taffy_nodes,
-                deps.layout_basics,
-                target.out_rects,
-                target.out_clip_rects,
-                deps.scroll_offsets,
-                deps.debug_store,
-            );
+            Pipeline::update_entity_output_rect_and_clip(id, target.narrow(), deps.narrow());
             let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
             let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
@@ -1473,7 +1429,7 @@ impl Pipeline {
                     e,
                     view.render_data,
                     &params,
-                    deps.cont_external_textures,
+                    deps.narrow(),
                 );
 
                 // テクスチャが固有に切り替わるため独立してバッチをフラッシュ
@@ -1544,15 +1500,7 @@ impl Pipeline {
                     has_external_mask = true;
                 }
 
-                Pipeline::push_external_mask_instance(
-                    e,
-                    view,
-                    &params,
-                    visual,
-                    deps.cont_external_masks,
-                    deps.window_scale_factor.0,
-                    debug,
-                );
+                Pipeline::push_external_mask_instance(e, view, &params, visual, deps.narrow());
             }
 
             // 選択ハイライト背景
@@ -1586,13 +1534,8 @@ impl Pipeline {
                     },
                 );
 
-                let align_offset = Pipeline::text_size_to_align_offset(
-                    e,
-                    &params,
-                    &buffer,
-                    flex,
-                    deps.cont_inputs,
-                );
+                let align_offset =
+                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
 
                 Pipeline::push_selection_highlight_instances(
                     e,
@@ -1637,15 +1580,10 @@ impl Pipeline {
                     },
                 );
 
-                let align_offset = Pipeline::text_size_to_align_offset(
-                    e,
-                    &params,
-                    &buffer,
-                    flex,
-                    deps.cont_inputs,
-                );
+                let align_offset =
+                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
 
-                let resolved_color = Pipeline::resolve_text_color(e, visual, deps.cont_inputs);
+                let resolved_color = Pipeline::resolve_text_color(e, visual, deps.narrow());
 
                 Pipeline::push_text_background_instances(
                     e,
@@ -1663,9 +1601,8 @@ impl Pipeline {
                     &buffer,
                     resolved_color,
                     align_offset,
-                    deps.window_scale_factor.0,
-                    target,
-                    debug,
+                    target.into(),
+                    deps.narrow(),
                 );
 
                 Pipeline::push_text_front_instances(
@@ -1695,9 +1632,7 @@ impl Pipeline {
                     &params,
                     flex,
                     visual,
-                    deps.window_scale_factor.0,
-                    deps.cont_inputs,
-                    deps.render_base_visuals,
+                    deps.narrow(),
                 );
             }
 
@@ -1790,9 +1725,9 @@ impl Pipeline {
         params: &CommonParameters,
         buffer: &Buffer,
         flex: &FlexLayout,
-        cont_input_contents: &ContInputs,
+        deps: ViewRef<ContInputs>,
     ) -> LayoutPoint {
-        let text_size = if let Some(c) = cont_input_contents.find(id) {
+        let text_size = if let Some(c) = deps.unpack().find(id) {
             if let Some(l) = c.last_layout {
                 // コンテンツが存在し前回のレイアウトもある場合
                 TextLayoutSize::new(l.width, l.height, Some(c.is_multiline))
@@ -1842,13 +1777,13 @@ impl Pipeline {
     pub(crate) fn resolve_text_color(
         id: Entity,
         visual: &VisualProperty,
-        cont_input_contents: &ContInputs,
+        deps: ViewRef<ContInputs>,
     ) -> Color {
         // 通常のテキスト色
         let default_color = visual.text_color.unwrap_or(Color::WHITE);
 
         // そもそも入力コンポーネントを持っていないなら通常色を返して終了
-        let Some(input) = cont_input_contents.find(id) else {
+        let Some(input) = deps.unpack().find(id) else {
             return default_color;
         };
 

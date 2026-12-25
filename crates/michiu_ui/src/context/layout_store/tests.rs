@@ -504,7 +504,7 @@ fn test_set_taffy_style_and_local_rect() {
     assert_eq!(tree.style(node).unwrap().aspect_ratio, Some(2.0));
 
     // レイアウト未計算時は ZERO が返る
-    let rect_before = LayoutStore::local_rect_from_taffy(e, &tree, &taffy_nodes);
+    let rect_before = LayoutStore::local_rect_from_taffy(e, (&tree, &taffy_nodes).into());
     assert_eq!(rect_before, LayoutRect::ZERO);
 
     // レイアウト計算後の座標・サイズが LayoutRect として取得できること
@@ -529,7 +529,7 @@ fn test_set_taffy_style_and_local_rect() {
     )
     .unwrap();
 
-    let rect_after = LayoutStore::local_rect_from_taffy(e, &tree, &taffy_nodes);
+    let rect_after = LayoutStore::local_rect_from_taffy(e, (&tree, &taffy_nodes).into());
     assert_eq!(rect_after.width, 300.0);
     assert_eq!(rect_after.height, 150.0);
 }

@@ -115,24 +115,28 @@ impl OutputStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn calc_local_rect(
-        id: Entity,
-        win_last_size: WindowLastSize,
-        topo_parents: &TopoParents,
-        lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_basic: &LayoutBasics,
-        out_rects: &OutRects,
-        out_clip_rects: &OutClipRects,
-        sc_offsets: &ScrollOffsets,
-        debug: &DebugStore,
+        e: Entity,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoParents,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            OutRects,
+            OutClipRects,
+            ScrollOffsets,
+            DebugStore,
+        )>,
     ) -> (LayoutRect, LayoutRect) {
-        let window_size = win_last_size.unwrap_or_default();
+        let window_size = deps.window_last_size.unwrap_or_default();
         let initial_clip = LayoutRect::new(0.0, 0.0, window_size.width, window_size.height);
-        let local_rect = LayoutStore::local_rect_from_taffy(id, lay_taffy_tree, lay_taffy_nodes);
+        let local_rect = LayoutStore::local_rect_from_taffy(e, deps.narrow());
 
-        let position = lay_basic
-            .find(id)
+        let position = deps
+            .layout_basics
+            .find(e)
             .map_or(Position::default(), |l| l.position);
 
         // Fixed の場合は親を一切無視し、ウィンドウ原点・ウィンドウクリップを即座に返す
@@ -145,34 +149,36 @@ impl OutputStore {
         // 基準となる親を決定
         let target_parent_id = if is_absolute {
             // Absolute の場合、Static 以外の直近の祖先を遡って探す
-            let mut curr = *topo_parents.at(id);
+            let mut curr = *deps.topo_parents.at(e);
             loop {
                 match curr {
-                    Some(p_id) => {
-                        let pos = lay_basic
-                            .find(p_id)
+                    Some(p) => {
+                        let pos = deps
+                            .layout_basics
+                            .find(p)
                             .map_or(Position::default(), |l| l.position);
                         if pos != Position::Static {
-                            break Some(p_id);
+                            break Some(p);
                         }
-                        curr = *topo_parents.at(p_id);
+                        curr = *deps.topo_parents.at(p);
                     }
                     None => break None,
                 }
             }
         } else {
             // 通常フローは直近の親
-            *topo_parents.at(id)
+            *deps.topo_parents.at(e)
         };
 
         // ルート要素、または Absolute で祖先に Static 以外がない場合
-        let Some(parent_id) = target_parent_id else {
+        let Some(parent) = target_parent_id else {
             return (local_rect, initial_clip);
         };
 
-        let (Some(&parent_rect), Some(&parent_clip)) =
-            (out_rects.find(parent_id), out_clip_rects.find(parent_id))
-        else {
+        let (Some(&parent_rect), Some(&parent_clip)) = (
+            deps.out_rects.find(parent),
+            deps.out_clip_rects.find(parent),
+        ) else {
             return (local_rect, initial_clip);
         };
 
@@ -180,7 +186,8 @@ impl OutputStore {
         let parent_scroll = if is_absolute {
             LayoutPoint::ZERO
         } else {
-            sc_offsets.find_or_default(parent_id, debug)
+            deps.scroll_offsets
+                .find_or_default(parent, deps.debug_store)
         };
 
         let abs_x = parent_rect.x + local_rect.x - parent_scroll.x;

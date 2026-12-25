@@ -336,16 +336,14 @@ impl LayoutStore {
     #[track_caller]
     #[inline]
     pub(crate) fn local_rect_from_taffy(
-        id: Entity,
-        lay_taffy_tree: &LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
+        e: Entity,
+        deps: ViewRef<(LayoutTaffyTree, LayoutTaffyNodes)>,
     ) -> LayoutRect {
-        let taffy_node = *lay_taffy_nodes.at(id);
-
-        let Ok(layout) = lay_taffy_tree.layout(taffy_node) else {
+        let (tree, nodes) = deps.unpack();
+        let taffy_node = *nodes.at(e);
+        let Ok(layout) = tree.layout(taffy_node) else {
             return LayoutRect::ZERO;
         };
-
         LayoutRect::new(
             layout.location.x,
             layout.location.y,
