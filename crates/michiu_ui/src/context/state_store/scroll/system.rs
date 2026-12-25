@@ -17,7 +17,7 @@ impl ScrollStore {
     #[track_caller]
     #[view_fn]
     pub(crate) fn scroll_to(
-        id: Entity,
+        e: Entity,
         mut x: f32,
         mut y: f32,
         target: ViewMut<(
@@ -39,11 +39,11 @@ impl ScrollStore {
     ) -> bool {
         let debug = deps.debug_store;
 
-        let rect = deps.out_rects.find_or_default(id, debug);
-        let scroll_size = deps.scroll_sizes.find_or_default(id, debug);
+        let rect = deps.out_rects.find_or_default(e, debug);
+        let scroll_size = deps.scroll_sizes.find_or_default(e, debug);
 
         let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
-        let resolved_geom = ResolvedGeometry::resolved_new(id, sub_deps);
+        let resolved_geom = ResolvedGeometry::resolved_new(e, sub_deps);
 
         let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
         let content_size = resolved_geom.inner_content_size(visible_size);
@@ -56,22 +56,22 @@ impl ScrollStore {
         y = y.clamp(0.0, max_scroll_y);
 
         // スロットが存在しない場合はあらかじめ挿入して初期化
-        if !target.scroll_offsets.contains_key(id) {
-            target.scroll_offsets.insert(id, LayoutPoint::ZERO);
+        if !target.scroll_offsets.contains_key(e) {
+            target.scroll_offsets.insert(e, LayoutPoint::ZERO);
         }
         // 上で入れたばっかなので Some のはず
-        let current = target.scroll_offsets.at_mut(id);
+        let current = target.scroll_offsets.at_mut(e);
         if (current.x - x).abs() > 0.01 || (current.y - y).abs() > 0.01 {
             current.x = x;
             current.y = y;
 
             // スクロールバー状態の最終スクロール時刻を更新
-            if let Some(sb_state) = target.scrollbar_styles.find_mut(id) {
+            if let Some(sb_state) = target.scrollbar_styles.find_mut(e) {
                 sb_state.last_scroll_time = Some(Instant::now());
             }
             // オフセット変化に伴い、子孫全体の絶対座標を再同期させる
             LayoutStore::mark_layout_dirty(
-                id,
+                e,
                 target.topo_masks,
                 deps.topo_parents,
                 target.layout_dirty_entities,
@@ -411,32 +411,37 @@ impl ScrollStore {
     }
 
     #[track_caller]
+    #[view_fn]
     pub(crate) fn autoscroll_occurred(
-        id: Entity,
-        win_last_size: WindowLastSize,
-        evt_current_pointer_position: EventCurrentPointerPos,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        bar_styles: &mut ScrollbarStyles,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        rnd_visual: &RenderVisuals,
-        sc_offsets: &mut ScrollOffsets,
-        out_rects: &OutRects,
-        out_clip_rects: &OutClipRects,
-        sc_sizes: &ScrollSizes,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            ScrollOffsets,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            EventCurrentPointerPos,
+            TopoParents,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            RenderVisuals,
+            OutRects,
+            OutClipRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
     ) -> (bool, Option<LayoutPoint>) {
         // ポインタ位置、またはクリップ領域がない場合
-        let Some(pointer_pos) = evt_current_pointer_position.0 else {
+        let Some(pointer_pos) = deps.event_current_pointer_pos.0 else {
             return (false, None);
         };
-        let clip = *out_clip_rects.at(id);
+        let clip = *deps.out_clip_rects.at(e);
 
         // テキスト選択状態
-        let user_select = rnd_visual.user_select(id);
+        let user_select = deps.render_visuals.user_select(e);
         if user_select != UserSelect::Text {
             return (false, None);
         }
@@ -452,24 +457,7 @@ impl ScrollStore {
         let dx = distance.x * speed_factor;
         let dy = distance.y * speed_factor;
 
-        let target = ViewMut::from((
-            topo_active_masks,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            bar_styles,
-            sc_offsets,
-        ));
-        let deps = ViewRef::from((
-            &win_last_size,
-            topo_parents,
-            lay_taffy_nodes,
-            lay_resolved_basic,
-            out_rects,
-            sc_sizes,
-            debug,
-        ));
-
-        if ScrollStore::scroll_by(id, dx, dy, target, deps) {
+        if ScrollStore::scroll_by(e, dx, dy, target.narrow(), deps.narrow()) {
             (true, Some(pointer_pos))
         } else {
             (false, None)

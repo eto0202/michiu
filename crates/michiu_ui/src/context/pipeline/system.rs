@@ -338,40 +338,40 @@ impl Pipeline {
     }
 
     #[inline]
-    pub(crate) fn set_states(cx: &mut Context, id: Entity, flag: &StateFlag, actived: bool) {
+    pub(crate) fn set_states(cx: &mut Context, e: Entity, flag: &StateFlag, actived: bool) {
         match flag {
             StateFlag::Hovered => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_HOVERED, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_HOVERED, actived);
             }
             StateFlag::Focused => {
-                FocusStore::set_focused_by_trigger(cx, id, actived, ActiveFocusTrigger::Mouse);
+                FocusStore::set_focused_by_trigger(cx, e, actived, ActiveFocusTrigger::Mouse);
             }
             StateFlag::FocusedVisible => {
-                FocusStore::set_focused_by_trigger(cx, id, actived, ActiveFocusTrigger::Keyboard);
+                FocusStore::set_focused_by_trigger(cx, e, actived, ActiveFocusTrigger::Keyboard);
             }
             StateFlag::Pressed => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_PRESSED, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_PRESSED, actived);
             }
             StateFlag::Disabled => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_DISABLED, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DISABLED, actived);
             }
             StateFlag::Actived => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_ACTIVED, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_ACTIVED, actived);
             }
             StateFlag::Selected => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_SELECTED, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_SELECTED, actived);
             }
             StateFlag::Dragged => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_DRAGGED, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DRAGGED, actived);
             }
             StateFlag::DndDragging => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_DND_DRAGGING, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DND_DRAGGING, actived);
             }
             StateFlag::DndDragIn => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_DND_DRAG_IN, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DND_DRAG_IN, actived);
             }
             StateFlag::DndDragOver => {
-                Pipeline::update_state(cx, id, ComponentMask::STATE_DND_DRAG_OVER, actived);
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DND_DRAG_OVER, actived);
             }
         }
     }
@@ -596,20 +596,19 @@ impl Pipeline {
         ) = cx.borrow();
 
         let mut iter = dfs.iter_skippable();
-        while let Some(id) = iter.next() {
+        while let Some(e) = iter.next() {
             // Deref 対策
-            if let Some(current) = ViewMut::narrow_ref::<ScrollOffsets, _>(&target)
-                .find(id)
+            if let Some(cur) = ViewMut::narrow_ref::<ScrollOffsets, _>(&target)
+                .find(e)
                 .copied()
             {
                 // 既存のスクロール処理
                 // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
                 let sub_target = ViewMut::reborrow(&mut target); // Deref 対策
-                need_resync |=
-                    ScrollStore::scroll_to(id, current.x, current.y, sub_target, deps.narrow());
+                need_resync |= ScrollStore::scroll_to(e, cur.x, cur.y, sub_target, deps.narrow());
             }
             let sub_deps = (&mut target, deps).split_view(); // + TopoMasks
-            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
+            let _ = TopologyStore::skip_content_children_if_needed(e, &mut iter, sub_deps);
         }
 
         if need_resync {
@@ -631,20 +630,7 @@ impl Pipeline {
             || *tick == TickType::TransitionAndAnimation
             || *tick == TickType::All
         {
-            RenderStore::tick_transitions(
-                &mut cx.topology.topo_active_masks,
-                &mut cx.topology.topo_is_sort_dirty,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.lay_basic,
-                &cx.layouts.lay_taffy_nodes,
-                &mut cx.renders.rnd_dirty_entities,
-                &mut cx.renders.rnd_visual,
-                &mut cx.renders.rnd_active_transitions,
-                &mut cx.renders.rnd_last_tick_time,
-                &cx.debug,
-            );
+            cx.run(RenderStore::tick_transitions);
 
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
@@ -656,19 +642,7 @@ impl Pipeline {
             || *tick == TickType::TransitionAndAnimation
             || *tick == TickType::All
         {
-            RenderStore::tick_animations(
-                &mut cx.topology.topo_active_masks,
-                &mut cx.topology.topo_is_sort_dirty,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_basic,
-                &cx.layouts.lay_taffy_nodes,
-                &mut cx.renders.rnd_dirty_entities,
-                &mut cx.renders.rnd_visual,
-                &mut cx.renders.rnd_active_animations,
-                &cx.debug,
-            );
+            cx.run(RenderStore::tick_animations);
 
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
@@ -677,27 +651,11 @@ impl Pipeline {
             });
         }
         if *tick == TickType::AutoScroll || *tick == TickType::All {
-            let Some(id) = cx.events.evt_interaction_states.pressed else {
+            let Some(e) = borrow_ref!(cx, EventInteractionStates).pressed else {
                 return;
             };
-            let (autoscroll_occurred, active_pos) = ScrollStore::autoscroll_occurred(
-                id,
-                cx.window.win_last_size,
-                cx.events.evt_current_pointer_position,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.scrollbar.bar_styles,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.layouts.lay_resolved_basic,
-                &cx.renders.rnd_visual,
-                &mut cx.states.scroll.sc_offsets,
-                &cx.outputs.out_rects,
-                &cx.outputs.out_clip_rects,
-                &cx.states.scroll.sc_sizes,
-                &cx.debug,
-            );
+            let (target, deps) = cx.borrow();
+            let (occurred, active_pos) = ScrollStore::autoscroll_occurred(e, target, deps);
 
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
@@ -705,13 +663,13 @@ impl Pipeline {
                 add: None,
             });
 
-            if autoscroll_occurred && let Some(pos) = active_pos {
+            if occurred && let Some(pos) = active_pos {
                 // スクロールによりテキストが流れたため、
                 // 現在のポインタ座標で仮想的にポインタ移動を再トリガーし、
                 // 選択文字インデックスおよびキャレット位置を同期
                 EventStore::inject_pointer_move(cx, pos);
                 RenderStore::mark_render_dirty(
-                    id,
+                    e,
                     &mut cx.topology.topo_active_masks,
                     &mut cx.renders.rnd_dirty_entities,
                 );
