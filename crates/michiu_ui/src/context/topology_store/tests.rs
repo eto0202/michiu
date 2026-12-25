@@ -165,15 +165,18 @@ fn test_add_child_basic_and_reparenting() {
     TopologyStore::add_child(
         parent1,
         child,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     let p1_node = *f.lay_taffy_nodes.at(parent1);
@@ -188,15 +191,18 @@ fn test_add_child_basic_and_reparenting() {
     TopologyStore::add_child(
         parent2,
         child,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     let p2_node = *f.lay_taffy_nodes.at(parent2);
@@ -255,28 +261,34 @@ fn test_restore_child() {
     TopologyStore::add_child(
         holder,
         c1,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
     TopologyStore::add_child(
         holder,
         c2,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     // holder から src へ復旧
@@ -320,13 +332,14 @@ fn test_mark_dirty() {
 
     TopologyStore::mark_dirty(
         entity,
-        &mut f.topo_active_masks,
-        &f.topo_parents,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &f.lay_taffy_nodes,
-        &mut f.rnd_dirty_entities,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.rnd_dirty_entities,
+        )
+            .into(),
+        (&f.topo_parents, &f.lay_taffy_nodes, &f.debug).into(),
     );
 
     assert_eq!(f.lay_dirty_entities.as_slice(), &[entity]);
@@ -623,15 +636,18 @@ impl FullStoreFixture {
             TopologyStore::add_child(
                 p,
                 id,
-                &mut self.topology.topo_active_masks,
-                &mut self.topology.topo_parents,
-                &mut self.topology.topo_children,
-                &mut self.topology.topo_is_structure_dirty,
-                &mut self.topology.topo_is_sort_dirty,
-                &mut self.layouts.lay_dirty_entities,
-                &mut self.layouts.lay_taffy_tree,
-                &mut self.layouts.lay_taffy_nodes,
-                &self.debug,
+                (
+                    &mut self.topology.topo_active_masks,
+                    &mut self.topology.topo_parents,
+                    &mut self.topology.topo_children,
+                    &mut self.topology.topo_is_structure_dirty,
+                    &mut self.topology.topo_is_sort_dirty,
+                    &mut self.layouts.lay_dirty_entities,
+                    &mut self.layouts.lay_taffy_tree,
+                    &mut self.layouts.lay_taffy_nodes,
+                )
+                    .into(),
+                (&self.debug).into(),
             );
         }
 

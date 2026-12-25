@@ -8,7 +8,7 @@ use crate::{
     TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore, WindowLastSize,
     WindowVisibilityMargin,
 };
-use michiu_view::{ViewMut, ViewRef, view_fn};
+use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
 use smallvec::SmallVec;
 use std::sync::Arc;
 
@@ -41,7 +41,6 @@ impl LayoutStore {
         let topo_parents = deps.topo_parents;
         let rnd_visual = deps.render_visuals;
         let rnd_interaction = deps.render_interactions;
-        let rnd_active_transitions = deps.render_active_transitions;
         let debug = deps.debug_store;
 
         let mut basic = deps.layout_basics.find_or_default(id, debug);
@@ -50,8 +49,7 @@ impl LayoutStore {
         let active_mask = deps.topo_masks.at(id);
 
         // 幅・高さ・一括サイズに対して、現在トランジションアニメーションが駆動中であるかを走査
-        let is_transitioning =
-            LayoutStore::is_transition_currently_running(id, rnd_active_transitions);
+        let is_transitioning = LayoutStore::is_transition_currently_running(id, deps.narrow());
 
         // 自身、または親先祖から focused / focus_visible のフォーカス関連スタイルを解決
         let [focused_style_resolved, focused_visible_style_resolved] = [
@@ -77,7 +75,7 @@ impl LayoutStore {
             &mut flex,
             &[focused_style_resolved, focused_visible_style_resolved],
             is_transitioning,
-            rnd_interaction,
+            deps.narrow(),
         );
 
         (basic, flex)
@@ -105,55 +103,55 @@ impl LayoutStore {
         resolved_flex.insert(id, flex);
     }
     /// ターゲット状態に応じた `BasicLayout` の可変参照を引き出す
-    pub(crate) fn get_basic_layout_mut<'a>(
-        id: Entity,
-        target: ModTarget,
-        lay_base_basic: &'a mut LayoutBaseBasics,
-        rnd_interaction: &'a mut RenderInteractions,
-    ) -> &'a mut BasicLayout {
-        if target == ModTarget::Base {
-            lay_base_basic.at_mut(id)
+    pub(crate) fn get_basic_layout_mut(
+        e: Entity,
+        mod_target: ModTarget,
+        target: ViewMut<'_, (LayoutBaseBasics, RenderInteractions)>,
+    ) -> &mut BasicLayout {
+        let (base_basics, interactions) = target.unpack();
+        if mod_target == ModTarget::Base {
+            base_basics.at_mut(e)
         } else {
-            if !rnd_interaction.contains_key(id) {
-                rnd_interaction.insert(id, InteractionStyles::default());
+            if !interactions.contains_key(e) {
+                interactions.insert(e, InteractionStyles::default());
             }
             // 上で入れたばっかだから Some のはず
-            let styles = rnd_interaction.at_mut(id);
-            let style_ref = styles.get_mod_target_mut(target);
+            let styles = interactions.at_mut(e);
+            let style_ref = styles.get_mod_target_mut(mod_target);
             &mut Arc::make_mut(&mut style_ref.inner).basic_layout
         }
     }
 
-    pub(crate) fn get_flex_layout_mut<'a>(
-        id: Entity,
-        target: ModTarget,
-        lay_flex: &'a mut LayoutFlexes,
-        rnd_interaction: &'a mut RenderInteractions,
-    ) -> &'a mut FlexLayout {
-        if target == ModTarget::Base {
-            lay_flex.at_mut(id)
+    pub(crate) fn get_flex_layout_mut(
+        e: Entity,
+        mod_target: ModTarget,
+        target: ViewMut<'_, (LayoutFlexes, RenderInteractions)>,
+    ) -> &mut FlexLayout {
+        let (flexes, interactions) = target.unpack();
+        if mod_target == ModTarget::Base {
+            flexes.at_mut(e)
         } else {
-            if !rnd_interaction.contains_key(id) {
-                rnd_interaction.insert(id, InteractionStyles::default());
+            if !interactions.contains_key(e) {
+                interactions.insert(e, InteractionStyles::default());
             }
             // 上で入れたばっかだから Some のはず
-            let styles = rnd_interaction.at_mut(id);
-            let style_ref = styles.get_mod_target_mut(target);
+            let styles = interactions.at_mut(e);
+            let style_ref = styles.get_mod_target_mut(mod_target);
             &mut Arc::make_mut(&mut style_ref.inner).flex_layout
         }
     }
 
     pub(crate) fn is_transition_currently_running(
-        id: Entity,
-        rnd_active_transitions: &RenderActiveTransitions,
+        e: Entity,
+        deps: ViewRef<RenderActiveTransitions>,
     ) -> (bool, bool) {
-        let Some(list) = rnd_active_transitions.find(id) else {
+        let Some(transitions) = deps.unpack().find(e) else {
             return (false, false);
         };
 
         let mut w = false;
         let mut h = false;
-        for t in list {
+        for t in transitions {
             match t.property_list {
                 PropertyList::Width => w = true,
                 PropertyList::Height => h = true,
@@ -177,9 +175,9 @@ impl LayoutStore {
         flex: &mut FlexLayout,
         focused_resolved: &[Option<Modifier>; 2],
         is_transitioning: (bool, bool),
-        rnd_interaction: &RenderInteractions,
+        deps: ViewRef<RenderInteractions>,
     ) {
-        let Some(interaction) = rnd_interaction.find(id) else {
+        let Some(interaction) = deps.unpack().find(id) else {
             return;
         };
 
@@ -427,12 +425,10 @@ impl LayoutStore {
     }
 
     #[inline]
-    pub(crate) fn clear_layout_dirty(
-        topo_active_masks: &mut TopoMasks,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-    ) {
-        for id in lay_dirty_entities.drain(..) {
-            if let Some(mask) = topo_active_masks.find_mut(id) {
+    pub(crate) fn clear_layout_dirty(target: ViewMut<(TopoMasks, LayoutDirtyEntities)>) {
+        let (masks, entities) = target.unpack();
+        for e in entities.drain(..) {
+            if let Some(mask) = masks.find_mut(e) {
                 mask.unset(ComponentMask::STATE_QUEUED_LAYOUT);
             }
         }
@@ -440,38 +436,36 @@ impl LayoutStore {
 
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn mark_layout_dirty(
-        id: Entity,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(TopoMasks, LayoutDirtyEntities, LayoutTaffyTree)>,
+        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
-        let mut curr = id;
+        let mut curr = e;
         // Taffy 側の該当ノードのレイアウトキャッシュを無効化
-        let taffy_node = *lay_taffy_nodes.at(curr);
-        lay_taffy_tree
+        let taffy_node = *deps.layout_taffy_nodes.at(curr);
+        target
+            .layout_taffy_tree
             .mark_dirty(taffy_node)
-            .unwrap_or_trace(Some(curr), debug);
+            .unwrap_or_trace(Some(curr), deps.debug_store);
 
         loop {
             // マスクが存在する場合のみDirtyマーク
-            if let Some(mask) = topo_active_masks.find_mut(curr) {
+            if let Some(mask) = target.topo_masks.find_mut(curr) {
                 // すでに登録済みなら多重登録を防ぐため探索を早期ブレイク
-                if mask.has(ComponentMask::STATE_QUEUED_LAYOUT) {
+                if mask.has_queued_layout() {
                     break;
                 }
                 mask.set(ComponentMask::STATE_QUEUED_LAYOUT); // 自身を Dirty マーク
-                lay_dirty_entities.push(curr);
+                target.layout_dirty_entities.push(curr);
             }
 
             // 親要素（先祖）をルートまで辿って Dirty フラグを連鎖伝播させる
-            let Some(parent_id) = topo_parents.at(curr) else {
+            let Some(parent) = deps.topo_parents.at(curr) else {
                 break;
             };
-            curr = *parent_id;
+            curr = *parent;
         }
     }
 }
@@ -480,24 +474,18 @@ impl Context {
     #[inline]
     pub(crate) fn get_basic_layout_mut(
         &mut self,
-        id: Entity,
-        target: ModTarget,
+        e: Entity,
+        mod_target: ModTarget,
     ) -> &mut BasicLayout {
-        LayoutStore::get_basic_layout_mut(
-            id,
-            target,
-            &mut self.layouts.lay_base_basic,
-            &mut self.renders.rnd_interaction,
-        )
+        LayoutStore::get_basic_layout_mut(e, mod_target, self.borrow())
     }
 
     #[inline]
-    pub(crate) fn get_flex_layout_mut(&mut self, id: Entity, target: ModTarget) -> &mut FlexLayout {
-        LayoutStore::get_flex_layout_mut(
-            id,
-            target,
-            &mut self.layouts.lay_flex,
-            &mut self.renders.rnd_interaction,
-        )
+    pub(crate) fn get_flex_layout_mut(
+        &mut self,
+        e: Entity,
+        mod_target: ModTarget,
+    ) -> &mut FlexLayout {
+        LayoutStore::get_flex_layout_mut(e, mod_target, self.borrow())
     }
 }

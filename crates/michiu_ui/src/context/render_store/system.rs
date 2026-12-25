@@ -414,23 +414,24 @@ impl RenderStore {
     }
 
     /// 補間されたアニメーション値を `SoA` のアクティブプロパティへ安全に上書きします
+    #[view_fn]
     pub(crate) fn apply_animation_value(
-        id: Entity,
+        e: Entity,
         property: PropertyList,
         value: &TransitionValue,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasics,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        rnd_visual: &mut RenderVisuals,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutBasics,
+            RenderVisuals,
+        )>,
+        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
-        if !rnd_visual.contains_key(id) {
-            rnd_visual.insert(id, VisualProperty::default());
+        if !target.render_visuals.contains_key(e) {
+            target.render_visuals.insert(e, VisualProperty::default());
         }
-        let v = rnd_visual.at_mut(id);
+        let v = target.render_visuals.at_mut(e);
 
         // レイアウト変更が発生したか
         let mut is_layout_dirty = false;
@@ -454,13 +455,13 @@ impl RenderStore {
             }
             TransitionValue::Width(w) => {
                 // 書き込み先は絶対にあるはず
-                let layout = lay_basic.at_mut(id);
+                let layout = target.layout_basics.at_mut(e);
                 layout.size.width = Val::Px(w);
                 is_layout_dirty = true;
             }
             TransitionValue::Height(h) => {
                 // 書き込み先は絶対にあるはず
-                let layout = lay_basic.at_mut(id);
+                let layout = target.layout_basics.at_mut(e);
                 layout.size.height = Val::Px(h);
                 is_layout_dirty = true;
             }
@@ -471,15 +472,7 @@ impl RenderStore {
         }
 
         if is_layout_dirty {
-            LayoutStore::mark_layout_dirty(
-                id,
-                topo_active_masks,
-                topo_parents,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
-            );
+            LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
         }
     }
 
@@ -770,12 +763,8 @@ impl RenderStore {
         if is_layout_changed {
             LayoutStore::mark_layout_dirty(
                 e,
-                topo_active_masks,
-                topo_parents,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
+                (topo_active_masks, lay_dirty_entities, lay_taffy_tree).into(),
+                (topo_parents, lay_taffy_nodes, debug).into(),
             );
         }
     }
@@ -1063,24 +1052,25 @@ impl RenderStore {
                 active_vis.user_select = base_vis.user_select;
             }
 
+            let mut target = ViewMut::from((
+                topo_active_masks,
+                lay_dirty_entities,
+                lay_taffy_tree,
+                rnd_dirty_entities,
+            ));
+            let deps = ViewRef::from((topo_parents, lay_taffy_nodes, debug));
+
             if font_changed {
                 SystemStore::clear_text_buffer_cache(e, sys_text_buffers.into());
-                LayoutStore::mark_layout_dirty(
-                    e,
-                    topo_active_masks,
-                    topo_parents,
-                    lay_dirty_entities,
-                    lay_taffy_tree,
-                    lay_taffy_nodes,
-                    debug,
-                );
+                LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
             }
 
             if transform_changed || transform_origin_changed {
                 *topo_is_sort_dirty = true.into();
             }
 
-            RenderStore::mark_render_dirty(e, topo_active_masks, rnd_dirty_entities);
+            let (masks, _, _, entities) = target.unpack();
+            RenderStore::mark_render_dirty(e, masks, entities);
         }
     }
 
@@ -1318,6 +1308,7 @@ impl RenderStore {
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなキーフレームアニメーションを 1 Tick 進めます
     #[view_fn]
     pub(crate) fn tick_animations(
+        outer: ViewMut<RenderActiveAnimations>,
         target: ViewMut<(
             TopoMasks,
             TopoIsSortDirty,
@@ -1326,13 +1317,12 @@ impl RenderStore {
             LayoutBasics,
             RenderDirtyEntities,
             RenderVisuals,
-            RenderActiveAnimations,
         )>,
         deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
         let now = Instant::now();
 
-        target.render_active_animations.retain(|e, animations| {
+        outer.retain(|e, animations| {
             animations.retain_mut(|anim| {
                 let elapsed = now.duration_since(anim.start_time);
                 let elapsed_secs = elapsed.as_secs_f32();
@@ -1354,14 +1344,8 @@ impl RenderStore {
                         e,
                         anim.property,
                         &anim.end_value,
-                        target.topo_masks,
-                        deps.topo_parents,
-                        target.layout_dirty_entities,
-                        target.layout_taffy_tree,
-                        target.layout_basics,
-                        deps.layout_taffy_nodes,
-                        target.render_visuals,
-                        deps.debug_store,
+                        target.narrow(),
+                        deps.narrow(),
                     );
                     return false;
                 }
@@ -1383,14 +1367,8 @@ impl RenderStore {
                     e,
                     anim.property,
                     &current_val,
-                    target.topo_masks,
-                    deps.topo_parents,
-                    target.layout_dirty_entities,
-                    target.layout_taffy_tree,
-                    target.layout_basics,
-                    deps.layout_taffy_nodes,
-                    target.render_visuals,
-                    deps.debug_store,
+                    target.narrow(),
+                    deps.narrow(),
                 );
 
                 if anim.property == PropertyList::Transform {
@@ -1409,6 +1387,7 @@ impl RenderStore {
     /// 毎フレームの描画前に呼び出され、すべてのアクティブなトランジションを 1 Tick 進めます
     #[view_fn]
     pub(crate) fn tick_transitions(
+        outer: ViewMut<RenderActiveTransitions>,
         target: ViewMut<(
             TopoMasks,
             TopoIsSortDirty,
@@ -1417,7 +1396,6 @@ impl RenderStore {
             LayoutBasics,
             RenderDirtyEntities,
             RenderVisuals,
-            RenderActiveTransitions,
             RenderLastTickTime,
         )>,
         deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
@@ -1434,7 +1412,7 @@ impl RenderStore {
 
         // 実行制限を通過したため、基準時刻を更新して処理を継続
         *target.render_last_tick_time = Some(now).into();
-        target.render_active_transitions.retain(|e, transitions| {
+        outer.retain(|e, transitions| {
             transitions.retain_mut(|t_state| {
                 // start_time が None なら、このフレームの時刻 now を格納しその値を取り出す。
                 let start_time = *t_state.start_time.get_or_insert(now);
@@ -1504,15 +1482,7 @@ impl RenderStore {
                 }
 
                 if mark_layout {
-                    LayoutStore::mark_layout_dirty(
-                        e,
-                        target.topo_masks,
-                        deps.topo_parents,
-                        target.layout_dirty_entities,
-                        target.layout_taffy_tree,
-                        deps.layout_taffy_nodes,
-                        deps.debug_store,
-                    );
+                    LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
                 }
                 if mark_render {
                     RenderStore::mark_render_dirty(

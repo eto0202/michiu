@@ -87,15 +87,18 @@ impl DndStore {
             TopologyStore::add_child(
                 p_id,
                 placeholder_id,
-                topo_active_masks,
-                topo_parents,
-                topo_children,
-                topo_is_structure_dirty,
-                topo_is_sort_dirty,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
+                (
+                    topo_active_masks,
+                    topo_parents,
+                    topo_children,
+                    topo_is_structure_dirty,
+                    topo_is_sort_dirty,
+                    lay_dirty_entities,
+                    lay_taffy_tree,
+                    lay_taffy_nodes,
+                )
+                    .into(),
+                debug.into(),
             );
         }
 
@@ -184,17 +187,11 @@ impl DndStore {
         // 元の要素の子要素リストは一時的にクリア（プレースホルダーに避難しているため）
         topo_children.at_mut(pressed_id).clear();
 
+        let mut target = ViewMut::from((topo_active_masks, lay_dirty_entities, lay_taffy_tree));
+        let deps = ViewRef::from((&*topo_parents, lay_taffy_nodes, debug));
         // 元要素とプレースホルダー要素の両方をダーティマーク
         for id in [pressed_id, placeholder_id] {
-            LayoutStore::mark_layout_dirty(
-                id,
-                topo_active_masks,
-                topo_parents,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
-            );
+            LayoutStore::mark_layout_dirty(id, target.reborrow(), deps);
         }
     }
 
@@ -354,15 +351,7 @@ impl DndStore {
         base_basic.inset.right = Val::Auto;
         base_basic.inset.bottom = Val::Auto;
 
-        LayoutStore::mark_layout_dirty(
-            placeholder,
-            target.topo_masks,
-            deps.topo_parents,
-            target.layout_dirty_entities,
-            target.layout_taffy_tree,
-            deps.layout_taffy_nodes,
-            deps.debug_store,
-        );
+        LayoutStore::mark_layout_dirty(placeholder, target.narrow(), deps.narrow());
         RenderStore::mark_render_dirty(
             placeholder,
             target.topo_masks,
@@ -464,46 +453,43 @@ impl DndStore {
         );
         LayoutStore::mark_layout_dirty(
             src_parent_id,
-            topo_active_masks,
-            topo_parents,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            debug,
+            (topo_active_masks, lay_dirty_entities, lay_taffy_tree).into(),
+            (topo_parents, lay_taffy_nodes, debug).into(),
         );
     }
 
     #[track_caller]
+    #[view_fn]
     fn dnd_rewrite_tree_topology(
         src_id: Entity,
         target_id: Entity,
         holder: Entity,
         drag_prop: &DndDragProperty,
-        evt_current_pointer_position: EventCurrentPointerPos,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &mut LayoutTaffyNodes,
-        lay_basic: &mut LayoutBasics,
-        lay_base_basic: &mut LayoutBaseBasics,
-        lay_flex: &LayoutFlexes,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            TopoParents,
+            TopoChildren,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            LayoutBaseBasics,
+        )>,
+        deps: ViewRef<(EventCurrentPointerPos, LayoutFlexes, OutRects, DebugStore)>,
     ) {
-        let basic = lay_basic.at_mut(src_id);
+        let debug = deps.debug_store;
+        let basic = target.layout_basics.at_mut(src_id);
 
         // ドラッグ元要素の配置
         if basic.position == Position::Absolute {
             // 絶対配置: 位置移動（補正）を伴うアタッチ
             if drag_prop.update_position {
                 // プレースホルダーの最終的な絶対画面座標を取得
-                let ph_abs_rect = out_rects.find_or_default(holder, debug);
+                let ph_abs_rect = deps.out_rects.find_or_default(holder, debug);
                 // 新しい親（target_id）の絶対画面座標とボーダー厚みを取得
-                let target_rect = out_rects.find_or_default(target_id, debug);
+                let target_rect = deps.out_rects.find_or_default(target_id, debug);
 
                 let border = LayoutStore::get_physical_border(target_rect, basic.border);
 
@@ -519,74 +505,46 @@ impl DndStore {
                 };
 
                 basic.inset = new_inset;
-                lay_base_basic.at_mut(src_id).inset = new_inset;
+                target.layout_base_basics.at_mut(src_id).inset = new_inset;
             }
 
             // ドロップ先コンテナ（target_id）の末尾の子要素としてマウント
-            TopologyStore::add_child(
-                target_id,
-                src_id,
-                topo_active_masks,
-                topo_parents,
-                topo_children,
-                topo_is_structure_dirty,
-                topo_is_sort_dirty,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
-            );
+            TopologyStore::add_child(target_id, src_id, target.narrow(), deps.narrow());
 
             return;
         }
         // 相対配置: マウス座標に基づいた子要素の動的並び替えアタッチ
         if drag_prop.update_position {
-            let mouse_pos = evt_current_pointer_position.unwrap_or_default();
+            let mouse_pos = deps.event_current_pointer_pos.unwrap_or_default();
             let insert_idx = TopologyStore::calculate_insert_index(
                 target_id,
                 mouse_pos,
-                topo_children,
-                lay_flex,
-                out_rects,
+                target.topo_children,
+                deps.layout_flexes,
+                deps.out_rects,
             );
 
             // 算出されたインデックス位置へ挿入
-            topo_children.at_mut(target_id).insert(insert_idx, src_id);
-            topo_parents.insert(src_id, Some(target_id));
+            target
+                .topo_children
+                .at_mut(target_id)
+                .insert(insert_idx, src_id);
+            target.topo_parents.insert(src_id, Some(target_id));
 
             // Taffy 側のノード順序を物理並び替え結果に沿って一括して再同期
             LayoutStore::resync_taffy_children_order(
                 target_id,
-                topo_children,
-                lay_taffy_tree,
-                lay_taffy_nodes,
+                target.topo_children,
+                target.layout_taffy_tree,
+                target.layout_taffy_nodes,
                 debug,
             );
         } else {
             // 自動更新オフの場合は末尾に通常アタッチ
-            TopologyStore::add_child(
-                target_id,
-                src_id,
-                topo_active_masks,
-                topo_parents,
-                topo_children,
-                topo_is_structure_dirty,
-                topo_is_sort_dirty,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
-            );
+            TopologyStore::add_child(target_id, src_id, target.narrow(), deps.narrow());
         }
-        LayoutStore::mark_layout_dirty(
-            target_id,
-            topo_active_masks,
-            topo_parents,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            debug,
-        );
+        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        LayoutStore::mark_layout_dirty(target_id, sub_target, sub_deps);
     }
 
     /// ドラッグ＆ドロップの終了・ドロップ確定処理
@@ -625,25 +583,9 @@ impl DndStore {
                 &cx.layouts.lay_taffy_nodes,
                 &cx.debug,
             );
+            let (target, deps) = cx.borrow();
             DndStore::dnd_rewrite_tree_topology(
-                src_id,
-                target_id,
-                holder,
-                &drag_prop,
-                cx.events.evt_current_pointer_position,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.topology.topo_parents,
-                &mut cx.topology.topo_children,
-                &mut cx.topology.topo_is_structure_dirty,
-                &mut cx.topology.topo_is_sort_dirty,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &mut cx.layouts.lay_taffy_nodes,
-                &mut cx.layouts.lay_basic,
-                &mut cx.layouts.lay_base_basic,
-                &cx.layouts.lay_flex,
-                &cx.outputs.out_rects,
-                &cx.debug,
+                src_id, target_id, holder, &drag_prop, target, deps,
             );
             cx.topology.topo_is_structure_dirty.0 = true;
             cx.topology.topo_is_sort_dirty.0 = true;
@@ -661,16 +603,9 @@ impl DndStore {
         );
         cx.topology.topo_children.at_mut(holder).clear();
 
-        for id in [src_id, holder] {
-            LayoutStore::mark_layout_dirty(
-                id,
-                &mut cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &mut cx.layouts.lay_dirty_entities,
-                &mut cx.layouts.lay_taffy_tree,
-                &cx.layouts.lay_taffy_nodes,
-                &cx.debug,
-            );
+        for e in [src_id, holder] {
+            let (target, deps) = cx.borrow();
+            LayoutStore::mark_layout_dirty(e, target, deps);
         }
 
         match drag_prop.drag_mode {

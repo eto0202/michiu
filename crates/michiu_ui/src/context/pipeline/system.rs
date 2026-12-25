@@ -277,15 +277,8 @@ impl Pipeline {
         let mark_dirty = |cx: &mut Context, e: Entity| {
             let require_layout = RenderStore::does_state_require_layout(e, state_flag, cx.borrow());
             if require_layout {
-                LayoutStore::mark_layout_dirty(
-                    e,
-                    &mut cx.topology.topo_active_masks,
-                    &cx.topology.topo_parents,
-                    &mut cx.layouts.lay_dirty_entities,
-                    &mut cx.layouts.lay_taffy_tree,
-                    &cx.layouts.lay_taffy_nodes,
-                    &cx.debug,
-                );
+                let (target, deps) = cx.borrow();
+                LayoutStore::mark_layout_dirty(e, target, deps);
             }
             RenderStore::mark_render_dirty(
                 e,

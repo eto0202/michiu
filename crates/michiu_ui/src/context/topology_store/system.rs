@@ -10,7 +10,7 @@ use crate::{
     TopoSortCaches, TopoSortedEntities, TopoTagRegistry, TopologyStore, WindowIsResized,
     WindowLastSize, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
 };
-use michiu_view::{ViewMut, ViewRef, view_fn};
+use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
 use smallvec::SmallVec;
 
 #[cfg(feature = "trace-lifecycle")]
@@ -64,88 +64,79 @@ impl TopologyStore {
     /// 親子関係の追加
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn add_child(
         parent: Entity,
         child: Entity,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &mut LayoutTaffyNodes,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            TopoParents,
+            TopoChildren,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+        )>,
+        deps: ViewRef<DebugStore>,
     ) {
         // 子がすでに別の親に属している場合は、古い親からデタッチ
-        if let Some(old_parent) = *topo_parents.at(child)
+        if let Some(old_parent) = *target.topo_parents.at(child)
             && old_parent != parent
         {
             TopologyStore::detach_from_parent(
                 child,
-                topo_parents,
-                topo_children,
-                topo_is_structure_dirty,
-                topo_is_sort_dirty,
+                target.topo_parents,
+                target.topo_children,
+                target.topo_is_structure_dirty,
+                target.topo_is_sort_dirty,
             );
 
             // 古い親の Taffy ノードから安全にデタッチ
-            let old_parent_node = *lay_taffy_nodes.at(old_parent);
-            let child_node = *lay_taffy_nodes.at(child);
+            let old_parent_node = *target.layout_taffy_nodes.at(old_parent);
+            let child_node = *target.layout_taffy_nodes.at(child);
 
-            if let Ok(taffy_children) = lay_taffy_tree.children(old_parent_node)
+            if let Ok(taffy_children) = target.layout_taffy_tree.children(old_parent_node)
                 && taffy_children.contains(&child_node)
             {
-                lay_taffy_tree
+                target
+                    .layout_taffy_tree
                     .remove_child(old_parent_node, child_node)
-                    .unwrap_or_trace(Some(old_parent), debug);
+                    .unwrap_or_trace(Some(old_parent), deps);
             }
 
             // 古い親側の Taffy 順序とレイアウトを再同期して Dirty マーク
             LayoutStore::resync_taffy_children_order(
                 old_parent,
-                topo_children,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
+                target.topo_children,
+                target.layout_taffy_tree,
+                target.layout_taffy_nodes,
+                deps,
             );
-            LayoutStore::mark_layout_dirty(
-                old_parent,
-                topo_active_masks,
-                topo_parents,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                lay_taffy_nodes,
-                debug,
-            );
+            let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
+            LayoutStore::mark_layout_dirty(old_parent, sub_target, sub_deps);
         }
 
         // 新しい親へのトポロジーアタッチ
         TopologyStore::attach_to_parent(
             parent,
             child,
-            topo_parents,
-            topo_children,
-            topo_is_structure_dirty,
-            topo_is_sort_dirty,
+            target.topo_parents,
+            target.topo_children,
+            target.topo_is_structure_dirty,
+            target.topo_is_sort_dirty,
         );
 
         // 新しい親の Taffy ツリーの親子関係を永続的に更新
-        let parent_node = *lay_taffy_nodes.at(parent);
-        let child_node = *lay_taffy_nodes.at(child);
-        lay_taffy_tree
+        let parent_node = *target.layout_taffy_nodes.at(parent);
+        let child_node = *target.layout_taffy_nodes.at(child);
+        target
+            .layout_taffy_tree
             .add_child(parent_node, child_node)
-            .unwrap_or_trace(Some(parent), debug);
+            .unwrap_or_trace(Some(parent), deps);
 
-        LayoutStore::mark_layout_dirty(
-            parent,
-            topo_active_masks,
-            topo_parents,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            debug,
-        );
+        let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
+        LayoutStore::mark_layout_dirty(parent, sub_target, sub_deps);
     }
 
     /// 親要素の特定の古い子要素を新しい子要素へ直接差し替える
@@ -194,12 +185,13 @@ impl TopologyStore {
 
         LayoutStore::mark_layout_dirty(
             parent,
-            &mut topology.topo_active_masks,
-            &topology.topo_parents,
-            &mut layouts.lay_dirty_entities,
-            &mut layouts.lay_taffy_tree,
-            &layouts.lay_taffy_nodes,
-            debug,
+            (
+                &mut topology.topo_active_masks,
+                &mut layouts.lay_dirty_entities,
+                &mut layouts.lay_taffy_tree,
+            )
+                .into(),
+            (&topology.topo_parents, &layouts.lay_taffy_nodes, debug).into(),
         );
     }
 
@@ -910,26 +902,19 @@ impl TopologyStore {
     }
 
     #[inline]
+    #[view_fn]
     pub(crate) fn mark_dirty(
-        id: Entity,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        debug: &DebugStore,
+        e: Entity,
+        target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            RenderDirtyEntities,
+        )>,
+        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
-        LayoutStore::mark_layout_dirty(
-            id,
-            topo_active_masks,
-            topo_parents,
-            lay_dirty_entities,
-            lay_taffy_tree,
-            lay_taffy_nodes,
-            debug,
-        );
-        RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
+        LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
+        RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
     }
 
     /// マウス座標などが、要素の描画領域かつ表示枠内に収まっているかを判定。
@@ -1124,19 +1109,8 @@ impl Context {
     /// 親子関係の追加
     #[inline]
     pub(crate) fn add_child(&mut self, parent: Entity, child: Entity) {
-        TopologyStore::add_child(
-            parent,
-            child,
-            &mut self.topology.topo_active_masks,
-            &mut self.topology.topo_parents,
-            &mut self.topology.topo_children,
-            &mut self.topology.topo_is_structure_dirty,
-            &mut self.topology.topo_is_sort_dirty,
-            &mut self.layouts.lay_dirty_entities,
-            &mut self.layouts.lay_taffy_tree,
-            &mut self.layouts.lay_taffy_nodes,
-            &self.debug,
-        );
+        let (target, deps) = self.borrow();
+        TopologyStore::add_child(parent, child, target, deps);
     }
 
     /// 親要素の特定の古い子要素を新しい子要素へ直接差し替える

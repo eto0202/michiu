@@ -624,16 +624,7 @@ impl TextEditStore {
                 // IMEやタイピング中の古いキャッシュを破棄
                 SystemStore::clear_text_buffer_cache(e, deps.narrow());
                 TextEditStore::update_input_caret_position(e, target.narrow(), deps.narrow());
-                TopologyStore::mark_dirty(
-                    e,
-                    target.topo_masks,
-                    deps.topo_parents,
-                    target.layout_dirty_entities,
-                    target.layout_taffy_tree,
-                    deps.layout_taffy_nodes,
-                    target.render_dirty_entities,
-                    deps.debug_store,
-                );
+                TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
             }
 
             // シグナルエフェクト側で update_input_caret_position が走るが、
@@ -647,16 +638,7 @@ impl TextEditStore {
             | InputOp::Redo => {
                 // IMEやタイピング中の古いキャッシュを破棄
                 SystemStore::clear_text_buffer_cache(e, deps.narrow());
-                TopologyStore::mark_dirty(
-                    e,
-                    target.topo_masks,
-                    deps.topo_parents,
-                    target.layout_dirty_entities,
-                    target.layout_taffy_tree,
-                    deps.layout_taffy_nodes,
-                    target.render_dirty_entities,
-                    deps.debug_store,
-                );
+                TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
             }
         }
     }

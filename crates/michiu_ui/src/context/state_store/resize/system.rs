@@ -333,15 +333,6 @@ impl ResizeStore {
             layout.inset.right = Val::Auto;
             layout.inset.bottom = Val::Auto;
         }
-        TopologyStore::mark_dirty(
-            e,
-            target.topo_masks,
-            deps.topo_parents,
-            target.layout_dirty_entities,
-            target.layout_taffy_tree,
-            deps.layout_taffy_nodes,
-            target.render_dirty_entities,
-            debug,
-        );
+        TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
     }
 }

@@ -70,15 +70,7 @@ impl ScrollStore {
                 sb_state.last_scroll_time = Some(Instant::now());
             }
             // オフセット変化に伴い、子孫全体の絶対座標を再同期させる
-            LayoutStore::mark_layout_dirty(
-                e,
-                target.topo_masks,
-                deps.topo_parents,
-                target.layout_dirty_entities,
-                target.layout_taffy_tree,
-                deps.layout_taffy_nodes,
-                debug,
-            );
+            LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
             true
         } else {
             false

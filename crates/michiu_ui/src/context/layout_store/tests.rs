@@ -145,12 +145,13 @@ fn test_mark_layout_dirty_propagation_to_ancestors() {
 
     LayoutStore::mark_layout_dirty(
         grandchild,
-        &mut f.active_masks,
-        &f.parents,
-        &mut f.dirty_entities,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (
+            &mut f.active_masks,
+            &mut f.dirty_entities,
+            &mut f.taffy_tree,
+        )
+            .into(),
+        (&f.parents, &f.taffy_nodes, &f.debug).into(),
     );
 
     // 孫の Taffy ノードが dirty 化されているか
@@ -192,12 +193,13 @@ fn test_mark_layout_dirty_early_break_on_already_dirty() {
 
     LayoutStore::mark_layout_dirty(
         grandchild,
-        &mut f.active_masks,
-        &f.parents,
-        &mut f.dirty_entities,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (
+            &mut f.active_masks,
+            &mut f.dirty_entities,
+            &mut f.taffy_tree,
+        )
+            .into(),
+        (&f.parents, &f.taffy_nodes, &f.debug).into(),
     );
 
     // child で探索が停止するため、キューには grandchild のみ入り、root は追加されない
@@ -224,7 +226,7 @@ fn test_clear_layout_dirty() {
     f.dirty_entities.push(e1);
     f.dirty_entities.push(e2);
 
-    LayoutStore::clear_layout_dirty(&mut f.active_masks, &mut f.dirty_entities);
+    LayoutStore::clear_layout_dirty((&mut f.active_masks, &mut f.dirty_entities).into());
 
     assert!(f.dirty_entities.is_empty());
     assert!(
@@ -323,8 +325,7 @@ fn test_get_layout_mut_base_vs_interaction() {
     let basic_base = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Base,
-        &mut lay_base_basic,
-        &mut rnd_interaction,
+        (&mut lay_base_basic, &mut rnd_interaction).into(),
     );
     basic_base.aspect_ratio = Some(1.5);
     assert_eq!(lay_base_basic.at(e).aspect_ratio, Some(1.5));
@@ -333,15 +334,17 @@ fn test_get_layout_mut_base_vs_interaction() {
     let basic_hover = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Hovered,
-        &mut lay_base_basic,
-        &mut rnd_interaction,
+        (&mut lay_base_basic, &mut rnd_interaction).into(),
     );
     basic_hover.aspect_ratio = Some(2.0);
     assert!(rnd_interaction.contains_key(e));
 
     // FlexLayout: ModTarget::Base
-    let flex_base =
-        LayoutStore::get_flex_layout_mut(e, ModTarget::Base, &mut lay_flex, &mut rnd_interaction);
+    let flex_base = LayoutStore::get_flex_layout_mut(
+        e,
+        ModTarget::Base,
+        (&mut lay_flex, &mut rnd_interaction).into(),
+    );
     flex_base.flex_grow = 1.0;
     assert_eq!(lay_flex.at(e).flex_grow, 1.0);
 }
@@ -353,7 +356,7 @@ fn test_is_transition_currently_running() {
 
     // 未登録時
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (false, false)
     );
 
@@ -368,7 +371,7 @@ fn test_is_transition_currently_running() {
     };
     rnd_active_transitions.insert(e, vec![t_width]);
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (true, false)
     );
 
@@ -383,7 +386,7 @@ fn test_is_transition_currently_running() {
     };
     rnd_active_transitions.insert(e, vec![t_height]);
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (false, true)
     );
 
@@ -398,7 +401,7 @@ fn test_is_transition_currently_running() {
     };
     rnd_active_transitions.insert(e, vec![t_size]);
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (true, true)
     );
 }

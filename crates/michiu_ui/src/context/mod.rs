@@ -670,38 +670,23 @@ impl Context {
 
     /// Mark the specified entity as drity, causing it to redraw and re-render.
     #[inline]
-    pub fn mark_dirty(&mut self, id: Entity) {
-        TopologyStore::mark_dirty(
-            id,
-            &mut self.topology.topo_active_masks,
-            &self.topology.topo_parents,
-            &mut self.layouts.lay_dirty_entities,
-            &mut self.layouts.lay_taffy_tree,
-            &self.layouts.lay_taffy_nodes,
-            &mut self.renders.rnd_dirty_entities,
-            &self.debug,
-        );
+    pub fn mark_dirty(&mut self, e: Entity) {
+        let (target, deps) = self.borrow();
+        TopologyStore::mark_dirty(e, target, deps);
     }
 
     /// Mark the specified entity as drity, causing it to redraw.
     #[inline]
-    pub fn mark_layout_dirty(&mut self, id: Entity) {
-        LayoutStore::mark_layout_dirty(
-            id,
-            &mut self.topology.topo_active_masks,
-            &self.topology.topo_parents,
-            &mut self.layouts.lay_dirty_entities,
-            &mut self.layouts.lay_taffy_tree,
-            &self.layouts.lay_taffy_nodes,
-            &self.debug,
-        );
+    pub fn mark_layout_dirty(&mut self, e: Entity) {
+        let (target, deps) = self.borrow();
+        LayoutStore::mark_layout_dirty(e, target, deps);
     }
 
     /// Mark the specified entity as drity, causing it to re-render.
     #[inline]
-    pub fn mark_render_dirty(&mut self, id: Entity) {
+    pub fn mark_render_dirty(&mut self, e: Entity) {
         RenderStore::mark_render_dirty(
-            id,
+            e,
             &mut self.topology.topo_active_masks,
             &mut self.renders.rnd_dirty_entities,
         );
@@ -710,23 +695,14 @@ impl Context {
     /// Clear all the dirty marks.
     #[inline]
     pub fn clear_dirty(&mut self) {
-        LayoutStore::clear_layout_dirty(
-            &mut self.topology.topo_active_masks,
-            &mut self.layouts.lay_dirty_entities,
-        );
-        RenderStore::clear_render_dirty(
-            &mut self.topology.topo_active_masks,
-            &mut self.renders.rnd_dirty_entities,
-        );
+        self.clear_layout_dirty();
+        self.clear_render_dirty();
     }
 
     /// Clear all the layout dirty marks.
     #[inline]
     pub fn clear_layout_dirty(&mut self) {
-        LayoutStore::clear_layout_dirty(
-            &mut self.topology.topo_active_masks,
-            &mut self.layouts.lay_dirty_entities,
-        );
+        self.run(LayoutStore::clear_layout_dirty);
     }
 
     /// Clear all the render dirty marks.
