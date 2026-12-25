@@ -3,7 +3,7 @@ use crate::{
     DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, DndCurrentDragState, DndDragProperties, DndStore,
     EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
     EventCurrentPointerPos, EventInteractionStates, EventListeners, EventStore, FocusOptions,
-    FocusStore, InputContents, InputOp, LayoutDirtyEntities, LayoutPoint, LayoutResolvedBasics,
+    FocusStore, InputOp, LayoutDirtyEntities, LayoutPoint, LayoutResolvedBasics,
     LayoutResolvedFlexes, LayoutTaffyNodes, LayoutTaffyTree, MichiuString, MichiuUiError,
     Modifiers, MouseButton, OptionTraceExt, OutRects, Overflow, Pipeline, RenderBaseVisuals,
     RenderDirtyEntities, RenderStore, RenderVisuals, ResizeActiveHover, ResizeCurrentState,
@@ -786,107 +786,54 @@ impl EventStore {
         TextEditStore::apply_input_update(focused_e, InputOp::Paste, target, deps);
     }
 
-    fn handle_undo(
-        focused_id: Entity,
-        prev_sel: Range<ByteIndex>,
-        prev_text: MichiuString,
-        contents: &mut InputContents,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
-    ) {
-        contents.apply_undo(prev_text, prev_sel.clone());
-
-        edit_selections.insert(focused_id, prev_sel);
-        edit_selected_rects.remove(focused_id);
-    }
-
     #[track_caller]
     pub(crate) fn inject_undo(cx: &mut Context) {
-        let Some(focused_id) = cx.events.evt_interaction_states.focused else {
+        let Some(focused) = borrow_ref!(cx, EventInteractionStates).focused else {
             return;
         };
-        if !cx
-            .topology
-            .topo_active_masks
-            .at(focused_id)
-            .has_input_content()
-        {
+        if !borrow_ref!(cx, TopoMasks).at(focused).has_input_content() {
             return;
         }
 
         // マスクがあるなら Some のはず
-        let contents = cx.contents.cont_input_contents.at_mut(focused_id);
+        let contents = borrow_mut!(cx, ContInputs).unpack().at_mut(focused);
 
         let Some((prev_text, prev_sel)) = contents.undo_stack.pop() else {
             return;
         };
 
-        EventStore::handle_undo(
-            focused_id,
-            prev_sel.clone(),
-            prev_text,
-            contents,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-        );
-
-        cx.states
-            .edit
-            .edit_selection_start_index
-            .insert(focused_id, prev_sel.start);
+        contents.apply_undo(prev_text, prev_sel.clone());
+        borrow_mut!(cx, EditTextSelections).insert(focused, prev_sel.clone());
+        borrow_mut!(cx, EditSelectedRects).remove(focused);
+        borrow_mut!(cx, EditSelectionStartIndices).insert(focused, prev_sel.start);
 
         let (target, deps) = cx.borrow();
-        TextEditStore::apply_input_update(focused_id, InputOp::Undo, target, deps);
-    }
-
-    fn handle_redo(
-        focused_id: Entity,
-        next_sel: Range<ByteIndex>,
-        next_text: MichiuString,
-        contents: &mut InputContents,
-        edit_selections: &mut EditTextSelections,
-        edit_selected_rects: &mut EditSelectedRects,
-        edit_selection_start_index: &mut EditSelectionStartIndices,
-    ) {
-        // InputContents 側の状態復元
-        contents.apply_redo(next_text, next_sel.clone());
-
-        edit_selections.insert(focused_id, next_sel.clone());
-        edit_selected_rects.remove(focused_id);
-        edit_selection_start_index.insert(focused_id, next_sel.start);
+        TextEditStore::apply_input_update(focused, InputOp::Undo, target, deps);
     }
 
     #[track_caller]
     pub(crate) fn inject_redo(cx: &mut Context) {
-        let Some(focused_id) = cx.events.evt_interaction_states.focused else {
+        let Some(focused) = borrow_ref!(cx, EventInteractionStates).focused else {
             return;
         };
-        if !cx
-            .topology
-            .topo_active_masks
-            .at(focused_id)
-            .has_input_content()
-        {
+        if !borrow_ref!(cx, TopoMasks).at(focused).has_input_content() {
             return;
         }
+
         // マスクがあるなら Some のはず
-        let contents = cx.contents.cont_input_contents.at_mut(focused_id);
+        let contents = borrow_mut!(cx, ContInputs).unpack().at_mut(focused);
+
         let Some((next_text, next_sel)) = contents.redo_stack.pop() else {
             return;
         };
 
-        EventStore::handle_redo(
-            focused_id,
-            next_sel.clone(),
-            next_text,
-            contents,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selected_rects,
-            &mut cx.states.edit.edit_selection_start_index,
-        );
+        contents.apply_redo(next_text, next_sel.clone());
+        borrow_mut!(cx, EditTextSelections).insert(focused, next_sel.clone());
+        borrow_mut!(cx, EditSelectedRects).remove(focused);
+        borrow_mut!(cx, EditSelectionStartIndices).insert(focused, next_sel.start);
 
         let (target, deps) = cx.borrow();
-        TextEditStore::apply_input_update(focused_id, InputOp::Redo, target, deps);
+        TextEditStore::apply_input_update(focused, InputOp::Redo, target, deps);
     }
 
     fn inject_cut_internal(
