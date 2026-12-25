@@ -888,20 +888,26 @@ fn test_prepare_sorted_entities() {
     out_clip_rects.insert(c2, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
 
     TopologyStore::prepare_sorted_entities(
-        win_size,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
 
     // z_index 昇順（root:0, c2:1, c1:10）でソートされていること
@@ -961,22 +967,28 @@ fn test_hit_test() {
     let p_overlap = LayoutPoint { x: 75.0, y: 75.0 };
     let hit = TopologyStore::hit_test(
         p_overlap,
-        win_size,
-        &interaction_states,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &rnd_base_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &interaction_states,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &rnd_base_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
     assert_eq!(hit, Some(e2));
 
@@ -985,22 +997,28 @@ fn test_hit_test() {
     interaction_states.dragged = Some(e2);
     let hit_dragged = TopologyStore::hit_test(
         p_overlap,
-        win_size,
-        &interaction_states,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &rnd_base_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &interaction_states,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &rnd_base_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
     assert_eq!(hit_dragged, Some(e1));
 
@@ -1010,22 +1028,28 @@ fn test_hit_test() {
     let p_out = LayoutPoint { x: 900.0, y: 900.0 };
     let hit_none = TopologyStore::hit_test(
         p_out,
-        win_size,
-        &interaction_states,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &rnd_base_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &interaction_states,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &rnd_base_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
     assert_eq!(hit_none, None);
 }

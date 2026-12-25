@@ -1546,25 +1546,8 @@ impl Context {
     /// Retrieves the first valid entity found at the specified coordinates.
     #[inline]
     pub fn hit_test(&mut self, point: LayoutPoint) -> Option<Entity> {
-        TopologyStore::hit_test(
-            point,
-            self.window.win_last_size,
-            &self.events.evt_interaction_states,
-            &self.topology.topo_entities,
-            &mut self.topology.topo_active_masks,
-            &mut self.topology.topo_effective_z_indices,
-            &mut self.topology.topo_sorted_entities,
-            &mut self.topology.topo_sort_cache,
-            &mut self.topology.topo_is_sort_dirty,
-            &self.topology.topo_parents,
-            &self.topology.topo_flat_dfs_sequence,
-            &self.layouts.lay_basic,
-            &self.renders.rnd_visual,
-            &self.renders.rnd_base_visual,
-            &mut self.outputs.out_clip_rects,
-            &self.outputs.out_rects,
-            &self.debug,
-        )
+        let (target, deps) = self.borrow();
+        TopologyStore::hit_test(point, target, deps)
     }
 
     /// Perform layout calculations and synchronization.

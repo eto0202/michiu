@@ -689,65 +689,71 @@ impl TopologyStore {
     /// 実効 `z_index` の計算と、それに基づく要素のソート
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn prepare_sorted_entities(
-        win_last_size: WindowLastSize,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &mut TopoMasks,
-        topo_effective_z_indices: &mut TopoEffectiveZindices,
-        topo_sorted_entities: &mut TopoSortedEntities,
-        topo_sort_cache: &mut TopoSortCaches,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
-        topo_parents: &TopoParents,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
-        lay_basic: &LayoutBasics,
-        rnd_visual: &RenderVisuals,
-        out_clip_rects: &mut OutClipRects,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            TopoEffectiveZindices,
+            TopoSortedEntities,
+            TopoSortCaches,
+            TopoIsSortDirty,
+            OutClipRects,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoEntities,
+            TopoParents,
+            TopoFlatDfsSequence,
+            LayoutBasics,
+            RenderVisuals,
+            OutRects,
+            DebugStore,
+        )>,
     ) {
-        if !topo_is_sort_dirty.0 {
+        if !target.topo_is_sort_dirty.0 {
             return;
         }
 
         let mut stack = smallvec::SmallVec::<[StackFrame; 32]>::new();
-        let window_size = win_last_size.unwrap_or_default_trace(None, debug);
+
+        let debug = deps.debug_store;
+        let masks = target.topo_masks;
+        let window_size = deps.window_last_size.unwrap_or_default_trace(None, debug);
         let default_clip = LayoutRect::new(0.0, 0.0, window_size.width, window_size.height);
 
-        topo_effective_z_indices.clear();
-        topo_sort_cache.clear();
+        target.topo_effective_zindices.clear();
+        target.topo_sort_caches.clear();
 
-        let seq_len = topo_flat_dfs_sequence.entities.len();
+        let seq_len = deps.topo_flat_dfs_sequence.entities.len();
         let mut i = 0;
 
         // DFS順配列を使って可視性フラグを高速に伝播、および出現インデックスの記録
         while i < seq_len {
-            let id = topo_flat_dfs_sequence.entities[i];
-            let subtree_size = topo_flat_dfs_sequence.subtree_sizes[i] as usize;
+            let e = deps.topo_flat_dfs_sequence.entities[i];
+            let subtree_size = deps.topo_flat_dfs_sequence.subtree_sizes[i] as usize;
 
             // すでにデスポーンされた Entity はスキップ
-            if !topo_entities.contains_key(id) {
+            if !deps.topo_entities.contains_key(e) {
                 i += subtree_size.max(1);
                 continue;
             }
 
-            let parent_id = *topo_parents.at(id);
+            let parent_e = *deps.topo_parents.at(e);
 
             // content-visibility: Hidden の一括スキップ
-            let visibility = topo_active_masks.at(id).has_content_visibility();
+            let visibility = masks.at(e).has_content_visibility();
             if visibility
-                && let Some(basic) = lay_basic.find(id)
+                && let Some(basic) = deps.layout_basics.find(e)
                 && basic.content_visibility == ContentVisibility::Hidden
             {
-                topo_active_masks
-                    .at_mut(id)
-                    .unset(ComponentMask::STATE_RENDER_VISIBLE);
+                masks.at_mut(e).unset(ComponentMask::STATE_RENDER_VISIBLE);
                 i += subtree_size;
                 continue;
             }
 
             // 親がスタックのトップに一致するまで遡る
             while let Some(top) = stack.last() {
-                if parent_id == Some(top.id) {
+                if parent_e == Some(top.id) {
                     break;
                 }
                 stack.pop();
@@ -760,13 +766,14 @@ impl TopologyStore {
             };
 
             // 実効 z_index のカスケード計算
-            let self_z = rnd_visual.find(id).and_then(|v| v.z_index);
-            let parent_z = parent_id.and_then(|pid| topo_effective_z_indices.find(pid).copied());
+            let self_z = deps.render_visuals.find(e).and_then(|v| v.z_index);
+            let parent_z =
+                parent_e.and_then(|pid| target.topo_effective_zindices.find(pid).copied());
             let eff_z = self_z.or(parent_z).unwrap_or(0);
-            topo_effective_z_indices.insert(id, eff_z);
+            target.topo_effective_zindices.insert(e, eff_z);
 
             // トランスフォームのインライン累積
-            let (self_transform, transform_inherit) = match rnd_visual.find(id) {
+            let (self_transform, transform_inherit) = match deps.render_visuals.find(e) {
                 Some(v) => (
                     v.transform.unwrap_or(IDENTITY_MATRIX),
                     v.transform_inherit.unwrap_or(false),
@@ -783,26 +790,22 @@ impl TopologyStore {
             };
 
             // クリップ矩形のインライン累積
-            let rect = out_rects.find_or_default(id, debug);
-            let eff_clip = *out_clip_rects.find_or(id, &default_clip, debug);
+            let rect = deps.out_rects.find_or_default(e, debug);
+            let eff_clip = *target.out_clip_rects.find_or(e, &default_clip, debug);
 
             // トランスフォームの適用されているブランチか伝播判定
-            let is_parent_transform = parent_id.is_some_and(|p| {
-                topo_active_masks
-                    .at(p)
-                    .has(ComponentMask::STATE_TRANSFORM_ACTIVE)
-            });
-            let has_self_transform = rnd_visual.find(id).is_some_and(|v| v.transform.is_some());
+            let is_parent_transform =
+                parent_e.is_some_and(|p| masks.at(p).has(ComponentMask::STATE_TRANSFORM_ACTIVE));
+            let has_self_transform = deps
+                .render_visuals
+                .find(e)
+                .is_some_and(|v| v.transform.is_some());
             let is_transform_active = is_parent_transform || has_self_transform;
 
             if is_transform_active {
-                topo_active_masks
-                    .at_mut(id)
-                    .set(ComponentMask::STATE_TRANSFORM_ACTIVE);
+                masks.at_mut(e).set(ComponentMask::STATE_TRANSFORM_ACTIVE);
             } else {
-                topo_active_masks
-                    .at_mut(id)
-                    .unset(ComponentMask::STATE_TRANSFORM_ACTIVE);
+                masks.at_mut(e).unset(ComponentMask::STATE_TRANSFORM_ACTIVE);
             }
 
             // カリング判定用の AABB の取得と交差判定
@@ -815,11 +818,8 @@ impl TopologyStore {
             };
 
             // 親の可視性フラグのチェック
-            let is_parent_invisible = parent_id.is_some_and(|p| {
-                !topo_active_masks
-                    .at(p)
-                    .has(ComponentMask::STATE_RENDER_VISIBLE)
-            });
+            let is_parent_invisible =
+                parent_e.is_some_and(|p| !masks.at(p).has(ComponentMask::STATE_RENDER_VISIBLE));
 
             // Bounding Box と クリップの交差矩形
             let intersect = bounding_box.intersect(&eff_clip);
@@ -828,12 +828,10 @@ impl TopologyStore {
             // content-visibility: Auto で画面外の場合の一括スキップ
             if visibility
                 && (is_parent_invisible || is_self_invisible)
-                && let Some(basic) = lay_basic.find(id)
+                && let Some(basic) = deps.layout_basics.find(e)
                 && basic.content_visibility == ContentVisibility::Auto
             {
-                topo_active_masks
-                    .at_mut(id)
-                    .unset(ComponentMask::STATE_RENDER_VISIBLE);
+                masks.at_mut(e).unset(ComponentMask::STATE_RENDER_VISIBLE);
                 i += subtree_size;
                 continue;
             }
@@ -841,18 +839,16 @@ impl TopologyStore {
             let is_visible = !is_parent_invisible && !is_self_invisible;
 
             if is_visible {
-                topo_active_masks
-                    .at_mut(id)
-                    .set(ComponentMask::STATE_RENDER_VISIBLE);
-                topo_sort_cache.push((id, eff_z, u32::try_from(i).unwrap_or(u32::MAX)));
+                masks.at_mut(e).set(ComponentMask::STATE_RENDER_VISIBLE);
+                target
+                    .topo_sort_caches
+                    .push((e, eff_z, u32::try_from(i).unwrap_or(u32::MAX)));
             } else {
-                topo_active_masks
-                    .at_mut(id)
-                    .unset(ComponentMask::STATE_RENDER_VISIBLE);
+                masks.at_mut(e).unset(ComponentMask::STATE_RENDER_VISIBLE);
             }
 
             stack.push(StackFrame {
-                id,
+                id: e,
                 matrix: eff_matrix,
             });
 
@@ -862,17 +858,21 @@ impl TopologyStore {
         }
 
         // 抽出された可視要素のみを z_index と出現順でソート
-        topo_sort_cache.sort_unstable_by_key(|&(_, z, dfs)| (z, dfs));
+        target
+            .topo_sort_caches
+            .sort_unstable_by_key(|&(_, z, dfs)| (z, dfs));
 
         // ソート結果から ID 配列を再構成
-        topo_sorted_entities.clear();
-        topo_sorted_entities.extend(topo_sort_cache.iter().map(|&(id, _, _)| id));
+        target.topo_sorted_entities.clear();
+        target
+            .topo_sorted_entities
+            .extend(target.topo_sort_caches.iter().map(|&(id, _, _)| id));
 
-        *topo_is_sort_dirty = false.into();
+        *target.topo_is_sort_dirty = false.into();
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, debug, || MichiuTrace::Sorted {
-            after: Arc::from(topo_sorted_entities.0.clone()),
+            after: Arc::from(target.topo_sorted_entities.0.clone()),
             add: Some("Here, the is_sort_dirty flag changes to false.")
         });
     }
@@ -936,76 +936,75 @@ impl TopologyStore {
     /// 階層的な早期枝刈りヒットテスト
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn hit_test(
         point: LayoutPoint,
-        win_last_size: WindowLastSize,
-        evt_interaction_states: &EventInteractionStates,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &mut TopoMasks,
-        topo_effective_z_indices: &mut TopoEffectiveZindices,
-        topo_sorted_entities: &mut TopoSortedEntities,
-        topo_sort_cache: &mut TopoSortCaches,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
-        topo_parents: &TopoParents,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
-        lay_basic: &LayoutBasics,
-        rnd_visual: &RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        out_clip_rects: &mut OutClipRects,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            TopoEffectiveZindices,
+            TopoSortedEntities,
+            TopoSortCaches,
+            TopoIsSortDirty,
+            OutClipRects,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            EventInteractionStates,
+            TopoEntities,
+            TopoParents,
+            TopoFlatDfsSequence,
+            LayoutBasics,
+            RenderVisuals,
+            RenderBaseVisuals,
+            OutRects,
+            DebugStore,
+        )>,
     ) -> Option<Entity> {
-        TopologyStore::prepare_sorted_entities(
-            win_last_size,
-            topo_entities,
-            topo_active_masks,
-            topo_effective_z_indices,
-            topo_sorted_entities,
-            topo_sort_cache,
-            topo_is_sort_dirty,
-            topo_parents,
-            topo_flat_dfs_sequence,
-            lay_basic,
-            rnd_visual,
-            out_clip_rects,
-            out_rects,
-            debug,
-        );
-        for &id in topo_sorted_entities.iter().rev() {
-            let is_drag_over = topo_active_masks
-                .at(id)
+        TopologyStore::prepare_sorted_entities(target.narrow(), deps.narrow());
+
+        let debug = deps.debug_store;
+        for &e in target.topo_sorted_entities.iter().rev() {
+            let is_drag_over = target
+                .topo_masks
+                .at(e)
                 .has(ComponentMask::STATE_DND_DRAG_OVER);
 
             // ドラッグ中かつゴースト化した元の実体要素、およびプレースホルダー要素はヒットテストを強制スルーさせる
-            if Some(id) == evt_interaction_states.dragged || is_drag_over {
+            if Some(e) == deps.event_interaction_states.dragged || is_drag_over {
                 continue;
             }
 
             // 物理範囲に含まれているか
-            if !out_rects.find_or_default(id, debug).contains(point) {
+            if !deps.out_rects.find_or_default(e, debug).contains(point) {
                 continue;
             }
 
             // 親などの overflow 等でクリップされている表示範囲外ならスキップ
-            if !out_clip_rects.find_or_default(id, debug).contains(point) {
+            if !target
+                .out_clip_rects
+                .find_or_default(e, debug)
+                .contains(point)
+            {
                 continue;
             }
 
             // pointer-events 設定の解決
-            let pointer_events = rnd_visual.pointer_events(id, rnd_base_visual);
+            let pointer_events = deps
+                .render_visuals
+                .pointer_events(e, deps.render_base_visuals);
             if pointer_events == PointerEvents::None {
                 continue; // 透過設定
             }
 
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, debug, || MichiuTrace::HitTest {
-                found: Some(id),
+                found: Some(e),
                 hit_x: point.x,
                 hit_y: point.y,
                 add: None
             });
 
-            return Some(id);
+            return Some(e);
         }
 
         #[cfg(feature = "trace-lifecycle")]

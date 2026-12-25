@@ -83,25 +83,8 @@ impl EventStore {
         ScrollStore::sync_scrollbar_drag(logical_pos, target, deps);
 
         // ヒットテストのキャッシュ
-        let hit = TopologyStore::hit_test(
-            logical_pos,
-            cx.window.win_last_size,
-            &cx.events.evt_interaction_states,
-            &cx.topology.topo_entities,
-            &mut cx.topology.topo_active_masks,
-            &mut cx.topology.topo_effective_z_indices,
-            &mut cx.topology.topo_sorted_entities,
-            &mut cx.topology.topo_sort_cache,
-            &mut cx.topology.topo_is_sort_dirty,
-            &cx.topology.topo_parents,
-            &cx.topology.topo_flat_dfs_sequence,
-            &cx.layouts.lay_basic,
-            &cx.renders.rnd_visual,
-            &cx.renders.rnd_base_visual,
-            &mut cx.outputs.out_clip_rects,
-            &cx.outputs.out_rects,
-            &cx.debug,
-        );
+        let (target, deps) = cx.borrow();
+        let hit = TopologyStore::hit_test(logical_pos, target, deps);
 
         // マウスボタン押し下げ中は、他の要素へのインタラクション漏洩を防ぐためヒット先を押し下げ要素に強制ロック
         let pressed_e = borrow_ref!(cx, EventInteractionStates).pressed.or(hit);
@@ -153,7 +136,6 @@ impl EventStore {
 
         // カーソル移動イベントの伝播
         EventStore::propagate_cursor_move_events(cx, hit, logical_pos);
-
         // ドラッグイベントの伝播
         DndStore::propagate_dnd_drag_events(cx, prev_pos, logical_pos);
 
@@ -324,6 +306,7 @@ impl EventStore {
         button: MouseButton,
         modifiers: Modifiers,
     ) {
+        // プログラム経由の場合は直接 target が渡される。ホバーよりも優先。
         let current = if target.is_some() {
             target
         } else {
@@ -332,22 +315,24 @@ impl EventStore {
 
         // リサイズドラッグの開始判定（左クリック時のみ）
         if button == MouseButton::Left
-            && let Some((id, dir)) = borrow_ref!(cx, ResizeActiveHover).0
+            && let Some((e, dir)) = borrow_ref!(cx, ResizeActiveHover).0
         {
             let (target, deps) = cx.borrow();
-            ResizeStore::state_pressed_resize_drag(id, dir, target, deps);
+            ResizeStore::state_pressed_resize_drag(e, dir, target, deps);
             RenderStore::mark_render_dirty(
-                id,
+                e,
                 &mut cx.topology.topo_active_masks,
                 &mut cx.renders.rnd_dirty_entities,
             );
             return; // リサイズ開始時は以降の処理を完全にスキップ
         }
 
+        let Some(cur) = current else {
+            return;
+        };
+
         // スクロールバーのクリック判定
-        if let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
-            && let Some(cur) = current
-        {
+        if let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
             let (target, deps) = cx.borrow();
             let clicked_scrollbar =
                 ScrollbarStore::hit_decision_entity_scrollbar(cur, pointer_pos, target, deps);
@@ -357,10 +342,6 @@ impl EventStore {
         }
 
         // 一般要素のプレス
-        let Some(cur) = current else {
-            return;
-        };
-
         borrow_mut!(cx, EventInteractionStates).pressed = Some(cur);
 
         Pipeline::update_state(cx, cur, ComponentMask::STATE_PRESSED, true);
