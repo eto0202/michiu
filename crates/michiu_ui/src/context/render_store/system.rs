@@ -149,11 +149,11 @@ impl RenderStore {
     /// 指定された動的状態に切り替わる際、
     /// その要素に割り当てられている状態スタイルがレイアウトの再計算を必要とするか判定。
     pub(crate) fn does_state_require_layout(
-        id: Entity,
+        e: Entity,
         state_flag: u128,
         deps: ViewRef<RenderInteractions>,
     ) -> bool {
-        let Some(interaction) = deps.find(id) else {
+        let Some(interaction) = deps.find(e) else {
             return false;
         };
 

@@ -10,10 +10,11 @@ use crate::{
     OutPrevRects, OutRects, OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore,
     RenderVisuals, RendererView, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
     ScrollbarStore, ScrollbarStyles, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
-    TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoFlatDfsSequence, TopoMasks,
-    TopoParents, TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize,
-    WindowStore, WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
-    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
+    TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoChildren, TopoEntities,
+    TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore, TraceEventList, VisualProperty,
+    WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin, bind_context,
+    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
+    handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -250,7 +251,7 @@ impl Pipeline {
     #[track_caller]
     #[inline]
     pub(crate) fn update_state(cx: &mut Context, e: Entity, state_flag: u128, actived: bool) {
-        let mask = cx.topology.topo_active_masks.at_mut(e); // 絶対に生きてるはず
+        let mask = borrow_mut!(cx, TopoMasks).unpack().at_mut(e); // 絶対に生きてるはず
 
         if mask.has(state_flag) == actived {
             return;
@@ -271,12 +272,11 @@ impl Pipeline {
             LayoutStore::update_resolved_active_layout_cache(e, target, deps);
         };
 
-        let mark_dirty = |cx: &mut Context, id: Entity| {
-            let require_layout =
-                RenderStore::does_state_require_layout(id, state_flag, cx.borrow());
+        let mark_dirty = |cx: &mut Context, e: Entity| {
+            let require_layout = RenderStore::does_state_require_layout(e, state_flag, cx.borrow());
             if require_layout {
                 LayoutStore::mark_layout_dirty(
-                    id,
+                    e,
                     &mut cx.topology.topo_active_masks,
                     &cx.topology.topo_parents,
                     &mut cx.layouts.lay_dirty_entities,
@@ -286,7 +286,7 @@ impl Pipeline {
                 );
             }
             RenderStore::mark_render_dirty(
-                id,
+                e,
                 &mut cx.topology.topo_active_masks,
                 &mut cx.renders.rnd_dirty_entities,
             );
@@ -295,36 +295,32 @@ impl Pipeline {
         resolve_layout(cx, e);
 
         // 親から子方向へのスタイル解決の伝播
-        for child_id in cx.topology.topo_children.at(e).clone() {
-            let has_parent = cx
-                .topology
-                .topo_active_masks
-                .at(child_id)
+        for child in borrow_ref!(cx, TopoChildren).at(e).clone() {
+            let has_parent = borrow_ref!(cx, TopoMasks)
+                .at(child)
                 .has(ComponentMask::STYLE_INTERACTION_PARENT);
 
             if has_parent {
                 resolve_layout(cx, e);
-                mark_dirty(cx, child_id);
+                mark_dirty(cx, child);
             }
         }
 
         // STYLE_INTERACTION_WITHIN マスク判定による親先祖の早期バイパス
         let mut curr = e;
-        while let Some(parent_id) = *cx.topology.topo_parents.at(curr) {
-            if cx.topology.topo_entities.contains_key(parent_id) {
-                let has_within = cx
-                    .topology
-                    .topo_active_masks
-                    .at(parent_id)
+        while let Some(parent) = *borrow_ref!(cx, TopoParents).at(curr) {
+            if borrow_ref!(cx, TopoEntities).contains_key(parent) {
+                let has_within = borrow_ref!(cx, TopoMasks)
+                    .at(parent)
                     .has(ComponentMask::STYLE_INTERACTION_WITHIN);
 
                 // 先祖要素が within スタイルを持っている場合のみそのスタイル評価を実行
                 if has_within {
                     resolve_layout(cx, e);
-                    mark_dirty(cx, parent_id);
+                    mark_dirty(cx, parent);
                 }
             }
-            curr = parent_id;
+            curr = parent;
         }
 
         // 状態変化による本要素のレイアウト汚染チェック
