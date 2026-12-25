@@ -1,20 +1,21 @@
 use crate::{
     AccessibilitySnapshot, AccessibilityStore, ActiveFocusTrigger, BatchType, BorderAlignment,
-    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContCutText, ContInputs,
-    ContTextSpans, ContTexts, ContentStore, ContentVisibility, Context, DEFAULT_BASIC,
-    DEFAULT_FLEX, DebugStore, Display, DrawBatch, EdgeInsets, Entity, EventAction,
-    EventInteractionStates, EventPendingActions, EventStore, FlexLayout, FocusStore,
-    IDENTITY_MATRIX, InteractionState, LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect,
-    LayoutResolvedBasics, LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes,
-    LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects,
-    OutPrevRects, OutRects, OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderStore,
+    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContCutText, ContExternalMasks,
+    ContExternalTextures, ContExternalVisuals, ContInputs, ContTextSpans, ContTexts, ContentStore,
+    ContentVisibility, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch,
+    EdgeInsets, EditSelectedRects, Entity, EventAction, EventInteractionStates,
+    EventPendingActions, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX, InteractionState,
+    LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics,
+    LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA,
+    MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects, OutPrevRects, OutRects,
+    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderBaseVisuals, RenderStore,
     RenderVisuals, RendererView, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
-    ScrollbarStore, ScrollbarStyles, StateFlag, SysTextEngine, SystemStore, TaffyResultTraceExt,
-    TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoChildren, TopoEntities,
-    TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore, TraceEventList, VisualProperty,
-    WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin, bind_context,
-    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
-    handle_on_ime, handle_on_select,
+    ScrollbarStore, ScrollbarStyles, StateFlag, SysTextBuffers, SysTextEngine, SystemStore,
+    TaffyResultTraceExt, TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoChildren,
+    TopoEntities, TopoFlatDfsSequence, TopoMasks, TopoParents, TopoSortedEntities, TopologyStore,
+    TraceEventList, VisualProperty, WindowIsResized, WindowLastSize, WindowScaleFactor,
+    WindowStore, WindowVisibilityMargin, bind_context, handle_on_active, handle_on_char_input,
+    handle_on_disable, handle_on_file_dropped, handle_on_ime, handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -695,8 +696,6 @@ impl Pipeline {
             add: None,
         });
 
-        let default_visual = VisualProperty::default();
-
         // 再ソート
         cx.run(TopologyStore::prepare_sorted_entities);
 
@@ -707,505 +706,8 @@ impl Pipeline {
             add: Some("The RendererView hasn't changed, so we won't record it here."),
         });
 
-        let mut force_full_scan = false;
-        for &id in &*cx.topology.topo_sorted_entities {
-            let buffers = cx.system.sys_text_buffers.borrow();
-            let Some(buffer) = buffers.find(id) else {
-                continue;
-            };
-
-            let mask = cx.topology.topo_active_masks.at(id);
-            let is_dirty_text = mask.has_text_content() && mask.has_queued_layout_or_render();
-
-            if is_dirty_text {
-                let cleared = Pipeline::scan_and_register_entity_glyphs(
-                    view,
-                    buffer,
-                    &mut cx.system.sys_text_engine,
-                    cx.window.win_scale_factor.0,
-                    &cx.debug,
-                );
-
-                if cleared {
-                    // このスキャン中にアトラスのクリアが起きたため再構築が必要
-                    force_full_scan = true;
-                }
-            }
-        }
-
-        #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
-            stage: RenderStage::FirstGlyphsCache,
-            data: Some(Arc::new(RendererViewTrace {
-                render_data: view.render_data.clone(),
-                mask_atlas: view.atlases.mask_atlas.clone(),
-                color_atlas: view.atlases.color_atlas.clone(),
-                user_atlas: view.atlases.user_atlas.clone(),
-                text_cache: view.atlases.text_cache.clone(),
-                user_mask_cache: view.atlases.user_mask_cache.clone(),
-            })),
-            add: None,
-        });
-
-        if force_full_scan {
-            for &id in &*cx.topology.topo_sorted_entities {
-                let buffers = cx.system.sys_text_buffers.borrow();
-                let Some(buffer) = buffers.find(id) else {
-                    continue;
-                };
-
-                let has_text_content = cx.topology.topo_active_masks.at(id).has_text_content();
-
-                if has_text_content {
-                    let _ = Pipeline::scan_and_register_entity_glyphs(
-                        view,
-                        buffer,
-                        &mut cx.system.sys_text_engine,
-                        cx.window.win_scale_factor.0,
-                        &cx.debug,
-                    );
-                }
-            }
-
-            #[cfg(feature = "trace-lifecycle")]
-            trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
-                stage: RenderStage::FullGlyphsCache,
-                data: Some(Arc::new(RendererViewTrace {
-                    render_data: view.render_data.clone(),
-                    mask_atlas: view.atlases.mask_atlas.clone(),
-                    color_atlas: view.atlases.color_atlas.clone(),
-                    user_atlas: view.atlases.user_atlas.clone(),
-                    text_cache: view.atlases.text_cache.clone(),
-                    user_mask_cache: view.atlases.user_mask_cache.clone(),
-                })),
-                add: Some("The fact that this is recorded means that Atlas has been cleared."),
-            });
-        }
-
-        view.render_data.clear();
-        let mut last_flushed_offset = 0;
-        let mut current_batch_type = BatchType::Normal;
-        let mut last_clip = None;
-
-        let mut has_external_visual_ready = false;
-        let mut has_external_texture = false;
-        let mut has_external_mask = false;
-        let mut has_normal_entity = false;
-        let mut has_selection_highlight = false;
-        let mut has_background = false;
-        let mut has_text = false;
-        let mut has_fallback_border = false;
-        let mut has_caret = false;
-
-        for &id in &*cx.topology.topo_sorted_entities {
-            let rect = cx.outputs.out_rects.find_or_default(id, &cx.debug);
-            if rect.width <= 0.0 || rect.height <= 0.0 {
-                continue;
-            }
-            let clip = cx.outputs.out_clip_rects.find_or_default(id, &cx.debug);
-
-            let basic = cx
-                .layouts
-                .lay_resolved_basic
-                .find_or(id, &DEFAULT_BASIC, &cx.debug);
-            let flex = cx
-                .layouts
-                .lay_resolved_flex
-                .find_or(id, &DEFAULT_FLEX, &cx.debug);
-            let visual = cx
-                .renders
-                .rnd_visual
-                .find_or(id, &default_visual, &cx.debug);
-
-            let (border, padding) =
-                LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
-            let scroll = cx.states.scroll.sc_offsets.find_or_default(id, &cx.debug);
-
-            // トランスフォームブランチの場合のみその場で累積を解決
-            // それ以外は IDENTITY_MATRIX
-            let eff_transform = if cx
-                .topology
-                .topo_active_masks
-                .at(id)
-                .has(ComponentMask::STATE_TRANSFORM_ACTIVE)
-            {
-                RenderStore::resolve_effective_transform(
-                    id,
-                    &cx.topology.topo_parents,
-                    &cx.renders.rnd_visual,
-                )
-            } else {
-                IDENTITY_MATRIX
-            };
-
-            let geom = ResolvedGeometry {
-                rect,
-                border,
-                padding,
-                scroll,
-            };
-
-            let params = CommonParameters::new(geom, basic, visual, eff_transform);
-
-            let is_extrnal_visual = cx
-                .topology
-                .topo_active_masks
-                .at(id)
-                .has_external_visual_content();
-            // コントローラーがまだ初期化されていない場合は通常通り背景を描画し透過を防止
-            let is_extrnal_visual_ready =
-                is_extrnal_visual && cx.renders.rnd_active_external_visual.contains(&id);
-
-            #[cfg(feature = "trace-lifecycle")]
-            {
-                has_external_visual_ready = is_extrnal_visual_ready;
-            }
-
-            if is_extrnal_visual_ready {
-                // 溜まっている通常のバッチがあれば一旦フラッシュ
-                Pipeline::flush_batch(
-                    &mut view.render_data.batches,
-                    view.render_data.instances.len(),
-                    &mut last_flushed_offset,
-                    last_clip.unwrap_or_default(),
-                    current_batch_type,
-                );
-
-                Pipeline::push_punchout_instance(id, view.render_data, &params);
-
-                // くり抜き用のバッチとして即座にフラッシュ
-                Pipeline::flush_batch(
-                    &mut view.render_data.batches,
-                    view.render_data.instances.len(),
-                    &mut last_flushed_offset,
-                    clip,
-                    BatchType::Punchout,
-                );
-
-                Pipeline::push_front_instance(id, view.render_data, &params);
-
-                current_batch_type = BatchType::Normal;
-                last_clip = Some(clip);
-
-                continue;
-            }
-
-            // 外部テクスチャ
-            let is_external_texture = cx
-                .topology
-                .topo_active_masks
-                .at(id)
-                .has_external_texture_content();
-
-            #[cfg(feature = "trace-lifecycle")]
-            {
-                has_external_texture = is_external_texture;
-            }
-
-            if is_external_texture {
-                // 既存UIインスタンスをフラッシュ
-                Pipeline::flush_batch(
-                    &mut view.render_data.batches,
-                    view.render_data.instances.len(),
-                    &mut last_flushed_offset,
-                    last_clip.unwrap_or_default(),
-                    current_batch_type,
-                );
-
-                Pipeline::push_external_texture_instance(
-                    id,
-                    view.render_data,
-                    &params,
-                    &cx.contents.cont_external_textures,
-                );
-
-                // テクスチャが固有に切り替わるため独立してバッチをフラッシュ
-                Pipeline::flush_batch(
-                    &mut view.render_data.batches,
-                    view.render_data.instances.len(),
-                    &mut last_flushed_offset,
-                    clip,
-                    BatchType::Normal,
-                );
-
-                Pipeline::push_static_front_instance(id, view.render_data, &params);
-
-                Pipeline::flush_batch(
-                    &mut view.render_data.batches,
-                    view.render_data.instances.len(),
-                    &mut last_flushed_offset,
-                    clip,
-                    BatchType::Normal,
-                );
-
-                last_clip = Some(clip);
-
-                continue;
-            }
-
-            // 一般要素
-            if let Some(prev_clip) = last_clip {
-                if clip != prev_clip {
-                    Pipeline::flush_batch(
-                        &mut view.render_data.batches,
-                        view.render_data.instances.len(),
-                        &mut last_flushed_offset,
-                        prev_clip,
-                        current_batch_type,
-                    );
-
-                    last_clip = Some(clip);
-
-                    #[cfg(feature = "trace-lifecycle")]
-                    {
-                        has_normal_entity = true;
-                    }
-                }
-            } else {
-                last_clip = Some(clip);
-            }
-
-            // 背景色
-            let has_bg = visual.bg_color.is_some()
-                || visual.bg_gradient.is_some()
-                || visual.border_color.is_some()
-                || visual.shadow_params.is_some();
-
-            if has_bg {
-                #[cfg(feature = "trace-lifecycle")]
-                {
-                    has_background = has_bg;
-                }
-                Pipeline::push_background_instance(id, view.render_data, &params, visual);
-            }
-
-            let is_external_mask = cx
-                .topology
-                .topo_active_masks
-                .at(id)
-                .has_external_mask_content();
-
-            if is_external_mask {
-                #[cfg(feature = "trace-lifecycle")]
-                {
-                    has_external_mask = true;
-                }
-
-                Pipeline::push_external_mask_instance(
-                    id,
-                    view,
-                    &params,
-                    visual,
-                    &cx.contents.cont_external_masks,
-                    cx.window.win_scale_factor.0,
-                    &cx.debug,
-                );
-            }
-
-            // 選択ハイライト背景
-            if let Some(sel_rects) = cx.states.edit.edit_selected_rects.find(id) {
-                #[cfg(feature = "trace-lifecycle")]
-                {
-                    has_selection_highlight = true;
-                }
-
-                let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
-                let content_width =
-                    rect.width - border.right - border.left - padding.right - padding.left;
-                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
-
-                let buffer = SystemStore::get_or_create_text_buffer(
-                    id,
-                    max_width_opt,
-                    &cx.system.sys_text_buffers,
-                    || {
-                        let text = cx.contents.cont_text_contents.at(id);
-                        let font = cx.renders.rnd_visual.font(id);
-                        let spans = cx.contents.cont_text_spans.span(id);
-                        cx.system.sys_text_engine.create_buffer(
-                            text,
-                            &font,
-                            flex.text_align,
-                            max_width_opt,
-                            auto_wrap,
-                            spans,
-                        )
-                    },
-                );
-
-                let align_offset = Pipeline::text_size_to_align_offset(
-                    id,
-                    &params,
-                    &buffer,
-                    flex,
-                    &cx.contents.cont_input_contents,
-                );
-
-                Pipeline::push_selection_highlight_instances(
-                    id,
-                    view.render_data,
-                    &params,
-                    align_offset,
-                    sel_rects,
-                    visual,
-                );
-            }
-
-            // テキスト
-            let is_text = cx.topology.topo_active_masks.at(id).has_text_content();
-            if is_text {
-                #[cfg(feature = "trace-lifecycle")]
-                {
-                    has_text = is_text;
-                }
-
-                let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
-                let content_width =
-                    rect.width - border.right - border.left - padding.right - padding.left;
-                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
-
-                let spans = cx.contents.cont_text_spans.span(id);
-
-                let buffer = SystemStore::get_or_create_text_buffer(
-                    id,
-                    max_width_opt,
-                    &cx.system.sys_text_buffers,
-                    || {
-                        let text = cx.contents.cont_text_contents.at(id);
-                        let font = cx.renders.rnd_visual.font(id);
-                        cx.system.sys_text_engine.create_buffer(
-                            text,
-                            &font,
-                            flex.text_align,
-                            max_width_opt,
-                            auto_wrap,
-                            spans,
-                        )
-                    },
-                );
-
-                let align_offset = Pipeline::text_size_to_align_offset(
-                    id,
-                    &params,
-                    &buffer,
-                    flex,
-                    &cx.contents.cont_input_contents,
-                );
-
-                let resolved_color =
-                    Pipeline::resolve_text_color(id, visual, &cx.contents.cont_input_contents);
-
-                Pipeline::push_text_background_instances(
-                    id,
-                    view.render_data,
-                    &params,
-                    &buffer,
-                    spans,
-                    align_offset,
-                );
-
-                Pipeline::push_text_metric_instances(
-                    id,
-                    view,
-                    &params,
-                    &buffer,
-                    resolved_color,
-                    align_offset,
-                    cx.window.win_scale_factor.0,
-                    &mut cx.system.sys_text_engine,
-                    &cx.debug,
-                );
-
-                Pipeline::push_text_front_instances(
-                    id,
-                    view.render_data,
-                    &params,
-                    spans,
-                    &buffer,
-                    align_offset,
-                    resolved_color,
-                );
-            }
-
-            // インプット要素のキャレット
-            let is_input = cx.topology.topo_active_masks.at(id).has_input_content();
-            let is_focused = cx.events.evt_interaction_states.focused == Some(id);
-
-            #[cfg(feature = "trace-lifecycle")]
-            {
-                has_caret = is_input && is_focused;
-            }
-
-            if is_input && is_focused {
-                Pipeline::push_caret_instance(
-                    id,
-                    view.render_data,
-                    &params,
-                    flex,
-                    visual,
-                    cx.window.win_scale_factor.0,
-                    &cx.contents.cont_input_contents,
-                    &cx.renders.rnd_base_visual,
-                );
-            }
-
-            // 通常要素（テキスト以外）の背景マウントは親ループですでに has_bg が完了しているため不要
-            // 背景指定がない場合でもボーダー単体描画等が必要な場合はフォールバック
-            if !is_text && !has_bg && !is_external_mask {
-                #[cfg(feature = "trace-lifecycle")]
-                {
-                    has_fallback_border = !is_text && !has_bg;
-                }
-                Pipeline::push_fallback_border_instance(id, view.render_data, &params);
-            }
-        }
-
-        #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
-            stage: RenderStage::CollectDate(InstanceKinds {
-                has_external_visual_ready,
-                has_external_texture,
-                has_external_mask,
-                has_normal_entity,
-                has_selection_highlight,
-                has_background,
-                has_text,
-                has_fallback_border,
-                has_caret
-            }),
-            data: Some(Arc::new(RendererViewTrace {
-                render_data: view.render_data.clone(),
-                mask_atlas: view.atlases.mask_atlas.clone(),
-                color_atlas: view.atlases.color_atlas.clone(),
-                user_atlas: view.atlases.user_atlas.clone(),
-                text_cache: view.atlases.text_cache.clone(),
-                user_mask_cache: view.atlases.user_mask_cache.clone(),
-            })),
-            add: Some("The fact that this is recorded means that Atlas has been cleared."),
-        });
-
-        let instances_len = view.render_data.instances.len();
-        let scissor_rect = last_clip.unwrap_or_default();
-
-        Pipeline::flush_batch(
-            &mut view.render_data.batches,
-            instances_len,
-            &mut last_flushed_offset,
-            scissor_rect,
-            current_batch_type,
-        );
-
-        #[cfg(feature = "trace-lifecycle")]
-        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
-            stage: RenderStage::FlushBatch(FlatBufferTrace {
-                instances_len,
-                last_flushed_offset,
-                scissor_rect,
-                batch_type: current_batch_type
-            }),
-            data: None,
-            add: Some("RendererViewTrace refers to RenderStage::CollectDate.")
-        });
+        let (target, deps) = cx.borrow();
+        Pipeline::iter_render_data(view, target, deps);
     }
 
     #[track_caller]
@@ -1753,6 +1255,511 @@ impl Pipeline {
         }
     }
 
+    #[track_caller]
+    #[view_fn]
+    pub(crate) fn iter_render_data(
+        view: &mut RendererView,
+        target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(
+            WindowScaleFactor,
+            SysTextBuffers,
+            TopoMasks,
+            TopoParents,
+            TopoSortedEntities,
+            EventInteractionStates,
+            EditSelectedRects,
+            ContInputs,
+            ContTexts,
+            ContTextSpans,
+            ContExternalVisuals,
+            ContExternalTextures,
+            ContExternalMasks,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollOffsets,
+            RenderVisuals,
+            RenderBaseVisuals,
+            OutRects,
+            OutClipRects,
+            DebugStore,
+        )>,
+    ) {
+        let debug = deps.debug_store;
+        let masks = deps.topo_masks;
+
+        let mut force_full_scan = false;
+        for &e in deps.topo_sorted_entities {
+            let buffers = deps.sys_text_buffers.borrow();
+            let Some(buffer) = buffers.find(e) else {
+                continue;
+            };
+
+            let mask = masks.at(e);
+            let is_dirty_text = mask.has_text_content() && mask.has_queued_layout_or_render();
+
+            if is_dirty_text {
+                let cleared = Pipeline::scan_and_register_entity_glyphs(
+                    view,
+                    buffer,
+                    target.into(),
+                    deps.narrow(),
+                );
+
+                if cleared {
+                    // このスキャン中にアトラスのクリアが起きたため再構築が必要
+                    force_full_scan = true;
+                }
+            }
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::FirstGlyphsCache,
+            data: Some(Arc::new(RendererViewTrace {
+                render_data: view.render_data.clone(),
+                mask_atlas: view.atlases.mask_atlas.clone(),
+                color_atlas: view.atlases.color_atlas.clone(),
+                user_atlas: view.atlases.user_atlas.clone(),
+                text_cache: view.atlases.text_cache.clone(),
+                user_mask_cache: view.atlases.user_mask_cache.clone(),
+            })),
+            add: None,
+        });
+
+        if force_full_scan {
+            for &e in deps.topo_sorted_entities {
+                let buffers = deps.sys_text_buffers.borrow();
+                let Some(buffer) = buffers.find(e) else {
+                    continue;
+                };
+
+                let has_text_content = masks.at(e).has_text_content();
+
+                if has_text_content {
+                    let _ = Pipeline::scan_and_register_entity_glyphs(
+                        view,
+                        buffer,
+                        target.into(),
+                        deps.narrow(),
+                    );
+                }
+            }
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+                stage: RenderStage::FullGlyphsCache,
+                data: Some(Arc::new(RendererViewTrace {
+                    render_data: view.render_data.clone(),
+                    mask_atlas: view.atlases.mask_atlas.clone(),
+                    color_atlas: view.atlases.color_atlas.clone(),
+                    user_atlas: view.atlases.user_atlas.clone(),
+                    text_cache: view.atlases.text_cache.clone(),
+                    user_mask_cache: view.atlases.user_mask_cache.clone(),
+                })),
+                add: Some("The fact that this is recorded means that Atlas has been cleared."),
+            });
+        }
+
+        let mut last_flushed_offset = 0;
+        let mut current_batch_type = BatchType::Normal;
+        let mut last_clip = None;
+
+        let mut has_external_visual_ready = false;
+        let mut has_external_texture = false;
+        let mut has_external_mask = false;
+        let mut has_normal_entity = false;
+        let mut has_selection_highlight = false;
+        let mut has_background = false;
+        let mut has_text = false;
+        let mut has_fallback_border = false;
+        let mut has_caret = false;
+
+        view.render_data.clear();
+
+        let default_visual = VisualProperty::default();
+
+        for &e in deps.topo_sorted_entities {
+            let rect = deps.out_rects.find_or_default(e, debug);
+            if rect.width <= 0.0 || rect.height <= 0.0 {
+                continue;
+            }
+            let clip = deps.out_clip_rects.find_or_default(e, debug);
+
+            let basic = deps
+                .layout_resolved_basics
+                .find_or(e, &DEFAULT_BASIC, debug);
+            let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
+            let visual = deps.render_visuals.find_or(e, &default_visual, debug);
+
+            let (border, padding) =
+                LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
+            let scroll = deps.scroll_offsets.find_or_default(e, debug);
+
+            // トランスフォームブランチの場合のみその場で累積を解決
+            // それ以外は IDENTITY_MATRIX
+            let eff_transform = if masks.at(e).has(ComponentMask::STATE_TRANSFORM_ACTIVE) {
+                RenderStore::resolve_effective_transform(e, deps.topo_parents, deps.render_visuals)
+            } else {
+                IDENTITY_MATRIX
+            };
+
+            let geom = ResolvedGeometry {
+                rect,
+                border,
+                padding,
+                scroll,
+            };
+
+            let params = CommonParameters::new(geom, basic, visual, eff_transform);
+
+            let is_extrnal_visual = masks.at(e).has_external_visual_content();
+            // コントローラーがまだ初期化されていない場合は通常通り背景を描画し透過を防止
+            let is_extrnal_visual_ready =
+                is_extrnal_visual && deps.cont_external_visuals.contains(e);
+
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                has_external_visual_ready = is_extrnal_visual_ready;
+            }
+
+            if is_extrnal_visual_ready {
+                // 溜まっている通常のバッチがあれば一旦フラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    last_clip.unwrap_or_default(),
+                    current_batch_type,
+                );
+
+                Pipeline::push_punchout_instance(e, view.render_data, &params);
+
+                // くり抜き用のバッチとして即座にフラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    clip,
+                    BatchType::Punchout,
+                );
+
+                Pipeline::push_front_instance(e, view.render_data, &params);
+
+                current_batch_type = BatchType::Normal;
+                last_clip = Some(clip);
+
+                continue;
+            }
+
+            // 外部テクスチャ
+            let is_external_texture = masks.at(e).has_external_texture_content();
+
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                has_external_texture = is_external_texture;
+            }
+
+            if is_external_texture {
+                // 既存UIインスタンスをフラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    last_clip.unwrap_or_default(),
+                    current_batch_type,
+                );
+
+                Pipeline::push_external_texture_instance(
+                    e,
+                    view.render_data,
+                    &params,
+                    deps.cont_external_textures,
+                );
+
+                // テクスチャが固有に切り替わるため独立してバッチをフラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    clip,
+                    BatchType::Normal,
+                );
+
+                Pipeline::push_static_front_instance(e, view.render_data, &params);
+
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    clip,
+                    BatchType::Normal,
+                );
+
+                last_clip = Some(clip);
+
+                continue;
+            }
+
+            // 一般要素
+            if let Some(prev_clip) = last_clip {
+                if clip != prev_clip {
+                    Pipeline::flush_batch(
+                        &mut view.render_data.batches,
+                        view.render_data.instances.len(),
+                        &mut last_flushed_offset,
+                        prev_clip,
+                        current_batch_type,
+                    );
+
+                    last_clip = Some(clip);
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        has_normal_entity = true;
+                    }
+                }
+            } else {
+                last_clip = Some(clip);
+            }
+
+            // 背景色
+            let has_bg = visual.bg_color.is_some()
+                || visual.bg_gradient.is_some()
+                || visual.border_color.is_some()
+                || visual.shadow_params.is_some();
+
+            if has_bg {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_background = has_bg;
+                }
+                Pipeline::push_background_instance(e, view.render_data, &params, visual);
+            }
+
+            let is_external_mask = masks.at(e).has_external_mask_content();
+
+            if is_external_mask {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_external_mask = true;
+                }
+
+                Pipeline::push_external_mask_instance(
+                    e,
+                    view,
+                    &params,
+                    visual,
+                    deps.cont_external_masks,
+                    deps.window_scale_factor.0,
+                    debug,
+                );
+            }
+
+            // 選択ハイライト背景
+            if let Some(sel_rects) = deps.edit_selected_rects.find(e) {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_selection_highlight = true;
+                }
+
+                let auto_wrap = deps.render_visuals.auto_wrap(e);
+                let content_width =
+                    rect.width - border.right - border.left - padding.right - padding.left;
+                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+
+                let buffer = SystemStore::get_or_create_text_buffer(
+                    e,
+                    max_width_opt,
+                    deps.sys_text_buffers,
+                    || {
+                        let text = deps.cont_texts.at(e);
+                        let font = deps.render_visuals.font(e);
+                        let spans = deps.cont_text_spans.span(e);
+                        target.create_buffer(
+                            text,
+                            &font,
+                            flex.text_align,
+                            max_width_opt,
+                            auto_wrap,
+                            spans,
+                        )
+                    },
+                );
+
+                let align_offset = Pipeline::text_size_to_align_offset(
+                    e,
+                    &params,
+                    &buffer,
+                    flex,
+                    deps.cont_inputs,
+                );
+
+                Pipeline::push_selection_highlight_instances(
+                    e,
+                    view.render_data,
+                    &params,
+                    align_offset,
+                    sel_rects,
+                    visual,
+                );
+            }
+
+            // テキスト
+            let is_text = masks.at(e).has_text_content();
+            if is_text {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_text = is_text;
+                }
+
+                let auto_wrap = deps.render_visuals.auto_wrap(e);
+                let content_width =
+                    rect.width - border.right - border.left - padding.right - padding.left;
+                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+
+                let spans = deps.cont_text_spans.span(e);
+
+                let buffer = SystemStore::get_or_create_text_buffer(
+                    e,
+                    max_width_opt,
+                    deps.sys_text_buffers,
+                    || {
+                        let text = deps.cont_texts.at(e);
+                        let font = deps.render_visuals.font(e);
+                        target.create_buffer(
+                            text,
+                            &font,
+                            flex.text_align,
+                            max_width_opt,
+                            auto_wrap,
+                            spans,
+                        )
+                    },
+                );
+
+                let align_offset = Pipeline::text_size_to_align_offset(
+                    e,
+                    &params,
+                    &buffer,
+                    flex,
+                    deps.cont_inputs,
+                );
+
+                let resolved_color = Pipeline::resolve_text_color(e, visual, deps.cont_inputs);
+
+                Pipeline::push_text_background_instances(
+                    e,
+                    view.render_data,
+                    &params,
+                    &buffer,
+                    spans,
+                    align_offset,
+                );
+
+                Pipeline::push_text_metric_instances(
+                    e,
+                    view,
+                    &params,
+                    &buffer,
+                    resolved_color,
+                    align_offset,
+                    deps.window_scale_factor.0,
+                    target,
+                    debug,
+                );
+
+                Pipeline::push_text_front_instances(
+                    e,
+                    view.render_data,
+                    &params,
+                    spans,
+                    &buffer,
+                    align_offset,
+                    resolved_color,
+                );
+            }
+
+            // インプット要素のキャレット
+            let is_input = masks.at(e).has_input_content();
+            let is_focused = deps.event_interaction_states.focused == Some(e);
+
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                has_caret = is_input && is_focused;
+            }
+
+            if is_input && is_focused {
+                Pipeline::push_caret_instance(
+                    e,
+                    view.render_data,
+                    &params,
+                    flex,
+                    visual,
+                    deps.window_scale_factor.0,
+                    deps.cont_inputs,
+                    deps.render_base_visuals,
+                );
+            }
+
+            // 通常要素（テキスト以外）の背景マウントは親ループですでに has_bg が完了しているため不要
+            // 背景指定がない場合でもボーダー単体描画等が必要な場合はフォールバック
+            if !is_text && !has_bg && !is_external_mask {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_fallback_border = !is_text && !has_bg;
+                }
+                Pipeline::push_fallback_border_instance(e, view.render_data, &params);
+            }
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::CollectDate(InstanceKinds {
+                has_external_visual_ready,
+                has_external_texture,
+                has_external_mask,
+                has_normal_entity,
+                has_selection_highlight,
+                has_background,
+                has_text,
+                has_fallback_border,
+                has_caret
+            }),
+            data: Some(Arc::new(RendererViewTrace {
+                render_data: view.render_data.clone(),
+                mask_atlas: view.atlases.mask_atlas.clone(),
+                color_atlas: view.atlases.color_atlas.clone(),
+                user_atlas: view.atlases.user_atlas.clone(),
+                text_cache: view.atlases.text_cache.clone(),
+                user_mask_cache: view.atlases.user_mask_cache.clone(),
+            })),
+            add: Some("The fact that this is recorded means that Atlas has been cleared."),
+        });
+
+        let instances_len = view.render_data.instances.len();
+        let scissor_rect = last_clip.unwrap_or_default();
+
+        Pipeline::flush_batch(
+            &mut view.render_data.batches,
+            instances_len,
+            &mut last_flushed_offset,
+            scissor_rect,
+            current_batch_type,
+        );
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::FlushBatch(FlatBufferTrace {
+                instances_len,
+                last_flushed_offset,
+                scissor_rect,
+                batch_type: current_batch_type
+            }),
+            data: None,
+            add: Some("RendererViewTrace refers to RenderStage::CollectDate.")
+        });
+    }
+
     // 溜まっているインスタンスを DrawBatch としてフラッシュ
     #[inline]
     pub(crate) fn flush_batch(
@@ -1809,23 +1816,19 @@ impl Pipeline {
     pub(crate) fn scan_and_register_entity_glyphs(
         view: &mut RendererView,
         buffer: &Buffer,
-        sys_text_engine: &mut SysTextEngine,
-        win_scale_factor: f32,
-        debug: &DebugStore,
+        mut target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(WindowScaleFactor, DebugStore)>,
     ) -> bool {
+        let (scale, debug) = deps.unpack();
         let mut atlas_cleared = false;
 
         // レイアウト結果からグリフを直接取り出してキャッシュ
         for run in buffer.layout_runs() {
             for glyph in run.glyphs {
                 let offset = (glyph.x_offset, glyph.y_offset);
-                let physical = glyph.physical(offset, win_scale_factor);
-                let (_, cleared) = sys_text_engine.get_or_create_glyph_uv(
-                    physical.cache_key,
-                    view,
-                    win_scale_factor,
-                    debug,
-                );
+                let physical = glyph.physical(offset, scale.0);
+                let (_, cleared) =
+                    target.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
                 if cleared {
                     atlas_cleared = true;
                 }
