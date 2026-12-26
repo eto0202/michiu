@@ -1,4 +1,7 @@
-use crate::__private::{MutTarget, PhantomData, RefTarget};
+use crate::{
+    __private::{MutTarget, PhantomData, RefTarget},
+    ViewMut, ViewRef,
+};
 
 // ============================================================================
 // 任意階層 Store 借用 & 区間交差検証
@@ -168,7 +171,7 @@ const fn assert_span_vs_node(s1: usize, l1: usize, node: RangeNode) {
         RangeNode::Span(s2, l2) => {
             assert!(
                 !(s1 < s2 + l2 && s2 < s1 + l1),
-                "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably."
+                "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably."
             );
         }
         RangeNode::Group(list) => {
@@ -185,8 +188,8 @@ const fn assert_span_vs_node(s1: usize, l1: usize, node: RangeNode) {
 // Store トレイト & Fetch トレイト
 // ============================================================================
 
-/// `#[derive(DodStore)]` が実装するマーカートレイト。
-pub trait DodStore: Sized {
+/// `#[derive(ViewStore)]` が実装するマーカートレイト。
+pub trait ViewStore: Sized {
     /// この Store 配下にある全スロット数の合計（ネストしたサブStore分も含む）。
     const SLOT_COUNT: usize;
 }
@@ -247,6 +250,16 @@ impl<Store> FetchMut<Store, ()> for () {
     unsafe fn fetch_mut_ptrs(_: *mut Store) -> Self::MutPtrs {}
 }
 
+#[doc(hidden)]
+pub struct BorrowMutSpec<M, Path>(PhantomData<(M, Path)>);
+
+impl<Store, M, Path> BorrowAccessSpec<Store> for BorrowMutSpec<M, Path>
+where
+    M: FetchMut<Store, Path>,
+{
+    const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(M::RANGES, true)];
+}
+
 // ============================================================================
 // run() 用タスク実行トレイト（複数 ViewMut / ViewRef 同時受け取り）
 // ============================================================================
@@ -263,32 +276,32 @@ impl<Store, Spec: BorrowAccessSpec<Store> + ?Sized> AssertNoConflict<Store, Spec
     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
 }
 
-pub trait DodTask<Store, Marker, Paths, Out> {
+pub trait Task<Store, Marker, Paths, Out> {
     type Spec: BorrowAccessSpec<Store>;
 
     /// # Safety
-    /// 呼び出し元（`DodStoreRun::run`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
+    /// 呼び出し元（`ViewStoreRun::run`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
     unsafe fn execute(&mut self, store: &mut Store) -> Out;
 }
 
-pub trait DodBorrowOutput<'a, Store, Marker, Paths>: Sized {
+pub trait BorrowOutput<'a, Store, Marker, Paths>: Sized {
     type Spec: BorrowAccessSpec<Store>;
 
     /// # Safety
-    /// 呼び出し元（`DodStoreExt::borrow`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
+    /// 呼び出し元（`ViewStoreExt::borrow`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
     unsafe fn fetch_output(store: *mut Store) -> Self;
 }
 
 // ============================================================================
-// ユーザー向け DodStoreExt トレイト
+// ユーザー向け ViewStoreExt トレイト
 // ============================================================================
 
-pub trait DodStoreExt: DodStore {
+pub trait ViewStoreExt: ViewStore {
     /// クロージャや関数に分割借用した View 群を渡して実行する。
     #[inline(always)]
     fn run<F, Marker, Paths, Out>(&mut self, mut f: F) -> Out
     where
-        F: DodTask<Self, Marker, Paths, Out>,
+        F: Task<Self, Marker, Paths, Out>,
     {
         let () = AssertNoConflict::<Self, F::Spec>::OK;
         unsafe { f.execute(self) }
@@ -299,11 +312,34 @@ pub trait DodStoreExt: DodStore {
     #[must_use]
     fn borrow<'a, Out, Marker, Paths>(&'a mut self) -> Out
     where
-        Out: DodBorrowOutput<'a, Self, Marker, Paths>,
+        Out: BorrowOutput<'a, Self, Marker, Paths>,
     {
         let () = AssertNoConflict::<Self, Out::Spec>::OK;
         unsafe { Out::fetch_output(std::ptr::from_mut(self)) }
     }
+
+    /// 単体カラム（またはタプル）を `ViewRef` として直接取得する。
+    /// 読み取り専用のため、`&self`（不変参照）のまま呼び出せる。
+    #[inline(always)]
+    #[must_use]
+    fn borrow_ref<R, Path>(&self) -> ViewRef<'_, R>
+    where
+        R: FetchRef<Self, Path>,
+    {
+        unsafe { ViewRef::from_ptrs(R::fetch_ref_ptrs(core::ptr::from_ref(self).cast_mut())) }
+    }
+
+    /// 単体カラム（またはタプル）を `ViewMut` として直接取得する。
+    /// タプル内に重複や親子Store間の競合がある場合はコンパイルエラーになる。
+    #[inline(always)]
+    #[must_use]
+    fn borrow_mut<M, Path>(&mut self) -> ViewMut<'_, M>
+    where
+        M: FetchMut<Self, Path>,
+    {
+        let () = AssertNoConflict::<Self, BorrowMutSpec<M, Path>>::OK;
+        unsafe { ViewMut::from_ptrs(M::fetch_mut_ptrs(core::ptr::from_mut(self))) }
+    }
 }
 
-impl<S: DodStore> DodStoreExt for S {}
+impl<S: ViewStore> ViewStoreExt for S {}

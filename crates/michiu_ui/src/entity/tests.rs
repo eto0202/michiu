@@ -41,10 +41,10 @@ fn test_bind_context_lifecycle() {
     {
         let _guard = bind_context(&mut cx);
         let frame = with_context(|c| {
-            c.debug.frame = 42;
+            c.debug.frame.0 = 42;
             c.debug.frame
         });
-        assert_eq!(frame, 42);
+        assert_eq!(frame.0, 42);
     }
 
     // ドロップ後: 再び未バインド状態に戻りパニックする
@@ -58,20 +58,20 @@ fn test_bind_context_lifecycle() {
 fn test_bind_context_nested() {
     let mut cx1 = Context::default();
     let mut cx2 = Context::default();
-    cx1.debug.frame = 100;
-    cx2.debug.frame = 200;
+    cx1.debug.frame.0 = 100;
+    cx2.debug.frame.0 = 200;
 
     {
         let _guard1 = bind_context(&mut cx1);
-        assert_eq!(with_context(|c| c.debug.frame), 100);
+        assert_eq!(with_context(|c| c.debug.frame.0), 100);
 
         {
             let _guard2 = bind_context(&mut cx2);
-            assert_eq!(with_context(|c| c.debug.frame), 200);
+            assert_eq!(with_context(|c| c.debug.frame.0), 200);
         }
 
         // 内側のガード解除後、cx1 に復元されていること
-        assert_eq!(with_context(|c| c.debug.frame), 100);
+        assert_eq!(with_context(|c| c.debug.frame.0), 100);
     }
 
     // 外側のガード解除後、未バインドに戻ること

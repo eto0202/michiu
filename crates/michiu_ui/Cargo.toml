@@ -15,7 +15,7 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-michiu_view = { workspace = true }
+michiu_view = { workspace = true, features = ["from_deref_mut"] }
 accesskit = "=0.25.2"
 accesskit_windows = "0.35.2"
 bytemuck = { version = "1.25.0", features = ["derive"] }
@@ -53,7 +53,7 @@ features = [
 [features]
 serde = ["dep:serde"]
 dhat-heap = ["dep:dhat"]
-default = ["trace-error"]
+default = ["trace-entity", "snapshot"]
 trace-error = []
 trace-lifecycle = ["trace-error"]
 trace-entity = ["trace-lifecycle"]

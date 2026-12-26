@@ -1,9 +1,9 @@
 use crate::{
-    ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EffectCategory,
-    ElementState, Entity, ImeState, InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize,
-    LayoutStore, MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry,
-    SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEngine, TextLayoutSize,
-    TextSelectionsSparse, TextSpan, UnderlineStyle, VirtualKey, with_context,
+    ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EditSelectedRects,
+    EditSelectionStartIndices, EditTextSelections, EffectCategory, ElementState, Entity, ImeState,
+    InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize, LayoutStore, MichiuSoA,
+    MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry, SysTextEngine, SystemStore,
+    TextLayoutSize, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
 use std::{ops::Range, time::Instant};
@@ -80,9 +80,9 @@ impl Entity {
         id: Entity,
         contents: &mut InputContents,
         caret: ByteIndex,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        edit_selected_rects: Option<&mut SelectedRectsSparse>,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
+        edit_selected_rects: Option<&mut EditSelectedRects>,
     ) {
         contents.selected_range = caret..caret;
         contents.selection_reversed = false;
@@ -101,7 +101,7 @@ impl Entity {
         contents: &mut InputContents,
         range: Range<ByteIndex>,
         selection_reversed: bool,
-        edit_selections: &mut TextSelectionsSparse,
+        edit_selections: &mut EditTextSelections,
     ) {
         contents.selected_range = range.clone();
         contents.selection_reversed = selection_reversed;
@@ -119,7 +119,7 @@ impl Entity {
         if btn != MouseButton::Left || state != ElementState::Pressed {
             return;
         }
-        let Some(pointer_pos) = cx.events.evt_current_pointer_position else {
+        let Some(pointer_pos) = cx.events.evt_current_pointer_position.0 else {
             return;
         };
 
@@ -164,7 +164,7 @@ impl Entity {
                 .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
             TextLayoutSize::new(size.width, size.height, Some(c.is_multiline))
         } else {
-            TextEngine::get_layout_size(&buffer).set_multiline(Some(false))
+            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
         };
 
         let local = resolved_geom.pressed_local_point(
@@ -208,7 +208,7 @@ impl Entity {
 
             // 表示バッファ上でヒットテスト
             // 返ってくるのは表示テキスト上のバイト位置
-            let (display_caret, is_trailing) = TextEngine::hit_test_point(&buffer, local);
+            let (display_caret, is_trailing) = SysTextEngine::hit_test_point(&buffer, local);
 
             // 表示テキスト基準で次の文字境界へ進める
             let final_display_caret = if is_trailing {
@@ -346,8 +346,8 @@ impl Entity {
         contents: &mut InputContents,
         caret: ByteIndex,
         text_val: &MichiuString,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
     ) {
         let range = contents.selected_range.clone();
         contents.record_undo(text_val.clone(), range.clone());
@@ -375,8 +375,8 @@ impl Entity {
         contents: &mut InputContents,
         caret: ByteIndex,
         text_val: &MichiuString,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
     ) {
         let range = contents.selected_range.clone();
         contents.record_undo(text_val.clone(), range.clone());
@@ -405,9 +405,9 @@ impl Entity {
         text_val: &MichiuString,
         caret: ByteIndex,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
+        edit_selected_rects: &mut EditSelectedRects,
     ) -> bool {
         let range = contents.selected_range.clone();
 
@@ -466,9 +466,9 @@ impl Entity {
         text_val: &MichiuString,
         caret: ByteIndex,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
+        edit_selected_rects: &mut EditSelectedRects,
         debug: &DebugStore,
     ) -> bool {
         let range = contents.selected_range.clone();
@@ -522,20 +522,20 @@ impl Entity {
         caret: ByteIndex,
         text_val: &MichiuString,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
         debug: &DebugStore,
     ) -> bool {
         if !contents.is_multiline {
             return false;
         }
 
-        let (cx_offset, cy_offset, ch_height) = TextEngine::get_caret_position(buffer, caret);
+        let (cx_offset, cy_offset, ch_height) = SysTextEngine::get_caret_position(buffer, caret);
 
         let target_y = (cy_offset - ch_height * 0.5).max(0.0);
 
         let (new_caret, is_trailing) =
-            TextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
+            SysTextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
 
         let final_caret = if is_trailing {
             text_val.next_char_boundary(new_caret)
@@ -576,20 +576,20 @@ impl Entity {
         caret: ByteIndex,
         text_val: &MichiuString,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        edit_selections: &mut EditTextSelections,
+        edit_selection_start_index: &mut EditSelectionStartIndices,
         debug: &DebugStore,
     ) -> bool {
         if !contents.is_multiline {
             return false;
         }
 
-        let (cx_offset, cy_offset, ch_height) = TextEngine::get_caret_position(buffer, caret);
+        let (cx_offset, cy_offset, ch_height) = SysTextEngine::get_caret_position(buffer, caret);
 
         let target_y = cy_offset + ch_height * 1.5;
 
         let (new_caret, is_trailing) =
-            TextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
+            SysTextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
 
         let final_caret = if is_trailing {
             text_val.next_char_boundary(new_caret)

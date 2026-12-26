@@ -1,0 +1,916 @@
+use crate::{
+    ActiveFocusTrigger, ByteIndex, ComponentMask, ContInputs, ContTextSpans, ContTexts, Context,
+    DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, DndCurrentDragState, DndDragProperties, DndStore,
+    EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
+    EventCurrentPointerPos, EventInteractionStates, EventListeners, EventStore, FocusOptions,
+    FocusStore, InputOp, LayoutDirtyEntities, LayoutPoint, LayoutResolvedBasics,
+    LayoutResolvedFlexes, LayoutTaffyNodes, LayoutTaffyTree, MichiuString, MichiuUiError,
+    Modifiers, MouseButton, OptionTraceExt, OutRects, Overflow, Pipeline, RenderBaseVisuals,
+    RenderDirtyEntities, RenderStore, RenderVisuals, ResizeActiveHover, ResizeCurrentState,
+    ResizeStore, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore,
+    ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
+    TopoMasks, TopoParents, TopologyStore, UserSelect, VirtualKey, WindowLastSize,
+    WindowScaleFactor, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
+    handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
+    handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
+};
+use accesskit::ActionRequest;
+use michiu_view::{
+    ViewMut, ViewRef, borrow_mut, borrow_ref,
+    prelude::{ViewGroupExt, ViewStoreExt},
+    view_fn,
+};
+use std::ops::Range;
+
+impl EventStore {
+    fn resolve_hover_state(cx: &mut Context, target: Option<Entity>) {
+        let old = borrow_ref!(cx, EventInteractionStates).hovered;
+
+        if old == target {
+            return;
+        }
+
+        borrow_mut!(cx, EventInteractionStates).hovered = target;
+
+        // 旧ホバー要素からマウスが去った
+        if let Some(e) = old {
+            Pipeline::update_state(cx, e, ComponentMask::STATE_HOVERED, false);
+            handle_on_mouse_leave(cx, e);
+        }
+
+        // 新ホバー要素にマウスが入った
+        if let Some(new) = target {
+            Pipeline::update_state(cx, new, ComponentMask::STATE_HOVERED, true);
+            handle_on_mouse_enter(cx, new);
+            handle_on_hover(cx, new);
+        }
+    }
+
+    #[track_caller]
+    #[inline]
+    fn propagate_cursor_move_events(
+        cx: &mut Context,
+        target_e: Option<Entity>,
+        logical_pos: LayoutPoint,
+    ) {
+        let Some(id) = target_e else {
+            return;
+        };
+
+        let has_listener = borrow_ref!(cx, EventListeners)
+            .find(id)
+            .is_some_and(|l| l.on_cursor_moved.is_some());
+
+        if has_listener && let Some(&rect) = borrow_ref!(cx, OutRects).find(id) {
+            let relative_pos = LayoutPoint::new(logical_pos.x - rect.x, logical_pos.y - rect.y);
+            handle_on_cursor_moved(cx, id, relative_pos);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_pointer_move(cx: &mut Context, logical_pos: LayoutPoint) {
+        let prev_pos = borrow_ref!(cx, EventCurrentPointerPos).0;
+        borrow_mut!(cx, EventCurrentPointerPos).0 = Some(logical_pos);
+
+        // リサイズ中のドラッグ同期処理
+        let (resizing_state, target, deps): (ViewRef<ResizeCurrentState>, _, _) = cx.borrow();
+        if let Some(ref state) = resizing_state.0 {
+            ResizeStore::sync_resizing_drag(logical_pos, state, target, deps);
+            return; // リサイズドラッグ中は、通常のホバーやドラッグ判定を完全にスキップして早期リターン
+        }
+
+        let (target, deps) = cx.borrow();
+        ScrollStore::sync_scrollbar_drag(logical_pos, target, deps);
+
+        // ヒットテストのキャッシュ
+        let (target, deps) = cx.borrow();
+        let hit = TopologyStore::hit_test(logical_pos, target, deps);
+
+        // マウスボタン押し下げ中は、他の要素へのインタラクション漏洩を防ぐためヒット先を押し下げ要素に強制ロック
+        let pressed_e = borrow_ref!(cx, EventInteractionStates).pressed.or(hit);
+
+        // 直前のリサイズホバー対象を退避
+        let prev_resize_hover = borrow_mut!(cx, ResizeActiveHover).take();
+        // リサイズホバー情報を一旦リセット
+        borrow_mut!(cx, ResizeActiveHover).0 = None;
+
+        // ヒットした要素、およびその親先祖に向かってツリーを遡上
+        let (_, found_resize_hover) =
+            ResizeStore::found_resize_hover(pressed_e, logical_pos, cx.borrow());
+
+        if let Some((id, dir)) = found_resize_hover {
+            borrow_mut!(cx, ResizeActiveHover).0 = Some((id, dir));
+            ResizeStore::apply_resizable_cursor_style(id, dir, cx.borrow());
+
+            RenderStore::mark_render_dirty(
+                id,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+        }
+
+        // 枠線から外れた、または異なる要素に変わった場合
+        if let Some((prev, _)) = prev_resize_hover {
+            let now = borrow_ref!(cx, ResizeActiveHover).map(|(id, _)| id);
+
+            // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
+            if Some(prev) != now {
+                // スタイルの再解決を叩き、上書きされていた vis.cursor を本来のカーソル（通常ホバー/ベース等）へ復旧
+                let (target, deps) = cx.borrow();
+                RenderStore::resolve_entity_style_state(prev, false, target, deps);
+                RenderStore::mark_render_dirty(
+                    prev,
+                    &mut cx.topology.topo_active_masks,
+                    &mut cx.renders.rnd_dirty_entities,
+                );
+            }
+        }
+
+        let (target, deps) = cx.borrow();
+        EventStore::resolve_text_selection(logical_pos, target, deps);
+
+        // ホバー（Enter/Leave）状態の解決
+        if hit != borrow_ref!(cx, EventInteractionStates).hovered {
+            EventStore::resolve_hover_state(cx, hit);
+        }
+
+        // カーソル移動イベントの伝播
+        EventStore::propagate_cursor_move_events(cx, hit, logical_pos);
+        // ドラッグイベントの伝播
+        DndStore::propagate_dnd_drag_events(cx, prev_pos, logical_pos);
+
+        // D&D プレースホルダーの移動とドロップ先ホバー検知
+        let Some(ref drag_state) = borrow_ref!(cx, DndCurrentDragState).0 else {
+            return;
+        };
+
+        // ウィンドウのルート要素を解決
+        let debug = borrow_ref!(cx, DebugStore);
+        let root = TopologyStore::find_root(cx.borrow_ref())
+            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound);
+
+        let src = drag_state.source;
+        let placeholder = drag_state.placeholder;
+        let click_offset = drag_state.click_offset;
+        let drag_prop = *borrow_ref!(cx, DndDragProperties).at(src);
+
+        // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従
+        let (target, deps) = cx.borrow();
+        DndStore::update_inset_based_relative_local(
+            root,
+            placeholder,
+            logical_pos,
+            &drag_prop,
+            click_offset,
+            target,
+            deps,
+        );
+
+        // 現在ホバー侵入中のドロップターゲット要素を検知
+        let found_drop_target =
+            DndStore::detect_drop_target_during_intrusion(src, hit, placeholder, cx.borrow());
+
+        // ドロップ先のホバー切り替えイベントを解決（STATE_DRAG_IN の同期）
+        DndStore::sync_state_drag_in(cx, found_drop_target);
+
+        DndStore::callback_drag_prop(cx, src, found_drop_target, &drag_prop);
+    }
+
+    #[view_fn]
+    pub(crate) fn resolve_text_selection(
+        logical_pos: LayoutPoint,
+        target: ViewMut<(
+            SysTextEngine,
+            ContTexts,
+            ContInputs,
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            ScrollbarStyles,
+            RenderDirtyEntities,
+            RenderVisuals,
+            ScrollOffsets,
+            EditTextSelections,
+            EditSelectedRects,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowScaleFactor,
+            SysTextBuffers,
+            ContTextSpans,
+            TopoParents,
+            EventInteractionStates,
+            EditSelectionStartIndices,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            RenderBaseVisuals,
+            OutRects,
+            ScrollSizes,
+            DebugStore,
+        )>,
+    ) {
+        let Some(pressed_e) = deps.event_interaction_states.pressed else {
+            return;
+        };
+        if UserSelect::Text != target.render_visuals.user_select(pressed_e) {
+            return;
+        }
+        let Some(start_pos) = deps.edit_selection_start_indices.find(pressed_e).copied() else {
+            return;
+        };
+
+        // プレースホルダー選択のドラッグ遮断
+        if let Some(contents) = target.cont_inputs.find(pressed_e) {
+            let is_placeholder = contents.to_michiu().is_empty();
+            let is_ime = contents
+                .ime_state
+                .as_ref()
+                .is_none_or(|s| s.composition_text.is_empty());
+
+            if is_placeholder && is_ime && !contents.placeholder_select {
+                return;
+            }
+        }
+
+        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let resolved_geom = ResolvedGeometry::resolved_new(pressed_e, sub_deps);
+
+        let flex = deps
+            .layout_resolved_flexes
+            .find_or(pressed_e, &DEFAULT_FLEX, deps.debug_store);
+
+        let (text_align, align_items) = (flex.text_align, flex.align_items);
+        let auto_wrap = target.render_visuals.auto_wrap(pressed_e);
+        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+
+        let buffer = SystemStore::get_or_create_text_buffer(
+            pressed_e,
+            max_width_opt,
+            deps.sys_text_buffers,
+            || {
+                let text = target.cont_texts.at(pressed_e);
+                let font = target.render_visuals.font(pressed_e);
+                let spans = deps.cont_text_spans.span(pressed_e);
+                target.sys_text_engine.create_buffer(
+                    text,
+                    &font,
+                    text_align,
+                    max_width_opt,
+                    auto_wrap,
+                    spans,
+                )
+            },
+        );
+        let text_size = if let Some(contents) = target.cont_inputs.find(pressed_e) {
+            contents.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
+                TextLayoutSize::new(r.width, r.height, Some(contents.is_multiline))
+            })
+        } else {
+            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
+        };
+
+        let local =
+            resolved_geom.pressed_local_point(logical_pos, text_align, align_items, text_size);
+
+        let (target, deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        TextEditStore::handle_text_selection_click(
+            pressed_e, start_pos, local, &buffer, target, deps,
+        );
+    }
+
+    #[inline]
+    pub(crate) fn resolve_focus(cx: &mut Context, current: Entity, trigger: ActiveFocusTrigger) {
+        if FocusStore::should_prevent_focus_steal(cx, current) {
+            return;
+        }
+        let is_focusable = FocusStore::restrict_focusable_entity(current, cx.borrow());
+        if is_focusable {
+            FocusStore::auto_focus_switch_by_trigger(
+                cx,
+                current,
+                trigger,
+                FocusOptions {
+                    scroll_into_view: trigger == ActiveFocusTrigger::Keyboard,
+                },
+            );
+        } else {
+            FocusStore::handle_remove_focus(cx, trigger);
+        }
+    }
+
+    #[track_caller]
+    fn handle_pointer_pressed(
+        cx: &mut Context,
+        target: Option<Entity>,
+        button: MouseButton,
+        modifiers: Modifiers,
+    ) {
+        // プログラム経由の場合は直接 target が渡される。ホバーよりも優先。
+        let current = if target.is_some() {
+            target
+        } else {
+            borrow_ref!(cx, EventInteractionStates).hovered
+        };
+
+        // リサイズドラッグの開始判定（左クリック時のみ）
+        if button == MouseButton::Left
+            && let Some((e, dir)) = borrow_ref!(cx, ResizeActiveHover).0
+        {
+            let (target, deps) = cx.borrow();
+            ResizeStore::state_pressed_resize_drag(e, dir, target, deps);
+            RenderStore::mark_render_dirty(
+                e,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+            return; // リサイズ開始時は以降の処理を完全にスキップ
+        }
+
+        let Some(cur) = current else {
+            return;
+        };
+
+        // スクロールバーのクリック判定
+        if let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
+            let (target, deps) = cx.borrow();
+            let clicked_scrollbar =
+                ScrollbarStore::hit_decision_entity_scrollbar(cur, pointer_pos, target, deps);
+            if clicked_scrollbar {
+                return; // スクロールバー上の場合は背後への透過を防ぐ
+            }
+        }
+
+        // 一般要素のプレス
+        borrow_mut!(cx, EventInteractionStates).pressed = Some(cur);
+
+        Pipeline::update_state(cx, cur, ComponentMask::STATE_PRESSED, true);
+
+        // テキスト選択処理
+        let user_select = borrow_ref!(cx, RenderVisuals).user_select(cur);
+        let is_input = borrow_ref!(cx, TopoMasks).at(cur).has_input_content();
+
+        if user_select == UserSelect::Text
+            && !is_input
+            && let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0
+        {
+            let has_shift = modifiers.shift;
+            let (target, deps) = cx.borrow();
+            TextEditStore::handle_user_select_text(cur, pointer_pos, has_shift, target, deps);
+        }
+
+        // フォーカスの解決
+        EventStore::resolve_focus(cx, cur, ActiveFocusTrigger::Mouse);
+        // ユーザーイベントの発火
+        handle_on_mouse_input(cx, cur, button, modifiers, ElementState::Pressed);
+    }
+
+    #[inline]
+    fn handle_pointer_released(
+        cx: &mut Context,
+        target: Option<Entity>,
+        button: MouseButton,
+        modifiers: Modifiers,
+    ) {
+        // リサイズドラッグの終了処理
+        if let Some(state) = borrow_mut!(cx, ResizeCurrentState).take() {
+            cx.events.evt_interaction_states.pressed = None;
+
+            if let Some(pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
+                EventStore::inject_pointer_move(cx, pos);
+            }
+            RenderStore::mark_render_dirty(
+                state.entity,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+            return;
+        }
+
+        // D&D ドラッグ終了・ドロップ確定処理
+        if let Some(drag_state) = borrow_mut!(cx, DndCurrentDragState).take() {
+            DndStore::handle_dnd_drop(cx, &drag_state);
+            return;
+        }
+
+        // スクロールバーの表示更新
+        let dirty_ids = ScrollbarStore::get_scrollbar_dirty_ids(cx.borrow());
+        for id in dirty_ids {
+            RenderStore::mark_render_dirty(
+                id,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+        }
+
+        // 通常要素のリリース
+        let Some(pressed_e) = borrow_ref!(cx, EventInteractionStates).pressed else {
+            return;
+        };
+
+        Pipeline::update_state(cx, pressed_e, ComponentMask::STATE_PRESSED, false);
+        Pipeline::update_state(cx, pressed_e, ComponentMask::STATE_DRAGGED, false);
+
+        borrow_mut!(cx, EventInteractionStates).dragged = None;
+
+        if let Some(contents) = borrow_mut!(cx, ContInputs).find_mut(pressed_e) {
+            contents.is_selecting = false;
+        }
+
+        // マウスリリースイベントの発火
+        handle_on_mouse_input(cx, pressed_e, button, modifiers, ElementState::Released);
+
+        // 同一要素上で離された場合のクリックイベント解決
+        let current = if target.is_some() {
+            target
+        } else {
+            borrow_ref!(cx, EventInteractionStates).hovered
+        };
+        if current == Some(pressed_e) {
+            match button {
+                MouseButton::Left => handle_on_click(cx, pressed_e),
+                MouseButton::Right => handle_on_right_click(cx, pressed_e),
+                _ => {}
+            }
+        }
+        borrow_mut!(cx, EventInteractionStates).pressed = None;
+    }
+
+    #[inline]
+    pub(crate) fn inject_pointer_button(
+        cx: &mut Context,
+        target: Option<Entity>,
+        button: MouseButton,
+        state: ElementState,
+        modifiers: Modifiers,
+    ) {
+        match state {
+            ElementState::Pressed => {
+                EventStore::handle_pointer_pressed(cx, target, button, modifiers);
+            }
+            ElementState::Released => {
+                EventStore::handle_pointer_released(cx, target, button, modifiers);
+            }
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_pointer_double_click(cx: &mut Context) {
+        let current_hovered = borrow_ref!(cx, EventInteractionStates).hovered;
+
+        let Some(target_e) = current_hovered else {
+            return;
+        };
+        if UserSelect::Text != borrow_ref!(cx, RenderVisuals).user_select(target_e) {
+            return;
+        }
+        let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0 else {
+            return;
+        };
+
+        if let Some(contents) = borrow_ref!(cx, ContInputs).find(target_e) {
+            let is_placeholder = contents.to_michiu().is_empty()
+                && contents
+                    .ime_state
+                    .as_ref()
+                    .is_none_or(|s| s.composition_text.is_empty());
+
+            if is_placeholder && !contents.placeholder_select {
+                return;
+            }
+        }
+
+        let resolved_geom = ResolvedGeometry::resolved_new(target_e, cx.borrow());
+        let auto_wrap = borrow_ref!(cx, RenderVisuals).auto_wrap(target_e);
+        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+
+        let (mut target, deps): (
+            ViewMut<SysTextEngine>,
+            ViewRef<(
+                ContTexts,
+                SysTextBuffers,
+                RenderVisuals,
+                ContTextSpans,
+                LayoutResolvedFlexes,
+                DebugStore,
+            )>,
+        ) = cx.borrow();
+        let (texts, buffers, visuals, spans, resolved_flex, debug) = deps.unpack();
+
+        let text = texts.at(target_e);
+
+        let buffer =
+            SystemStore::get_or_create_text_buffer(target_e, max_width_opt, buffers, || {
+                let font = visuals.font(target_e);
+                let spans = spans.span(target_e);
+                let flex = resolved_flex.find_or(target_e, &DEFAULT_FLEX, debug);
+                target.reborrow().create_buffer(
+                    text,
+                    &font,
+                    flex.text_align,
+                    max_width_opt,
+                    auto_wrap,
+                    spans,
+                )
+            });
+
+        let rect = resolved_geom.rect;
+        let border = resolved_geom.border;
+        let padding = resolved_geom.padding;
+        let local_x = pointer_pos.x - (rect.x + border.left + padding.left);
+        let local_y = pointer_pos.y - (rect.y + border.top + padding.top);
+
+        let (clicked_index, _) =
+            SysTextEngine::hit_test_point(&buffer, LayoutPoint::new(local_x, local_y));
+        let range = text.find_word_boundaries(clicked_index);
+
+        borrow_mut!(cx, EditTextSelections).insert(target_e, range.clone());
+        // アンカー開始を文節左端にセット
+        borrow_mut!(cx, EditSelectionStartIndices).insert(target_e, range.start);
+
+        // 選択矩形を更新
+        TextEditStore::update_selection_rects(
+            target_e,
+            &buffer,
+            &mut cx.states.edit.edit_selected_rects,
+            &cx.states.edit.edit_selections,
+            &cx.contents.cont_input_contents,
+        );
+
+        if let Some(contents) = borrow_mut!(cx, ContInputs).find_mut(target_e) {
+            contents.selected_range = range;
+            contents.selection_reversed = false; // キャレットは右端に配置
+            let (target, deps) = cx.borrow();
+            TextEditStore::apply_input_update(target_e, InputOp::MousePress, target, deps);
+        } else {
+            RenderStore::mark_render_dirty(
+                target_e,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_mouse_wheel(cx: &mut Context, scroll_x: f32, scroll_y: f32) {
+        let mut current = borrow_ref!(cx, EventInteractionStates).hovered;
+
+        // ホバー要素から親へ辿る
+        while let Some(cur) = current {
+            // 個別に定義された `on_mouse_wheel` ハンドラがあれば最優先実行
+            let has_listener = borrow_ref!(cx, EventListeners)
+                .find(cur)
+                .is_some_and(|l| l.on_mouse_wheel.is_some());
+
+            if has_listener {
+                handle_on_mouse_wheel(cx, cur, scroll_x, scroll_y);
+                break; // イベントが消費されたため、これ以上の伝播やコンテナスクロールは行わない
+            }
+
+            // ユーザーハンドラがない場合、要素がスクロールコンテナであるか判定
+            let has_overflow = borrow_ref!(cx, TopoMasks)
+                .at(cur)
+                .has(ComponentMask::STYLE_OVERFLOW);
+            if has_overflow {
+                let (resolved_basic, debug) =
+                    borrow_ref!(cx, (LayoutResolvedBasics, DebugStore)).unpack();
+                let basic = resolved_basic.find_or(cur, &DEFAULT_BASIC, debug);
+
+                // スクロール可能な軸の移動量
+                let dy = if scroll_y != 0.0
+                    && (basic.overflow.y == Overflow::Scroll
+                        || basic.overflow.y == Overflow::Hidden)
+                {
+                    scroll_y
+                } else {
+                    0.0
+                };
+
+                let dx = if scroll_x != 0.0
+                    && (basic.overflow.x == Overflow::Scroll
+                        || basic.overflow.x == Overflow::Hidden)
+                {
+                    scroll_x
+                } else {
+                    0.0
+                };
+
+                let (target, deps) = cx.borrow();
+                if (dx != 0.0 || dy != 0.0) && ScrollStore::scroll_by(cur, dx, dy, target, deps) {
+                    break; // スクロールを実行したためバブリングを終了
+                }
+            }
+
+            // 先祖へ伝播
+            current = *borrow_ref!(cx, TopoParents).at(cur);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_keyboard_key(
+        cx: &mut Context,
+        key: VirtualKey,
+        state: ElementState,
+        modifiers: Modifiers,
+    ) {
+        let is_pressed = state == ElementState::Pressed;
+
+        // Tabキー押下時は個別のフォーカス対象へのイベント配信前に巡回処理を実行
+        if is_pressed && key == VirtualKey::TAB {
+            EventStore::cycle_keyboard_focus_internal(cx, modifiers.shift);
+            return;
+        }
+        let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+            return;
+        };
+        // フォーカス中に Enter または Space が押されたらクリックをエミュレート
+        if is_pressed && (key == VirtualKey::RETURN || key == VirtualKey::SPACE) {
+            let has_input_contents = borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content();
+            if !has_input_contents {
+                handle_on_click(cx, focused_e);
+                return;
+            }
+        }
+
+        // 内部で完結する全選択（Ctrl+A）のみを自動処理
+        if is_pressed && modifiers.ctrl && key == VirtualKey::A {
+            let user_select = borrow_ref!(cx, RenderVisuals).user_select(focused_e);
+            if user_select == UserSelect::Text {
+                let (target, deps) = cx.borrow();
+                TextEditStore::handle_select_all(focused_e, target, deps);
+                return;
+            }
+        }
+        // それ以外の通常のキー入力
+        handle_on_keyboard_input(cx, focused_e, key, modifiers, state);
+    }
+
+    /// キーボードフォーカスを次の適格な要素へ巡回
+    pub(crate) fn cycle_keyboard_focus_internal(cx: &mut Context, reverse: bool) {
+        if cx.topology.topo_flat_dfs_sequence.entities.is_empty() {
+            return;
+        }
+
+        let len = cx.topology.topo_flat_dfs_sequence.len();
+        // 現在フォーカスされている要素のインデックスを特定（無ければ探索方向の末端から開始）
+        let current_focused = cx.events.evt_interaction_states.focused;
+
+        let start_idx = current_focused
+            .and_then(|id| {
+                cx.topology
+                    .topo_flat_dfs_sequence
+                    .entities
+                    .iter()
+                    .position(|&x| x == id)
+            })
+            .unwrap_or(if reverse { len - 1 } else { 0 });
+
+        let mut target_id = None;
+
+        for i in 1..len {
+            let idx = if reverse {
+                (start_idx + len - i) % len
+            } else {
+                (start_idx + i) % len
+            };
+
+            let Some(candidate_id) = cx
+                .topology
+                .topo_flat_dfs_sequence
+                .entities
+                .get(idx)
+                .copied()
+            else {
+                continue;
+            };
+
+            if FocusStore::is_keyboard_focusable(
+                candidate_id,
+                cx.window.win_last_size,
+                &cx.topology.topo_entities,
+                &cx.topology.topo_active_masks,
+                &cx.topology.topo_parents,
+                &cx.layouts.lay_basic,
+                &cx.renders.rnd_visual,
+                &cx.outputs.out_rects,
+            ) {
+                target_id = Some(candidate_id);
+                break;
+            }
+        }
+
+        let Some(candidate_id) = target_id else {
+            return;
+        };
+
+        FocusStore::auto_focus_switch_by_trigger(
+            cx,
+            candidate_id,
+            ActiveFocusTrigger::Keyboard,
+            FocusOptions {
+                scroll_into_view: true,
+            },
+        );
+    }
+
+    fn handle_paste(
+        focused_e: Entity,
+        text: &MichiuString,
+        target: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
+    ) {
+        let (inputs, selections, rects) = target.unpack();
+        let contents = inputs.at_mut(focused_e); // マスクがあるなら Some のはず
+
+        let text_val = contents.to_michiu();
+        let range = contents.selected_range.clone();
+
+        // 文字数制限の計算
+        let allowed_len = if let Some(max) = contents.max_length {
+            let selected_char_count = text_val.slice(range.clone()).chars().count();
+            let current_len_after_delete = text_val.char_count().0 - selected_char_count;
+
+            if current_len_after_delete >= max.0 {
+                return; // 枠が残っていないので貼り付け中断
+            }
+            max.0 - current_len_after_delete
+        } else {
+            usize::MAX
+        };
+
+        let mut pasted = String::new();
+        let mut chars_added = 0;
+
+        for c in text.chars() {
+            // 数値制限フィルタ
+            if contents.numeric_only && !c.is_numeric() && c != '.' && c != '-' {
+                continue;
+            }
+            // 文字数制限カット
+            if chars_added >= allowed_len {
+                break;
+            }
+            pasted.push(c);
+            chars_added += 1;
+        }
+
+        // 貼り付ける文字がなく、削除する選択範囲もない
+        if pasted.is_empty() && range.start == range.end {
+            return;
+        }
+
+        // 変更前の状態を Undo に退避
+        contents.record_undo(text_val, range.clone());
+
+        // MichiuString で置換
+        let new_caret = contents.update_michiu(|m| m.replace_range(range, &pasted));
+
+        let new_range = new_caret..new_caret;
+        contents.selected_range = new_range.clone();
+        selections.insert(focused_e, new_range);
+        rects.remove(focused_e);
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_paste(cx: &mut Context, text: &MichiuString) {
+        let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+            return;
+        };
+        if !borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content() {
+            return;
+        }
+
+        EventStore::handle_paste(focused_e, text, cx.borrow());
+        let (target, deps) = cx.borrow();
+        TextEditStore::update_input_caret_position(focused_e, target, deps);
+        let (target, deps) = cx.borrow();
+        TextEditStore::apply_input_update(focused_e, InputOp::Paste, target, deps);
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_undo(cx: &mut Context) {
+        let Some(focused) = borrow_ref!(cx, EventInteractionStates).focused else {
+            return;
+        };
+        if !borrow_ref!(cx, TopoMasks).at(focused).has_input_content() {
+            return;
+        }
+
+        // マスクがあるなら Some のはず
+        let contents = borrow_mut!(cx, ContInputs).unpack().at_mut(focused);
+
+        let Some((prev_text, prev_sel)) = contents.undo_stack.pop() else {
+            return;
+        };
+
+        contents.apply_undo(prev_text, prev_sel.clone());
+        borrow_mut!(cx, EditTextSelections).insert(focused, prev_sel.clone());
+        borrow_mut!(cx, EditSelectedRects).remove(focused);
+        borrow_mut!(cx, EditSelectionStartIndices).insert(focused, prev_sel.start);
+
+        let (target, deps) = cx.borrow();
+        TextEditStore::apply_input_update(focused, InputOp::Undo, target, deps);
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_redo(cx: &mut Context) {
+        let Some(focused) = borrow_ref!(cx, EventInteractionStates).focused else {
+            return;
+        };
+        if !borrow_ref!(cx, TopoMasks).at(focused).has_input_content() {
+            return;
+        }
+
+        // マスクがあるなら Some のはず
+        let contents = borrow_mut!(cx, ContInputs).unpack().at_mut(focused);
+
+        let Some((next_text, next_sel)) = contents.redo_stack.pop() else {
+            return;
+        };
+
+        contents.apply_redo(next_text, next_sel.clone());
+        borrow_mut!(cx, EditTextSelections).insert(focused, next_sel.clone());
+        borrow_mut!(cx, EditSelectedRects).remove(focused);
+        borrow_mut!(cx, EditSelectionStartIndices).insert(focused, next_sel.start);
+
+        let (target, deps) = cx.borrow();
+        TextEditStore::apply_input_update(focused, InputOp::Redo, target, deps);
+    }
+
+    fn inject_cut_internal(
+        focused_e: Entity,
+        range: Range<ByteIndex>,
+        target: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
+    ) {
+        let (inputs, selections, rects) = target.unpack();
+        let contents = inputs.at_mut(focused_e); // マスクがあるなら Some のはず
+        // 削除前の履歴セーブ
+        let current_text = contents.to_michiu();
+        let current_range = contents.selected_range.clone();
+        contents.record_undo(current_text, current_range);
+
+        // remove_range() が内部で自動クランプして削除し、安全な新しいキャレット位置（始点）を返してくれる
+        let new_caret = contents.update_michiu(|m| m.remove_range(range));
+
+        // キャレット位置・選択状態の更新
+        let new_range = new_caret..new_caret;
+        contents.selected_range = new_range.clone();
+        selections.insert(focused_e, new_range);
+        rects.remove(focused_e);
+    }
+
+    #[track_caller]
+    pub(crate) fn inject_cut(cx: &mut Context) -> Option<MichiuString> {
+        let focused = borrow_ref!(cx, EventInteractionStates).focused?;
+        let user_select = borrow_ref!(cx, RenderVisuals).user_select(focused);
+
+        if user_select != UserSelect::Text {
+            return None;
+        }
+
+        // テキストを選択してるなら Some のはず
+        let range = borrow_ref!(cx, EditTextSelections).at(focused).clone();
+
+        // 空の選択範囲の場合
+        if range.start >= range.end {
+            return None;
+        }
+
+        let cut_text = borrow_ref!(cx, ContTexts)
+            .at(focused)
+            .slice(range.clone())
+            .to_string();
+
+        // 対象が Input コントロールである場合のみ書き換え
+        let is_input = borrow_ref!(cx, TopoMasks).at(focused).has_input_content();
+
+        // Input 用のコンテンツが実際に存在する場合のみ実行
+        if is_input {
+            EventStore::inject_cut_internal(focused, range, cx.borrow());
+            let (target, deps) = cx.borrow();
+            TextEditStore::apply_input_update(focused, InputOp::Cut, target, deps);
+        }
+        // Input・非Inputに関わらず切り出されたテキストを返す
+        Some(cut_text.into())
+    }
+
+    #[inline]
+    pub(crate) fn inject_a11y(cx: &mut Context, req: &ActionRequest) {
+        let target: Entity = req.target_node.into();
+        let button = MouseButton::Left;
+        let modifiers = Modifiers::default();
+        let trigger = ActiveFocusTrigger::Keyboard;
+        match req.action {
+            accesskit::Action::Click => {
+                EventStore::handle_pointer_pressed(cx, Some(target), button, modifiers);
+                EventStore::handle_pointer_released(cx, Some(target), button, modifiers);
+            }
+            accesskit::Action::Focus => {
+                EventStore::resolve_focus(cx, target, trigger);
+            }
+            accesskit::Action::Blur => {
+                FocusStore::handle_remove_focus(cx, trigger);
+            }
+            _ => handle_on_a11y_action(cx, target, req),
+        }
+    }
+}

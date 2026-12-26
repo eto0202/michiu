@@ -15,18 +15,22 @@
 //! ## 特徴
 //! - **副作用の明示**: `ViewMut` と `ViewRef` を意図的に分離し、シグネチャから変更対象を一目で判別できるようにする。
 //! - **コンパイル時安全性**: `Store` や親ビューからの複数ビュー同時切り出し時に、`Mut` 同士および `Mut` と `Ref` の競合を `const` 評価によってコンパイルエラーとして弾く（`Ref` 同士の重複は許可）。
-//! - **任意階層の Store 貫通**: `#[dod(sub)]` でネストされたサブ Store の最深部までフラットに借用でき、サブ Store 丸ごとの借用との競合も自動で検証される。
-//! - **IDE フレンドリー**: `#[dod_fn]` は関数シグネチャを書き換えず、内部にローカル構造体を展開して通常のフィールド分割借用を可能にする。
+//! - **任意階層の Store 貫通**: `#[view(sub)]` でネストされたサブ Store の最深部までフラットに借用でき、サブ Store 丸ごとの借用との競合も自動で検証される。
+//! - **IDE フレンドリー**: `#[view_fn]` は関数シグネチャを書き換えず、内部にローカル構造体を展開して通常のフィールド分割借用を可能にする。
 //!
 //! ---
 //!
 //! ## API クイックリファレンス
 //!
-//! ### Store からの取り出し（[`DodStoreExt`](crate::store::DodStoreExt)）
+//! ### Store からの取り出し（[`ViewStoreExt`](crate::store::ViewStoreExt)）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
 //! | `store.run(fn)` | Store から関数の引数（`ViewMut` / `ViewRef` 1〜4個）を静的検証付きで解決して実行 |
 //! | `store.borrow()` | 戻り値の型推論を用いて `ViewMut` / `ViewRef`（またはそのタプル）を直接取得 |
+//! | `store.borrow_ref::<R, _>()` | `&self` のまま単体（またはタプル）を [`ViewRef`] として直接取得 |
+//! | `borrow_ref(store, R)` | 同上 |
+//! | `store.borrow_mut::<M, _>()` | 単体（またはタプル）を [`ViewMut`] として直接取得（競合時は静的エラー） |
+//! | `borrow_mut(store, M)` | 同上 |
 //!
 //! ### ビューの操作（[`ViewMut`] / [`ViewRef`]）
 //! | メソッド | 概要 |
@@ -55,7 +59,7 @@
 //!
 //! ## 主要トレイト一覧
 //! - [`RefTarget`] / [`MutTarget`]: `ViewRef` / `ViewMut` のターゲットとなる単体カラム・タプル用トレイト
-//! - [`DodStore`] / [`DodStoreExt`](crate::store::DodStoreExt): Store 構造体のスロット定義と `run` / `borrow` 提供
+//! - [`ViewStore`] / [`ViewStoreExt`](crate::store::ViewStoreExt): Store 構造体のスロット定義と `run` / `borrow` 提供
 //! - [`ViewGroupExt`](crate::pair_split::ViewGroupExt): 複数ビューのタプル（`(&mut m, r)`, `(r1, r2, &mut m)` 等 2〜4個・順不同）に対する `split_view` / `run` 提供
 //! - [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) / [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor): 異種型タプルへの一括ディスパッチ用ビジター
 //!
@@ -64,29 +68,29 @@
 //! ## マクロ一覧
 //!
 //! ### 1. カラム定義・ターゲット化
-//! - [`dod_cols!`]: NewType 定義 ＋ `Deref` / `DerefMut` / `From` ＋ コアトレイトを一括生成
-//! - [`impl_dod_target!`] / [`#[derive(DodCol)]`](crate::DodCol): 既存型・手書き NewType に最小限のコアトレイトのみ実装
+//! - [`view_cols!`]: NewType 定義 ＋ `Deref` / `DerefMut` / `From` ＋ コアトレイトを一括生成
+//! - [`impl_view_target!`] / [`#[derive(ViewCol)]`](crate::ViewCol): 既存型・手書き NewType に最小限のコアトレイトのみ実装
 //!
 //! ### 2. Store 構築
-//! - [`#[derive(DodStore)]`](crate::DodStore): 既存 Store 構造体に貼り、`DodStore`・`BorrowStoreCol`・`DodCol` 一式を生成
-//!   - `#[dod(sub)]`: ネストしたサブ Store として階層貫通を有効化
-//!   - `#[dod(opaque)]`: 個別借用対象外（Store 丸ごと借用時のみアクセス。スロット消費 0、最小合計 1 保証）
-//! - [`impl_dod_store!`] / [`dod_store!`]: 宣言マクロ版の Store 構築（`in mod cols` による NewType 一貫生成対応）
+//! - [`#[derive(ViewStore)]`](crate::ViewStore): 既存 Store 構造体に貼り、`ViewStore`・`BorrowStoreCol`・`ViewCol` 一式を生成
+//!   - `#[view(sub)]`: ネストしたサブ Store として階層貫通を有効化
+//!   - `#[view(opaque)]`: 個別借用対象外（Store 丸ごと借用時のみアクセス。スロット消費 0、最小合計 1 保証）
+//! - [`impl_view_store!`] / [`view_store!`]: 宣言マクロ版の Store 構築（`in mod cols` による NewType 一貫生成対応）
 //!
 //! ### 3. 関数内展開
-//! - [`#[dod_fn]`](crate::dod_fn): 引数シグネチャ（`ViewMut` / `ViewRef`）は保ったまま、関数先頭にローカル構造体を展開
+//! - [`#[view_fn]`](crate::view_fn): 引数シグネチャ（`ViewMut` / `ViewRef`）は保ったまま、関数先頭にローカル構造体を展開
 //!   - タプル引数: `target.field_name` で通常のフィールド分割借用が可能（`as_view` / `narrow` / `split_view` / `run` / `with_ref` / `visit` も実装）
 //!   - 単体引数: 自動的に `unpack()` され直接アクセス可能
-//!   - `#[dod_fn(alias(mod_a::Dirty = a_dirty, ...))]`: 同名型衝突時の別名指定
+//!   - `#[view_fn(alias(mod_a::Dirty = a_dirty, ...))]`: 同名型衝突時の別名指定
 //!
 //! ---
 //!
 //! ## Examples
 //!
 //! ```rust
-//! use michiu_view::{DodCol, DodStore, dod_fn, prelude::*};
+//! use michiu_view::{ViewCol, ViewStore, view_fn, prelude::*};
 //!
-//! dod_cols! {
+//! view_cols! {
 //!     #[derive(Default)]
 //!     pub Entities(Vec<u32>);
 //!     #[derive(Default)]
@@ -95,26 +99,26 @@
 //!     pub Velocities(Vec<f32>);
 //! }
 //!
-//! #[derive(DodCol, Default)]
+//! #[derive(ViewCol, Default)]
 //! pub struct DebugInfo {
 //!     pub frame: u64,
 //! }
 //!
-//! #[derive(DodStore, Default)]
+//! #[derive(ViewStore, Default)]
 //! pub struct SubStore {
 //!     pub positions: Positions,
 //!     pub velocities: Velocities,
 //! }
 //!
-//! #[derive(DodStore, Default)]
+//! #[derive(ViewStore, Default)]
 //! pub struct Context {
 //!     pub entities: Entities,
-//!     #[dod(sub)]
+//!     #[view(sub)]
 //!     pub sub: SubStore,
 //!     pub debug: DebugInfo,
 //! }
 //!
-//! #[dod_fn]
+//! #[view_fn]
 //! fn update(
 //!     mut target: ViewMut<'_, (Positions, Velocities)>,
 //!     deps: ViewRef<'_, (Entities, DebugInfo)>,
@@ -135,7 +139,7 @@
 //! ---
 //!
 //! ## Feature Flags
-//! - `macros`（デフォルト有効）: `DodCol`, `DodStore`, `dod_fn` の proc-macro を有効化
+//! - `macros`（デフォルト有効）: `ViewCol`, `ViewStore`, `view_fn` の proc-macro を有効化
 //! - `view-10` 〜 `view-100`（デフォルト `view-30`）: タプルの最大要素数を 10 個刻みで段階的に有効化
 //! - `from_deref` / `from_deref_mut`: `ViewRef` / `ViewMut` への `Deref` / `Deref` の実装を有効化
 //!
@@ -169,18 +173,18 @@
 //! Orphan Rule / Coherence 回避のため生ポインタ `*const T` / `*mut T` とタプル側に実装し、異種タプルや入れ子ペアを `ControlFlow` の早期中断付きで再帰走査
 //!
 //! #### 6. Store & 区間交差判定:
-//! `DodStore` / `BorrowStoreCol`（`Leaf`・`Step`）・`FetchRef` / `FetchMut`・`DodTask` / `DodBorrowOutput` と `AssertNoConflict`
+//! `ViewStore` / `BorrowStoreCol`（`Leaf`・`Step`）・`FetchRef` / `FetchMut`・`Task` / `BorrowOutput` と `AssertNoConflict`
 //!
 //! `RangeNode::Span` と `Group` の区間交差判定で任意階層Storeの親子衝突を防ぎ、親ポインタ1回変換 + `addr_of_mut!` で健全性を維持
 //!
 //! #### 7. ユーザー向けマクロ:
-//! `dod_cols!` / `impl_dod_target!` / `impl_dod_store!` / `dod_store!`
+//! `view_cols!` / `impl_view_target!` / `impl_view_store!` / `view_store!`
 //!
 //! NewType 生成・構造体定義・`BIT_OFFSET` 計算・全コアトレイト実装を一括生成
 //!
 //! ##### proc-macro 版
 //!
-//! `#[derive(DodCol)]` / `#[derive(DodStore)]` / `[dod_fn]`
+//! `#[derive(ViewCol)]` / `#[derive(ViewStore)]` / `[view_fn]`
 //!
 //! ---
 //!
@@ -190,7 +194,7 @@
 //!
 //! ```ignore
 //! // A: NewType生成、構造体定義、トレイト実装を一括でやる場合
-//! dod_store! {
+//! view_store! {
 //!     #[derive(Default)]
 //!     pub struct WorldStore in mod cols {
 //!         pub pos: new Positions(Vec<f32>),     // NewType cols::Positions を自動生成
@@ -201,9 +205,9 @@
 //! }
 //!
 //! // B: 既存の型や構造体にあと付けで実装する場合
-//! dod_cols! { pub Healths(Vec<i32>); }          // 単体カラム定義
-//! impl_dod_target!(MyCustomCol);                // 既存型にコアトレイト付与
-//! impl_dod_store!(MyStore { ... });             // 既存StoreにDOD実装付与
+//! view_cols! { pub Healths(Vec<i32>); }          // 単体カラム定義
+//! impl_view_target!(MyCustomCol);                // 既存型にコアトレイト付与
+//! impl_view_store!(MyStore { ... });             // 既存StoreにView実装付与
 //! ```
 //!
 //! `RefTarget` / `MutTarget` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) / `FetchRef` / `FetchMut` が実装される。
@@ -212,33 +216,33 @@
 //!
 //! ```ignore
 //! // カラム型 (NewType等、ジェネリクスなし) にコアトレイトを付与
-//! #[derive(DodCol, Default)]
+//! #[derive(ViewCol, Default)]
 //! pub struct Positions(pub Vec<f32>);
 //!
-//! #[derive(DodCol, Default)]
+//! #[derive(ViewCol, Default)]
 //! pub struct Velocities(pub Vec<f32>);
 //!
-//! // Store構造体 (名前付きフィールド、ジェネリクスなし) に `DodStore` 等を一括実装
-//! #[derive(DodStore, Default)]
+//! // Store構造体 (名前付きフィールド、ジェネリクスなし) に `ViewStore` 等を一括実装
+//! #[derive(ViewStore, Default)]
 //! pub struct WorldStore {
-//!     pub pos: Positions,              // 通常カラム（`#[dod(col)]` の明示も可）
+//!     pub pos: Positions,              // 通常カラム（`#[view(col)]` の明示も可）
 //!     pub vel: Velocities,
-//!     #[dod(sub)]
+//!     #[view(sub)]
 //!     pub physics: PhysicsStore,       // 入れ子のサブ Store
-//!     #[dod(opaque)]
+//!     #[view(opaque)]
 //!     pub cache: HashMap<u64, u64>,    // 個別借用に出さない内部データ
 //! }
 //! ```
 //!
-//! `#[derive(DodStore)]` は `DodStore` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) に加え、Store 自身を丸ごと借用可能にする `RefTarget` 〜 `FetchMut` も同時に実装する。
+//! `#[derive(ViewStore)]` は `ViewStore` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) に加え、Store 自身を丸ごと借用可能にする `RefTarget` 〜 `FetchMut` も同時に実装する。
 //!
-//! また、同一 Store 内での通常カラム型の重複はマクロ展開時に検知され、`DodCol` 化や `#[dod(opaque)]` の案内付きでエラーになる。
+//! また、同一 Store 内での通常カラム型の重複はマクロ展開時に検知され、`ViewCol` 化や `#[view(opaque)]` の案内付きでエラーになる。
 //!
-//! ### `#[dod_fn]` でビュー引数を構造体風に扱う
+//! ### `#[view_fn]` でビュー引数を構造体風に扱う
 //!
 //! ```ignore
-//! #[dod_fn]
-//! // #[dod_fn(alias(mod_a::Data = data_a))] // フィールド名が衝突する場合や非パス型用
+//! #[view_fn]
+//! // #[view_fn(alias(mod_a::Data = data_a))] // フィールド名が衝突する場合や非パス型用
 //! fn update_physics(view: ViewMut<(Positions, Velocities)>, dt: f32) {
 //!     // 2要素以上のタプルは型名のスネークケースでフィールドアクセス可能 (分割借用も有効)
 //!     for i in 0..view.positions.0.len() {
@@ -252,7 +256,7 @@
 //! }
 //!
 //! // 単体・1要素タプルは直接 `&mut T` / `&T` へ `unpack()` される
-//! #[dod_fn]
+//! #[view_fn]
 //! fn clear_positions(pos: ViewMut<Positions>) {
 //!     pos.0.clear();
 //! }
@@ -264,7 +268,7 @@
 //!
 //! `let mut world = WorldStore::default();` を作ったら、処理したいデータだけを切り出す。
 //!
-//! ### 1: Store から直接取り出す (`DodStoreExt`)
+//! ### 1: Store から直接取り出す (`ViewStoreExt`)
 //!
 //! ```ignore
 //! // A: クロージャや関数をそのまま渡して実行
@@ -276,7 +280,7 @@
 //! let (mut pos, vel): (ViewMut<Positions>, ViewRef<Velocities>) = world.borrow();
 //! ```
 //!
-//! コンパイル時に `DodTask` / `DodBorrowOutput` が `BorrowAccessSpec` を作り、`AssertNoConflict` が `RangeNode` の区間交差判定で親サブStoreと子カラムの同時借用などの衝突をチェックする。
+//! コンパイル時に `Task` / `BorrowOutput` が `BorrowAccessSpec` を作り、`AssertNoConflict` が `RangeNode` の区間交差判定で親サブStoreと子カラムの同時借用などの衝突をチェックする。
 //!
 //! ### 2: 手持ちの普通の参照から作る (Storeを使わない単体利用)
 //!
@@ -385,13 +389,13 @@
 #[macro_use]
 mod inner_macros;
 
-mod dod_macros;
 mod index;
 mod narrow;
 mod pair_split;
 mod split;
 mod store;
 mod store_macros;
+mod view_macros;
 mod visit;
 
 // cargo xtask codegen で全ファイルを生成
@@ -603,11 +607,11 @@ mod visit;
 ///
 /// ---
 ///
-/// `dod_task.rs`
+/// `task.rs`
 ///
 /// `view_split.rs` と同じ構造。
 ///
-/// | 役割 | `ViewMut::split_view` / `run` 版 | `DodStore::borrow` / `run` 版（`DodStore`） |
+/// | 役割 | `ViewMut::split_view` / `run` 版 | `ViewStore::borrow` / `run` 版（`ViewStore`） |
 /// | :--- | :--- | :--- |
 /// | 取り出す道具 | `ExtractMut` / `ExtractRef` | `FetchMut` / `FetchRef` |
 /// | 場所の型 | `I0`（`Idx<N>` など） | `P0`（`Leaf` / `Step<FIELD_IDX, Tail>`） |
@@ -672,6 +676,7 @@ pub use michiu_view_macros::*;
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::private::Sealed;
     pub use crate::{
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
         pair_split::{MutRefPair, MutSource, RefSource},
@@ -688,12 +693,15 @@ pub mod __private {
 
 pub mod prelude {
     pub use crate::{
-        MutTarget, RefTarget, ViewMut, ViewRef, dod_cols, dod_store, impl_dod_store,
-        impl_dod_target,
+        MutTarget, RefTarget, ViewMut, ViewRef, borrow_mut, borrow_ref, impl_view_store,
+        impl_view_target,
         index::Idx,
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
         pair_split::{MutPair, RefPair, ViewGroupExt},
-        store::{BorrowStoreCol, DodStore, DodStoreExt, FetchMut, FetchRef, Leaf, RangeNode, Step},
+        store::{
+            BorrowStoreCol, FetchMut, FetchRef, Leaf, RangeNode, Step, ViewStore, ViewStoreExt,
+        },
+        view_cols, view_store,
         visit::{TryViewMutVisitor, TryViewRefVisitor, ViewMutVisitor, ViewRefVisitor},
     };
 }
@@ -737,6 +745,15 @@ unsafe impl<T: MutTarget + Sync> Sync for ViewMut<'_, T> {}
 // 単体カラム、およびタプルに対して実装される
 // ============================================================================
 
+mod private {
+    pub trait Sealed {}
+}
+impl private::Sealed for () {}
+impl<L, R> private::Sealed for pair_split::RefPair<L, R> {}
+impl<L, R> private::Sealed for pair_split::MutPair<L, R> {}
+impl<L, R> private::Sealed for pair_split::MutRefPair<L, R> {}
+impl<L, R> private::Sealed for pair_split::RefMutPair<L, R> {}
+
 /// `ViewRef` の型パラメータとして指定可能なターゲット。
 ///
 /// | `T`（論理上の型） | `T::ConstPtrs`（内部ポインタ） | `T::Refs<'a>`（表に出る参照） |
@@ -744,7 +761,14 @@ unsafe impl<T: MutTarget + Sync> Sync for ViewMut<'_, T> {}
 /// | `Position`（単体） | `*const Position` | `&'a Position` |
 /// | `(Position, Velocity)` | `(*const Position, *const Velocity)` | `(&'a Position, &'a Velocity)` |
 /// | `()`（空タプル） | `()` | `()` |
-pub trait RefTarget: Sized {
+///
+/// # Safety
+/// 渡されるポインタ群が有効であり、`'a` の期間中エイリアス規約（Shared）を満たすこと。
+///
+/// ## `unsafe` と `+ private::Sealed` の理由
+/// 外部クレートが手書きで `impl RefTarget for Foo` を書いて `refs_to_ptrs` から不正なポインタを返すと、
+/// ユーザー側に `unsafe` ブロックを書かせずに safe Rust の範囲内で UB を踏める状態になるため。
+pub unsafe trait RefTarget: Sized + private::Sealed {
     /// 内部で保持する `*const` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type ConstPtrs: Copy;
     /// `unpack()` で返される実際の参照（またはそのタプル）。
@@ -767,7 +791,13 @@ pub trait RefTarget: Sized {
 /// | `Position`（単体） | `*mut Position` | `&'a mut Position` |
 /// | `(Position, Velocity)` | `(*mut Position, *mut Velocity)` | `(&'a mut Position, &'a mut Velocity)` |
 /// | `()`（空タプル） | `()` | `()` |
-pub trait MutTarget: RefTarget {
+///
+///  # Safety
+/// 渡されるポインタ群が有効であり、互いに重複せず、`'a` の期間中排他（Exclusive）であること。
+///
+/// ## `unsafe` と `+ private::Sealed` の理由
+/// [`RefTarget`] を参照。
+pub unsafe trait MutTarget: RefTarget {
     /// 内部で保持する `*mut` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type MutPtrs: Copy;
     /// `unpack()` で返される実際の可変参照（またはそのタプル）。
@@ -799,7 +829,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
         }
     }
 
-    /// 内部用コンストラクタ（`SplitBorrow` や `#[derive(DodStore)]` から呼ばれる）。
+    /// 内部用コンストラクタ（`SplitBorrow` や `#[derive(ViewStore)]` から呼ばれる）。
     ///
     /// # Safety
     /// ポインタ群が `'a` の間有効かつ不変借用ルールを満たしていること。
@@ -812,7 +842,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
         }
     }
 
-    /// 内部ポインタを取り出す（`narrow` や `#[dod_fn]` 内部用）。
+    /// 内部ポインタを取り出す（`narrow` や `#[view_fn]` 内部用）。
     #[inline(always)]
     #[must_use]
     pub fn as_ptrs(self) -> T::ConstPtrs {
@@ -853,7 +883,7 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
         }
     }
 
-    /// 内部用コンストラクタ（`SplitBorrow` や `#[derive(DodStore)]` から呼ばれる）。
+    /// 内部用コンストラクタ（`SplitBorrow` や `#[derive(ViewStore)]` から呼ばれる）。
     ///
     /// # Safety
     /// ポインタ群が `'a` の間有効かつ互いに重複しない排他借用ルールを満たしていること。
@@ -926,7 +956,7 @@ impl<T: RefTarget> Clone for ViewRef<'_, T> {
 // タプル
 // ============================================================================
 
-impl RefTarget for () {
+unsafe impl RefTarget for () {
     type ConstPtrs = ();
     type Refs<'a>
         = ()
@@ -939,7 +969,7 @@ impl RefTarget for () {
     #[inline(always)]
     fn refs_to_ptrs((): Self::Refs<'_>) -> Self::ConstPtrs {}
 }
-impl MutTarget for () {
+unsafe impl MutTarget for () {
     type MutPtrs = ();
     type MutRefs<'a>
         = ()

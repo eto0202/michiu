@@ -441,7 +441,7 @@ fn test_derive_store_hierarchy() {
 }
 
 // タプル(ローカル構造体) + 単体(直接展開) の基本パターン
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn spawn_and_loop(
     mut target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap)>,
     deps: ViewRef<'_, DeriveDebugStore>,
@@ -460,7 +460,7 @@ fn spawn_and_loop(
 
 // 子関数呼び出し
 // 手元のフィールドからそのまま ViewMut / ViewRef を組み立て
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn sub_step(
     mut target: ViewMut<'_, TestFxHashMap>,
     deps: ViewRef<'_, (TestVec, TestSecondaryMap)>,
@@ -486,7 +486,7 @@ fn dummy_sub_step_2(
     let _ = deps.unpack();
 }
 
-#[michiu_view::dod_fn]
+#[michiu_view::view_fn]
 fn parent_with_subcall(
     mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>,
     deps: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
@@ -516,14 +516,14 @@ fn parent_with_subcall(
 }
 
 // 別モジュールの同名型衝突を alias(...) で解決
-#[michiu_view::dod_fn(alias(mod_a::Dirty = dirty_a, mod_b::Dirty = dirty_b))]
+#[michiu_view::view_fn(alias(mod_a::Dirty = dirty_a, mod_b::Dirty = dirty_b))]
 fn toggle_dirties(mut target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {
     target.dirty_a.0 = true;
     target.dirty_b.0 = true;
 }
 
 #[test]
-fn test_dod_fn_macro() {
+fn test_view_fn_macro() {
     let mut store = FnTestStore {
         slots: TestSlotMap(SlotMap::with_key()),
         vec: TestVec(Vec::new()),
@@ -647,4 +647,35 @@ fn test_unordered_4_views_split() {
     // 順不同の4入力（Ref -> Mut -> Ref -> Mut）から組み替え
     let (m_out, r_out1, r_out2) = (r1, &mut m1, r2, &mut m2).split_view();
     assert_eq!(mut_and_ref_pair(m_out, r_out1, r_out2), 1);
+}
+
+fn read_only_helper(cx: &DeriveRootContext, k: Key) -> (bool, f32) {
+    // &Context のまま、Deref 経由で unpack() なしにそのまま読める
+    let flag = cx.borrow_ref::<PlainBoolFlag, _>().0;
+    let val = borrow_ref!(cx, TestSecondaryMap)[k];
+    (flag, val)
+}
+
+#[test]
+fn test_borrow_ref_and_mut() {
+    let mut cx = DeriveRootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: DeriveMidStore::default(),
+        flag: PlainBoolFlag(false),
+        debug: DeriveDebugStore {
+            frame: 10,
+            enabled: true,
+        },
+    };
+
+    let k = cx.borrow_mut::<TestSlotMap, _>().insert(());
+    cx.borrow_mut::<TestSecondaryMap, _>().insert(k, 123.0);
+    borrow_mut!(&mut cx, PlainBoolFlag).0 = true;
+
+    assert_eq!(read_only_helper(&cx, k), (true, 123.0));
+
+    // 複数同時に borrow_ref しても衝突しない（&self 同士）
+    let r1 = cx.borrow_ref::<TestSecondaryMap, _>();
+    let r2 = borrow_ref!(&cx, PlainBoolFlag);
+    assert_eq!((r1[k], r2.0), (123.0, true));
 }

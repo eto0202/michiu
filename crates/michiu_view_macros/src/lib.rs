@@ -1,8 +1,8 @@
 use proc_macro::TokenStream;
 
-mod dod_col;
-mod dod_fn;
-mod dod_store;
+mod view_col;
+mod view_fn;
+mod view_store;
 
 /// 呼び出し元クレートの状況に応じて `michiu_view::__private` へのパスを解決する
 pub(crate) fn private_root() -> proc_macro2::TokenStream {
@@ -20,10 +20,10 @@ pub(crate) fn private_root() -> proc_macro2::TokenStream {
 /// 指定された型に対して `michiu_view` クレートのコアトレイトを生成する。
 ///
 /// ジェネリクス禁止。
-#[proc_macro_derive(DodCol)]
-pub fn derive_dod_col(input: TokenStream) -> TokenStream {
+#[proc_macro_derive(ViewCol)]
+pub fn derive_view_col(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);
-    dod_col::expand(&input)
+    view_col::expand(&input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -33,19 +33,19 @@ pub fn derive_dod_col(input: TokenStream) -> TokenStream {
 /// # Examples
 ///
 /// ```ignore
-/// #[derive(DodStore)]
+/// #[derive(ViewStore)]
 /// struct WorldStore {
-///     #[dod(sub)]
-///     physics: PhysicsStore, // 他の DodStore
-///     #[dod(opaque)]
-///     cache: HashMap<u64, u64>, // DodCol を実装しない
-///     hp: Healths, // 属性なし（または #[dod(col)]）で通常カラム
+///     #[view(sub)]
+///     physics: PhysicsStore, // 他の ViewStore
+///     #[view(opaque)]
+///     cache: HashMap<u64, u64>, // ViewCol を実装しない
+///     hp: Healths, // 属性なし（または #[view(col)]）で通常カラム
 /// }
 /// ```
-#[proc_macro_derive(DodStore, attributes(dod))]
-pub fn derive_dod_store(input: TokenStream) -> TokenStream {
+#[proc_macro_derive(ViewStore, attributes(view))]
+pub fn derive_view_store(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);
-    dod_store::expand(&input)
+    view_store::expand(&input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -56,15 +56,15 @@ pub fn derive_dod_store(input: TokenStream) -> TokenStream {
 /// フィールド名は元の型名のスネークケース、あるいは `alias` で指定した名前が使用される。
 ///
 /// ```ignore
-/// #[dod_fn(alias(Positions = pos))]
+/// #[view_fn(alias(Positions = pos))]
 /// ```
 ///
-/// `__DodView_view` に対しても `narrow`, `narrow_ref`, `split_view`, `run`, `with_ref`, `with_mut`, `visit`, `try_visit`, `visit_mut`, `try_visit_mut`, `as_view`, `into_view` を自動実装している。
+/// `__View_view` に対しても `narrow`, `narrow_ref`, `split_view`, `run`, `with_ref`, `with_mut`, `visit`, `try_visit`, `visit_mut`, `try_visit_mut`, `as_view`, `into_view` を自動実装している。
 ///
 /// # Examples
 ///
 /// ```ignore
-/// #[dod_fn]
+/// #[view_fn]
 /// fn update_physics(view: ViewMut<(Positions, Velocities)>, dt: f32) {
 ///     // 型名をスネークケースにしたフィールド名で直接アクセス
 ///     // 通常のRust構造体のため、`positions` と `velocities` を同時に別々へ貸すことが出来る。
@@ -79,13 +79,13 @@ pub fn derive_dod_store(input: TokenStream) -> TokenStream {
 ///
 /// 差し込まれるコード:
 ///
-/// 1. 関数ローカルな構造体 `struct __DodView_view<'__dod> { positions: &'__dod mut Positions, velocities: &'__dod mut Velocities }` を定義。
-/// 2. `let (__dod_view_0, __dod_view_1) = view.unpack();` で一度分解する。
-/// 3. `let mut view = __DodView_view { positions: __dod_view_0, velocities: __dod_view_1 };` で元の引数名 `view` を上書きする。
+/// 1. 関数ローカルな構造体 `struct __View_view<'__view> { positions: &'__view mut Positions, velocities: &'__view mut Velocities }` を定義。
+/// 2. `let (__view_view_0, __view_view_1) = view.unpack();` で一度分解する。
+/// 3. `let mut view = __View_view { positions: __view_view_0, velocities: __view_view_1 };` で元の引数名 `view` を上書きする。
 #[proc_macro_attribute]
-pub fn dod_fn(attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn view_fn(attr: TokenStream, item: TokenStream) -> TokenStream {
     let item_fn = syn::parse_macro_input!(item as syn::ItemFn);
-    dod_fn::expand(attr.into(), item_fn)
+    view_fn::expand(attr.into(), item_fn)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

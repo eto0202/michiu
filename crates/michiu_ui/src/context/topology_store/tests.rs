@@ -1,39 +1,39 @@
 #![expect(clippy::unwrap_used)]
 
 use super::*;
-use crate::VisualProperty;
+use crate::*;
 
 struct TopologyFixture {
-    topo_entities: EntitiesSlot,
-    topo_active_entities: ActiveEntitiesVec,
-    topo_active_masks: ActiveMasksSecondary,
-    topo_parents: ParentsSecondary,
-    topo_children: ChildrenSecondary,
-    topo_session_spawned: SessionSpawnedVec,
-    topo_is_structure_dirty: bool,
-    topo_is_sort_dirty: bool,
-    lay_dirty_entities: DirtyLayoutEntitiesVec,
-    lay_taffy_tree: TaffyTreeEntity,
-    lay_taffy_nodes: TaffyNodesSecondary,
-    rnd_dirty_entities: DirtyRenderEntitiesVec,
+    topo_entities: TopoEntities,
+    topo_active_entities: TopoActiveEntities,
+    topo_active_masks: TopoMasks,
+    topo_parents: TopoParents,
+    topo_children: TopoChildren,
+    topo_session_spawned: TopoSessionSpawns,
+    topo_is_structure_dirty: TopoIsStructureDirty,
+    topo_is_sort_dirty: TopoIsSortDirty,
+    lay_dirty_entities: LayoutDirtyEntities,
+    lay_taffy_tree: LayoutTaffyTree,
+    lay_taffy_nodes: LayoutTaffyNodes,
+    rnd_dirty_entities: RenderDirtyEntities,
     debug: DebugStore,
 }
 
 impl TopologyFixture {
     fn new() -> Self {
         Self {
-            topo_entities: EntitiesSlot::default(),
-            topo_active_entities: ActiveEntitiesVec::default(),
-            topo_active_masks: ActiveMasksSecondary::default(),
-            topo_parents: ParentsSecondary::default(),
-            topo_children: ChildrenSecondary::default(),
-            topo_session_spawned: SessionSpawnedVec::default(),
-            topo_is_structure_dirty: false,
-            topo_is_sort_dirty: false,
-            lay_dirty_entities: DirtyLayoutEntitiesVec::default(),
-            lay_taffy_tree: TaffyTreeEntity::new(),
-            lay_taffy_nodes: TaffyNodesSecondary::default(),
-            rnd_dirty_entities: DirtyRenderEntitiesVec::default(),
+            topo_entities: TopoEntities::default(),
+            topo_active_entities: TopoActiveEntities::default(),
+            topo_active_masks: TopoMasks::default(),
+            topo_parents: TopoParents::default(),
+            topo_children: TopoChildren::default(),
+            topo_session_spawned: TopoSessionSpawns::default(),
+            topo_is_structure_dirty: false.into(),
+            topo_is_sort_dirty: false.into(),
+            lay_dirty_entities: LayoutDirtyEntities::default(),
+            lay_taffy_tree: taffy::TaffyTree::new().into(),
+            lay_taffy_nodes: LayoutTaffyNodes::default(),
+            rnd_dirty_entities: RenderDirtyEntities::default(),
             debug: DebugStore::new(),
         }
     }
@@ -92,8 +92,8 @@ fn test_topology_spawn() {
     assert_eq!(f.topo_session_spawned.as_slice(), &[entity]);
     assert!(f.lay_taffy_nodes.contains(entity));
 
-    assert!(f.topo_is_structure_dirty);
-    assert!(f.topo_is_sort_dirty);
+    assert!(f.topo_is_structure_dirty.0);
+    assert!(f.topo_is_sort_dirty.0);
 
     let mask = f.topo_active_masks.at(entity);
     assert!(mask.has(ComponentMask::STATE_QUEUED_RENDER));
@@ -106,8 +106,8 @@ fn test_attach_and_detach_from_parent() {
     let parent = f.spawn(None);
     let child = f.spawn(None);
 
-    f.topo_is_structure_dirty = false;
-    f.topo_is_sort_dirty = false;
+    f.topo_is_structure_dirty.0 = false;
+    f.topo_is_sort_dirty.0 = false;
 
     // attach_to_parent
     TopologyStore::attach_to_parent(
@@ -121,8 +121,8 @@ fn test_attach_and_detach_from_parent() {
 
     assert_eq!(*f.topo_parents.at(child), Some(parent));
     assert_eq!(f.topo_children.at(parent).as_slice(), &[child]);
-    assert!(f.topo_is_structure_dirty);
-    assert!(f.topo_is_sort_dirty);
+    assert!(f.topo_is_structure_dirty.0);
+    assert!(f.topo_is_sort_dirty.0);
 
     // 重複 attach しても二重追加されない
     TopologyStore::attach_to_parent(
@@ -135,8 +135,8 @@ fn test_attach_and_detach_from_parent() {
     );
     assert_eq!(f.topo_children.at(parent).len(), 1);
 
-    f.topo_is_structure_dirty = false;
-    f.topo_is_sort_dirty = false;
+    f.topo_is_structure_dirty.0 = false;
+    f.topo_is_sort_dirty.0 = false;
 
     // detach_from_parent
     let old_p = TopologyStore::detach_from_parent(
@@ -150,8 +150,8 @@ fn test_attach_and_detach_from_parent() {
     assert_eq!(old_p, Some(parent));
     assert_eq!(*f.topo_parents.at(child), None);
     assert!(f.topo_children.at(parent).is_empty());
-    assert!(f.topo_is_structure_dirty);
-    assert!(f.topo_is_sort_dirty);
+    assert!(f.topo_is_structure_dirty.0);
+    assert!(f.topo_is_sort_dirty.0);
 }
 
 #[test]
@@ -165,15 +165,18 @@ fn test_add_child_basic_and_reparenting() {
     TopologyStore::add_child(
         parent1,
         child,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     let p1_node = *f.lay_taffy_nodes.at(parent1);
@@ -188,15 +191,18 @@ fn test_add_child_basic_and_reparenting() {
     TopologyStore::add_child(
         parent2,
         child,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     let p2_node = *f.lay_taffy_nodes.at(parent2);
@@ -223,8 +229,8 @@ fn test_replace_child_node() {
     f.topo_parents.insert(c2, Some(parent));
     f.topo_parents.insert(c3, Some(parent));
 
-    f.topo_is_structure_dirty = false;
-    f.topo_is_sort_dirty = false;
+    f.topo_is_structure_dirty.0 = false;
+    f.topo_is_sort_dirty.0 = false;
 
     TopologyStore::replace_child_node(
         parent,
@@ -239,8 +245,8 @@ fn test_replace_child_node() {
     // c2 の位置が new_c に置換され、順序が維持されていること
     assert_eq!(f.topo_children.at(parent).as_slice(), &[c1, new_c, c3]);
     assert_eq!(*f.topo_parents.at(new_c), Some(parent));
-    assert!(f.topo_is_structure_dirty);
-    assert!(f.topo_is_sort_dirty);
+    assert!(f.topo_is_structure_dirty.0);
+    assert!(f.topo_is_sort_dirty.0);
 }
 
 #[test]
@@ -255,28 +261,34 @@ fn test_restore_child() {
     TopologyStore::add_child(
         holder,
         c1,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
     TopologyStore::add_child(
         holder,
         c2,
-        &mut f.topo_active_masks,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     // holder から src へ復旧
@@ -320,13 +332,14 @@ fn test_mark_dirty() {
 
     TopologyStore::mark_dirty(
         entity,
-        &mut f.topo_active_masks,
-        &f.topo_parents,
-        &mut f.lay_dirty_entities,
-        &mut f.lay_taffy_tree,
-        &f.lay_taffy_nodes,
-        &mut f.rnd_dirty_entities,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut f.lay_dirty_entities,
+            &mut f.lay_taffy_tree,
+            &mut f.rnd_dirty_entities,
+        )
+            .into(),
+        (&f.topo_parents, &f.lay_taffy_nodes, &f.debug).into(),
     );
 
     assert_eq!(f.lay_dirty_entities.as_slice(), &[entity]);
@@ -374,16 +387,12 @@ fn test_rebuild_dfs_sequence() {
     f.topo_children.at_mut(root).extend([c1, c2]);
     f.topo_children.at_mut(c1).extend([gc1, gc2]);
 
-    let mut dfs_seq = FlatDfsSequence::default();
-    f.topo_is_structure_dirty = true;
+    let mut dfs_seq = TopoFlatDfsSequence::default();
+    f.topo_is_structure_dirty.0 = true;
 
-    TopologyStore::rebuild_dfs_sequence(
-        root,
-        &mut dfs_seq,
-        &mut f.topo_is_structure_dirty,
-        &f.topo_children,
-        &f.debug,
-    );
+    let target = (&mut dfs_seq, &mut f.topo_is_structure_dirty).into();
+    let deps = (&f.topo_children, &f.debug).into();
+    TopologyStore::rebuild_dfs_sequence(root, target, deps);
 
     // 先行順で並んでいること
     assert_eq!(dfs_seq.entities.as_slice(), &[root, c1, gc1, gc2, c2]);
@@ -405,7 +414,7 @@ fn test_rebuild_dfs_sequence() {
     assert_eq!(next_sibling_idx, 4);
     assert_eq!(dfs_seq.entities[next_sibling_idx], c2);
 
-    assert!(!f.topo_is_structure_dirty);
+    assert!(!f.topo_is_structure_dirty.0);
 }
 
 #[test]
@@ -459,24 +468,25 @@ fn test_find_root() {
     let child = f.spawn(Some(root));
     f.topo_parents.insert(child, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
 
     // DFS シーケンスが空のとき（topo_parents からのフォールバック解決）
-    let found = TopologyStore::find_root(&f.topo_entities, &f.topo_parents, &dfs_seq);
+    let found = TopologyStore::find_root((&f.topo_entities, &f.topo_parents, &dfs_seq).into());
     assert_eq!(found, Some(root));
 
     // DFS シーケンスが存在するとき（先頭要素を優先）
     dfs_seq.entities.push(root);
     dfs_seq.entities.push(child);
-    let found_from_dfs = TopologyStore::find_root(&f.topo_entities, &f.topo_parents, &dfs_seq);
+    let found_from_dfs =
+        TopologyStore::find_root((&f.topo_entities, &f.topo_parents, &dfs_seq).into());
     assert_eq!(found_from_dfs, Some(root));
 
     // 生存ノードが存在しないとき
-    let empty_entities = EntitiesSlot::default();
-    let empty_parents = ParentsSecondary::default();
-    let empty_dfs = FlatDfsSequence::default();
+    let empty_entities = TopoEntities::default();
+    let empty_parents = TopoParents::default();
+    let empty_dfs = TopoFlatDfsSequence::default();
     assert_eq!(
-        TopologyStore::find_root(&empty_entities, &empty_parents, &empty_dfs),
+        TopologyStore::find_root((&empty_entities, &empty_parents, &empty_dfs).into()),
         None
     );
 }
@@ -583,7 +593,7 @@ struct FullStoreFixture {
     layouts: LayoutStore,
     renders: RenderStore,
     outputs: OutputStore,
-    acce: AccessibilityStore,
+    a11y: A11yStore,
     debug: DebugStore,
 }
 
@@ -600,7 +610,7 @@ impl FullStoreFixture {
             layouts: LayoutStore::default(),
             renders: RenderStore::default(),
             outputs: OutputStore::default(),
-            acce: AccessibilityStore::default(),
+            a11y: A11yStore::default(),
             debug: DebugStore::new(),
         }
     }
@@ -626,15 +636,18 @@ impl FullStoreFixture {
             TopologyStore::add_child(
                 p,
                 id,
-                &mut self.topology.topo_active_masks,
-                &mut self.topology.topo_parents,
-                &mut self.topology.topo_children,
-                &mut self.topology.topo_is_structure_dirty,
-                &mut self.topology.topo_is_sort_dirty,
-                &mut self.layouts.lay_dirty_entities,
-                &mut self.layouts.lay_taffy_tree,
-                &mut self.layouts.lay_taffy_nodes,
-                &self.debug,
+                (
+                    &mut self.topology.topo_active_masks,
+                    &mut self.topology.topo_parents,
+                    &mut self.topology.topo_children,
+                    &mut self.topology.topo_is_structure_dirty,
+                    &mut self.topology.topo_is_sort_dirty,
+                    &mut self.layouts.lay_dirty_entities,
+                    &mut self.layouts.lay_taffy_tree,
+                    &mut self.layouts.lay_taffy_nodes,
+                )
+                    .into(),
+                (&self.debug).into(),
             );
         }
 
@@ -666,7 +679,7 @@ fn test_despawn_internal_recursive() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
-        &mut f.acce,
+        &mut f.a11y,
         &f.debug,
     );
 
@@ -711,8 +724,8 @@ fn test_replace_child() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
+        &mut f.a11y,
         &f.debug,
-        &mut f.acce,
     );
 
     // old_child は破棄され、new_child は生存
@@ -763,8 +776,8 @@ fn test_end_session() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
+        &mut f.a11y,
         &f.debug,
-        &mut f.acce,
     );
 
     // 孤立要素のみ自動デスポーンされ、root と child は生存すること
@@ -799,7 +812,7 @@ fn test_calculate_insert_index() {
 
     f.topo_children.at_mut(parent).extend([c1, c2, c3]);
 
-    let mut out_rects = RectsSecondary::default();
+    let mut out_rects = OutRects::default();
     // 横並び（Row）: 幅100の要素を3つ並べる
     // c1: 0..100 (中心 50)
     // c2: 100..200 (中心 150)
@@ -808,7 +821,7 @@ fn test_calculate_insert_index() {
     out_rects.insert(c2, LayoutRect::new(100.0, 0.0, 100.0, 50.0));
     out_rects.insert(c3, LayoutRect::new(200.0, 0.0, 100.0, 50.0));
 
-    let lay_flex = FlexLayoutsSecondary::default();
+    let lay_flex = LayoutFlexes::default();
 
     // 1. c1 の中心(50)より手前 -> インデックス 0
     let p0 = LayoutPoint { x: 30.0, y: 20.0 };
@@ -842,18 +855,18 @@ fn test_prepare_sorted_entities() {
     f.topo_parents.insert(c1, Some(root));
     f.topo_parents.insert(c2, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, c1, c2]);
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
-    let mut effective_z = EffectiveZindicesSecondary::default();
-    let mut sorted = SortedEntitiesVec::default();
-    let mut sort_cache = SortCacheVec::default();
-    let mut is_sort_dirty = true;
+    let mut effective_z = TopoEffectiveZindices::default();
+    let mut sorted = TopoSortedEntities::default();
+    let mut sort_cache = TopoSortCaches::default();
+    let mut is_sort_dirty = TopoIsSortDirty(true);
 
-    let lay_basic = BasicLayoutsSecondary::default();
+    let lay_basic = LayoutBasics::default();
 
-    let mut rnd_visual = VisualPropertiesSecondary::default();
+    let mut rnd_visual = RenderVisuals::default();
     // c1 に z_index = 10、c2 に z_index = 1 を付与
     if let Some(v1) = rnd_visual.find_mut(c1) {
         v1.z_index = Some(10);
@@ -874,12 +887,12 @@ fn test_prepare_sorted_entities() {
         rnd_visual.insert(c2, v);
     }
 
-    let mut out_rects = RectsSecondary::default();
-    let mut out_clip_rects = ClipRectsSecondary::default();
-    let win_size = Some(LayoutSize {
+    let mut out_rects = OutRects::default();
+    let mut out_clip_rects = OutClipRects::default();
+    let win_size = WindowLastSize(Some(LayoutSize {
         width: 800.0,
         height: 600.0,
-    });
+    }));
 
     // 画面内に配置
     out_rects.insert(root, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
@@ -891,25 +904,31 @@ fn test_prepare_sorted_entities() {
     out_clip_rects.insert(c2, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
 
     TopologyStore::prepare_sorted_entities(
-        win_size,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
 
     // z_index 昇順（root:0, c2:1, c1:10）でソートされていること
     assert_eq!(sorted.as_slice(), &[root, c2, c1]);
-    assert!(!is_sort_dirty);
+    assert!(!is_sort_dirty.0);
     assert!(
         f.topo_active_masks
             .at(c1)
@@ -927,26 +946,26 @@ fn test_hit_test() {
     f.topo_parents.insert(e1, Some(root));
     f.topo_parents.insert(e2, Some(root));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, e1, e2]);
     dfs_seq.subtree_sizes.extend([3, 1, 1]);
 
-    let mut effective_z = EffectiveZindicesSecondary::default();
-    let mut sorted = SortedEntitiesVec::default();
-    let mut sort_cache = SortCacheVec::default();
-    let mut is_sort_dirty = true;
+    let mut effective_z = TopoEffectiveZindices::default();
+    let mut sorted = TopoSortedEntities::default();
+    let mut sort_cache = TopoSortCaches::default();
+    let mut is_sort_dirty = TopoIsSortDirty(true);
 
-    let lay_basic = BasicLayoutsSecondary::default();
+    let lay_basic = LayoutBasics::default();
 
-    let rnd_visual = VisualPropertiesSecondary::default();
-    let rnd_base_visual = BaseVisualPropertiesSecondary::default();
+    let rnd_visual = RenderVisuals::default();
+    let rnd_base_visual = RenderBaseVisuals::default();
 
-    let mut out_rects = RectsSecondary::default();
-    let mut out_clip_rects = ClipRectsSecondary::default();
-    let win_size = Some(LayoutSize {
+    let mut out_rects = OutRects::default();
+    let mut out_clip_rects = OutClipRects::default();
+    let win_size = WindowLastSize(Some(LayoutSize {
         width: 800.0,
         height: 600.0,
-    });
+    }));
 
     // root は全体、e1 と e2 は重なり領域を持つ
     // e2 は DFS 上後にあるため通常前面に配置される
@@ -958,77 +977,95 @@ fn test_hit_test() {
     out_clip_rects.insert(e1, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
     out_clip_rects.insert(e2, LayoutRect::new(0.0, 0.0, 800.0, 600.0));
 
-    let mut interaction_states = ActiveInteractionStates::default();
+    let mut interaction_states = EventInteractionStates::default();
 
     // 1. 重なり領域 (75, 75) のテスト -> 前面にある e2 がヒット
     let p_overlap = LayoutPoint { x: 75.0, y: 75.0 };
     let hit = TopologyStore::hit_test(
         p_overlap,
-        win_size,
-        &interaction_states,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &rnd_base_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &interaction_states,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &rnd_base_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
     assert_eq!(hit, Some(e2));
 
     // 2. e2 がドラッグ中の場合 -> スルーされて背面の e1 がヒット
-    is_sort_dirty = true;
+    is_sort_dirty = true.into();
     interaction_states.dragged = Some(e2);
     let hit_dragged = TopologyStore::hit_test(
         p_overlap,
-        win_size,
-        &interaction_states,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &rnd_base_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &interaction_states,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &rnd_base_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
     assert_eq!(hit_dragged, Some(e1));
 
     // 3. 領域外 (900, 900) -> None
-    is_sort_dirty = true;
+    is_sort_dirty = true.into();
     interaction_states.dragged = None;
     let p_out = LayoutPoint { x: 900.0, y: 900.0 };
     let hit_none = TopologyStore::hit_test(
         p_out,
-        win_size,
-        &interaction_states,
-        &f.topo_entities,
-        &mut f.topo_active_masks,
-        &mut effective_z,
-        &mut sorted,
-        &mut sort_cache,
-        &mut is_sort_dirty,
-        &f.topo_parents,
-        &dfs_seq,
-        &lay_basic,
-        &rnd_visual,
-        &rnd_base_visual,
-        &mut out_clip_rects,
-        &out_rects,
-        &f.debug,
+        (
+            &mut f.topo_active_masks,
+            &mut effective_z,
+            &mut sorted,
+            &mut sort_cache,
+            &mut is_sort_dirty,
+            &mut out_clip_rects,
+        )
+            .into(),
+        (
+            &win_size,
+            &interaction_states,
+            &f.topo_entities,
+            &f.topo_parents,
+            &dfs_seq,
+            &lay_basic,
+            &rnd_visual,
+            &rnd_base_visual,
+            &out_rects,
+            &f.debug,
+        )
+            .into(),
     );
     assert_eq!(hit_none, None);
 }
@@ -1047,7 +1084,7 @@ fn test_topology_tag_and_query_global() {
     let mut f = TopologyFixture::new();
     let e1 = f.spawn(None);
     let e2 = f.spawn(None);
-    let mut registry = MichiuTagRegistry::default();
+    let mut registry = TopoTagRegistry::default();
 
     TopologyStore::tag::<TestTag1>(e1, &mut registry);
     TopologyStore::tag::<TestTag2>(e1, &mut registry);
@@ -1098,11 +1135,11 @@ fn test_topology_query_descendants() {
     f.topo_parents.insert(c2, Some(root));
     f.topo_parents.insert(gc1, Some(c1));
 
-    let mut dfs_seq = FlatDfsSequence::default();
+    let mut dfs_seq = TopoFlatDfsSequence::default();
     dfs_seq.entities.extend([root, c1, gc1, c2]);
     dfs_seq.subtree_sizes.extend([4, 2, 1, 1]);
 
-    let mut registry = MichiuTagRegistry::default();
+    let mut registry = TopoTagRegistry::default();
     // gc1（c1の子孫）と c2（rootの子孫だがc1の子孫ではない）にタグを付与
     TopologyStore::tag::<TestTag1>(gc1, &mut registry);
     TopologyStore::tag::<TestTag1>(c2, &mut registry);

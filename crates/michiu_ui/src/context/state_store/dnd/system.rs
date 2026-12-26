@@ -1,0 +1,627 @@
+use crate::{
+    ActiveDragState, ComponentMask, Context, DebugStore, DndCurrentDragState, DndDragMode,
+    DndDragPlaceholderParent, DndDragProperty, DndStore, Entity, EventCurrentPointerPos,
+    EventInteractionStates, EventStore, LayoutBaseBasics, LayoutBasics, LayoutDirtyEntities,
+    LayoutFlexes, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree,
+    MichiuSoA, MichiuUiError, OptionTraceExt, OutRects, Pipeline, PlaceholderAttachment,
+    PointerEvents, Position, Rect, RenderDirtyEntities, RenderStore, TaffyResultTraceExt,
+    TopoActiveEntities, TopoChildren, TopoEntities, TopoIsSortDirty, TopoIsStructureDirty,
+    TopoMasks, TopoParents, TopoSessionSpawns, TopologyStore, Val, handle_on_dnd_drag_interactive,
+    handle_on_dnd_drag_passive, handle_on_dnd_drag_start, handle_on_dnd_drop_interactive,
+    handle_on_dnd_drop_passive, handle_on_drag,
+};
+use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
+
+impl DndStore {
+    #[track_caller]
+    fn resolve_dnd_placeholder_parent(
+        root: Entity,
+        drag_prop: &DndDragProperty,
+        lay_basic: &LayoutBasics,
+        out_rects: &OutRects,
+        debug: &DebugStore,
+    ) -> PlaceholderAttachment {
+        match drag_prop.placeholder_parent {
+            DndDragPlaceholderParent::Root => PlaceholderAttachment {
+                parent: Some(root),
+                rect: out_rects.find_or_default(root, debug),
+                border_left: 0.0,
+                border_top: 0.0,
+            },
+            DndDragPlaceholderParent::Custom(p_id) => {
+                let rect = out_rects.find_or_default(p_id, debug);
+                let (border_left, border_top) = lay_basic.find(p_id).map_or_default(|l| {
+                    (l.border.left.to_px_or_zero(), l.border.top.to_px_or_zero())
+                });
+
+                PlaceholderAttachment {
+                    parent: Some(p_id),
+                    rect,
+                    border_left,
+                    border_top,
+                }
+            }
+        }
+    }
+
+    fn spawn_dnd_placeholder(
+        root: Entity,
+        drag_prop: &DndDragProperty,
+        topo_entities: &mut TopoEntities,
+        topo_active_entities: &mut TopoActiveEntities,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &mut TopoParents,
+        topo_children: &mut TopoChildren,
+        topo_session_spawned: &mut TopoSessionSpawns,
+        topo_is_structure_dirty: &mut TopoIsStructureDirty,
+        topo_is_sort_dirty: &mut TopoIsSortDirty,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
+        lay_taffy_tree: &mut LayoutTaffyTree,
+        lay_taffy_nodes: &mut LayoutTaffyNodes,
+        lay_basic: &LayoutBasics,
+        rnd_dirty_entities: &mut RenderDirtyEntities,
+        out_rects: &OutRects,
+        debug: &DebugStore,
+    ) -> Entity {
+        let placeholder =
+            DndStore::resolve_dnd_placeholder_parent(root, drag_prop, lay_basic, out_rects, debug);
+
+        let placeholder_id = TopologyStore::spawn(
+            placeholder.parent,
+            topo_entities,
+            topo_active_entities,
+            topo_active_masks,
+            topo_parents,
+            topo_children,
+            topo_session_spawned,
+            topo_is_structure_dirty,
+            topo_is_sort_dirty,
+            lay_taffy_tree,
+            lay_taffy_nodes,
+            rnd_dirty_entities,
+            debug,
+        );
+
+        if let Some(p_id) = placeholder.parent {
+            TopologyStore::add_child(
+                p_id,
+                placeholder_id,
+                (
+                    topo_active_masks,
+                    topo_parents,
+                    topo_children,
+                    topo_is_structure_dirty,
+                    topo_is_sort_dirty,
+                    lay_dirty_entities,
+                    lay_taffy_tree,
+                    lay_taffy_nodes,
+                )
+                    .into(),
+                debug.into(),
+            );
+        }
+
+        placeholder_id
+    }
+
+    #[track_caller]
+    fn setup_placeholder_properties(
+        cx: &mut Context,
+        pressed_id: Entity,
+        placeholder_id: Entity,
+        start_rect: LayoutRect,
+    ) {
+        // 元要素のレイアウトおよびビジュアル情報をコピー
+        let basic = *cx.layouts.lay_base_basic.at_mut(pressed_id);
+        cx.layouts.lay_base_basic.insert(placeholder_id, basic);
+        cx.layouts.lay_basic.insert(placeholder_id, basic);
+
+        let visual = cx.renders.rnd_base_visual.at(pressed_id).clone();
+        cx.renders
+            .rnd_base_visual
+            .insert(placeholder_id, visual.clone());
+        cx.renders.rnd_visual.insert(placeholder_id, visual);
+
+        let interaction = cx.renders.rnd_interaction.at(pressed_id).clone();
+        cx.renders
+            .rnd_interaction
+            .insert(placeholder_id, interaction);
+
+        // ドラッグ元とプレースホルダーの状態を同期
+        Pipeline::update_state(cx, pressed_id, ComponentMask::STATE_DND_DRAGGING, true);
+        Pipeline::update_state(cx, placeholder_id, ComponentMask::STATE_DND_DRAG_OVER, true);
+
+        // プレースホルダー側を Absolute 配置化
+        let basic = cx.layouts.lay_basic.get_mut(placeholder_id);
+        let base_basic = cx.layouts.lay_base_basic.get_mut(placeholder_id);
+        for layout in [basic, base_basic].into_iter().flatten() {
+            layout.position = Position::Absolute;
+            layout.size.width = Val::Px(start_rect.width);
+            layout.size.height = Val::Px(start_rect.height);
+        }
+
+        // ヒットテストを透過
+        let visual = cx.renders.rnd_visual.get_mut(placeholder_id);
+        let base_visual = cx.renders.rnd_base_visual.get_mut(placeholder_id);
+        for vis in [visual, base_visual].into_iter().flatten() {
+            vis.pointer_events = Some(PointerEvents::None);
+        }
+
+        let mask = cx.topology.topo_active_masks.at_mut(placeholder_id);
+        mask.set(ComponentMask::STYLE_POINTER_EVENTS);
+    }
+
+    #[track_caller]
+    fn transfer_children_to_placeholder(
+        pressed_id: Entity,
+        placeholder_id: Entity,
+        topo_active_masks: &mut TopoMasks,
+        topo_parents: &mut TopoParents,
+        topo_children: &mut TopoChildren,
+        lay_dirty_entities: &mut LayoutDirtyEntities,
+        lay_taffy_tree: &mut LayoutTaffyTree,
+        lay_taffy_nodes: &LayoutTaffyNodes,
+        debug: &DebugStore,
+    ) {
+        for child_id in topo_children.at(pressed_id).clone() {
+            // 子要素の親ポインタをプレースホルダーに付け替え
+            topo_parents.insert(child_id, Some(placeholder_id));
+
+            // プレースホルダー側の子要素リストへ追加
+            topo_children.at_mut(placeholder_id).push(child_id);
+
+            // Taffy 側の親子構造も、一時的にプレースホルダーに繋ぎ替え
+            let src_node = *lay_taffy_nodes.at(pressed_id);
+            let ph_node = *lay_taffy_nodes.at(placeholder_id);
+            let child_node = *lay_taffy_nodes.at(child_id);
+
+            lay_taffy_tree
+                .remove_child(src_node, child_node)
+                .unwrap_or_trace(Some(child_id), debug);
+            lay_taffy_tree
+                .add_child(ph_node, child_node)
+                .unwrap_or_trace(Some(child_id), debug);
+        }
+
+        // 元の要素の子要素リストは一時的にクリア（プレースホルダーに避難しているため）
+        topo_children.at_mut(pressed_id).clear();
+
+        let mut target = ViewMut::from((topo_active_masks, lay_dirty_entities, lay_taffy_tree));
+        let deps = ViewRef::from((&*topo_parents, lay_taffy_nodes, debug));
+        // 元要素とプレースホルダー要素の両方をダーティマーク
+        for id in [pressed_id, placeholder_id] {
+            LayoutStore::mark_layout_dirty(id, target.reborrow(), deps);
+        }
+    }
+
+    #[track_caller]
+    fn start_dnd_drag_session(cx: &mut Context, pressed_id: Entity, logical_pos: LayoutPoint) {
+        let drag_prop = *cx.states.dnd.dnd_drag_properties.at(pressed_id);
+        let start_rect = cx.outputs.out_rects.find_or_default(pressed_id, &cx.debug);
+
+        // 開始時のクリック位置と要素左上の相対的なズレを計算
+        let click_offset =
+            LayoutPoint::new(logical_pos.x - start_rect.x, logical_pos.y - start_rect.y);
+
+        // ウィンドウのルート要素を自己解決
+        let debug = borrow_ref!(cx, DebugStore);
+        let root = TopologyStore::find_root(cx.borrow_ref())
+            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound);
+
+        // プレースホルダーをアタッチ先親の直下へ spawn して生成
+        let placeholder_id = DndStore::spawn_dnd_placeholder(
+            root,
+            &drag_prop,
+            &mut cx.topology.topo_entities,
+            &mut cx.topology.topo_active_entities,
+            &mut cx.topology.topo_active_masks,
+            &mut cx.topology.topo_parents,
+            &mut cx.topology.topo_children,
+            &mut cx.topology.topo_session_spawned,
+            &mut cx.topology.topo_is_structure_dirty,
+            &mut cx.topology.topo_is_sort_dirty,
+            &mut cx.layouts.lay_dirty_entities,
+            &mut cx.layouts.lay_taffy_tree,
+            &mut cx.layouts.lay_taffy_nodes,
+            &cx.layouts.lay_basic,
+            &mut cx.renders.rnd_dirty_entities,
+            &cx.outputs.out_rects,
+            &cx.debug,
+        );
+
+        // プレースホルダーの初期スタイル・透過・状態情報をセットアップ
+        DndStore::setup_placeholder_properties(cx, pressed_id, placeholder_id, start_rect);
+
+        // 元の要素から子要素トポロジーをプレースホルダーへ移行
+        DndStore::transfer_children_to_placeholder(
+            pressed_id,
+            placeholder_id,
+            &mut cx.topology.topo_active_masks,
+            &mut cx.topology.topo_parents,
+            &mut cx.topology.topo_children,
+            &mut cx.layouts.lay_dirty_entities,
+            &mut cx.layouts.lay_taffy_tree,
+            &cx.layouts.lay_taffy_nodes,
+            &cx.debug,
+        );
+
+        // プレースホルダーアタッチ前の、本当の元の親要素のIDを記録
+        let original_parent = *cx.topology.topo_parents.at(pressed_id);
+
+        // セッション開始
+        cx.states.dnd.dnd_active_drag_state.0 = Some(ActiveDragState {
+            source: pressed_id,
+            placeholder: placeholder_id,
+            current_drop_target: None,
+            start_mouse_pos: logical_pos,
+            start_rect,
+            click_offset,
+            original_parent,
+        });
+
+        // ドラッグ開始コールバック
+        handle_on_dnd_drag_start(cx, pressed_id, pressed_id, placeholder_id);
+    }
+
+    #[track_caller]
+    pub(crate) fn propagate_dnd_drag_events(
+        cx: &mut Context,
+        prev_pos: Option<LayoutPoint>,
+        logical_pos: LayoutPoint,
+    ) {
+        let Some(pressed) = borrow_ref!(cx, EventInteractionStates).pressed else {
+            return;
+        };
+        let Some(prev) = prev_pos else {
+            return;
+        };
+
+        let delta = LayoutPoint::new(logical_pos.x - prev.x, logical_pos.y - prev.y);
+        if delta.x == 0.0 && delta.y == 0.0 {
+            return;
+        }
+
+        Pipeline::update_state(cx, pressed, ComponentMask::STATE_DRAGGED, true);
+        borrow_mut!(cx, EventInteractionStates).dragged = Some(pressed);
+
+        // D&D 設定（STYLE_DRAGGABLE）を持っている場合のセッションのキック
+        if borrow_ref!(cx, TopoMasks)
+            .at(pressed)
+            .has(ComponentMask::STYLE_DND_DRAGGABLE)
+            && borrow_ref!(cx, DndCurrentDragState).is_none()
+        {
+            DndStore::start_dnd_drag_session(cx, pressed, logical_pos);
+        }
+
+        handle_on_drag(cx, pressed, delta);
+    }
+
+    fn calculate_dnd_relative_local(
+        root: Entity,
+        drag_prop: &DndDragProperty,
+        lay_basic: &LayoutBasics,
+        out_rects: &OutRects,
+        debug: &DebugStore,
+    ) -> (LayoutRect, f32, f32) {
+        let p =
+            DndStore::resolve_dnd_placeholder_parent(root, drag_prop, lay_basic, out_rects, debug);
+        (p.rect, p.border_left, p.border_top)
+    }
+
+    #[view_fn]
+    pub(crate) fn update_inset_based_relative_local(
+        root: Entity,
+        placeholder: Entity,
+        logical_pos: LayoutPoint,
+        drag_prop: &DndDragProperty,
+        click_offset: LayoutPoint,
+        target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutBasics,
+            LayoutBaseBasics,
+            RenderDirtyEntities,
+        )>,
+        deps: ViewRef<(TopoParents, LayoutTaffyNodes, OutRects, DebugStore)>,
+    ) {
+        // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従（Inset更新）
+        let (parent_rect, b_l, b_t) = DndStore::calculate_dnd_relative_local(
+            root,
+            drag_prop,
+            target.layout_basics,
+            deps.out_rects,
+            deps.debug_store,
+        );
+
+        // マウスのドラッグ開始時クリックオフセットを用いて、ローカル Top-Left 座標を算出
+        let local_x = logical_pos.x - (parent_rect.x + b_l) - click_offset.x;
+        let local_y = logical_pos.y - (parent_rect.y + b_t) - click_offset.y;
+
+        let basic = target.layout_basics.at_mut(placeholder);
+        basic.inset.left = Val::Px(local_x);
+        basic.inset.top = Val::Px(local_y);
+        basic.inset.right = Val::Auto;
+        basic.inset.bottom = Val::Auto;
+
+        let base_basic = target.layout_base_basics.at_mut(placeholder);
+        base_basic.inset.left = Val::Px(local_x);
+        base_basic.inset.top = Val::Px(local_y);
+        base_basic.inset.right = Val::Auto;
+        base_basic.inset.bottom = Val::Auto;
+
+        LayoutStore::mark_layout_dirty(placeholder, target.narrow(), deps.narrow());
+        RenderStore::mark_render_dirty(
+            placeholder,
+            target.topo_masks,
+            target.render_dirty_entities,
+        );
+    }
+
+    pub(crate) fn detect_drop_target_during_intrusion(
+        src: Entity,
+        hit: Option<Entity>,
+        placeholder: Entity,
+        deps: ViewRef<(TopoMasks, TopoParents)>,
+    ) -> Option<Entity> {
+        let hit = hit?;
+        let (masks, parents) = deps.unpack();
+        // ヒットした要素がドラッグ元自身、またはその子孫である場合は、
+        // 自身のサブツリーをすべてスキップするためにドラッグ元の親から探索を開始
+        let is_descendant = TopologyStore::is_descendant_of(hit, src, parents);
+        let mut cur = if hit == src || is_descendant {
+            *parents.at(src)
+        } else {
+            Some(hit)
+        };
+
+        while let Some(e) = cur {
+            let is_dnd = masks.at(e).has(ComponentMask::STYLE_DND_DROPPABLE);
+
+            if e != placeholder && is_dnd {
+                return Some(e); // ドロップ先を見つけたら即座に返す
+            }
+            cur = *parents.at(e);
+        }
+
+        None
+    }
+
+    pub(crate) fn sync_state_drag_in(cx: &mut Context, found_drop_target: Option<Entity>) {
+        let Some(mut drag_state) = borrow_mut!(cx, DndCurrentDragState).take() else {
+            return;
+        };
+
+        if found_drop_target == drag_state.current_drop_target {
+            borrow_mut!(cx, DndCurrentDragState).0 = Some(drag_state);
+            return;
+        }
+
+        if let Some(old_target) = drag_state.current_drop_target {
+            Pipeline::update_state(cx, old_target, ComponentMask::STATE_DND_DRAG_IN, false);
+        }
+        if let Some(new_target) = found_drop_target {
+            Pipeline::update_state(cx, new_target, ComponentMask::STATE_DND_DRAG_IN, true);
+        }
+
+        drag_state.current_drop_target = found_drop_target;
+        borrow_mut!(cx, DndCurrentDragState).0 = Some(drag_state);
+    }
+
+    pub(crate) fn callback_drag_prop(
+        cx: &mut Context,
+        src: Entity,
+        found_drop_target: Option<Entity>,
+        drag_prop: &DndDragProperty,
+    ) {
+        match drag_prop.drag_mode {
+            DndDragMode::Interactive => {
+                handle_on_dnd_drag_interactive(cx, src, src, found_drop_target);
+            }
+            DndDragMode::Passive => {
+                handle_on_dnd_drag_passive(cx, src, src, found_drop_target);
+            }
+        }
+    }
+
+    #[inline]
+    #[view_fn]
+    fn remove_dragged_elemet(
+        src: Entity,
+        drag_state: &ActiveDragState,
+        target: ViewMut<(
+            TopoMasks,
+            TopoChildren,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+        )>,
+        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
+    ) {
+        let Some(src_parent) = drag_state.original_parent else {
+            return;
+        };
+
+        target
+            .topo_children
+            .at_mut(src_parent)
+            .retain(|x| *x != src);
+
+        // 旧親側の Taffy 順序も再同期
+        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        LayoutStore::resync_taffy_children_order(src_parent, sub_target, sub_deps);
+
+        LayoutStore::mark_layout_dirty(src_parent, target.narrow(), deps.narrow());
+    }
+
+    #[track_caller]
+    #[view_fn]
+    fn dnd_rewrite_tree_topology(
+        src_e: Entity,
+        target_e: Entity,
+        holder: Entity,
+        drag_prop: &DndDragProperty,
+        target: ViewMut<(
+            TopoMasks,
+            TopoParents,
+            TopoChildren,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            LayoutBaseBasics,
+        )>,
+        deps: ViewRef<(EventCurrentPointerPos, LayoutFlexes, OutRects, DebugStore)>,
+    ) {
+        let debug = deps.debug_store;
+        let basic = target.layout_basics.at_mut(src_e);
+
+        // ドラッグ元要素の配置
+        if basic.position == Position::Absolute {
+            // 絶対配置: 位置移動（補正）を伴うアタッチ
+            if drag_prop.update_position {
+                // プレースホルダーの最終的な絶対画面座標を取得
+                let ph_abs_rect = deps.out_rects.find_or_default(holder, debug);
+                // 新しい親（target_id）の絶対画面座標とボーダー厚みを取得
+                let target_rect = deps.out_rects.find_or_default(target_e, debug);
+
+                let border = LayoutStore::get_physical_border(target_rect, basic.border);
+
+                // 新しい親を基準にした新しいローカル相対位置を逆算して割り出す
+                let new_inset_left = ph_abs_rect.x - (target_rect.x + border.left);
+                let new_inset_top = ph_abs_rect.y - (target_rect.y + border.top);
+
+                let new_inset = Rect {
+                    top: Val::Px(new_inset_top),
+                    right: Val::Auto,
+                    bottom: Val::Auto,
+                    left: Val::Px(new_inset_left),
+                };
+
+                basic.inset = new_inset;
+                target.layout_base_basics.at_mut(src_e).inset = new_inset;
+            }
+
+            // ドロップ先コンテナ（target_id）の末尾の子要素としてマウント
+            TopologyStore::add_child(target_e, src_e, target.narrow(), deps.narrow());
+
+            return;
+        }
+        // 相対配置: マウス座標に基づいた子要素の動的並び替えアタッチ
+        if drag_prop.update_position {
+            let mouse_pos = deps.event_current_pointer_pos.unwrap_or_default();
+            let insert_idx = TopologyStore::calculate_insert_index(
+                target_e,
+                mouse_pos,
+                target.topo_children,
+                deps.layout_flexes,
+                deps.out_rects,
+            );
+
+            // 算出されたインデックス位置へ挿入
+            target
+                .topo_children
+                .at_mut(target_e)
+                .insert(insert_idx, src_e);
+            target.topo_parents.insert(src_e, Some(target_e));
+
+            // Taffy 側のノード順序を物理並び替え結果に沿って一括して再同期
+            let (sub_target, sub_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            LayoutStore::resync_taffy_children_order(target_e, sub_target, sub_deps);
+        } else {
+            // 自動更新オフの場合は末尾に通常アタッチ
+            TopologyStore::add_child(target_e, src_e, target.narrow(), deps.narrow());
+        }
+        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        LayoutStore::mark_layout_dirty(target_e, sub_target, sub_deps);
+    }
+
+    /// ドラッグ＆ドロップの終了・ドロップ確定処理
+    pub(crate) fn handle_dnd_drop(cx: &mut Context, drag_state: &ActiveDragState) {
+        let src = drag_state.source;
+        let holder = drag_state.placeholder;
+
+        let Some(drag_prop) = cx.states.dnd.dnd_drag_properties.find(src).copied() else {
+            return;
+        };
+
+        // 疑似クラスの解除
+        Pipeline::update_state(cx, src, ComponentMask::STATE_DND_DRAGGING, false);
+        if let Some(target_id) = drag_state.current_drop_target {
+            Pipeline::update_state(cx, target_id, ComponentMask::STATE_DND_DRAG_IN, false);
+        }
+
+        cx.events.evt_interaction_states.pressed = None;
+        cx.events.evt_interaction_states.dragged = None;
+
+        let drop_success = drag_state.current_drop_target;
+
+        // トポロジー書き換え（要素移動時のみ）
+        if let Some(target_e) = drop_success
+            && drag_prop.drag_mode == DndDragMode::Interactive
+            && cx.states.dnd.dnd_drop_properties.contains(target_e)
+        {
+            let (target, deps) = cx.borrow();
+            DndStore::remove_dragged_elemet(src, drag_state, target, deps);
+            let (target, deps) = cx.borrow();
+            DndStore::dnd_rewrite_tree_topology(src, target_e, holder, &drag_prop, target, deps);
+            cx.topology.topo_is_structure_dirty.0 = true;
+            cx.topology.topo_is_sort_dirty.0 = true;
+        }
+
+        // 子要素のツリー構造復元
+        TopologyStore::restore_child(
+            src,
+            holder,
+            &mut cx.topology.topo_parents,
+            &mut cx.topology.topo_children,
+            &mut cx.layouts.lay_taffy_tree,
+            &mut cx.layouts.lay_taffy_nodes,
+            &cx.debug,
+        );
+        cx.topology.topo_children.at_mut(holder).clear();
+
+        for e in [src, holder] {
+            let (target, deps) = cx.borrow();
+            LayoutStore::mark_layout_dirty(e, target, deps);
+        }
+
+        match drag_prop.drag_mode {
+            DndDragMode::Interactive => {
+                handle_on_dnd_drop_interactive(cx, src, src, drop_success);
+            }
+            DndDragMode::Passive => {
+                handle_on_dnd_drop_passive(cx, src, src, drop_success);
+            }
+        }
+
+        // プレースホルダー破棄
+        TopologyStore::despawn_internal(
+            holder,
+            &mut cx.window,
+            &mut cx.system,
+            &mut cx.reactive,
+            &mut cx.events,
+            &mut cx.contents,
+            &mut cx.topology,
+            &mut cx.states,
+            &mut cx.layouts,
+            &mut cx.renders,
+            &mut cx.outputs,
+            &mut cx.a11y,
+            &cx.debug,
+        );
+
+        if let Some(pos) = cx.events.evt_current_pointer_position.0 {
+            EventStore::inject_pointer_move(cx, pos);
+        }
+
+        RenderStore::mark_render_dirty(
+            src,
+            &mut cx.topology.topo_active_masks,
+            &mut cx.renders.rnd_dirty_entities,
+        );
+    }
+}

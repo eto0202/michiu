@@ -5,6 +5,7 @@ use crate::{
 use cosmic_text::{
     Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, Style, SwashCache, Weight, Wrap,
 };
+use michiu_view::ViewCol;
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut, Range};
 
@@ -38,18 +39,19 @@ impl TextLayoutSize {
     }
 }
 
-pub struct TextEngine {
+#[derive(ViewCol)]
+pub struct SysTextEngine {
     pub font_system: FontSystem,
     pub swash_cache: SwashCache,
 }
 
-impl Deref for TextEngine {
+impl Deref for SysTextEngine {
     type Target = FontSystem;
     fn deref(&self) -> &Self::Target {
         &self.font_system
     }
 }
-impl DerefMut for TextEngine {
+impl DerefMut for SysTextEngine {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.font_system
     }
@@ -83,7 +85,7 @@ impl TextCacheValue {
     };
 }
 
-impl TextEngine {
+impl SysTextEngine {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {

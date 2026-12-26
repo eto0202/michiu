@@ -1,0 +1,1780 @@
+use crate::{
+    A11yBuffer, A11yStore, AccessibilitySnapshot, ActiveFocusTrigger, BatchType, BorderAlignment,
+    BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContCutText, ContExternalMasks,
+    ContExternalTextures, ContExternalVisuals, ContInputs, ContTextSpans, ContTexts, ContentStore,
+    ContentVisibility, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch,
+    EdgeInsets, EditSelectedRects, Entity, EventAction, EventInteractionStates,
+    EventPendingActions, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX, LayoutBasics,
+    LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics, LayoutResolvedFlexes,
+    LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA, OutClipRects,
+    OutPrevClipRects, OutPrevRects, OutRects, OutputStore, Pipeline, QuadInstance, ReactiveStore,
+    RenderActiveExternalVisuals, RenderBaseVisuals, RenderStore, RenderVisuals, RendererView,
+    ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore, ScrollbarStyles,
+    StateFlag, SysTaskSender, SysTextBuffers, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoChildren, TopoEntities,
+    TopoFlatDfsSequence, TopoMasks, TopoParents, TopoSortedEntities, TopoTagRegistry,
+    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize,
+    WindowScaleFactor, WindowStore, WindowVisibilityMargin, bind_context, handle_on_active,
+    handle_on_char_input, handle_on_disable, handle_on_file_dropped, handle_on_ime,
+    handle_on_select,
+};
+#[cfg(feature = "trace-lifecycle")]
+use crate::{
+    DirtyReason, FlatBufferTrace, FrameKinds, InstanceKinds, LayoutStage, MichiuTrace, RenderStage,
+    RendererViewTrace, trace_lifecycle,
+};
+use accesskit::{Node, Role};
+use cosmic_text::Buffer;
+use michiu_view::{
+    ViewMut, ViewRef, borrow_mut, borrow_ref,
+    prelude::{ViewGroupExt, ViewStoreExt},
+    view_fn,
+};
+use std::collections::HashSet;
+#[cfg(feature = "trace-lifecycle")]
+use std::sync::Arc;
+
+impl Pipeline {
+    pub(crate) fn inject_action(cx: &mut Context, action: EventAction) {
+        let _context_guard = bind_context(cx);
+
+        let mut pending_actions: ViewMut<EventPendingActions> = cx.borrow();
+        match action {
+            // キューの末尾が PointerMove なら最新座標で上書き
+            EventAction::PointerMove(pos) => {
+                if let Some(EventAction::PointerMove(last_pos)) = pending_actions.last_mut() {
+                    *last_pos = pos;
+                    return;
+                }
+            }
+            // スクロールの場合は移動量の加算
+            EventAction::MouseWheel { scroll_x, scroll_y } => {
+                if let Some(EventAction::MouseWheel {
+                    scroll_x: last_x,
+                    scroll_y: last_y,
+                }) = pending_actions.last_mut()
+                {
+                    *last_x += scroll_x;
+                    *last_y += scroll_y;
+                    return;
+                }
+            }
+            // それ以外は間引かない
+            _ => {}
+        }
+        pending_actions.push(action);
+    }
+
+    #[track_caller]
+    #[allow(unused)]
+    pub(crate) fn process_events(cx: &mut Context) {
+        let _context_guard = bind_context(cx);
+
+        let mut pending_actions = borrow_mut!(cx, EventPendingActions);
+        let mut actions = std::mem::take(&mut pending_actions.0);
+
+        // 古い順でイテレート
+        for action in actions.drain(..) {
+            let mut event_trace = TraceEventList::None;
+
+            match action {
+                EventAction::A11y(req) => {
+                    EventStore::inject_a11y(cx, &req);
+                }
+                EventAction::InvokePointerButton {
+                    target,
+                    button,
+                    state,
+                    modifiers,
+                } => {
+                    EventStore::inject_pointer_button(cx, Some(target), button, state, modifiers);
+                }
+                EventAction::PointerMove(layout_point) => {
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::PointerMove {
+                            x: layout_point.x,
+                            y: layout_point.y,
+                        };
+                    }
+
+                    EventStore::inject_pointer_move(cx, layout_point);
+                }
+                EventAction::PointerButton {
+                    button,
+                    state,
+                    modifiers,
+                } => {
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::PointerButton {
+                            button,
+                            state,
+                            modifiers,
+                        };
+                    }
+
+                    EventStore::inject_pointer_button(cx, None, button, state, modifiers);
+                }
+                EventAction::PointerDoubleClick { modifiers } => {
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::PointerDoubleClick { modifiers };
+                    }
+
+                    EventStore::inject_pointer_double_click(cx);
+                }
+                EventAction::MouseWheel { scroll_x, scroll_y } => {
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::MouseWheel {
+                            x: scroll_x,
+                            y: scroll_y,
+                        };
+                    }
+
+                    EventStore::inject_mouse_wheel(cx, scroll_x, scroll_y);
+                }
+                EventAction::KeyboardKey {
+                    key,
+                    state,
+                    modifiers,
+                } => {
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::Keyboard {
+                            key,
+                            state,
+                            modifiers,
+                        };
+                    }
+
+                    EventStore::inject_keyboard_key(cx, key, state, modifiers);
+                }
+                EventAction::Character(c) => {
+                    let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+                        return;
+                    };
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::Character { char: c };
+                    }
+
+                    handle_on_char_input(cx, focused_e, c);
+                }
+                EventAction::Ime(ime_state) => {
+                    let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+                        return;
+                    };
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::Ime {
+                            is_open: ime_state.is_open,
+                            conversion_mode: ime_state.conversion_mode,
+                            sentence_mode: ime_state.sentence_mode,
+                            keyboard_layout_id: ime_state.keyboard_layout_id,
+                            composition_text: ime_state.composition_text.0.clone(),
+                            result_text: ime_state.result_text.0.clone(),
+                            caret_position: ime_state.caret_position,
+                            composition_cursor: ime_state.composition_cursor.0,
+                            composition_attrs: ime_state.composition_attrs.clone(),
+                        };
+                    }
+
+                    handle_on_ime(cx, focused_e, ime_state);
+                }
+                EventAction::FileDropped(path_bufs) => {
+                    let Some(hovered_e) = borrow_ref!(cx, EventInteractionStates).hovered else {
+                        return;
+                    };
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::FileDropped {
+                            path: Arc::from(path_bufs.clone()),
+                        };
+                    }
+
+                    handle_on_file_dropped(cx, hovered_e, path_bufs);
+                }
+                EventAction::Paste(text) => {
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::Paste { text: text.clone() };
+                    }
+
+                    EventStore::inject_paste(cx, &text.into());
+                }
+                EventAction::Cut => {
+                    let cut = EventStore::inject_cut(cx);
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    if let Some(text) = cut.clone() {
+                        event_trace = TraceEventList::Cut { text: text.0 };
+                    }
+
+                    borrow_mut!(cx, ContCutText).0 = cut;
+                }
+                EventAction::Undo => {
+                    EventStore::inject_undo(cx);
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::Undo;
+                    }
+                }
+                EventAction::Redo => {
+                    EventStore::inject_redo(cx);
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        event_trace = TraceEventList::Undo;
+                    }
+                }
+            }
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Event {
+                kinds: Arc::new(event_trace.clone()),
+                add: None,
+            });
+        }
+
+        // 空になったバッファを戻して次のフレームで再アロケーションが発生するのを防ぐ
+        let mut pending_actions = borrow_mut!(cx, EventPendingActions);
+        if pending_actions.is_empty() {
+            pending_actions.0 = actions;
+        }
+    }
+
+    /// 各インタラクション状態（ステート）を更新し、レイアウト変更を伴うか自動的に判別して Dirty フラグを制御する共通ヘルパー
+    #[track_caller]
+    #[inline]
+    pub(crate) fn update_state(cx: &mut Context, e: Entity, state_flag: u128, actived: bool) {
+        let mask = borrow_mut!(cx, TopoMasks).unpack().at_mut(e); // 絶対に生きてるはず
+
+        if mask.has(state_flag) == actived {
+            return;
+        }
+
+        if actived {
+            mask.set(state_flag);
+        } else {
+            mask.unset(state_flag);
+        }
+
+        let resolve_layout = |cx: &mut Context, e: Entity| {
+            // 状態変化の発生時に即座に動的なスタイルを解決する
+            let (target, deps) = cx.borrow();
+            RenderStore::resolve_entity_style_state(e, true, target, deps);
+            // この要素のアクティブレイアウトキャッシュを差分更新
+            let (target, deps) = cx.borrow();
+            LayoutStore::update_resolved_active_layout_cache(e, target, deps);
+        };
+
+        let mark_dirty = |cx: &mut Context, e: Entity| {
+            let require_layout = RenderStore::does_state_require_layout(e, state_flag, cx.borrow());
+            if require_layout {
+                let (target, deps) = cx.borrow();
+                LayoutStore::mark_layout_dirty(e, target, deps);
+            }
+            RenderStore::mark_render_dirty(
+                e,
+                &mut cx.topology.topo_active_masks,
+                &mut cx.renders.rnd_dirty_entities,
+            );
+        };
+
+        resolve_layout(cx, e);
+
+        // 親から子方向へのスタイル解決の伝播
+        for child in borrow_ref!(cx, TopoChildren).at(e).clone() {
+            let has_parent = borrow_ref!(cx, TopoMasks)
+                .at(child)
+                .has(ComponentMask::STYLE_INTERACTION_PARENT);
+
+            if has_parent {
+                resolve_layout(cx, e);
+                mark_dirty(cx, child);
+            }
+        }
+
+        // STYLE_INTERACTION_WITHIN マスク判定による親先祖の早期バイパス
+        let mut curr = e;
+        while let Some(parent) = *borrow_ref!(cx, TopoParents).at(curr) {
+            if borrow_ref!(cx, TopoEntities).contains_key(parent) {
+                let has_within = borrow_ref!(cx, TopoMasks)
+                    .at(parent)
+                    .has(ComponentMask::STYLE_INTERACTION_WITHIN);
+
+                // 先祖要素が within スタイルを持っている場合のみそのスタイル評価を実行
+                if has_within {
+                    resolve_layout(cx, e);
+                    mark_dirty(cx, parent);
+                }
+            }
+            curr = parent;
+        }
+
+        // 状態変化による本要素のレイアウト汚染チェック
+        mark_dirty(cx, e);
+
+        // 残りの状態遷移イベントの解決
+        if actived {
+            match state_flag {
+                ComponentMask::STATE_DISABLED => handle_on_disable(cx, e),
+                ComponentMask::STATE_ACTIVED => handle_on_active(cx, e),
+                ComponentMask::STATE_SELECTED => handle_on_select(cx, e),
+                _ => {}
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn set_states(cx: &mut Context, e: Entity, flag: &StateFlag, actived: bool) {
+        match flag {
+            StateFlag::Hovered => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_HOVERED, actived);
+            }
+            StateFlag::Focused => {
+                FocusStore::set_focused_by_trigger(cx, e, actived, ActiveFocusTrigger::Mouse);
+            }
+            StateFlag::FocusedVisible => {
+                FocusStore::set_focused_by_trigger(cx, e, actived, ActiveFocusTrigger::Keyboard);
+            }
+            StateFlag::Pressed => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_PRESSED, actived);
+            }
+            StateFlag::Disabled => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DISABLED, actived);
+            }
+            StateFlag::Actived => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_ACTIVED, actived);
+            }
+            StateFlag::Selected => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_SELECTED, actived);
+            }
+            StateFlag::Dragged => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DRAGGED, actived);
+            }
+            StateFlag::DndDragging => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DND_DRAGGING, actived);
+            }
+            StateFlag::DndDragIn => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DND_DRAG_IN, actived);
+            }
+            StateFlag::DndDragOver => {
+                Pipeline::update_state(cx, e, ComponentMask::STATE_DND_DRAG_OVER, actived);
+            }
+        }
+    }
+
+    #[track_caller]
+    #[inline]
+    pub(crate) fn sync_layout(cx: &mut Context, root: Entity, window_size: LayoutSize) {
+        let _context_guard = bind_context(cx);
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::Start,
+            add: None,
+        });
+
+        // トポロジーが完全に完成したビルド完了後、または同期直前に、溜めてある初回評価を一挙に実行
+        cx.run(ReactiveStore::evaluate_pending_entity_effects);
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::FirstEffects,
+            add: None,
+        });
+
+        // ウィンドウサイズの変更
+        WindowStore::window_resized(window_size, cx.borrow());
+
+        if !cx.run(TopologyStore::need_re_layout) {
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                let res = DirtyReason::new(cx.borrow());
+                trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+                    stage: LayoutStage::EarlyReturn(res),
+                    add: None,
+                });
+            }
+            return;
+        }
+
+        // 実際にレイアウト再計算が発生する時だけマーク。それ以外はキャッシュされたカリング結果を使用。
+        // スクロール時はレイアウト汚染が発生する
+        // トランスフォームはtick_の方でフラグを立てている
+        cx.run(TopologyStore::mark_sort_dirty);
+
+        // DFSツリーシーケンスの再構築
+        if cx.run(TopologyStore::structure_dirty) {
+            let (target, deps) = cx.borrow();
+            TopologyStore::rebuild_dfs_sequence(root, target, deps);
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+                stage: LayoutStage::RebuildDfs,
+                add: Some(
+                    "The fact that this is recorded means that there has been a change in the tree structure\n\
+                     (is_structure_dirty = true)."
+                ),
+            });
+        }
+
+        // 全アクティブ要素のアクティブレイアウトをクリアしてキャッシュ
+        cx.run(LayoutStore::clear_resolve_layouts);
+
+        // 備忘録: `ViewMut<(_, _)>` でタプルの数だけ指定する理由
+        // `outer` や `deps` はクロージャ内でそのまま値として渡されているため、呼び出し先関数の引数型から `_` が直接逆推論される。
+        // `target` はクロージャ内でメソッド呼び出しを挟んでいるため、推論の順序が以下のようになる。
+        // コンパイラが `.reborrow()` を解決する際、`from_deref` フラグがある場合に `ViewMut` に `Deref` 実装があるかつ `FetchMut` の候補も単体カラムから複数タプルまで大量にあるため、後ろの `update_...` の引数型と繋ぐ前に、`target` の型が単体なのか、何要素のタプルなのかを特定しようとする。
+        // `_` だけだと単体カラムなのか、何要素のタプルなのかすら決まらないため、`Deref` 解決や `FetchMut` の候補絞り込みの段階で推論が止まってしまう。
+        // `(_, _)` の場合2要素のタプルであるという構造が確定するため、即座に `Deref` 候補から外れ、`FetchMut` の `impl` も2要素タプル用の1つだけに絞られる。
+        // 結果 `.reborrow()` の解決が通り、中身の2つの型が `update_...` の引数から逆推論される。
+        // タプルの数が多い場合は、`ViewMut::reborrow(&mut target)` と書いてもオッケー。`Deref` を絡めたメソッド探索がスキップされるので推論が通る。
+        cx.run(
+            |outer: ViewRef<_>, mut target: ViewMut<(_, _)>, deps: ViewRef<_>| {
+                TopologyStore::for_each_visibility(outer, |e| {
+                    LayoutStore::update_resolved_active_layout_cache(e, target.reborrow(), deps);
+                });
+            },
+        );
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::ResolveLayout,
+            add: None,
+        });
+
+        // 全スクロールバー関連IDを一括抽出
+        let scrollbar_es = cx.run(Pipeline::scrollbar_es);
+
+        // Taffy永続ツリーへの差分同期
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::sync_dirty_styles_to_taffy(&scrollbar_es, target, deps);
+        });
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::SyncTaffy,
+            add: None,
+        });
+
+        // Taffy 1回目レイアウト計算
+        // 不可視の要素は Taffy のツリーからも削除する
+        cx.run(LayoutStore::taffy_skip_children);
+
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::taffy_first_measure(root, window_size, target, deps);
+        });
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::FirstMeasure,
+            add: Some(
+                "The first layout calculation takes time\n\
+                 because there is no cache and text layout calculations are also performed."
+            ),
+        });
+
+        // ダブルバッファをスワップし、1回目の出力座標を決定
+        // scroll_size を正しく算出するため、スワップおよび一旦コンテンツの out_rects のみを確定
+        OutputStore::swap_buffer(cx.borrow());
+
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::resolve_first_pass_rects(&scrollbar_es, target, deps);
+        });
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::FirstOutputRect,
+            add: Some("The scrollbar layout is not included in the calculations here."),
+        });
+
+        // 全スクロールコンテナの scroll_size を事前計算
+        cx.run(ScrollStore::clear_scroll_size);
+        cx.run(
+            |outer: ViewRef<_>, mut target: ViewMut<(_, _)>, deps: ViewRef<_>| {
+                TopologyStore::for_each_visibility(outer, |e| {
+                    ScrollStore::resolve_scroll_size(e, target.reborrow(), deps);
+                });
+            },
+        );
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::ScrollSize,
+            add: None,
+        });
+
+        // スクロールバー要素（Track & Thumb）のサイズ・配置・不透明度を一括同期更新
+        cx.run(ScrollbarStore::sync_bar_styles);
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::SyncScrollBar,
+            add: None,
+        });
+
+        // Taffy の 2回目レイアウト計算（スクロールバー配置確定後）
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::taffy_final_measure(root, window_size, target, deps);
+        });
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::FinalMeasure,
+            add: None,
+        });
+
+        // スクロールバーも加えた、最終的な出力座標の決定
+        cx.run(|target: ViewMut<_>, deps: ViewRef<_>| {
+            Pipeline::resolve_final_pass_rects(target, deps);
+        });
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::FinalOutputRect,
+            add: Some("Final calculation including scrollbar"),
+        });
+
+        // リサイズ追従に伴い、インプットのキャレット・選択ハイライトを同期
+        // フォーカスを得ている入力要素のみ、レイアウト確定後にキャレット・スクロールを同期
+        if let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused
+            && borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content()
+        {
+            let (target, deps) = cx.borrow();
+            TextEditStore::update_input_caret_position(focused_e, target, deps);
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::UpdateInputContents,
+            add: None,
+        });
+    }
+
+    #[track_caller]
+    #[inline]
+    pub(crate) fn resolve_scroll(cx: &mut Context, root: Entity, window_size: LayoutSize) {
+        let _context_guard = bind_context(cx);
+
+        let mut need_resync = false;
+
+        // フォーカス対象が画面外にあるなら自動でスクロール
+        need_resync |= cx.run(ScrollStore::resolve_pending_scroll_into_view);
+
+        if borrow_ref!(cx, LayoutDirtyEntities).is_empty() {
+            return;
+        }
+
+        // 全アクティブコンテナのスクロールオフセット自動クランプ同期
+        let (dfs, mut target, deps): (
+            ViewRef<TopoFlatDfsSequence>,
+            ViewMut<_>,
+            ViewRef<(
+                WindowLastSize,
+                WindowVisibilityMargin,
+                TopoParents,
+                LayoutTaffyNodes,
+                LayoutResolvedBasics,
+                LayoutBasics,
+                ScrollSizes,
+                OutRects,
+                DebugStore,
+            )>,
+        ) = cx.borrow();
+
+        let mut iter = dfs.iter_skippable();
+        while let Some(e) = iter.next() {
+            // Deref 対策
+            if let Some(cur) = ViewMut::narrow_ref::<ScrollOffsets, _>(&target)
+                .find(e)
+                .copied()
+            {
+                // 既存のスクロール処理
+                // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
+                let sub_target = ViewMut::reborrow(&mut target); // Deref 対策
+                need_resync |= ScrollStore::scroll_to(e, cur.x, cur.y, sub_target, deps.narrow());
+            }
+            let sub_deps = (&mut target, deps).split_view(); // + TopoMasks
+            let _ = TopologyStore::skip_content_children_if_needed(e, &mut iter, sub_deps);
+        }
+
+        if need_resync {
+            Pipeline::sync_layout(cx, root, window_size);
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::Layout {
+            stage: LayoutStage::SyncScrollOffsets,
+            add: None,
+        });
+    }
+
+    #[inline]
+    pub(crate) fn tick_system_frame(cx: &mut Context, tick: &TickType) {
+        let _context_guard = bind_context(cx);
+
+        if *tick == TickType::Transition
+            || *tick == TickType::TransitionAndAnimation
+            || *tick == TickType::All
+        {
+            cx.run(RenderStore::tick_transitions);
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
+                kinds: FrameKinds::Transition,
+                add: None,
+            });
+        }
+        if *tick == TickType::Animation
+            || *tick == TickType::TransitionAndAnimation
+            || *tick == TickType::All
+        {
+            cx.run(RenderStore::tick_animations);
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
+                kinds: FrameKinds::Animation,
+                add: None,
+            });
+        }
+        if *tick == TickType::AutoScroll || *tick == TickType::All {
+            let Some(e) = borrow_ref!(cx, EventInteractionStates).pressed else {
+                return;
+            };
+            let (target, deps) = cx.borrow();
+            let (occurred, active_pos) = ScrollStore::autoscroll_occurred(e, target, deps);
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
+                kinds: FrameKinds::AutoScroll,
+                add: None,
+            });
+
+            if occurred && let Some(pos) = active_pos {
+                // スクロールによりテキストが流れたため、
+                // 現在のポインタ座標で仮想的にポインタ移動を再トリガーし、
+                // 選択文字インデックスおよびキャレット位置を同期
+                EventStore::inject_pointer_move(cx, pos);
+                RenderStore::mark_render_dirty(
+                    e,
+                    &mut cx.topology.topo_active_masks,
+                    &mut cx.renders.rnd_dirty_entities,
+                );
+            }
+        }
+    }
+
+    #[allow(unused)]
+    #[track_caller]
+    #[inline]
+    pub(crate) fn collect_render_data(cx: &mut Context, view: &mut RendererView) {
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::Start,
+            data: Some(Arc::new(RendererViewTrace {
+                render_data: view.render_data.clone(),
+                mask_atlas: view.atlases.mask_atlas.clone(),
+                color_atlas: view.atlases.color_atlas.clone(),
+                user_atlas: view.atlases.user_atlas.clone(),
+                text_cache: view.atlases.text_cache.clone(),
+                user_mask_cache: view.atlases.user_mask_cache.clone(),
+            })),
+            add: None,
+        });
+
+        // 再ソート
+        cx.run(TopologyStore::prepare_sorted_entities);
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, &cx.debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::SortedEntities,
+            data: None,
+            add: Some("The RendererView hasn't changed, so we won't record it here."),
+        });
+
+        let (target, deps) = cx.borrow();
+        Pipeline::iter_render_data(view, target, deps);
+    }
+
+    #[track_caller]
+    #[inline]
+    pub(crate) fn build_quad_instance_for_entity(
+        cx: &mut Context,
+        e: Entity,
+        instance: &QuadInstance,
+    ) -> QuadInstance {
+        let debug = borrow_ref!(cx, DebugStore).unpack();
+        let basics = borrow_ref!(cx, LayoutResolvedBasics).unpack();
+        let flexes = borrow_ref!(cx, LayoutResolvedFlexes).unpack();
+        let visuals = borrow_ref!(cx, RenderVisuals).unpack();
+        let basic = basics.find_or(e, &DEFAULT_BASIC, debug);
+        let _flex = flexes.find_or(e, &DEFAULT_FLEX, debug);
+        let default_visual = VisualProperty::default();
+        let visual = visuals.find(e).unwrap_or(&default_visual);
+
+        let origin = visual.transform_origin.map_or([0.5, 0.5], |p| [p.x, p.y]);
+        let opacity = visual.opacity.unwrap_or(1.0);
+
+        let box_sizing_val = match basic.box_sizing {
+            BoxSizing::BorderBox => 0.0f32,
+            BoxSizing::ContentBox => 1.0f32,
+        };
+
+        // 四辺個別枠線フラグの抽出
+        let border_lengths = visual.border_lengths.unwrap_or(EdgeInsets::px_all(1.0));
+        let styles = visual.border_styles.unwrap_or([BorderStyle::Solid; 4]);
+        let aligns = visual
+            .border_alignments
+            .unwrap_or([BorderAlignment::Start; 4]);
+
+        let mut border_flags = 0u32;
+        for i in 0..4 {
+            let s_val = styles[i] as u32;
+            let a_val = aligns[i] as u32;
+            border_flags |= s_val << (i * 4);
+            border_flags |= a_val << (i * 4 + 2);
+        }
+
+        let o_width = visual.outline_width.unwrap_or_default();
+        let o_color = visual.outline_color.unwrap_or_default();
+        let o_lengths = visual.outline_lengths.unwrap_or(EdgeInsets::px_all(1.0));
+        let o_offset = visual.outline_offset.unwrap_or(0.0);
+        let o_styles = visual.outline_styles.unwrap_or([BorderStyle::Solid; 4]);
+        let o_aligns = visual
+            .outline_alignments
+            .unwrap_or([BorderAlignment::Start; 4]);
+
+        let mut outline_flags = 0u32;
+        for i in 0..4 {
+            let s_val = o_styles[i] as u32;
+            let a_val = o_aligns[i] as u32;
+            outline_flags |= s_val << (i * 4);
+            outline_flags |= a_val << (i * 4 + 2);
+        }
+
+        // 影のカラーと形状の解決
+        // 元インスタンスで意図的に影が無効化されている (TRANSPARENT) 場合は上書きしない
+        let shadow_color =
+            if instance.shadow_color != Color::TRANSPARENT && visual.shadow_params.is_some() {
+                let mut color = visual.shadow_color.unwrap_or_default();
+                // DCompブレンド時の濃さの補正
+                let mut has_active_visual_parent = false;
+                let mut cur = e;
+                while let Some(parent) = *borrow_ref!(cx, TopoParents).at(cur) {
+                    if borrow_ref!(cx, TopoMasks)
+                        .at(parent)
+                        .has_external_visual_content()
+                        && borrow_ref!(cx, RenderActiveExternalVisuals).contains(&parent)
+                    {
+                        has_active_visual_parent = true;
+                        break;
+                    }
+                    cur = parent;
+                }
+                if has_active_visual_parent {
+                    color.a *= 0.45;
+                }
+                color
+            } else {
+                Color::TRANSPARENT
+            };
+
+        let shadow_params = if shadow_color == Color::TRANSPARENT {
+            [0.0; 4]
+        } else {
+            match visual.shadow_params {
+                Some(shadow) => [shadow.offset.x, shadow.offset.y, shadow.blur, shadow.spread],
+                None => [0.0; 4],
+            }
+        };
+
+        // モード、座標、UV は呼び出し元で既に決定されているためそのまま転送
+        #[expect(clippy::cast_precision_loss)]
+        QuadInstance {
+            rect: instance.rect,
+            transform: instance.transform,
+            transform_origin: origin,
+            color: instance.color,
+            corner_radius: visual.corner_radius.unwrap_or_default(),
+            border_width: instance.border_width,
+            border_color: visual.border_color.unwrap_or_default(),
+            border_lengths,
+            opacity_mode_sizing_border: [
+                opacity,
+                instance.opacity_mode_sizing_border[1], // mode (背景=0.0/1.0, テキスト=2.0, 静止WebView=3.0 等)
+                box_sizing_val,
+                border_flags as f32,
+            ],
+            uv_min: instance.uv_min,
+            uv_max: instance.uv_max,
+            gradient: instance.gradient,
+            is_color_atlas_pad: instance.is_color_atlas_pad,
+            shadow_color,
+            shadow_params,
+            outline_width: o_width,
+            outline_color: o_color,
+            outline_lengths: o_lengths,
+            outline_offset_and_flags: [o_offset, outline_flags as f32, 0.0, 0.0],
+            alpha_mode_y_flip_srgb_gamma: instance.alpha_mode_y_flip_srgb_gamma,
+        }
+    }
+
+    #[track_caller]
+    #[inline]
+    pub(crate) fn handle_accessibility(cx: &mut Context) {
+        let _context_guard = bind_context(cx);
+
+        if !borrow_ref!(cx, A11yStore).is_active() {
+            return;
+        }
+
+        let sender = borrow_ref!(cx, SysTaskSender).unpack().clone();
+        borrow_mut!(cx, A11yStore).ensure_worker_spawned(sender);
+
+        let mut buffer = borrow_mut!(cx, A11yStore).take_buffer();
+        buffer.clear();
+
+        let mut i = 0;
+        while i < borrow_ref!(cx, TopoFlatDfsSequence).entities.len() {
+            let e = borrow_ref!(cx, TopoFlatDfsSequence).entities[i];
+            let subtree_size = borrow_ref!(cx, TopoFlatDfsSequence).subtree_sizes[i] as usize;
+
+            // 非表示チェック（Display::None または content-visibility: Hidden）
+            if let Some(layout) = borrow_ref!(cx, LayoutBasics).find(e) {
+                let is_display_none = layout.display == Display::None;
+                let is_content_hidden = layout.content_visibility == ContentVisibility::Hidden;
+
+                if is_display_none || is_content_hidden {
+                    // 子孫を一括ジャンプ
+                    i += subtree_size;
+                    continue;
+                }
+            }
+
+            let inferences = borrow_ref!(cx, TopoTagRegistry).collect_a11y_inferences(e);
+            let user_node = if inferences.is_empty() {
+                None
+            } else {
+                let mut node = Node::new(Role::Unknown);
+
+                for inference in inferences {
+                    inference(cx, e.into(), &mut node);
+                }
+                Some(node)
+            };
+
+            A11yStore::build_accessibility_snapshot(&mut buffer, e, user_node, cx.borrow());
+
+            // 次のノードへ
+            i += 1;
+        }
+
+        // バッファが空ならワーカーへ送らずに保持して抜ける
+        if buffer.is_empty() {
+            borrow_mut!(cx, A11yBuffer).0 = Some(buffer);
+            return;
+        }
+
+        let root = cx.find_root();
+        let focused = cx.focused_entity();
+
+        borrow_mut!(cx, A11yStore).send_snapshot(AccessibilitySnapshot {
+            root_id: root.into(),
+            focused_id: focused.map(std::convert::Into::into),
+            nodes: buffer,
+        });
+    }
+}
+
+// ========================================================================
+//
+// ========================================================================
+
+impl Pipeline {
+    // 全スクロールバー関連IDを一括抽出
+    #[inline]
+    pub(crate) fn scrollbar_es(deps: ViewRef<ScrollbarStyles>) -> HashSet<Entity> {
+        deps.values()
+            .flat_map(|sb_state| {
+                [
+                    sb_state.v_track_id,
+                    sb_state.v_thumb_id,
+                    sb_state.h_track_id,
+                    sb_state.h_thumb_id,
+                ]
+                .into_iter()
+                .flatten()
+            })
+            .collect()
+    }
+
+    /// Taffy永続ツリーへのスタイル差分同期
+    #[track_caller]
+    pub(crate) fn sync_dirty_styles_to_taffy(
+        scrollbar_es: &HashSet<Entity>,
+        mut target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(
+            LayoutDirtyEntities,
+            LayoutTaffyNodes,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollbarStyles,
+            DebugStore,
+        )>,
+    ) {
+        // LayoutDirtyEntities
+        for &e in deps.unpack().0 {
+            if scrollbar_es.contains(&e) {
+                continue;
+            }
+            LayoutStore::set_taffy_style(e, target.reborrow(), deps.narrow());
+        }
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn taffy_first_measure(
+        root: Entity,
+        window_size: LayoutSize,
+        target: ViewMut<(SysTextEngine, ContInputs, LayoutTaffyTree)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasks,
+            ContTexts,
+            ContTextSpans,
+            LayoutTaffyNodes,
+            LayoutResolvedFlexes,
+            RenderVisuals,
+            DebugStore,
+        )>,
+    ) {
+        let root_node = *deps.layout_taffy_nodes.at(root);
+
+        target
+            .layout_taffy_tree
+            .compute_layout_with_measure(
+                root_node,
+                taffy::Size {
+                    width: taffy::AvailableSpace::Definite(window_size.width),
+                    height: taffy::AvailableSpace::Definite(window_size.height),
+                },
+                |layout: taffy::LayoutInput, _, context: Option<&mut Entity>, _| {
+                    // 幅と高さの両方がすでにスタイル（known_dims）として解決されている場合はそれを最優先する
+                    if let (Some(width), Some(height)) = (
+                        layout.known_dimensions.width,
+                        layout.known_dimensions.height,
+                    ) {
+                        return taffy::LayoutOutput::from_outer_size(taffy::Size { width, height });
+                    }
+
+                    let Some(&e) = context.as_deref() else {
+                        return taffy::LayoutOutput::HIDDEN;
+                    };
+
+                    // テキスト内容を持っているかチェック
+                    ContentStore::measure_content(
+                        e,
+                        layout.known_dimensions,
+                        layout.available_space,
+                        target.cont_inputs.into(),
+                        deps.narrow(),
+                        |auto_wrap, max_width| {
+                            SystemStore::measure_text(
+                                e,
+                                auto_wrap,
+                                max_width,
+                                target.sys_text_engine.into(),
+                                deps.narrow(),
+                            )
+                        },
+                    )
+                },
+            )
+            .unwrap_or_trace(Some(root), deps.debug_store);
+    }
+
+    #[inline]
+    #[view_fn]
+    pub(crate) fn taffy_final_measure(
+        root: Entity,
+        window_size: LayoutSize,
+        target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasks,
+            ContInputs,
+            LayoutTaffyNodes,
+            OutRects,
+            DebugStore,
+        )>,
+    ) {
+        let root_node = *deps.layout_taffy_nodes.at(root);
+        target
+            .compute_layout_with_measure(
+                root_node,
+                taffy::Size {
+                    width: taffy::AvailableSpace::Definite(window_size.width),
+                    height: taffy::AvailableSpace::Definite(window_size.height),
+                },
+                |layout: taffy::LayoutInput,
+                 _,
+                 context: Option<&mut Entity>,
+                 _|
+                 -> taffy::LayoutOutput {
+                    let Some(&e) = context.as_deref() else {
+                        return taffy::LayoutOutput::HIDDEN;
+                    };
+
+                    let known_dims = layout.known_dimensions;
+                    let is_input = deps.topo_masks.at(e).has_input_content();
+                    if is_input {
+                        // マスクがあるなら Some のはず
+                        let contents = deps.cont_inputs.at(e);
+                        if let Some(layout_rect) = contents.last_layout {
+                            return taffy::LayoutOutput::from_outer_size(taffy::Size {
+                                width: known_dims.width.unwrap_or(layout_rect.width),
+                                height: known_dims.height.unwrap_or(layout_rect.height),
+                            });
+                        }
+                    }
+
+                    // 2回目パスはキャッシュサイズを即時引き出して高速マッピング
+                    deps.out_rects
+                        .find(e)
+                        .map_or(taffy::LayoutOutput::HIDDEN, |rect| {
+                            taffy::LayoutOutput::from_outer_size(taffy::Size {
+                                width: known_dims.width.unwrap_or(rect.width),
+                                height: known_dims.height.unwrap_or(rect.height),
+                            })
+                        })
+                },
+            )
+            .unwrap_or_trace(Some(root), deps.debug_store);
+    }
+
+    /// 物理位置を算出して、rects / `clip_rects` と入力状態へマウント
+    #[view_fn]
+    pub(crate) fn update_entity_output_rect_and_clip(
+        e: Entity,
+        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoMasks,
+            TopoParents,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            ScrollOffsets,
+            DebugStore,
+        )>,
+    ) {
+        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let (abs_rect, parent_clip) = OutputStore::calc_local_rect(e, sub_deps);
+
+        target.out_rects.insert(e, abs_rect);
+
+        let mask = deps.topo_masks.at(e);
+
+        if mask.has_input_content() {
+            // マスクがあるなら Some のはず
+            let contents = target.cont_inputs.at_mut(e);
+            contents.last_bounds = Some(abs_rect);
+        }
+
+        let current_clip = if mask.has(ComponentMask::STYLE_OVERFLOW) {
+            parent_clip.intersect(&abs_rect)
+        } else {
+            parent_clip
+        };
+
+        target.out_clip_rects.insert(e, current_clip);
+        target.topo_active_entities.push(e);
+    }
+
+    /// 1回目の出力領域決定（静的キャッシュバイパス判定含む）
+    #[view_fn]
+    pub(crate) fn resolve_first_pass_rects(
+        scrollbar_es: &HashSet<Entity>,
+        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowIsResized,
+            WindowVisibilityMargin,
+            TopoMasks,
+            TopoParents,
+            TopoFlatDfsSequence,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            OutPrevRects,
+            OutPrevClipRects,
+            ScrollOffsets,
+            DebugStore,
+        )>,
+    ) {
+        let debug = deps.debug_store;
+
+        target.topo_active_entities.clear();
+
+        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        while let Some(id) = iter.next() {
+            // スクロールバー専用子要素は手動で物理座標を強制更新するため、この走査ループから完全にスルー
+            if scrollbar_es.contains(&id) {
+                continue;
+            }
+
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let parent_changed = OutputStore::has_parent_changed(id, sub_deps);
+
+            let has_style_changed = deps.topo_masks.at(id).has_queued_layout();
+
+            // 静的キャッシュの判定と適用
+            // 自分自身のスタイルが変わっておらず、親も動いていない、かつモニターリサイズもされていないならキャッシュ利用
+            if !deps.window_is_resized.0 && !has_style_changed && !parent_changed {
+                let cached_rect = deps.out_prev_rects.find_or_default(id, debug);
+                let cached_clip = deps.out_prev_clip_rects.find_or_default(id, debug);
+
+                target.out_rects.insert(id, cached_rect);
+                target.out_clip_rects.insert(id, cached_clip);
+                target.topo_active_entities.push(id);
+
+                let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+                let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
+                continue;
+            }
+
+            // キャッシュが無効な場合は共通ヘルパーで再計算
+            Pipeline::update_entity_output_rect_and_clip(id, target.narrow(), deps.narrow());
+
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
+        }
+    }
+
+    /// 最終的な出力領域とアクセシビリティ用のバッファの構築
+    #[view_fn]
+    pub(crate) fn resolve_final_pass_rects(
+        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        deps: ViewRef<(
+            WindowLastSize,
+            WindowVisibilityMargin,
+            TopoMasks,
+            TopoParents,
+            TopoFlatDfsSequence,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            LayoutBasics,
+            ScrollOffsets,
+            DebugStore,
+        )>,
+    ) {
+        target.topo_active_entities.clear();
+
+        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        while let Some(id) = iter.next() {
+            Pipeline::update_entity_output_rect_and_clip(id, target.narrow(), deps.narrow());
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
+        }
+    }
+
+    #[track_caller]
+    #[view_fn]
+    pub(crate) fn iter_render_data(
+        view: &mut RendererView,
+        target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(
+            WindowScaleFactor,
+            SysTextBuffers,
+            TopoMasks,
+            TopoParents,
+            TopoSortedEntities,
+            EventInteractionStates,
+            EditSelectedRects,
+            ContInputs,
+            ContTexts,
+            ContTextSpans,
+            ContExternalVisuals,
+            ContExternalTextures,
+            ContExternalMasks,
+            LayoutResolvedBasics,
+            LayoutResolvedFlexes,
+            ScrollOffsets,
+            RenderVisuals,
+            RenderBaseVisuals,
+            OutRects,
+            OutClipRects,
+            DebugStore,
+        )>,
+    ) {
+        let debug = deps.debug_store;
+        let masks = deps.topo_masks;
+
+        let mut force_full_scan = false;
+        for &e in deps.topo_sorted_entities {
+            let buffers = deps.sys_text_buffers.borrow();
+            let Some(buffer) = buffers.find(e) else {
+                continue;
+            };
+
+            let mask = masks.at(e);
+            let is_dirty_text = mask.has_text_content() && mask.has_queued_layout_or_render();
+
+            if is_dirty_text {
+                let cleared = Pipeline::scan_and_register_entity_glyphs(
+                    view,
+                    buffer,
+                    target.into(),
+                    deps.narrow(),
+                );
+
+                if cleared {
+                    // このスキャン中にアトラスのクリアが起きたため再構築が必要
+                    force_full_scan = true;
+                }
+            }
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::FirstGlyphsCache,
+            data: Some(Arc::new(RendererViewTrace {
+                render_data: view.render_data.clone(),
+                mask_atlas: view.atlases.mask_atlas.clone(),
+                color_atlas: view.atlases.color_atlas.clone(),
+                user_atlas: view.atlases.user_atlas.clone(),
+                text_cache: view.atlases.text_cache.clone(),
+                user_mask_cache: view.atlases.user_mask_cache.clone(),
+            })),
+            add: None,
+        });
+
+        if force_full_scan {
+            for &e in deps.topo_sorted_entities {
+                let buffers = deps.sys_text_buffers.borrow();
+                let Some(buffer) = buffers.find(e) else {
+                    continue;
+                };
+
+                let has_text_content = masks.at(e).has_text_content();
+
+                if has_text_content {
+                    let _ = Pipeline::scan_and_register_entity_glyphs(
+                        view,
+                        buffer,
+                        target.into(),
+                        deps.narrow(),
+                    );
+                }
+            }
+
+            #[cfg(feature = "trace-lifecycle")]
+            trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+                stage: RenderStage::FullGlyphsCache,
+                data: Some(Arc::new(RendererViewTrace {
+                    render_data: view.render_data.clone(),
+                    mask_atlas: view.atlases.mask_atlas.clone(),
+                    color_atlas: view.atlases.color_atlas.clone(),
+                    user_atlas: view.atlases.user_atlas.clone(),
+                    text_cache: view.atlases.text_cache.clone(),
+                    user_mask_cache: view.atlases.user_mask_cache.clone(),
+                })),
+                add: Some("The fact that this is recorded means that Atlas has been cleared."),
+            });
+        }
+
+        let mut last_flushed_offset = 0;
+        let mut current_batch_type = BatchType::Normal;
+        let mut last_clip = None;
+
+        let mut has_external_visual_ready = false;
+        let mut has_external_texture = false;
+        let mut has_external_mask = false;
+        let mut has_normal_entity = false;
+        let mut has_selection_highlight = false;
+        let mut has_background = false;
+        let mut has_text = false;
+        let mut has_fallback_border = false;
+        let mut has_caret = false;
+
+        view.render_data.clear();
+
+        let default_visual = VisualProperty::default();
+
+        for &e in deps.topo_sorted_entities {
+            let rect = deps.out_rects.find_or_default(e, debug);
+            if rect.width <= 0.0 || rect.height <= 0.0 {
+                continue;
+            }
+            let clip = deps.out_clip_rects.find_or_default(e, debug);
+
+            let basic = deps
+                .layout_resolved_basics
+                .find_or(e, &DEFAULT_BASIC, debug);
+            let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
+            let visual = deps.render_visuals.find_or(e, &default_visual, debug);
+
+            let (border, padding) =
+                LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
+            let scroll = deps.scroll_offsets.find_or_default(e, debug);
+
+            // トランスフォームブランチの場合のみその場で累積を解決
+            // それ以外は IDENTITY_MATRIX
+            let eff_transform = if masks.at(e).has(ComponentMask::STATE_TRANSFORM_ACTIVE) {
+                RenderStore::resolve_effective_transform(e, deps.topo_parents, deps.render_visuals)
+            } else {
+                IDENTITY_MATRIX
+            };
+
+            let geom = ResolvedGeometry {
+                rect,
+                border,
+                padding,
+                scroll,
+            };
+
+            let params = CommonParameters::new(geom, basic, visual, eff_transform);
+
+            let is_extrnal_visual = masks.at(e).has_external_visual_content();
+            // コントローラーがまだ初期化されていない場合は通常通り背景を描画し透過を防止
+            let is_extrnal_visual_ready =
+                is_extrnal_visual && deps.cont_external_visuals.contains(e);
+
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                has_external_visual_ready = is_extrnal_visual_ready;
+            }
+
+            if is_extrnal_visual_ready {
+                // 溜まっている通常のバッチがあれば一旦フラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    last_clip.unwrap_or_default(),
+                    current_batch_type,
+                );
+
+                Pipeline::push_punchout_instance(e, view.render_data, &params);
+
+                // くり抜き用のバッチとして即座にフラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    clip,
+                    BatchType::Punchout,
+                );
+
+                Pipeline::push_front_instance(e, view.render_data, &params);
+
+                current_batch_type = BatchType::Normal;
+                last_clip = Some(clip);
+
+                continue;
+            }
+
+            // 外部テクスチャ
+            let is_external_texture = masks.at(e).has_external_texture_content();
+
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                has_external_texture = is_external_texture;
+            }
+
+            if is_external_texture {
+                // 既存UIインスタンスをフラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    last_clip.unwrap_or_default(),
+                    current_batch_type,
+                );
+
+                Pipeline::push_external_texture_instance(
+                    e,
+                    view.render_data,
+                    &params,
+                    deps.narrow(),
+                );
+
+                // テクスチャが固有に切り替わるため独立してバッチをフラッシュ
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    clip,
+                    BatchType::Normal,
+                );
+
+                Pipeline::push_static_front_instance(e, view.render_data, &params);
+
+                Pipeline::flush_batch(
+                    &mut view.render_data.batches,
+                    view.render_data.instances.len(),
+                    &mut last_flushed_offset,
+                    clip,
+                    BatchType::Normal,
+                );
+
+                last_clip = Some(clip);
+
+                continue;
+            }
+
+            // 一般要素
+            if let Some(prev_clip) = last_clip {
+                if clip != prev_clip {
+                    Pipeline::flush_batch(
+                        &mut view.render_data.batches,
+                        view.render_data.instances.len(),
+                        &mut last_flushed_offset,
+                        prev_clip,
+                        current_batch_type,
+                    );
+
+                    last_clip = Some(clip);
+
+                    #[cfg(feature = "trace-lifecycle")]
+                    {
+                        has_normal_entity = true;
+                    }
+                }
+            } else {
+                last_clip = Some(clip);
+            }
+
+            // 背景色
+            let has_bg = visual.bg_color.is_some()
+                || visual.bg_gradient.is_some()
+                || visual.border_color.is_some()
+                || visual.shadow_params.is_some();
+
+            if has_bg {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_background = has_bg;
+                }
+                Pipeline::push_background_instance(e, view.render_data, &params, visual);
+            }
+
+            let is_external_mask = masks.at(e).has_external_mask_content();
+
+            if is_external_mask {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_external_mask = true;
+                }
+
+                Pipeline::push_external_mask_instance(e, view, &params, visual, deps.narrow());
+            }
+
+            // 選択ハイライト背景
+            if let Some(sel_rects) = deps.edit_selected_rects.find(e) {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_selection_highlight = true;
+                }
+
+                let auto_wrap = deps.render_visuals.auto_wrap(e);
+                let content_width =
+                    rect.width - border.right - border.left - padding.right - padding.left;
+                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+
+                let buffer = SystemStore::get_or_create_text_buffer(
+                    e,
+                    max_width_opt,
+                    deps.sys_text_buffers,
+                    || {
+                        let text = deps.cont_texts.at(e);
+                        let font = deps.render_visuals.font(e);
+                        let spans = deps.cont_text_spans.span(e);
+                        target.create_buffer(
+                            text,
+                            &font,
+                            flex.text_align,
+                            max_width_opt,
+                            auto_wrap,
+                            spans,
+                        )
+                    },
+                );
+
+                let align_offset =
+                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
+
+                Pipeline::push_selection_highlight_instances(
+                    e,
+                    view.render_data,
+                    &params,
+                    align_offset,
+                    sel_rects,
+                    visual,
+                );
+            }
+
+            // テキスト
+            let is_text = masks.at(e).has_text_content();
+            if is_text {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_text = is_text;
+                }
+
+                let auto_wrap = deps.render_visuals.auto_wrap(e);
+                let content_width =
+                    rect.width - border.right - border.left - padding.right - padding.left;
+                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+
+                let spans = deps.cont_text_spans.span(e);
+
+                let buffer = SystemStore::get_or_create_text_buffer(
+                    e,
+                    max_width_opt,
+                    deps.sys_text_buffers,
+                    || {
+                        let text = deps.cont_texts.at(e);
+                        let font = deps.render_visuals.font(e);
+                        target.create_buffer(
+                            text,
+                            &font,
+                            flex.text_align,
+                            max_width_opt,
+                            auto_wrap,
+                            spans,
+                        )
+                    },
+                );
+
+                let align_offset =
+                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
+
+                let resolved_color = Pipeline::resolve_text_color(e, visual, deps.narrow());
+
+                Pipeline::push_text_background_instances(
+                    e,
+                    view.render_data,
+                    &params,
+                    &buffer,
+                    spans,
+                    align_offset,
+                );
+
+                Pipeline::push_text_metric_instances(
+                    e,
+                    view,
+                    &params,
+                    &buffer,
+                    resolved_color,
+                    align_offset,
+                    target.into(),
+                    deps.narrow(),
+                );
+
+                Pipeline::push_text_front_instances(
+                    e,
+                    view.render_data,
+                    &params,
+                    spans,
+                    &buffer,
+                    align_offset,
+                    resolved_color,
+                );
+            }
+
+            // インプット要素のキャレット
+            let is_input = masks.at(e).has_input_content();
+            let is_focused = deps.event_interaction_states.focused == Some(e);
+
+            #[cfg(feature = "trace-lifecycle")]
+            {
+                has_caret = is_input && is_focused;
+            }
+
+            if is_input && is_focused {
+                Pipeline::push_caret_instance(
+                    e,
+                    view.render_data,
+                    &params,
+                    flex,
+                    visual,
+                    deps.narrow(),
+                );
+            }
+
+            // 通常要素（テキスト以外）の背景マウントは親ループですでに has_bg が完了しているため不要
+            // 背景指定がない場合でもボーダー単体描画等が必要な場合はフォールバック
+            if !is_text && !has_bg && !is_external_mask {
+                #[cfg(feature = "trace-lifecycle")]
+                {
+                    has_fallback_border = !is_text && !has_bg;
+                }
+                Pipeline::push_fallback_border_instance(e, view.render_data, &params);
+            }
+        }
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::CollectDate(InstanceKinds {
+                has_external_visual_ready,
+                has_external_texture,
+                has_external_mask,
+                has_normal_entity,
+                has_selection_highlight,
+                has_background,
+                has_text,
+                has_fallback_border,
+                has_caret
+            }),
+            data: Some(Arc::new(RendererViewTrace {
+                render_data: view.render_data.clone(),
+                mask_atlas: view.atlases.mask_atlas.clone(),
+                color_atlas: view.atlases.color_atlas.clone(),
+                user_atlas: view.atlases.user_atlas.clone(),
+                text_cache: view.atlases.text_cache.clone(),
+                user_mask_cache: view.atlases.user_mask_cache.clone(),
+            })),
+            add: Some("The fact that this is recorded means that Atlas has been cleared."),
+        });
+
+        let instances_len = view.render_data.instances.len();
+        let scissor_rect = last_clip.unwrap_or_default();
+
+        Pipeline::flush_batch(
+            &mut view.render_data.batches,
+            instances_len,
+            &mut last_flushed_offset,
+            scissor_rect,
+            current_batch_type,
+        );
+
+        #[cfg(feature = "trace-lifecycle")]
+        trace_lifecycle!(None, debug, || MichiuTrace::PrepareRender {
+            stage: RenderStage::FlushBatch(FlatBufferTrace {
+                instances_len,
+                last_flushed_offset,
+                scissor_rect,
+                batch_type: current_batch_type
+            }),
+            data: None,
+            add: Some("RendererViewTrace refers to RenderStage::CollectDate.")
+        });
+    }
+
+    // 溜まっているインスタンスを DrawBatch としてフラッシュ
+    #[inline]
+    pub(crate) fn flush_batch(
+        batches: &mut Vec<DrawBatch>,
+        instances_len: usize,
+        last_flushed_offset: &mut usize,
+        scissor_rect: LayoutRect,
+        batch_type: BatchType,
+    ) {
+        let count = instances_len - *last_flushed_offset;
+        if count == 0 {
+            return;
+        }
+
+        batches.push(DrawBatch {
+            scissor_rect,
+            instance_offset: *last_flushed_offset,
+            instance_count: count,
+            batch_type,
+        });
+
+        // 次のバッチのために、現在の末尾位置を記録しておく
+        *last_flushed_offset = instances_len;
+    }
+
+    pub(crate) fn text_size_to_align_offset(
+        id: Entity,
+        params: &CommonParameters,
+        buffer: &Buffer,
+        flex: &FlexLayout,
+        deps: ViewRef<ContInputs>,
+    ) -> LayoutPoint {
+        let text_size = if let Some(c) = deps.unpack().find(id) {
+            if let Some(l) = c.last_layout {
+                // コンテンツが存在し前回のレイアウトもある場合
+                TextLayoutSize::new(l.width, l.height, Some(c.is_multiline))
+            } else {
+                // コンテンツはあるがレイアウトがない場合
+                SysTextEngine::get_layout_size(buffer).set_multiline(Some(c.is_multiline))
+            }
+        } else {
+            // コンテンツ自体が存在しない場合
+            SysTextEngine::get_layout_size(buffer).set_multiline(Some(false))
+        };
+
+        params
+            .geom
+            .calc_align_offset(text_size, flex.text_align, flex.align_items)
+    }
+
+    /// 指定された要素に含まれるすべての文字をアトラスにキャッシュ
+    /// このフレームでアトラスの一括クリアが起きた場合は true
+    #[inline]
+    pub(crate) fn scan_and_register_entity_glyphs(
+        view: &mut RendererView,
+        buffer: &Buffer,
+        mut target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(WindowScaleFactor, DebugStore)>,
+    ) -> bool {
+        let (scale, debug) = deps.unpack();
+        let mut atlas_cleared = false;
+
+        // レイアウト結果からグリフを直接取り出してキャッシュ
+        for run in buffer.layout_runs() {
+            for glyph in run.glyphs {
+                let offset = (glyph.x_offset, glyph.y_offset);
+                let physical = glyph.physical(offset, scale.0);
+                let (_, cleared) =
+                    target.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
+                if cleared {
+                    atlas_cleared = true;
+                }
+            }
+        }
+
+        atlas_cleared
+    }
+
+    #[inline]
+    pub(crate) fn resolve_text_color(
+        id: Entity,
+        visual: &VisualProperty,
+        deps: ViewRef<ContInputs>,
+    ) -> Color {
+        // 通常のテキスト色
+        let default_color = visual.text_color.unwrap_or(Color::WHITE);
+
+        // そもそも入力コンポーネントを持っていないなら通常色を返して終了
+        let Some(input) = deps.unpack().find(id) else {
+            return default_color;
+        };
+
+        // IME変換中かどうか
+        let is_ime_active = input
+            .ime_state
+            .as_ref()
+            .is_some_and(|ime| !ime.composition_text.is_empty());
+
+        // テキストが空 かつ IME非アクティブならプレースホルダー色を採用
+        if input.text_empty() && !is_ime_active {
+            input
+                .placeholder_color
+                .unwrap_or(Color::rgb_f32(0.5, 0.5, 0.5))
+        } else {
+            default_color
+        }
+    }
+}

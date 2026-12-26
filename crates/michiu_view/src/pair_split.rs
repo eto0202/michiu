@@ -77,7 +77,7 @@ pub struct RefPair<L, R>(PhantomData<(L, R)>);
 // MutPair (L: Mut, R: Mut)
 // ============================================================================
 
-impl<L: MutTarget, R: MutTarget> RefTarget for MutPair<L, R> {
+unsafe impl<L: MutTarget, R: MutTarget> RefTarget for MutPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
         = (L::Refs<'a>, R::Refs<'a>)
@@ -92,7 +92,7 @@ impl<L: MutTarget, R: MutTarget> RefTarget for MutPair<L, R> {
         (L::refs_to_ptrs(refs.0), R::refs_to_ptrs(refs.1))
     }
 }
-impl<L: MutTarget, R: MutTarget> MutTarget for MutPair<L, R> {
+unsafe impl<L: MutTarget, R: MutTarget> MutTarget for MutPair<L, R> {
     type MutPtrs = (L::MutPtrs, R::MutPtrs);
     type MutRefs<'a>
         = (L::MutRefs<'a>, R::MutRefs<'a>)
@@ -148,7 +148,7 @@ impl<L: MutTarget, R: MutTarget + HasColMut<Col, I>, Col: MutTarget, I> HasColMu
 // MutRefPair (L: Mut, R: Ref)
 // ============================================================================
 
-impl<L: MutTarget, R: RefTarget> RefTarget for MutRefPair<L, R> {
+unsafe impl<L: MutTarget, R: RefTarget> RefTarget for MutRefPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
         = (L::Refs<'a>, R::Refs<'a>)
@@ -163,7 +163,7 @@ impl<L: MutTarget, R: RefTarget> RefTarget for MutRefPair<L, R> {
         (L::refs_to_ptrs(refs.0), R::refs_to_ptrs(refs.1))
     }
 }
-impl<L: MutTarget, R: RefTarget> MutTarget for MutRefPair<L, R> {
+unsafe impl<L: MutTarget, R: RefTarget> MutTarget for MutRefPair<L, R> {
     type MutPtrs = (L::MutPtrs, R::ConstPtrs);
     type MutRefs<'a>
         = (L::MutRefs<'a>, R::Refs<'a>)
@@ -211,7 +211,7 @@ impl<L: MutTarget + HasColMut<Col, I>, R: RefTarget, Col: MutTarget, I> HasColMu
 // RefMutPair (L: Ref, R: Mut)
 // ============================================================================
 
-impl<L: RefTarget, R: MutTarget> RefTarget for RefMutPair<L, R> {
+unsafe impl<L: RefTarget, R: MutTarget> RefTarget for RefMutPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
         = (L::Refs<'a>, R::Refs<'a>)
@@ -226,7 +226,7 @@ impl<L: RefTarget, R: MutTarget> RefTarget for RefMutPair<L, R> {
         (L::refs_to_ptrs(refs.0), R::refs_to_ptrs(refs.1))
     }
 }
-impl<L: RefTarget, R: MutTarget> MutTarget for RefMutPair<L, R> {
+unsafe impl<L: RefTarget, R: MutTarget> MutTarget for RefMutPair<L, R> {
     type MutPtrs = (L::ConstPtrs, R::MutPtrs);
     type MutRefs<'a>
         = (L::Refs<'a>, R::MutRefs<'a>)
@@ -274,7 +274,7 @@ impl<L: RefTarget, R: MutTarget + HasColMut<Col, I>, Col: MutTarget, I> HasColMu
 // RefPair (L: Ref, R: Ref)
 // ============================================================================
 
-impl<L: RefTarget, R: RefTarget> RefTarget for RefPair<L, R> {
+unsafe impl<L: RefTarget, R: RefTarget> RefTarget for RefPair<L, R> {
     type ConstPtrs = (L::ConstPtrs, R::ConstPtrs);
     type Refs<'a>
         = (L::Refs<'a>, R::Refs<'a>)

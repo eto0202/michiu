@@ -139,7 +139,7 @@
 //! the command asynchronously to the UI thread.
 //!
 //! ### 2. Updating Signals from Background Threads
-//! You can extract a [`SignalSender<T>`](crate::ui::MichiuTaskSender) from any [`WriteSignal<T>`].
+//! You can extract a [`SignalSender<T>`](crate::ui::SysTaskSender) from any [`WriteSignal<T>`].
 //! It can be moved into any worker thread to update reactive UI state directly:
 //!
 //! ```no_run
@@ -154,7 +154,7 @@
 //! ```
 //!
 //! ### 3. Arbitrary Context Tasks
-//! For broader mutations, acquire a [`MichiuTaskSender`](crate::ui::MichiuTaskSender) via [`Context::task_sender`].
+//! For broader mutations, acquire a [`SysTaskSender`](crate::ui::SysTaskSender) via [`Context::task_sender`].
 //! Closures sent through this sender are automatically boxed, scheduled for main-thread execution,
 //! and trigger an immediate event-loop wake-up:
 //!
@@ -176,7 +176,7 @@
 //!
 //! ## Registers an event-loop wakeup callback ([`Context::set_waker`]).
 //!
-//! This callback is automatically invoked whenever a background task is submitted via [`MichiuTaskSender`](crate::ui::MichiuTaskSender) or [`SignalSender`](crate::ui::SignalSender).
+//! This callback is automatically invoked whenever a background task is submitted via [`SysTaskSender`](crate::ui::SysTaskSender) or [`SignalSender`](crate::ui::SignalSender).
 //!
 //! ### Note (Automatic Setup)
 //! You **rarely need to call this manually**. When using [`MichiuAppBuilder`],
@@ -197,7 +197,7 @@
 //! ## Task Submission ([`Context::process_main_thread_tasks`])
 //! Drains and executes all pending closures sent from background threads on the UI thread.
 //!
-//! This executes tasks dispatched via [`MichiuTaskSender`](crate::ui::MichiuTaskSender) and updates signals sent via [`SignalSender`](crate::ui::SignalSender).
+//! This executes tasks dispatched via [`SysTaskSender`](crate::ui::SysTaskSender) and updates signals sent via [`SignalSender`](crate::ui::SignalSender).
 //!
 //! ### Automatic Processing
 //! Normally, this is executed automatically within [`MichiuApp::standard_handle_window_event`] upon receiving `WM_NULL`.

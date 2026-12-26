@@ -795,9 +795,9 @@ impl RenderData {
         self.entity_ids.clear();
     }
     #[inline]
-    pub fn push(&mut self, id: Entity, instance: QuadInstance) {
+    pub fn push(&mut self, e: Entity, instance: QuadInstance) {
         self.instances.push(instance);
-        self.entity_ids.push(id);
+        self.entity_ids.push(e);
     }
 }
 

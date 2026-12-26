@@ -1,4 +1,5 @@
 use super::*;
+use crate::*;
 use slotmap::SlotMap;
 
 // `RenderStore::mark_render_dirty` & `clear_render_dirty` の検証
@@ -24,8 +25,8 @@ fn test_mark_render_dirty_single_entity() {
     let mut sm = SlotMap::<Entity, ()>::with_key();
     let entity = sm.insert(());
 
-    let mut active_masks = ActiveMasksSecondary::default();
-    let mut dirty_entities = DirtyRenderEntitiesVec::default();
+    let mut active_masks = TopoMasks::default();
+    let mut dirty_entities = RenderDirtyEntities::default();
     active_masks.insert(entity, ComponentMask::default());
 
     RenderStore::mark_render_dirty(entity, &mut active_masks, &mut dirty_entities);
@@ -43,8 +44,8 @@ fn test_mark_render_dirty_deduplication() {
     let mut sm = SlotMap::<Entity, ()>::with_key();
     let entity = sm.insert(());
 
-    let mut active_masks = ActiveMasksSecondary::default();
-    let mut dirty_entities = DirtyRenderEntitiesVec::default();
+    let mut active_masks = TopoMasks::default();
+    let mut dirty_entities = RenderDirtyEntities::default();
     active_masks.insert(entity, ComponentMask::default());
 
     RenderStore::mark_render_dirty(entity, &mut active_masks, &mut dirty_entities);
@@ -59,8 +60,8 @@ fn test_clear_render_dirty() {
     let e1 = sm.insert(());
     let e2 = sm.insert(());
 
-    let mut active_masks = ActiveMasksSecondary::default();
-    let mut dirty_entities = DirtyRenderEntitiesVec::default();
+    let mut active_masks = TopoMasks::default();
+    let mut dirty_entities = RenderDirtyEntities::default();
 
     let mut mask = ComponentMask::default();
     mask.set(ComponentMask::STATE_QUEUED_RENDER);
@@ -83,8 +84,8 @@ fn test_clear_render_dirty_with_despawned_entity() {
     let live = sm.insert(());
     let dead = sm.insert(());
 
-    let mut active_masks = ActiveMasksSecondary::default();
-    let mut dirty_entities = DirtyRenderEntitiesVec::default();
+    let mut active_masks = TopoMasks::default();
+    let mut dirty_entities = RenderDirtyEntities::default();
 
     let mut mask = ComponentMask::default();
     mask.set(ComponentMask::STATE_QUEUED_RENDER);

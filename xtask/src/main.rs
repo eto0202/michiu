@@ -44,7 +44,7 @@ fn main() {
     files.push(("view_ref_split.rs".to_owned(), gen_view_ref_split()));
     files.push(("view_groups.rs".to_owned(), gen_view_groups()));
     files.push(("view_splits.rs".to_owned(), gen_view_splits()));
-    files.push(("dod_tasks.rs".to_owned(), gen_dod_tasks()));
+    files.push(("tasks.rs".to_owned(), gen_view_tasks()));
 
     if check_only {
         let mut dirty = false;
@@ -115,7 +115,7 @@ fn gen_mod_rs() -> String {
         s.push('\n');
     }
 
-    for single in ["view_ref_split", "view_groups", "view_splits", "dod_tasks"] {
+    for single in ["view_ref_split", "view_groups", "view_splits", "tasks"] {
         writeln!(s, "#[rustfmt::skip]").unwrap();
         writeln!(s, "mod {single};").unwrap();
     }
@@ -127,7 +127,7 @@ fn gen_mod_rs() -> String {
 // ============================================================================
 
 fn gen_view_target_tier(start: usize, end: usize) -> String {
-    let mut s = header("use crate::{MutTarget, RefTarget, ViewMut, ViewRef};\n");
+    let mut s = header("use crate::{MutTarget, RefTarget, ViewMut, ViewRef, __private::Sealed};\n");
 
     for n in start..=end {
         let ps = idents("P", n);
@@ -176,7 +176,9 @@ fn gen_view_target_tier(start: usize, end: usize) -> String {
         writeln!(
             s,
             "\
-impl<{rb}> RefTarget for {tup_p} {{
+impl<{ps_list}> Sealed for {tup_p} {{}}
+
+unsafe impl<{rb}> RefTarget for {tup_p} {{
     type ConstPtrs = {const_ptrs};
     type Refs<'a> = {refs_lt} where Self: 'a;
 
@@ -191,7 +193,7 @@ impl<{rb}> RefTarget for {tup_p} {{
     }}
 }}
 
-impl<{mb}> MutTarget for {tup_p} {{
+unsafe impl<{mb}> MutTarget for {tup_p} {{
     type MutPtrs = {mut_ptrs};
     type MutRefs<'a> = {mut_refs_lt} where Self: 'a;
 
@@ -224,7 +226,8 @@ impl<'a, {fmb}> From<{mut_args}> for ViewMut<'a, {tup_p}> {{
         unsafe {{ Self::from_ptrs({ptr_from_muts}) }}
     }}
 }}
-",
+            ",
+            ps_list = ps.join(", "),
             rb = ref_bounds.join(", "),
             mb = mut_bounds.join(", "),
             const_ptrs = tuple(&const_ptrs),
@@ -829,12 +832,12 @@ where
 }
 
 // ============================================================================
-// 8. generate_dod_tasks -> dod_tasks.rs
+// 8. generate_view_tasks -> view_tasks.rs
 // ============================================================================
 
-fn gen_dod_tasks() -> String {
+fn gen_view_tasks() -> String {
     let mut s = header(
-        "use crate::{\n    ViewMut, ViewRef,\n    split::{TagMut, TagRef},\n    store::{BorrowAccessSpec, DodBorrowOutput, DodTask, FetchMut, FetchRef, RangeNode},\n};\n",
+        "use crate::{\n    ViewMut, ViewRef,\n    split::{TagMut, TagRef},\n    store::{BorrowAccessSpec, BorrowOutput, Task, FetchMut, FetchRef, RangeNode},\n};\n",
     );
 
     for n in 1..=4 {
@@ -904,7 +907,7 @@ where
     const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[{ranges}];
 }}
 
-impl<Store, F, Out, {params}> DodTask<Store, {tup_tags}, {tup_paths}, Out> for F
+impl<Store, F, Out, {params}> Task<Store, {tup_tags}, {tup_paths}, Out> for F
 where
     F: for<'a> FnMut({fn_args}) -> Out,
     {bounds},
@@ -918,7 +921,7 @@ where
     }}
 }}
 
-impl<'a, Store, {params}> DodBorrowOutput<'a, Store, {tup_tags}, {tup_paths}> for {out_ty}
+impl<'a, Store, {params}> BorrowOutput<'a, Store, {tup_tags}, {tup_paths}> for {out_ty}
 where
     {bounds},
 {{

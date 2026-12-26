@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use super::*;
+use crate::*;
+use michiu_view::{ViewMut, ViewRef};
 use slotmap::SlotMap;
 use smallvec::SmallVec;
 use std::time::Duration;
@@ -8,12 +10,12 @@ use taffy::{Style, TraversePartialTree};
 
 struct TestFixture {
     entities: SlotMap<Entity, ()>,
-    taffy_tree: TaffyTreeEntity,
-    taffy_nodes: TaffyNodesSecondary,
-    active_masks: ActiveMasksSecondary,
-    parents: ParentsSecondary,
-    children: ChildrenSecondary,
-    dirty_entities: DirtyLayoutEntitiesVec,
+    taffy_tree: LayoutTaffyTree,
+    taffy_nodes: LayoutTaffyNodes,
+    active_masks: TopoMasks,
+    parents: TopoParents,
+    children: TopoChildren,
+    dirty_entities: LayoutDirtyEntities,
     debug: DebugStore,
 }
 
@@ -21,12 +23,12 @@ impl TestFixture {
     fn new() -> Self {
         Self {
             entities: SlotMap::with_key(),
-            taffy_tree: TaffyTreeEntity::new(),
-            taffy_nodes: TaffyNodesSecondary::default(),
-            active_masks: ActiveMasksSecondary::default(),
-            parents: ParentsSecondary::default(),
-            children: ChildrenSecondary::default(),
-            dirty_entities: DirtyLayoutEntitiesVec::default(),
+            taffy_tree: taffy::TaffyTree::new().into(),
+            taffy_nodes: LayoutTaffyNodes::default(),
+            active_masks: TopoMasks::default(),
+            parents: TopoParents::default(),
+            children: TopoChildren::default(),
+            dirty_entities: LayoutDirtyEntities::default(),
             debug: DebugStore::new(),
         }
     }
@@ -57,11 +59,11 @@ impl TestFixture {
 //
 // `test_resync_taffy_children_order_reorder`
 //  - 親ノードと複数の子ノード（A, B, C）を作成し、Taffy に初期登録。
-//  - `ChildrenSecondary` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
+//  - `TopoChildren` 側の順序を (C, A, B) に変更して `resync_taffy_children_order` を実行。
 //  - Taffy 側の `lay_taffy_tree.children(parent_node)` の順序が (C, A, B) に正確に同期されることを確認。
 //
 // test_resync_taffy_children_order_empty`
-//  - 子ノードが存在する状態から、`ChildrenSecondary` を空リストに変更して実行。
+//  - 子ノードが存在する状態から、`TopoChildren` を空リストに変更して実行。
 //  - Taffy 側の子ノードがすべてデタッチされ、0件になることを確認。
 
 #[test]
@@ -83,10 +85,8 @@ fn test_resync_taffy_children_order_reorder() {
 
     LayoutStore::resync_taffy_children_order(
         parent,
-        &f.children,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (&mut f.taffy_tree).into(),
+        (&f.children, &f.taffy_nodes, &f.debug).into(),
     );
 
     let taffy_children = f.taffy_tree.children(p_node).unwrap();
@@ -107,10 +107,8 @@ fn test_resync_taffy_children_order_empty() {
 
     LayoutStore::resync_taffy_children_order(
         parent,
-        &f.children,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (&mut f.taffy_tree).into(),
+        (&f.children, &f.taffy_nodes, &f.debug).into(),
     );
 
     assert_eq!(f.taffy_tree.child_count(p_node), 0);
@@ -143,12 +141,13 @@ fn test_mark_layout_dirty_propagation_to_ancestors() {
 
     LayoutStore::mark_layout_dirty(
         grandchild,
-        &mut f.active_masks,
-        &f.parents,
-        &mut f.dirty_entities,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (
+            &mut f.active_masks,
+            &mut f.dirty_entities,
+            &mut f.taffy_tree,
+        )
+            .into(),
+        (&f.parents, &f.taffy_nodes, &f.debug).into(),
     );
 
     // 孫の Taffy ノードが dirty 化されているか
@@ -190,12 +189,13 @@ fn test_mark_layout_dirty_early_break_on_already_dirty() {
 
     LayoutStore::mark_layout_dirty(
         grandchild,
-        &mut f.active_masks,
-        &f.parents,
-        &mut f.dirty_entities,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (
+            &mut f.active_masks,
+            &mut f.dirty_entities,
+            &mut f.taffy_tree,
+        )
+            .into(),
+        (&f.parents, &f.taffy_nodes, &f.debug).into(),
     );
 
     // child で探索が停止するため、キューには grandchild のみ入り、root は追加されない
@@ -222,7 +222,7 @@ fn test_clear_layout_dirty() {
     f.dirty_entities.push(e1);
     f.dirty_entities.push(e2);
 
-    LayoutStore::clear_layout_dirty(&mut f.active_masks, &mut f.dirty_entities);
+    LayoutStore::clear_layout_dirty((&mut f.active_masks, &mut f.dirty_entities).into());
 
     assert!(f.dirty_entities.is_empty());
     assert!(
@@ -238,8 +238,8 @@ fn test_clear_layout_dirty() {
 }
 
 // `test_flex_direction_and_text_align_lookup`
-//  - `FlexLayoutsSecondary::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
-//  - `ResolvedFlexSecondary::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
+//  - `LayoutFlexes::flex_direction(id)`: 登録済み時はその値、未登録時は `Default::default()`（Row等）が返ること。
+//  - `LayoutResolvedFlexes::text_algin(id)`: 登録済み時はその値、未登録時は `Default::default()` が返ること。
 //
 // `test_get_layout_mut_base_vs_interaction`
 //  - `ModTarget::Base` 指定時：`lay_base_basic` / `lay_flex` 側の参照が返ること。
@@ -284,8 +284,8 @@ fn setup_entity() -> (SlotMap<Entity, ()>, Entity) {
 fn test_flex_direction_and_text_align_lookup() {
     let (_sm, e) = setup_entity();
 
-    // FlexLayoutsSecondary::flex_direction
-    let mut flex_sec = FlexLayoutsSecondary::default();
+    // LayoutFlexes::flex_direction
+    let mut flex_sec = LayoutFlexes::default();
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::default());
 
     let fl = FlexLayout {
@@ -295,8 +295,8 @@ fn test_flex_direction_and_text_align_lookup() {
     flex_sec.insert(e, fl);
     assert_eq!(flex_sec.flex_direction(e), FlexDirection::Column);
 
-    // ResolvedFlexSecondary::text_algin
-    let mut res_flex = ResolvedFlexSecondary::default();
+    // LayoutResolvedFlexes::text_algin
+    let mut res_flex = LayoutResolvedFlexes::default();
     assert_eq!(res_flex.text_algin(e), TextAlign::default());
 
     let fl2 = FlexLayout {
@@ -310,19 +310,18 @@ fn test_flex_direction_and_text_align_lookup() {
 #[test]
 fn test_get_layout_mut_base_vs_interaction() {
     let (_sm, e) = setup_entity();
-    let mut lay_base_basic = BaseBasicLayoutsSecondary::default();
-    let mut lay_flex = FlexLayoutsSecondary::default();
-    let mut rnd_interaction = InteractionPropertiesSecondary::default();
+    let mut lay_base_basic = LayoutBaseBasics::default();
+    let mut lay_flex = LayoutFlexes::default();
+    let mut rnd_interaction = RenderInteractions::default();
 
     lay_base_basic.insert(e, BasicLayout::default());
     lay_flex.insert(e, FlexLayout::default());
 
-    // ModTarget::Base 指定時 -> BaseBasicLayoutsSecondary から取得
+    // ModTarget::Base 指定時 -> LayoutBaseBasics から取得
     let basic_base = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Base,
-        &mut lay_base_basic,
-        &mut rnd_interaction,
+        (&mut lay_base_basic, &mut rnd_interaction).into(),
     );
     basic_base.aspect_ratio = Some(1.5);
     assert_eq!(lay_base_basic.at(e).aspect_ratio, Some(1.5));
@@ -331,15 +330,17 @@ fn test_get_layout_mut_base_vs_interaction() {
     let basic_hover = LayoutStore::get_basic_layout_mut(
         e,
         ModTarget::Hovered,
-        &mut lay_base_basic,
-        &mut rnd_interaction,
+        (&mut lay_base_basic, &mut rnd_interaction).into(),
     );
     basic_hover.aspect_ratio = Some(2.0);
     assert!(rnd_interaction.contains_key(e));
 
     // FlexLayout: ModTarget::Base
-    let flex_base =
-        LayoutStore::get_flex_layout_mut(e, ModTarget::Base, &mut lay_flex, &mut rnd_interaction);
+    let flex_base = LayoutStore::get_flex_layout_mut(
+        e,
+        ModTarget::Base,
+        (&mut lay_flex, &mut rnd_interaction).into(),
+    );
     flex_base.flex_grow = 1.0;
     assert_eq!(lay_flex.at(e).flex_grow, 1.0);
 }
@@ -347,11 +348,11 @@ fn test_get_layout_mut_base_vs_interaction() {
 #[test]
 fn test_is_transition_currently_running() {
     let (_sm, e) = setup_entity();
-    let mut rnd_active_transitions = ActiveTransitionsSparse::default();
+    let mut rnd_active_transitions = RenderActiveTransitions::default();
 
     // 未登録時
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (false, false)
     );
 
@@ -366,7 +367,7 @@ fn test_is_transition_currently_running() {
     };
     rnd_active_transitions.insert(e, vec![t_width]);
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (true, false)
     );
 
@@ -381,7 +382,7 @@ fn test_is_transition_currently_running() {
     };
     rnd_active_transitions.insert(e, vec![t_height]);
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (false, true)
     );
 
@@ -396,7 +397,7 @@ fn test_is_transition_currently_running() {
     };
     rnd_active_transitions.insert(e, vec![t_size]);
     assert_eq!(
-        LayoutStore::is_transition_currently_running(e, &rnd_active_transitions),
+        LayoutStore::is_transition_currently_running(e, (&rnd_active_transitions).into()),
         (true, true)
     );
 }
@@ -433,21 +434,27 @@ fn test_length_to_px_and_edge_insets() {
 #[test]
 fn test_resolve_taffy_style_and_scrollbar() {
     let (_sm, e) = setup_entity();
-    let basic = BasicLayout {
+
+    let mut basic = LayoutResolvedBasics::default();
+    let flex = LayoutResolvedFlexes::default();
+    let mut bar_styles = ScrollbarStyles::default();
+    let debug = DebugStore::default();
+
+    let layout = BasicLayout {
         aspect_ratio: Some(16.0 / 9.0),
         ..Default::default()
     };
-
-    let flex = FlexLayout::default();
-    let mut bar_styles = ScrollbarStylesSparse::default();
+    basic.insert(e, layout);
 
     // スクロールバーなし
-    let style1 = LayoutStore::resolve_taffy_style(e, &basic, &flex, &bar_styles);
+    let deps = ViewRef::from((&basic, &flex, &bar_styles, &debug));
+    let style1 = LayoutStore::resolve_taffy_style(e, deps);
+
     assert_eq!(style1.aspect_ratio, Some(16.0 / 9.0));
     assert_eq!(style1.scrollbar_width, 0.0);
 
-    // ode::Layout のスクロールバー設定時
-    let s_style = crate::ScrollbarStyle {
+    // ScrollbarMode::Layout のスクロールバー設定時
+    let s_style = ScrollbarStyle {
         mode: ScrollbarMode::Layout,
         display: ScrollbarDisplay::Auto,
         width: 14.0,
@@ -459,42 +466,44 @@ fn test_resolve_taffy_style_and_scrollbar() {
     };
     bar_styles.insert(e, s_state);
 
-    let style2 = LayoutStore::resolve_taffy_style(e, &basic, &flex, &bar_styles);
+    let deps = ViewRef::from((&basic, &flex, &bar_styles, &debug));
+    let style2 = LayoutStore::resolve_taffy_style(e, deps);
+
     assert_eq!(style2.scrollbar_width, 14.0);
 }
 
 #[test]
 fn test_set_taffy_style_and_local_rect() {
     let (_sm, e) = setup_entity();
-    let debug = DebugStore::new();
 
-    let mut tree = TaffyTreeEntity::new();
-    let mut taffy_nodes = TaffyNodesSecondary::default();
-    let bar_styles = ScrollbarStylesSparse::default();
+    let mut tree: LayoutTaffyTree = taffy::TaffyTree::new().into();
+    let mut taffy_nodes = LayoutTaffyNodes::default();
+    let mut basic = LayoutResolvedBasics::default();
+    let mut flex = LayoutResolvedFlexes::default();
+    let bar_styles = ScrollbarStyles::default();
+    let debug = DebugStore::default();
 
     let node = tree.new_leaf(taffy::Style::default()).unwrap();
     taffy_nodes.insert(e, node);
 
-    let basic = BasicLayout {
+    let b_layout = BasicLayout {
         aspect_ratio: Some(2.0),
         ..Default::default()
     };
-    let flex = FlexLayout::default();
+    let f_layout = FlexLayout::default();
+
+    basic.insert(e, b_layout);
+    flex.insert(e, f_layout);
 
     // set_taffy_style の呼び出し
-    LayoutStore::set_taffy_style(
-        e,
-        &basic,
-        &flex,
-        &mut tree,
-        &taffy_nodes,
-        &bar_styles,
-        &debug,
-    );
+    let target = ViewMut::from(&mut tree);
+    let deps = ViewRef::from((&taffy_nodes, &basic, &flex, &bar_styles, &debug));
+    LayoutStore::set_taffy_style(e, target, deps);
+
     assert_eq!(tree.style(node).unwrap().aspect_ratio, Some(2.0));
 
     // レイアウト未計算時は ZERO が返る
-    let rect_before = LayoutStore::local_rect_from_taffy(e, &tree, &taffy_nodes);
+    let rect_before = LayoutStore::local_rect_from_taffy(e, (&tree, &taffy_nodes).into());
     assert_eq!(rect_before, LayoutRect::ZERO);
 
     // レイアウト計算後の座標・サイズが LayoutRect として取得できること
@@ -519,7 +528,7 @@ fn test_set_taffy_style_and_local_rect() {
     )
     .unwrap();
 
-    let rect_after = LayoutStore::local_rect_from_taffy(e, &tree, &taffy_nodes);
+    let rect_after = LayoutStore::local_rect_from_taffy(e, (&tree, &taffy_nodes).into());
     assert_eq!(rect_after.width, 300.0);
     assert_eq!(rect_after.height, 150.0);
 }

@@ -4,7 +4,8 @@
     clippy::too_many_arguments,
     clippy::too_many_lines,
     clippy::struct_excessive_bools,
-    clippy::doc_markdown
+    clippy::doc_markdown,
+    clippy::type_complexity
 )]
 
 //! # `michiu_ui`
@@ -393,6 +394,7 @@ mod bitmap;
 pub mod context;
 mod convert;
 pub mod entity;
+pub mod error;
 pub mod external;
 mod modifier;
 mod render;
@@ -410,6 +412,8 @@ pub use context::*;
 pub use convert::*;
 #[doc(inline)]
 pub use entity::*;
+#[doc(inline)]
+pub use error::*;
 #[doc(inline)]
 pub use external::*;
 #[doc(inline)]
@@ -451,7 +455,7 @@ pub mod prelude {
         m,
         modifier::Modifier,
         pipeline::{EventAction, TickType},
-        scrollbar::{ScrollbarDisplay, ScrollbarMode, ScrollbarStyle},
+        scrollbar_store::{ScrollbarDisplay, ScrollbarMode, ScrollbarStyle},
         signal::{ReadSignal, SignalId, WriteSignal},
         types::{
             AnimationCurve, Backdrop, BorderAlignment, BorderStyle, Color, CursorIcon, Display,
