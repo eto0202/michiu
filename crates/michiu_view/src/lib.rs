@@ -676,6 +676,7 @@ pub use michiu_view_macros::*;
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::private::Sealed;
     pub use crate::{
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
         pair_split::{MutRefPair, MutSource, RefSource},
@@ -744,6 +745,15 @@ unsafe impl<T: MutTarget + Sync> Sync for ViewMut<'_, T> {}
 // 単体カラム、およびタプルに対して実装される
 // ============================================================================
 
+mod private {
+    pub trait Sealed {}
+}
+impl private::Sealed for () {}
+impl<L, R> private::Sealed for pair_split::RefPair<L, R> {}
+impl<L, R> private::Sealed for pair_split::MutPair<L, R> {}
+impl<L, R> private::Sealed for pair_split::MutRefPair<L, R> {}
+impl<L, R> private::Sealed for pair_split::RefMutPair<L, R> {}
+
 /// `ViewRef` の型パラメータとして指定可能なターゲット。
 ///
 /// | `T`（論理上の型） | `T::ConstPtrs`（内部ポインタ） | `T::Refs<'a>`（表に出る参照） |
@@ -751,7 +761,14 @@ unsafe impl<T: MutTarget + Sync> Sync for ViewMut<'_, T> {}
 /// | `Position`（単体） | `*const Position` | `&'a Position` |
 /// | `(Position, Velocity)` | `(*const Position, *const Velocity)` | `(&'a Position, &'a Velocity)` |
 /// | `()`（空タプル） | `()` | `()` |
-pub trait RefTarget: Sized {
+///
+/// # Safety
+/// 渡されるポインタ群が有効であり、`'a` の期間中エイリアス規約（Shared）を満たすこと。
+///
+/// ## `unsafe` と `+ private::Sealed` の理由
+/// 外部クレートが手書きで `impl RefTarget for Foo` を書いて `refs_to_ptrs` から不正なポインタを返すと、
+/// ユーザー側に `unsafe` ブロックを書かせずに safe Rust の範囲内で UB を踏める状態になるため。
+pub unsafe trait RefTarget: Sized + private::Sealed {
     /// 内部で保持する `*const` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type ConstPtrs: Copy;
     /// `unpack()` で返される実際の参照（またはそのタプル）。
@@ -774,7 +791,13 @@ pub trait RefTarget: Sized {
 /// | `Position`（単体） | `*mut Position` | `&'a mut Position` |
 /// | `(Position, Velocity)` | `(*mut Position, *mut Velocity)` | `(&'a mut Position, &'a mut Velocity)` |
 /// | `()`（空タプル） | `()` | `()` |
-pub trait MutTarget: RefTarget {
+///
+///  # Safety
+/// 渡されるポインタ群が有効であり、互いに重複せず、`'a` の期間中排他（Exclusive）であること。
+///
+/// ## `unsafe` と `+ private::Sealed` の理由
+/// [`RefTarget`] を参照。
+pub unsafe trait MutTarget: RefTarget {
     /// 内部で保持する `*mut` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type MutPtrs: Copy;
     /// `unpack()` で返される実際の可変参照（またはそのタプル）。
@@ -933,7 +956,7 @@ impl<T: RefTarget> Clone for ViewRef<'_, T> {
 // タプル
 // ============================================================================
 
-impl RefTarget for () {
+unsafe impl RefTarget for () {
     type ConstPtrs = ();
     type Refs<'a>
         = ()
@@ -946,7 +969,7 @@ impl RefTarget for () {
     #[inline(always)]
     fn refs_to_ptrs((): Self::Refs<'_>) -> Self::ConstPtrs {}
 }
-impl MutTarget for () {
+unsafe impl MutTarget for () {
     type MutPtrs = ();
     type MutRefs<'a>
         = ()

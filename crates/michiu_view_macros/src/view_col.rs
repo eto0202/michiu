@@ -22,7 +22,9 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 /// `#[derive(ViewStore)]` からも共通で利用する
 pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStream {
     quote! {
-        impl #root::RefTarget for #ty {
+        impl #root::Sealed for #ty {}
+
+        unsafe impl #root::RefTarget for #ty {
             type ConstPtrs = *const #ty;
             type Refs<'a> = &'a #ty where Self: 'a;
 
@@ -37,7 +39,7 @@ pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStrea
             }
         }
 
-        impl #root::MutTarget for #ty {
+        unsafe impl #root::MutTarget for #ty {
             type MutPtrs = *mut #ty;
             type MutRefs<'a> = &'a mut #ty where Self: 'a;
 

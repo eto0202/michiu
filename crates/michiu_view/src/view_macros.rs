@@ -32,7 +32,9 @@
 macro_rules! impl_view_target {
     ($($Ty:ty),* $(,)?) => {
         $(
-            impl $crate::__private::RefTarget for $Ty {
+            impl $crate::__private::Sealed for $Ty {}
+
+            unsafe impl $crate::__private::RefTarget for $Ty {
                 type ConstPtrs = *const $Ty;
                 type Refs<'a> = &'a $Ty where Self: 'a;
 
@@ -46,7 +48,7 @@ macro_rules! impl_view_target {
                 }
             }
 
-            impl $crate::__private::MutTarget for $Ty {
+            unsafe impl $crate::__private::MutTarget for $Ty {
                 type MutPtrs = *mut $Ty;
                 type MutRefs<'a> = &'a mut $Ty where Self: 'a;
 

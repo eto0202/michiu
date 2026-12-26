@@ -127,7 +127,7 @@ fn gen_mod_rs() -> String {
 // ============================================================================
 
 fn gen_view_target_tier(start: usize, end: usize) -> String {
-    let mut s = header("use crate::{MutTarget, RefTarget, ViewMut, ViewRef};\n");
+    let mut s = header("use crate::{MutTarget, RefTarget, ViewMut, ViewRef, __private::Sealed};\n");
 
     for n in start..=end {
         let ps = idents("P", n);
@@ -176,7 +176,9 @@ fn gen_view_target_tier(start: usize, end: usize) -> String {
         writeln!(
             s,
             "\
-impl<{rb}> RefTarget for {tup_p} {{
+impl<{ps_list}> Sealed for {tup_p} {{}}
+
+unsafe impl<{rb}> RefTarget for {tup_p} {{
     type ConstPtrs = {const_ptrs};
     type Refs<'a> = {refs_lt} where Self: 'a;
 
@@ -191,7 +193,7 @@ impl<{rb}> RefTarget for {tup_p} {{
     }}
 }}
 
-impl<{mb}> MutTarget for {tup_p} {{
+unsafe impl<{mb}> MutTarget for {tup_p} {{
     type MutPtrs = {mut_ptrs};
     type MutRefs<'a> = {mut_refs_lt} where Self: 'a;
 
@@ -224,7 +226,8 @@ impl<'a, {fmb}> From<{mut_args}> for ViewMut<'a, {tup_p}> {{
         unsafe {{ Self::from_ptrs({ptr_from_muts}) }}
     }}
 }}
-",
+            ",
+            ps_list = ps.join(", "),
             rb = ref_bounds.join(", "),
             mb = mut_bounds.join(", "),
             const_ptrs = tuple(&const_ptrs),
