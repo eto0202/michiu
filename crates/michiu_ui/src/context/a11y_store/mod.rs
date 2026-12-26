@@ -123,29 +123,29 @@ view_cols! {
 }
 
 #[derive(ViewStore)]
-pub struct AccessibilityStore {
-    pub(crate) acce_worker_sender: A11yWorkerSender,
-    pub(crate) acce_buffer: A11yBuffer,
-    pub(crate) acce_adapter: A11yAdapter,
-    pub(crate) acce_is_active: A11yIsActive,
-    pub(crate) acce_accessibility: A11yNodes,
+pub struct A11yStore {
+    pub(crate) a11y_worker_sender: A11yWorkerSender,
+    pub(crate) a11y_buffer: A11yBuffer,
+    pub(crate) a11y_adapter: A11yAdapter,
+    pub(crate) a11y_is_active: A11yIsActive,
+    pub(crate) a11y_nodes: A11yNodes,
 }
-impl Default for AccessibilityStore {
+impl Default for A11yStore {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AccessibilityStore {
+impl A11yStore {
     #[inline]
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            acce_worker_sender: None.into(),
-            acce_buffer: None.into(),
-            acce_adapter: None.into(),
-            acce_is_active: Arc::new(AtomicBool::new(false)).into(),
-            acce_accessibility: A11yNodes(SparseSecondaryMap::new()),
+            a11y_worker_sender: None.into(),
+            a11y_buffer: None.into(),
+            a11y_adapter: None.into(),
+            a11y_is_active: Arc::new(AtomicBool::new(false)).into(),
+            a11y_nodes: A11yNodes(SparseSecondaryMap::new()),
         }
     }
 
@@ -153,19 +153,19 @@ impl AccessibilityStore {
     #[must_use]
     pub(crate) fn with_capacity(c: &CapacityConfig) -> Self {
         Self {
-            acce_accessibility: A11yNodes(SparseSecondaryMap::with_capacity(c.acce_accessibility)),
+            a11y_nodes: A11yNodes(SparseSecondaryMap::with_capacity(c.a11y_nodes)),
             ..Default::default()
         }
     }
 
     #[inline]
     pub(crate) fn clear(&mut self) {
-        self.acce_accessibility.clear();
+        self.a11y_nodes.clear();
     }
 
     #[inline]
     pub(crate) fn despawn(&mut self, id: Entity) {
-        self.acce_accessibility.remove(id);
+        self.a11y_nodes.remove(id);
     }
 
     #[inline]
@@ -175,63 +175,63 @@ impl AccessibilityStore {
         let activation_handler = MichiuActivationHandler(Arc::clone(&is_active));
 
         Self {
-            acce_worker_sender: A11yWorkerSender(None),
-            acce_buffer: A11yBuffer(Some(Vec::with_capacity(128))),
-            acce_adapter: A11yAdapter(Some(SubclassingAdapter::new(
+            a11y_worker_sender: A11yWorkerSender(None),
+            a11y_buffer: A11yBuffer(Some(Vec::with_capacity(128))),
+            a11y_adapter: A11yAdapter(Some(SubclassingAdapter::new(
                 hwnd,
                 activation_handler,
                 MichiuActionHandler::new(sys_task_sender),
             ))),
-            acce_is_active: A11yIsActive(is_active),
-            acce_accessibility: A11yNodes(SparseSecondaryMap::new()),
+            a11y_is_active: A11yIsActive(is_active),
+            a11y_nodes: A11yNodes(SparseSecondaryMap::new()),
         }
     }
 
     #[inline]
     #[must_use]
-    pub fn acce_accessibility(&self) -> &A11yNodes {
-        &self.acce_accessibility
+    pub fn a11y_nodes(&self) -> &A11yNodes {
+        &self.a11y_nodes
     }
     #[inline]
     #[must_use]
-    pub fn acce_adapter(&self) -> Option<&SubclassingAdapter> {
-        self.acce_adapter.as_ref()
+    pub fn a11y_adapter(&self) -> Option<&SubclassingAdapter> {
+        self.a11y_adapter.as_ref()
     }
     #[inline]
     #[must_use]
-    pub fn acce_buffer(&self) -> Option<&Vec<NodeSnapshot>> {
-        self.acce_buffer.as_ref()
+    pub fn a11y_buffer(&self) -> Option<&Vec<NodeSnapshot>> {
+        self.a11y_buffer.as_ref()
     }
     #[inline]
     #[must_use]
-    pub fn acce_is_active(&self) -> &Arc<AtomicBool> {
-        &self.acce_is_active
+    pub fn a11y_is_active(&self) -> &Arc<AtomicBool> {
+        &self.a11y_is_active
     }
     #[inline]
     #[must_use]
-    pub fn acce_worker_sender(&self) -> Option<&Sender<AccessibilitySnapshot>> {
-        self.acce_worker_sender.as_ref()
+    pub fn a11y_worker_sender(&self) -> Option<&Sender<AccessibilitySnapshot>> {
+        self.a11y_worker_sender.as_ref()
     }
 
     #[inline]
-    pub fn acce_accessibility_mut(&mut self) -> &mut A11yNodes {
-        &mut self.acce_accessibility
+    pub fn a11y_nodes_mut(&mut self) -> &mut A11yNodes {
+        &mut self.a11y_nodes
     }
     #[inline]
-    pub fn acce_adapter_mut(&mut self) -> &mut Option<SubclassingAdapter> {
-        &mut self.acce_adapter
+    pub fn a11y_adapter_mut(&mut self) -> &mut Option<SubclassingAdapter> {
+        &mut self.a11y_adapter
     }
     #[inline]
-    pub fn acce_buffer_mut(&mut self) -> &mut Option<Vec<NodeSnapshot>> {
-        &mut self.acce_buffer
+    pub fn a11y_buffer_mut(&mut self) -> &mut Option<Vec<NodeSnapshot>> {
+        &mut self.a11y_buffer
     }
     #[inline]
-    pub fn acce_is_active_mut(&mut self) -> &mut Arc<AtomicBool> {
-        &mut self.acce_is_active
+    pub fn a11y_is_active_mut(&mut self) -> &mut Arc<AtomicBool> {
+        &mut self.a11y_is_active
     }
     #[inline]
-    pub fn acce_worker_sender_mut(&mut self) -> &mut Option<Sender<AccessibilitySnapshot>> {
-        &mut self.acce_worker_sender
+    pub fn a11y_worker_sender_mut(&mut self) -> &mut Option<Sender<AccessibilitySnapshot>> {
+        &mut self.a11y_worker_sender
     }
 }
 

@@ -1,27 +1,28 @@
 use crate::{
-    A11yNodes, AccessibilitySnapshot, AccessibilityStore, ComponentMask, ContInputs, ContTexts,
+    A11yNodes, AccessibilitySnapshot, A11yStore, ComponentMask, ContInputs, ContTexts,
     ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventListeners, LayoutBasics,
     LayoutResolvedBasics, MichiuSoA, NodeSnapshot, OutRects, Overflow, ROOT_ID, SysTaskSender,
     TopoChildren, TopoMasks,
 };
 use accesskit::{Action, Node, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
+use michiu_view::{ViewRef, view_fn};
 use std::sync::{
     Arc,
     atomic::Ordering,
     mpsc::{Receiver, channel},
 };
 
-impl AccessibilityStore {
+impl A11yStore {
     #[inline]
     #[must_use]
     pub(crate) fn is_active(&self) -> bool {
-        self.acce_is_active.load(Ordering::Acquire)
+        self.a11y_is_active.load(Ordering::Acquire)
     }
 
     /// 支援技術がアクティブかつワーカー未起動の場合にスレッドを立ち上げる
     #[inline]
     pub(crate) fn ensure_worker_spawned(&mut self, sys_task_sender: SysTaskSender) {
-        if !self.is_active() || self.acce_worker_sender.is_some() {
+        if !self.is_active() || self.a11y_worker_sender.is_some() {
             return;
         }
 
@@ -30,11 +31,11 @@ impl AccessibilityStore {
         std::thread::Builder::new()
             .name("michiu_accessibility_worker".into())
             .spawn(move || {
-                AccessibilityStore::worker_loop(to_worker_rx, sys_task_sender);
+                A11yStore::worker_loop(to_worker_rx, sys_task_sender);
             })
             .ok();
 
-        self.acce_worker_sender.0 = Some(to_worker_tx);
+        self.a11y_worker_sender.0 = Some(to_worker_tx);
     }
 
     /// `TreeUpdate` の構築とタスク送信
@@ -45,7 +46,7 @@ impl AccessibilityStore {
             if snapshot.nodes.is_empty() {
                 let buffer = snapshot.nodes;
                 let _ = task_sender.send(move |context| {
-                    context.acce.acce_buffer.0 = Some(buffer);
+                    context.a11y.a11y_buffer.0 = Some(buffer);
                 });
                 continue;
             }
@@ -193,13 +194,13 @@ impl AccessibilityStore {
 
             // メインスレッドへタスクとして送信
             let _ = task_sender.send(move |cx| {
-                if let Some(ref mut adapter) = cx.acce.acce_adapter.0
+                if let Some(ref mut adapter) = cx.a11y.a11y_adapter.0
                     && let Some(events) = adapter.update_if_active(|| update)
                 {
                     events.raise();
                 }
                 // 空バッファを返却して次回フレームで再利用
-                cx.acce.acce_buffer.0 = Some(buffer);
+                cx.a11y.a11y_buffer.0 = Some(buffer);
             });
         }
     }
@@ -207,7 +208,7 @@ impl AccessibilityStore {
     /// 再利用可能なバッファを取り出す（存在しなければ新規確保）
     #[inline]
     pub(crate) fn take_buffer(&mut self) -> Vec<NodeSnapshot> {
-        self.acce_buffer
+        self.a11y_buffer
             .take()
             .unwrap_or_else(|| Vec::with_capacity(128))
     }
@@ -215,39 +216,46 @@ impl AccessibilityStore {
     /// スナップショットをワーカーへ送信
     #[inline]
     pub(crate) fn send_snapshot(&mut self, snapshot: AccessibilitySnapshot) {
-        if let Some(ref sender) = self.acce_worker_sender.0 {
+        if let Some(ref sender) = self.a11y_worker_sender.0 {
             let _ = sender.send(snapshot);
         }
     }
 
     /// `TreeUpdate` 用のデータ収集
     #[inline]
+    #[view_fn]
     pub(crate) fn build_accessibility_snapshot(
         buffer: &mut Vec<NodeSnapshot>,
-        id: Entity,
+        e: Entity,
         user_node: Option<Node>,
-        topo_children: &TopoChildren,
-        topo_active_masks: &TopoMasks,
-        evt_listeners: &EventListeners,
-        cont_text_contents: &ContTexts,
-        cont_input_contents: &ContInputs,
-        lay_basic: &LayoutBasics,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        out_rects: &OutRects,
-        acce_accessibility: &A11yNodes,
-        debug: &DebugStore,
+        deps: ViewRef<(
+            TopoChildren,
+            TopoMasks,
+            EventListeners,
+            ContTexts,
+            ContInputs,
+            LayoutBasics,
+            LayoutResolvedBasics,
+            OutRects,
+            A11yNodes,
+            DebugStore,
+        )>,
     ) {
-        let rect = out_rects.find_or_default(id, debug);
-        let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
+        let debug = deps.debug_store;
+        let rect = deps.out_rects.find_or_default(e, debug);
+        let basic = deps
+            .layout_resolved_basics
+            .find_or(e, &DEFAULT_BASIC, debug);
 
-        let children = topo_children
-            .find(id)
+        let children = deps
+            .topo_children
+            .find(e)
             .map_or_else(Vec::new, |children_small| {
                 children_small
                     .iter()
                     .copied()
                     .filter(|&c_id| {
-                        if let Some(c_basic) = lay_basic.find(c_id) {
+                        if let Some(c_basic) = deps.layout_basics.find(c_id) {
                             // Display::None または Hidden の子は A11y ツリーから除外
                             c_basic.display != Display::None
                                 && c_basic.content_visibility != ContentVisibility::Hidden
@@ -259,8 +267,8 @@ impl AccessibilityStore {
                     .collect()
             });
 
-        let mask = topo_active_masks.find_or_default(id, debug);
-        let listeners = evt_listeners.find(id);
+        let mask = deps.topo_masks.find_or_default(e, debug);
+        let listeners = deps.event_listeners.find(e);
 
         let is_pressed = mask.has(ComponentMask::STATE_PRESSED);
         let pressed = if is_pressed || listeners.is_some_and(|l| l.on_click.is_some()) {
@@ -320,18 +328,19 @@ impl AccessibilityStore {
         let is_hidden = display || is_content_hidden || rect.width == 0.0 || rect.height == 0.0;
         let scrollbar = mask.has(ComponentMask::STYLE_SCROLLBAR);
 
-        let base_node = acce_accessibility
-            .find(id)
+        let base_node = deps
+            .a11y_nodes
+            .find(e)
             .map(|f| f.clone().unwrap_or(Node::new(Role::Unknown)));
 
         // 指定がある場合はそれを、無い場合は自身のテキストコンテンツ、それもない場合は子要素のラベル
         let label = if let Some(node) = &base_node {
             node.label().map(|f| Arc::new(f.to_owned().into()))
         } else if mask.has_text_content() {
-            cont_text_contents.find(id).map(|t| Arc::new(t.0.clone()))
-        } else if let Some(children) = topo_children.find(id) {
+            deps.cont_texts.find(e).map(|t| Arc::new(t.0.clone()))
+        } else if let Some(children) = deps.topo_children.find(e) {
             children.iter().find_map(|c| {
-                cont_text_contents
+                deps.cont_texts
                     .find(*c)
                     .map(|text| Arc::new(text.0.clone()))
             })
@@ -347,7 +356,7 @@ impl AccessibilityStore {
         let value = if mask.has_input_content() {
             // 入力要素はデフォルトでフォーカス可能
             focused = Some(true);
-            if let Some(contents) = cont_input_contents.find(id) {
+            if let Some(contents) = deps.cont_inputs.find(e) {
                 if contents.numeric_only {
                     is_numeric = true;
                 } else if contents.mask_text.is_some() {
@@ -360,9 +369,9 @@ impl AccessibilityStore {
             } else {
                 None
             }
-        } else if let Some(children) = topo_children.find(id) {
+        } else if let Some(children) = deps.topo_children.find(e) {
             children.iter().find_map(|child| {
-                if let Some(contents) = cont_input_contents.find(*child) {
+                if let Some(contents) = deps.cont_inputs.find(*child) {
                     if contents.numeric_only {
                         is_numeric = true;
                     } else if contents.mask_text.is_some() {
@@ -394,7 +403,7 @@ impl AccessibilityStore {
         }
 
         buffer.push(NodeSnapshot {
-            id: id.into(),
+            id: e.into(),
             children,
             user_node,
             bounds: rect.into(),

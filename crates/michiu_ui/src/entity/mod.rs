@@ -1140,7 +1140,7 @@ impl Entity {
     pub fn a11y<M>(self, node: impl IntoOptionProp<Node, M>) -> Self {
         let prop = node.into_option_prop();
         self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
-            cx.acce.acce_accessibility.insert(id, val);
+            cx.a11y.a11y_nodes.insert(id, val);
             cx.topology
                 .topo_active_masks
                 .at_mut(id)
@@ -1187,7 +1187,7 @@ impl Entity {
     pub fn a11y_role<M>(self, role: impl IntoOptionProp<Role, M>) -> Self {
         let prop = role.into_option_prop();
         self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
-            cx.acce.acce_accessibility.insert(id, val.map(Node::new));
+            cx.a11y.a11y_nodes.insert(id, val.map(Node::new));
             cx.topology
                 .topo_active_masks
                 .at_mut(id)
@@ -1231,7 +1231,7 @@ impl Entity {
                 if let (Some(n), Some(l)) = (&mut node, label) {
                     n.set_label(l);
                 }
-                cx.acce.acce_accessibility.insert(id, node);
+                cx.a11y.a11y_nodes.insert(id, node);
                 cx.topology
                     .topo_active_masks
                     .at_mut(id)

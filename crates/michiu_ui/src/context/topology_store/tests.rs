@@ -593,7 +593,7 @@ struct FullStoreFixture {
     layouts: LayoutStore,
     renders: RenderStore,
     outputs: OutputStore,
-    acce: AccessibilityStore,
+    a11y: A11yStore,
     debug: DebugStore,
 }
 
@@ -610,7 +610,7 @@ impl FullStoreFixture {
             layouts: LayoutStore::default(),
             renders: RenderStore::default(),
             outputs: OutputStore::default(),
-            acce: AccessibilityStore::default(),
+            a11y: A11yStore::default(),
             debug: DebugStore::new(),
         }
     }
@@ -679,7 +679,7 @@ fn test_despawn_internal_recursive() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
-        &mut f.acce,
+        &mut f.a11y,
         &f.debug,
     );
 
@@ -724,7 +724,7 @@ fn test_replace_child() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
-        &mut f.acce,
+        &mut f.a11y,
         &f.debug,
     );
 
@@ -776,7 +776,7 @@ fn test_end_session() {
         &mut f.layouts,
         &mut f.renders,
         &mut f.outputs,
-        &mut f.acce,
+        &mut f.a11y,
         &f.debug,
     );
 

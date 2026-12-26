@@ -1,22 +1,22 @@
 use crate::{
-    AccessibilitySnapshot, AccessibilityStore, ActiveFocusTrigger, BatchType, BorderAlignment,
+    A11yBuffer, A11yStore, AccessibilitySnapshot, ActiveFocusTrigger, BatchType, BorderAlignment,
     BorderStyle, BoxSizing, Color, CommonParameters, ComponentMask, ContCutText, ContExternalMasks,
     ContExternalTextures, ContExternalVisuals, ContInputs, ContTextSpans, ContTexts, ContentStore,
     ContentVisibility, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, Display, DrawBatch,
     EdgeInsets, EditSelectedRects, Entity, EventAction, EventInteractionStates,
-    EventPendingActions, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX, InteractionState,
-    LayoutBasics, LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics,
-    LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA,
-    MichiuUiError, OptionTraceExt, OutClipRects, OutPrevClipRects, OutPrevRects, OutRects,
-    OutputStore, Pipeline, QuadInstance, ReactiveStore, RenderActiveExternalVisuals,
-    RenderBaseVisuals, RenderStore, RenderVisuals, RendererView, ResolvedGeometry, ScrollOffsets,
-    ScrollSizes, ScrollStore, ScrollbarStore, ScrollbarStyles, StateFlag, SysTextBuffers,
-    SysTextEngine, SystemStore, TaffyResultTraceExt, TextEditStore, TextLayoutSize, TickType,
-    TopoActiveEntities, TopoChildren, TopoEntities, TopoFlatDfsSequence, TopoMasks, TopoParents,
-    TopoSortedEntities, TopologyStore, TraceEventList, VisualProperty, WindowIsResized,
-    WindowLastSize, WindowScaleFactor, WindowStore, WindowVisibilityMargin, bind_context,
-    handle_on_active, handle_on_char_input, handle_on_disable, handle_on_file_dropped,
-    handle_on_ime, handle_on_select,
+    EventPendingActions, EventStore, FlexLayout, FocusStore, IDENTITY_MATRIX, LayoutBasics,
+    LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics, LayoutResolvedFlexes,
+    LayoutSize, LayoutStore, LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA, OutClipRects,
+    OutPrevClipRects, OutPrevRects, OutRects, OutputStore, Pipeline, QuadInstance, ReactiveStore,
+    RenderActiveExternalVisuals, RenderBaseVisuals, RenderStore, RenderVisuals, RendererView,
+    ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore, ScrollbarStyles,
+    StateFlag, SysTaskSender, SysTextBuffers, SysTextEngine, SystemStore, TaffyResultTraceExt,
+    TextEditStore, TextLayoutSize, TickType, TopoActiveEntities, TopoChildren, TopoEntities,
+    TopoFlatDfsSequence, TopoMasks, TopoParents, TopoSortedEntities, TopoTagRegistry,
+    TopologyStore, TraceEventList, VisualProperty, WindowIsResized, WindowLastSize,
+    WindowScaleFactor, WindowStore, WindowVisibilityMargin, bind_context, handle_on_active,
+    handle_on_char_input, handle_on_disable, handle_on_file_dropped, handle_on_ime,
+    handle_on_select,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{
@@ -832,24 +832,23 @@ impl Pipeline {
     pub(crate) fn handle_accessibility(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
-        if !cx.acce.is_active() {
+        if !borrow_ref!(cx, A11yStore).is_active() {
             return;
         }
 
-        cx.acce
-            .ensure_worker_spawned(cx.system.sys_task_sender.clone());
+        let sender = borrow_ref!(cx, SysTaskSender).unpack().clone();
+        borrow_mut!(cx, A11yStore).ensure_worker_spawned(sender);
 
-        let mut buffer = cx.acce.take_buffer();
+        let mut buffer = borrow_mut!(cx, A11yStore).take_buffer();
         buffer.clear();
 
         let mut i = 0;
-
-        while i < cx.topology.topo_flat_dfs_sequence.entities.len() {
-            let id = cx.topology.topo_flat_dfs_sequence.entities[i];
-            let subtree_size = cx.topology.topo_flat_dfs_sequence.subtree_sizes[i] as usize;
+        while i < borrow_ref!(cx, TopoFlatDfsSequence).entities.len() {
+            let e = borrow_ref!(cx, TopoFlatDfsSequence).entities[i];
+            let subtree_size = borrow_ref!(cx, TopoFlatDfsSequence).subtree_sizes[i] as usize;
 
             // 非表示チェック（Display::None または content-visibility: Hidden）
-            if let Some(layout) = cx.layouts.lay_basic.find(id) {
+            if let Some(layout) = borrow_ref!(cx, LayoutBasics).find(e) {
                 let is_display_none = layout.display == Display::None;
                 let is_content_hidden = layout.content_visibility == ContentVisibility::Hidden;
 
@@ -860,33 +859,19 @@ impl Pipeline {
                 }
             }
 
-            let inferences = cx.topology.topo_tag_registry.collect_a11y_inferences(id);
+            let inferences = borrow_ref!(cx, TopoTagRegistry).collect_a11y_inferences(e);
             let user_node = if inferences.is_empty() {
                 None
             } else {
                 let mut node = Node::new(Role::Unknown);
 
                 for inference in inferences {
-                    inference(cx, id.into(), &mut node);
+                    inference(cx, e.into(), &mut node);
                 }
                 Some(node)
             };
 
-            AccessibilityStore::build_accessibility_snapshot(
-                &mut buffer,
-                id,
-                user_node,
-                &cx.topology.topo_children,
-                &cx.topology.topo_active_masks,
-                &cx.events.evt_listeners,
-                &cx.contents.cont_text_contents,
-                &cx.contents.cont_input_contents,
-                &cx.layouts.lay_basic,
-                &cx.layouts.lay_resolved_basic,
-                &cx.outputs.out_rects,
-                &cx.acce.acce_accessibility,
-                &cx.debug,
-            );
+            A11yStore::build_accessibility_snapshot(&mut buffer, e, user_node, cx.borrow());
 
             // 次のノードへ
             i += 1;
@@ -894,19 +879,16 @@ impl Pipeline {
 
         // バッファが空ならワーカーへ送らずに保持して抜ける
         if buffer.is_empty() {
-            cx.acce.acce_buffer.0 = Some(buffer);
+            borrow_mut!(cx, A11yBuffer).0 = Some(buffer);
             return;
         }
 
-        let root_id = cx
-            .try_find_root()
-            .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
+        let root = cx.find_root();
+        let focused = cx.focused_entity();
 
-        let focused_id = cx.interacted_entity(InteractionState::Focused);
-
-        cx.acce.send_snapshot(AccessibilitySnapshot {
-            root_id: root_id.into(),
-            focused_id: focused_id.map(std::convert::Into::into),
+        borrow_mut!(cx, A11yStore).send_snapshot(AccessibilitySnapshot {
+            root_id: root.into(),
+            focused_id: focused.map(std::convert::Into::into),
             nodes: buffer,
         });
     }

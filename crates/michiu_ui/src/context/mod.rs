@@ -65,7 +65,7 @@
 //! | **Computation & Evaluation** | `layouts` | Base, current, and resolved layout measurements |
 //! | **Rendering & Output** | `renders` | Non-layout visual properties and animation states |
 //! | | `outputs` | Absolute coordinate caches across current and previous frames |
-//! | | `acce` | Node tree synchronized with AccessKit |
+//! | | `a11y` | Node tree synchronized with AccessKit |
 //! | **Diagnostics** | `debug` | Logs, profiling traces, and snapshot data for MichiuInspector |
 //!
 //! ---
@@ -123,7 +123,7 @@
 //! > Methods with the `_mut` suffix (which return raw mutable references to SoA buffers) completely bypass automatic dependency propagation and dirty-flag tracking.
 //! > Use these lower-level APIs only when fully aware of the engine's internal invariants to prevent entity ID desynchronization or broken lifecycle states.
 
-pub mod acce_store;
+pub mod a11y_store;
 pub mod config;
 pub mod content_store;
 pub mod debug_store;
@@ -139,7 +139,7 @@ pub mod system_store;
 pub mod topology_store;
 pub mod window_store;
 
-pub use acce_store::*;
+pub use a11y_store::*;
 pub use config::*;
 pub use content_store::*;
 pub use debug_store::*;
@@ -183,7 +183,7 @@ use windows::Win32::Foundation::HWND;
 /// | **Computation & Evaluation** | `layouts` | Base, current, and resolved layout measurements |
 /// | **Rendering & Output** | `renders` | Non-layout visual properties and animation states |
 /// | | `outputs` | Absolute coordinate caches across current and previous frames |
-/// | | `acce` | Node tree synchronized with AccessKit |
+/// | | `a11y` | Node tree synchronized with AccessKit |
 /// | **Diagnostics** | `debug` | Logs, profiling traces, and snapshot data for MichiuInspector |
 #[derive(ViewStore)]
 pub struct Context {
@@ -229,7 +229,7 @@ pub struct Context {
 
     /// Responsibilities & Stored Data: Node tree synchronized with AccessKit
     #[view(sub)]
-    pub(crate) acce: AccessibilityStore,
+    pub(crate) a11y: A11yStore,
 
     /// Responsibilities & Stored Data: Logs, profiling traces, and snapshot data for MichiuInspector
     #[view(sub)]
@@ -265,7 +265,7 @@ impl Context {
                 },
                 rx.into(),
             ),
-            acce: AccessibilityStore::new(),
+            a11y: A11yStore::new(),
             debug: DebugStore::new(),
         }
     }
@@ -293,7 +293,7 @@ impl Context {
             layouts: LayoutStore::with_capacity(capacity),
             renders: RenderStore::with_capacity(capacity),
             outputs: OutputStore::with_capacity(capacity),
-            acce: AccessibilityStore::with_capacity(capacity),
+            a11y: A11yStore::with_capacity(capacity),
             debug: DebugStore::new(),
         }
     }
@@ -336,7 +336,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn with_accessibility(mut self, hwnd: HWND) -> Self {
-        self.acce = AccessibilityStore::init(hwnd, self.system.sys_task_sender.clone());
+        self.a11y = A11yStore::init(hwnd, self.system.sys_task_sender.clone());
         self
     }
 
@@ -352,7 +352,7 @@ impl Context {
         self.events.clear();
         self.reactive.clear();
         self.window.clear();
-        self.acce.clear();
+        self.a11y.clear();
         self.system.clear();
     }
 
@@ -372,7 +372,7 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &mut self.acce,
+            &mut self.a11y,
             &self.debug,
         );
     }
@@ -418,8 +418,8 @@ impl Context {
         &self.outputs
     }
     #[inline]
-    pub fn acce_store(&self) -> &AccessibilityStore {
-        &self.acce
+    pub fn acce_store(&self) -> &A11yStore {
+        &self.a11y
     }
     #[inline]
     pub fn debug_store(&self) -> &DebugStore {
@@ -1615,7 +1615,7 @@ impl Context {
             layouts: &mut self.layouts,
             renders: &mut self.renders,
             outputs: &mut self.outputs,
-            acce: &mut self.acce,
+            a11y: &mut self.a11y,
             debug: &mut self.debug,
         }
     }
@@ -1632,7 +1632,7 @@ pub struct RawContext<'a> {
     pub layouts: &'a mut LayoutStore,
     pub renders: &'a mut RenderStore,
     pub outputs: &'a mut OutputStore,
-    pub acce: &'a mut AccessibilityStore,
+    pub a11y: &'a mut A11yStore,
     pub debug: &'a mut DebugStore,
 }
 

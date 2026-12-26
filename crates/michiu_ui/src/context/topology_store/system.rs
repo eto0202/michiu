@@ -1,5 +1,5 @@
 use crate::{
-    AccessibilityStore, ComponentMask, ContentStore, ContentVisibility, Context, DebugStore,
+    A11yStore, ComponentMask, ContentStore, ContentVisibility, Context, DebugStore,
     DfsSkippableIter, Entity, EventInteractionStates, EventStore, IDENTITY_MATRIX, LayoutBasics,
     LayoutDirtyEntities, LayoutFlexes, LayoutPoint, LayoutRect, LayoutStore, LayoutTaffyNodes,
     LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRects, OutRects, OutputStore,
@@ -156,7 +156,7 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        acce: &mut AccessibilityStore,
+        a11y: &mut A11yStore,
         debug: &DebugStore,
     ) {
         // Taffy ツリー側の同期（古いノードを外し、新しいノードをアタッチ）
@@ -180,7 +180,7 @@ impl TopologyStore {
         // 古い子要素（およびその子孫）を完全に安全デスポーン
         TopologyStore::despawn_internal(
             old_child, window, system, reactive, events, contents, topology, states, layouts,
-            renders, outputs, acce, debug,
+            renders, outputs, a11y, debug,
         );
 
         LayoutStore::mark_layout_dirty(
@@ -210,7 +210,7 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        acce: &mut AccessibilityStore,
+        a11y: &mut A11yStore,
         debug: &DebugStore,
     ) {
         if !topology.topo_entities.contains_key(id) {
@@ -257,7 +257,7 @@ impl TopologyStore {
             for child_id in children_list {
                 TopologyStore::despawn_internal(
                     child_id, window, system, reactive, events, contents, topology, states,
-                    layouts, renders, outputs, acce, debug,
+                    layouts, renders, outputs, a11y, debug,
                 );
             }
         }
@@ -273,7 +273,7 @@ impl TopologyStore {
         reactive.despawn(id);
         window.despawn(id);
         system.despawn(id);
-        acce.despawn(id);
+        a11y.despawn(id);
     }
 
     /// セッションのクリーンアップを実行
@@ -291,7 +291,7 @@ impl TopologyStore {
         layouts: &mut LayoutStore,
         renders: &mut RenderStore,
         outputs: &mut OutputStore,
-        acce: &mut AccessibilityStore,
+        a11y: &mut A11yStore,
         debug: &DebugStore,
     ) {
         // start_marker 以降に生成された要素をスキャン
@@ -309,7 +309,7 @@ impl TopologyStore {
             if has_no_parent && is_not_root {
                 TopologyStore::despawn_internal(
                     id, window, system, reactive, events, contents, topology, states, layouts,
-                    renders, outputs, acce, debug,
+                    renders, outputs, a11y, debug,
                 );
             }
         }
@@ -1130,7 +1130,7 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &mut self.acce,
+            &mut self.a11y,
             &self.debug,
         );
     }
@@ -1163,7 +1163,7 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &mut self.acce,
+            &mut self.a11y,
             &self.debug,
         );
     }
@@ -1183,7 +1183,7 @@ impl Context {
             &mut self.layouts,
             &mut self.renders,
             &mut self.outputs,
-            &mut self.acce,
+            &mut self.a11y,
             &self.debug,
         );
     }

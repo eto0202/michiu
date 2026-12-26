@@ -136,9 +136,9 @@ impl TopoTagRegistry {
     }
 
     #[inline]
-    pub(crate) fn collect_a11y_inferences(&self, entity_id: Entity) -> SmallVec<[InferenceFn; 1]> {
+    pub(crate) fn collect_a11y_inferences(&self, e: Entity) -> SmallVec<[InferenceFn; 1]> {
         let mut fns = SmallVec::new();
-        if let Some(type_ids) = self.entity_to_types.get(&entity_id) {
+        if let Some(type_ids) = self.entity_to_types.get(&e) {
             for type_id in type_ids {
                 // 推論ハンドラがあるタグだけ
                 if let Some(&handler) = self.inference_handlers.get(type_id) {

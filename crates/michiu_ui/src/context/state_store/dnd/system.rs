@@ -630,7 +630,7 @@ impl DndStore {
             &mut cx.layouts,
             &mut cx.renders,
             &mut cx.outputs,
-            &mut cx.acce,
+            &mut cx.a11y,
             &cx.debug,
         );
 
