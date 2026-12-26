@@ -14,17 +14,17 @@ impl ContentStore {
     #[inline]
     pub(crate) fn last_caret_state(
         e: Entity,
-        cont_input_contents: &ContInputs,
+        deps: ViewRef<ContInputs>,
     ) -> Option<CaretBlinkState> {
-        cont_input_contents.find(e)?.last_caret_visible
+        deps.find(e)?.last_caret_visible
     }
 
     #[inline]
     pub(crate) fn current_caret_state(
         e: Entity,
-        cont_input_contents: &ContInputs,
+        deps: ViewRef<ContInputs>,
     ) -> Option<CaretBlinkState> {
-        let state = cont_input_contents.find(e)?.caret_blink_state();
+        let state = deps.find(e)?.caret_blink_state();
         Some(state)
     }
 
@@ -37,13 +37,13 @@ impl ContentStore {
 
     #[inline]
     pub(crate) fn sync_caret_state(
-        evt_interaction_states: &EventInteractionStates,
-        cont_input_contents: &mut ContInputs,
+        mut target: ViewMut<ContInputs>,
+        deps: ViewRef<EventInteractionStates>,
     ) -> bool {
-        let Some(e) = evt_interaction_states.focused else {
+        let Some(e) = deps.focused else {
             return false;
         };
-        let Some(c) = cont_input_contents.find_mut(e) else {
+        let Some(c) = target.find_mut(e) else {
             return false;
         };
         let cur = Some(c.caret_blink_state());

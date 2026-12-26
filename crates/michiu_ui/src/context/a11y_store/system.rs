@@ -1,5 +1,5 @@
 use crate::{
-    A11yNodes, AccessibilitySnapshot, A11yStore, ComponentMask, ContInputs, ContTexts,
+    A11yNodes, A11yStore, AccessibilitySnapshot, ComponentMask, ContInputs, ContTexts,
     ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventListeners, LayoutBasics,
     LayoutResolvedBasics, MichiuSoA, NodeSnapshot, OutRects, Overflow, ROOT_ID, SysTaskSender,
     TopoChildren, TopoMasks,
@@ -21,21 +21,19 @@ impl A11yStore {
 
     /// 支援技術がアクティブかつワーカー未起動の場合にスレッドを立ち上げる
     #[inline]
-    pub(crate) fn ensure_worker_spawned(&mut self, sys_task_sender: SysTaskSender) {
+    pub(crate) fn ensure_worker_spawned(&mut self, sender: SysTaskSender) {
         if !self.is_active() || self.a11y_worker_sender.is_some() {
             return;
         }
 
-        let (to_worker_tx, to_worker_rx) = channel::<AccessibilitySnapshot>();
+        let (tx, rx) = channel::<AccessibilitySnapshot>();
 
         std::thread::Builder::new()
             .name("michiu_accessibility_worker".into())
-            .spawn(move || {
-                A11yStore::worker_loop(to_worker_rx, sys_task_sender);
-            })
+            .spawn(move || A11yStore::worker_loop(rx, sender))
             .ok();
 
-        self.a11y_worker_sender.0 = Some(to_worker_tx);
+        self.a11y_worker_sender.0 = Some(tx);
     }
 
     /// `TreeUpdate` の構築とタスク送信

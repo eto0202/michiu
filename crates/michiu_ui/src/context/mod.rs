@@ -1238,13 +1238,13 @@ impl Context {
     /// Get the blinking status of the caret.
     #[inline]
     pub fn last_caret_state(&self, e: Entity) -> Option<CaretBlinkState> {
-        ContentStore::last_caret_state(e, &self.contents.cont_input_contents)
+        ContentStore::last_caret_state(e, self.borrow_ref())
     }
 
     /// Get the current blinking status of the caret.
     #[inline]
     pub fn current_caret_state(&self, e: Entity) -> Option<CaretBlinkState> {
-        ContentStore::current_caret_state(e, &self.contents.cont_input_contents)
+        ContentStore::current_caret_state(e, self.borrow_ref())
     }
 
     /// Clear the blinking state of the caret.
@@ -1258,10 +1258,7 @@ impl Context {
     /// Returns `true` if the state has been updated (i.e., if the blinking state has changed).
     #[inline]
     pub fn sync_caret_state(&mut self) -> bool {
-        ContentStore::sync_caret_state(
-            &self.events.evt_interaction_states,
-            &mut self.contents.cont_input_contents,
-        )
+        self.run(ContentStore::sync_caret_state)
     }
 
     /// Whether there is currently an active transient scrollbar.
