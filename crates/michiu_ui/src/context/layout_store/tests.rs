@@ -85,10 +85,8 @@ fn test_resync_taffy_children_order_reorder() {
 
     LayoutStore::resync_taffy_children_order(
         parent,
-        &f.children,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (&mut f.taffy_tree).into(),
+        (&f.children, &f.taffy_nodes, &f.debug).into(),
     );
 
     let taffy_children = f.taffy_tree.children(p_node).unwrap();
@@ -109,10 +107,8 @@ fn test_resync_taffy_children_order_empty() {
 
     LayoutStore::resync_taffy_children_order(
         parent,
-        &f.children,
-        &mut f.taffy_tree,
-        &f.taffy_nodes,
-        &f.debug,
+        (&mut f.taffy_tree).into(),
+        (&f.children, &f.taffy_nodes, &f.debug).into(),
     );
 
     assert_eq!(f.taffy_tree.child_count(p_node), 0);

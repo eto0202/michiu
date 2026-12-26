@@ -106,13 +106,9 @@ impl TopologyStore {
             }
 
             // 古い親側の Taffy 順序とレイアウトを再同期して Dirty マーク
-            LayoutStore::resync_taffy_children_order(
-                old_parent,
-                target.topo_children,
-                target.layout_taffy_tree,
-                target.layout_taffy_nodes,
-                deps,
-            );
+            let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
+            LayoutStore::resync_taffy_children_order(old_parent, sub_target, sub_deps);
+
             let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
             LayoutStore::mark_layout_dirty(old_parent, sub_target, sub_deps);
         }

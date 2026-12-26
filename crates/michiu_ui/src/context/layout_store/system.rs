@@ -355,30 +355,29 @@ impl LayoutStore {
     #[track_caller]
     #[inline]
     pub(crate) fn resync_taffy_children_order(
-        parent_id: Entity,
-        topo_children: &TopoChildren,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        debug: &DebugStore,
+        parent: Entity,
+        mut target: ViewMut<LayoutTaffyTree>,
+        deps: ViewRef<(TopoChildren, LayoutTaffyNodes, DebugStore)>,
     ) {
-        let parent_node = *lay_taffy_nodes.at(parent_id);
+        let (children, nodes, debug) = deps.unpack();
+        let parent_node = *nodes.at(parent);
         // 一旦現在登録されているすべての子ノードを Taffy 側から安全にデタッチ
-        if let Ok(taffy_children) = lay_taffy_tree.children(parent_node) {
+        if let Ok(taffy_children) = target.children(parent_node) {
             for child_node in taffy_children {
-                lay_taffy_tree
+                target
                     .remove_child(parent_node, child_node)
-                    .unwrap_or_trace(Some(parent_id), debug);
+                    .unwrap_or_trace(Some(parent), debug);
             }
         }
 
         // 最新の並び替え順序リストの存在チェック
-        let children_list = topo_children.at(parent_id);
+        let children_list = children.at(parent);
         // 最新の順序に従って、Taffy 側に再アタッチ
-        for &child_id in children_list {
-            let child_node = *lay_taffy_nodes.at(child_id);
-            lay_taffy_tree
-                .add_child(parent_node, child_node)
-                .unwrap_or_trace(Some(child_id), debug);
+        for &c in children_list {
+            let child = *nodes.at(c);
+            target
+                .add_child(parent_node, child)
+                .unwrap_or_trace(Some(c), debug);
         }
     }
 
