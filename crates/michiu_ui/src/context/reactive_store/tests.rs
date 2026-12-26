@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used)]
 
+use michiu_view::ViewRef;
 use michiu_view::prelude::ViewStoreExt;
 
 use super::*;
@@ -62,11 +63,7 @@ fn setup_entities(count: usize) -> (TopoEntities, Vec<Entity>) {
 #[test]
 fn test_reactive_create_signal() {
     let mut store = ReactiveStore::new();
-    let (read_sig, write_sig) = ReactiveStore::create_signal(
-        123_i32,
-        &mut store.react_signals,
-        &mut store.react_subscribers,
-    );
+    let (read_sig, write_sig) = ReactiveStore::create_signal(123_i32, store.borrow());
 
     assert_eq!(read_sig.id(), write_sig.id());
     assert!(store.react_signals.contains_key(read_sig.id()));
@@ -86,11 +83,8 @@ fn test_provide_and_use_r_provided_hierarchical() {
     parents.insert(grandchild, Some(child));
 
     let mut store = ReactiveStore::new();
-    let (read_sig, _write_sig) = ReactiveStore::create_signal(
-        "provided_text".to_string(),
-        &mut store.react_signals,
-        &mut store.react_subscribers,
-    );
+    let (read_sig, _write_sig) =
+        ReactiveStore::create_signal("provided_text".to_string(), store.borrow());
 
     let topo_entities = TopoEntities::default();
     let dfs_seq = TopoFlatDfsSequence::default();
@@ -99,26 +93,20 @@ fn test_provide_and_use_r_provided_hierarchical() {
     ReactiveStore::provide(
         Some(parent),
         read_sig,
-        &mut store.react_providers,
-        &topo_entities,
-        &parents,
-        &dfs_seq,
+        store.borrow(),
+        (&topo_entities, &parents, &dfs_seq).into(),
     );
 
+    let deps = ViewRef::from((&store.react_providers, &parents));
     // 孫および子から解決できること
-    let resolved_read =
-        ReactiveStore::use_r_provided_from::<String>(grandchild, &store.react_providers, &parents);
+    let resolved_read = ReactiveStore::use_r_provided_from::<String>(grandchild, deps.narrow());
     assert_eq!(resolved_read.map(|r| r.id()), Some(read_sig.id()));
 
-    let resolved_write =
-        ReactiveStore::use_w_provided_from::<String>(child, &store.react_providers, &parents);
+    let resolved_write = ReactiveStore::use_w_provided_from::<String>(child, deps.narrow());
     assert_eq!(resolved_write.map(|w| w.id()), Some(read_sig.id()));
 
     // 未登録の型は None
-    assert!(
-        ReactiveStore::use_r_provided_from::<i32>(grandchild, &store.react_providers, &parents)
-            .is_none()
-    );
+    assert!(ReactiveStore::use_r_provided_from::<i32>(grandchild, deps.narrow()).is_none());
 }
 
 #[test]
@@ -134,16 +122,8 @@ fn test_provide_shadowing() {
     parents.insert(grandchild, Some(child));
 
     let mut store = ReactiveStore::new();
-    let (sig_parent, _) = ReactiveStore::create_signal(
-        10_i32,
-        &mut store.react_signals,
-        &mut store.react_subscribers,
-    );
-    let (sig_child, _) = ReactiveStore::create_signal(
-        20_i32,
-        &mut store.react_signals,
-        &mut store.react_subscribers,
-    );
+    let (sig_parent, _) = ReactiveStore::create_signal(10_i32, store.borrow());
+    let (sig_child, _) = ReactiveStore::create_signal(20_i32, store.borrow());
 
     let topo_entities = TopoEntities::default();
     let dfs_seq = TopoFlatDfsSequence::default();
@@ -151,23 +131,19 @@ fn test_provide_shadowing() {
     ReactiveStore::provide(
         Some(parent),
         sig_parent,
-        &mut store.react_providers,
-        &topo_entities,
-        &parents,
-        &dfs_seq,
+        store.borrow(),
+        (&topo_entities, &parents, &dfs_seq).into(),
     );
     ReactiveStore::provide(
         Some(child),
         sig_child,
-        &mut store.react_providers,
-        &topo_entities,
-        &parents,
-        &dfs_seq,
+        store.borrow(),
+        (&topo_entities, &parents, &dfs_seq).into(),
     );
 
+    let deps = ViewRef::from((&store.react_providers, &parents));
     // 孫から解決した際、近い祖先（子）のシグナルが優先される
-    let resolved =
-        ReactiveStore::use_r_provided_from::<i32>(grandchild, &store.react_providers, &parents);
+    let resolved = ReactiveStore::use_r_provided_from::<i32>(grandchild, deps.narrow());
     assert_eq!(resolved.map(|r| r.id()), Some(sig_child.id()));
 }
 
@@ -185,24 +161,18 @@ fn test_provide_to_root_fallback() {
     dfs_seq.entities.extend([root, child]);
 
     let mut store = ReactiveStore::new();
-    let (read_sig, _) = ReactiveStore::create_signal(
-        999_i32,
-        &mut store.react_signals,
-        &mut store.react_subscribers,
-    );
+    let (read_sig, _) = ReactiveStore::create_signal(999_i32, store.borrow());
 
     // id: None で provide -> ルートが特定されて登録される
     ReactiveStore::provide(
         None,
         read_sig,
-        &mut store.react_providers,
-        &es,
-        &parents,
-        &dfs_seq,
+        store.borrow(),
+        (&es, &parents, &dfs_seq).into(),
     );
 
-    let resolved =
-        ReactiveStore::use_r_provided_from::<i32>(child, &store.react_providers, &parents);
+    let deps = ViewRef::from((&store.react_providers, &parents));
+    let resolved = ReactiveStore::use_r_provided_from::<i32>(child, deps.narrow());
     assert_eq!(resolved.map(|r| r.id()), Some(read_sig.id()));
 }
 
@@ -213,15 +183,8 @@ fn test_create_entity_effect_queuing() {
 
     let mut store = ReactiveStore::new();
 
-    let effect_id = ReactiveStore::create_entity_effect(
-        entity,
-        EffectCategory::Style,
-        &mut store.react_effects,
-        &mut store.react_entity_effects,
-        &mut store.react_effect_to_entity,
-        &mut store.react_pending_entity_effects,
-        |_| {},
-    );
+    let effect_id =
+        ReactiveStore::create_entity_effect(entity, EffectCategory::Style, store.borrow(), |_| {});
 
     // 即時実行されず、保留キューに積まれる
     assert_eq!(store.react_pending_entity_effects.as_slice(), &[effect_id]);
@@ -236,26 +199,12 @@ fn test_register_entity_effect_replace_same_category() {
 
     let mut store = ReactiveStore::new();
 
-    let eff1 = ReactiveStore::create_entity_effect(
-        entity,
-        EffectCategory::Style,
-        &mut store.react_effects,
-        &mut store.react_entity_effects,
-        &mut store.react_effect_to_entity,
-        &mut store.react_pending_entity_effects,
-        |_| {},
-    );
+    let eff1 =
+        ReactiveStore::create_entity_effect(entity, EffectCategory::Style, store.borrow(), |_| {});
 
     // 同一カテゴリで2つ目を登録
-    let eff2 = ReactiveStore::create_entity_effect(
-        entity,
-        EffectCategory::Style,
-        &mut store.react_effects,
-        &mut store.react_entity_effects,
-        &mut store.react_effect_to_entity,
-        &mut store.react_pending_entity_effects,
-        |_| {},
-    );
+    let eff2 =
+        ReactiveStore::create_entity_effect(entity, EffectCategory::Style, store.borrow(), |_| {});
 
     // 古いエフェクト (eff1) が除去され、eff2 のみ残る
     assert!(!store.react_effects.contains_key(eff1));
@@ -267,15 +216,8 @@ fn test_register_entity_effect_replace_same_category() {
     assert_eq!(store.react_pending_entity_effects.as_slice(), &[eff2]);
 
     // 別カテゴリで登録
-    let eff3 = ReactiveStore::create_entity_effect(
-        entity,
-        EffectCategory::Text,
-        &mut store.react_effects,
-        &mut store.react_entity_effects,
-        &mut store.react_effect_to_entity,
-        &mut store.react_pending_entity_effects,
-        |_| {},
-    );
+    let eff3 =
+        ReactiveStore::create_entity_effect(entity, EffectCategory::Text, store.borrow(), |_| {});
 
     // eff2, eff3 の両方が保持される
     assert!(store.react_effects.contains_key(eff2));
@@ -300,23 +242,20 @@ fn test_resolve_entity_effect_priority() {
     crate::ACTIVE_EFFECT.with(|c| c.set(Some(eff_id)));
     let g = ActiveEntityGuard::new(entity_from_active);
     assert_eq!(
-        ReactiveStore::resolve_entity_effect(&store.react_effect_to_entity),
+        ReactiveStore::resolve_entity_effect(store.borrow()),
         Some(entity_from_effect)
     );
 
     // ACTIVE_EFFECT なし -> ACTIVE_ENTITY にフォールバック
     crate::ACTIVE_EFFECT.with(|c| c.set(None));
     assert_eq!(
-        ReactiveStore::resolve_entity_effect(&store.react_effect_to_entity),
+        ReactiveStore::resolve_entity_effect(store.borrow()),
         Some(entity_from_active)
     );
     drop(g);
 
     // 双方なし -> None
-    assert_eq!(
-        ReactiveStore::resolve_entity_effect(&store.react_effect_to_entity),
-        None
-    );
+    assert_eq!(ReactiveStore::resolve_entity_effect(store.borrow()), None);
 }
 
 #[test]
@@ -331,17 +270,9 @@ fn test_evaluate_pending_entity_effects() {
     let call_count_clone = Arc::clone(&call_count);
 
     with_context(|c| {
-        ReactiveStore::create_entity_effect(
-            entity,
-            EffectCategory::Style,
-            &mut c.reactive.react_effects,
-            &mut c.reactive.react_entity_effects,
-            &mut c.reactive.react_effect_to_entity,
-            &mut c.reactive.react_pending_entity_effects,
-            move |_| {
-                call_count_clone.fetch_add(1, Ordering::SeqCst);
-            },
-        );
+        ReactiveStore::create_entity_effect(entity, EffectCategory::Style, c.borrow(), move |_| {
+            call_count_clone.fetch_add(1, Ordering::SeqCst);
+        });
     });
 
     // 評価前は 0 回
@@ -363,18 +294,10 @@ fn test_reactive_despawn() {
 
     let mut store = ReactiveStore::new();
 
-    let eff1 = ReactiveStore::create_entity_effect(
-        entity,
-        EffectCategory::Style,
-        &mut store.react_effects,
-        &mut store.react_entity_effects,
-        &mut store.react_effect_to_entity,
-        &mut store.react_pending_entity_effects,
-        |_| {},
-    );
+    let eff1 =
+        ReactiveStore::create_entity_effect(entity, EffectCategory::Style, store.borrow(), |_| {});
 
-    let (read_sig, _) =
-        ReactiveStore::create_signal(1, &mut store.react_signals, &mut store.react_subscribers);
+    let (read_sig, _) = ReactiveStore::create_signal(1, store.borrow());
     let topo_entities = TopoEntities::default();
     let parents = TopoParents::default();
     let dfs_seq = TopoFlatDfsSequence::default();
@@ -382,10 +305,8 @@ fn test_reactive_despawn() {
     ReactiveStore::provide(
         Some(entity),
         read_sig,
-        &mut store.react_providers,
-        &topo_entities,
-        &parents,
-        &dfs_seq,
+        store.borrow(),
+        (&topo_entities, &parents, &dfs_seq).into(),
     );
 
     // despawn 実行
@@ -410,20 +331,26 @@ fn custom_none_allows_multiple_effects() {
     let id1 = ReactiveStore::create_entity_effect(
         entity,
         EffectCategory::Custom(None),
-        &mut effects,
-        &mut entity_effects,
-        &mut effect_to_entity,
-        &mut pending,
+        (
+            &mut effects,
+            &mut entity_effects,
+            &mut effect_to_entity,
+            &mut pending,
+        )
+            .into(),
         |_| {},
     );
 
     let id2 = ReactiveStore::create_entity_effect(
         entity,
         EffectCategory::Custom(None),
-        &mut effects,
-        &mut entity_effects,
-        &mut effect_to_entity,
-        &mut pending,
+        (
+            &mut effects,
+            &mut entity_effects,
+            &mut effect_to_entity,
+            &mut pending,
+        )
+            .into(),
         |_| {},
     );
 
@@ -456,10 +383,13 @@ fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
     let old_id = ReactiveStore::create_entity_effect(
         entity,
         EffectCategory::Custom(Some(key)),
-        &mut effects,
-        &mut entity_effects,
-        &mut effect_to_entity,
-        &mut pending,
+        (
+            &mut effects,
+            &mut entity_effects,
+            &mut effect_to_entity,
+            &mut pending,
+        )
+            .into(),
         |_| {},
     );
 
@@ -467,10 +397,13 @@ fn custom_some_same_key_overwrites_and_cleans_up_old_effect() {
     let new_id = ReactiveStore::create_entity_effect(
         entity,
         EffectCategory::Custom(Some(key)),
-        &mut effects,
-        &mut entity_effects,
-        &mut effect_to_entity,
-        &mut pending,
+        (
+            &mut effects,
+            &mut entity_effects,
+            &mut effect_to_entity,
+            &mut pending,
+        )
+            .into(),
         |_| {},
     );
 
@@ -503,20 +436,26 @@ fn custom_some_different_keys_coexist() {
     let id1 = ReactiveStore::create_entity_effect(
         entity,
         EffectCategory::Custom(Some(1)),
-        &mut effects,
-        &mut entity_effects,
-        &mut effect_to_entity,
-        &mut pending,
+        (
+            &mut effects,
+            &mut entity_effects,
+            &mut effect_to_entity,
+            &mut pending,
+        )
+            .into(),
         |_| {},
     );
 
     let id2 = ReactiveStore::create_entity_effect(
         entity,
         EffectCategory::Custom(Some(2)),
-        &mut effects,
-        &mut entity_effects,
-        &mut effect_to_entity,
-        &mut pending,
+        (
+            &mut effects,
+            &mut entity_effects,
+            &mut effect_to_entity,
+            &mut pending,
+        )
+            .into(),
         |_| {},
     );
 

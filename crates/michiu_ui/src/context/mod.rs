@@ -954,11 +954,7 @@ impl Context {
         &mut self,
         initial_value: T,
     ) -> (ReadSignal<T>, WriteSignal<T>) {
-        ReactiveStore::create_signal(
-            initial_value,
-            &mut self.reactive.react_signals,
-            &mut self.reactive.react_subscribers,
-        )
+        ReactiveStore::create_signal(initial_value, self.borrow())
     }
 
     /// Generates read signal directly from the `Context`.
@@ -978,14 +974,8 @@ impl Context {
     /// Provides a signal context to the specified entity, or to the root entity if None is specified.
     #[inline]
     pub fn provide<T: Send + 'static>(&mut self, e: Option<Entity>, read_signal: ReadSignal<T>) {
-        ReactiveStore::provide::<T>(
-            e,
-            read_signal,
-            &mut self.reactive.react_providers,
-            &self.topology.topo_entities,
-            &self.topology.topo_parents,
-            &self.topology.topo_flat_dfs_sequence,
-        );
+        let (target, deps) = self.borrow();
+        ReactiveStore::provide::<T>(e, read_signal, target, deps);
     }
 
     /// From the current thread-local `Context`,
@@ -1015,19 +1005,19 @@ impl Context {
     #[track_caller]
     #[inline]
     pub fn use_w_provided<T: Send + 'static>(&mut self) -> WriteSignal<T> {
-        let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)
-            .unwrap_or_trace(None, &self.debug, || MichiuUiError::ScopeViolation {
+        let e = ReactiveStore::resolve_entity_effect(self.borrow()).unwrap_or_trace(
+            None,
+            &self.debug,
+            || MichiuUiError::ScopeViolation {
                 caller: "use_w_provided",
-            });
+            },
+        );
 
-        ReactiveStore::use_w_provided_from::<T>(
-            entity,
-            &self.reactive.react_providers,
-            &self.topology.topo_parents,
+        ReactiveStore::use_w_provided_from::<T>(e, self.borrow()).unwrap_or_trace(
+            Some(e),
+            &self.debug,
+            || MichiuUiError::EntityNotFound { e },
         )
-        .unwrap_or_trace(Some(entity), &self.debug, || {
-            MichiuUiError::EntityNotFound { e: entity }
-        })
     }
 
     /// From the current thread-local `Context`,
@@ -1035,12 +1025,8 @@ impl Context {
     #[track_caller]
     #[inline]
     pub fn try_use_w_provided<T: Send + 'static>(&mut self) -> Option<WriteSignal<T>> {
-        let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)?;
-        ReactiveStore::use_w_provided_from::<T>(
-            entity,
-            &self.reactive.react_providers,
-            &self.topology.topo_parents,
-        )
+        let e = ReactiveStore::resolve_entity_effect(self.borrow())?;
+        ReactiveStore::use_w_provided_from::<T>(e, self.borrow())
     }
 
     /// Identify the target entity from the current thread-local `Context`
@@ -1048,31 +1034,27 @@ impl Context {
     #[track_caller]
     #[inline]
     pub fn use_r_provided<T: 'static>(&mut self) -> ReadSignal<T> {
-        let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)
-            .unwrap_or_trace(None, &self.debug, || MichiuUiError::ScopeViolation {
+        let e = ReactiveStore::resolve_entity_effect(self.borrow()).unwrap_or_trace(
+            None,
+            &self.debug,
+            || MichiuUiError::ScopeViolation {
                 caller: "use_r_provided",
-            });
+            },
+        );
 
-        ReactiveStore::use_r_provided_from::<T>(
-            entity,
-            &self.reactive.react_providers,
-            &self.topology.topo_parents,
+        ReactiveStore::use_r_provided_from::<T>(e, self.borrow()).unwrap_or_trace(
+            Some(e),
+            &self.debug,
+            || MichiuUiError::EntityNotFound { e },
         )
-        .unwrap_or_trace(Some(entity), &self.debug, || {
-            MichiuUiError::EntityNotFound { e: entity }
-        })
     }
 
     /// Identify the target entity from the current thread-local `Context`
     /// and resolve the [`ReadSignal`] of type `T` by traversing the parent tree.
     #[inline]
     pub fn try_use_r_provided<T: 'static>(&self) -> Option<ReadSignal<T>> {
-        let entity = ReactiveStore::resolve_entity_effect(&self.reactive.react_effect_to_entity)?;
-        ReactiveStore::use_r_provided_from::<T>(
-            entity,
-            &self.reactive.react_providers,
-            &self.topology.topo_parents,
-        )
+        let e = ReactiveStore::resolve_entity_effect(self.borrow_ref())?;
+        ReactiveStore::use_r_provided_from::<T>(e, self.borrow_ref())
     }
 
     /// It is added as `EffectCategory::Custom(None)`. Unlike other `EffectCategory` types, Custom(None) allows duplicates.

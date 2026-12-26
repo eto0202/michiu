@@ -153,7 +153,7 @@ macro_rules! define_secondary {
 
     ($(#[$meta:meta])* $vis:vis struct $name:ident($key:ty, $item:ty) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut)]
+        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
         $vis struct $name(pub(crate) slotmap::SecondaryMap<$key, $item>);
     };
 }
@@ -176,7 +176,7 @@ macro_rules! define_sparse_secondary {
 
     ($(#[$meta:meta])* $vis:vis struct $name:ident($key:ty, $item:ty) $(;)?) => {
         $(#[$meta])*
-        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut)]
+        #[derive(Debug, Default, Clone, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
         $vis struct $name(pub(crate) slotmap::SparseSecondaryMap<$key, $item>);
     };
 }

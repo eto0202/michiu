@@ -4,7 +4,7 @@ use crate::{
     ReactSignals, ReactSubscribers, ReactiveStore, ReadSignal, TopoEntities, TopoFlatDfsSequence,
     TopoParents, TopologyStore, WriteSignal, execute_effect,
 };
-use michiu_view::{ViewMut, ViewRef};
+use michiu_view::{ViewMut, ViewRef, borrow_mut, prelude::ViewStoreExt, view_fn};
 use smallvec::SmallVec;
 
 impl ReactiveStore {
@@ -12,28 +12,25 @@ impl ReactiveStore {
     #[track_caller]
     #[inline]
     pub(crate) fn use_r_provided_from<T: 'static>(
-        id: Entity,
-        react_providers: &ReactProviders,
-        topo_parents: &TopoParents,
+        e: Entity,
+        deps: ViewRef<(TopoParents, ReactProviders)>,
     ) -> Option<ReadSignal<T>> {
+        let (parents, providers) = deps.unpack();
         let type_id = std::any::TypeId::of::<T>();
-
         // 親要素へ遡るイテレータを生成
-        std::iter::successors(Some(id), |&curr_id| *topo_parents.at(curr_id)).find_map(|curr_id| {
-            react_providers
-                .find(curr_id)
-                .and_then(|map| map.get(&type_id))
+        std::iter::successors(Some(e), |&curr| *parents.at(curr)).find_map(|cur| {
+            providers
+                .find(cur)
+                .and_then(|f| f.get(&type_id))
                 .map(|&signal_id| ReadSignal::new(signal_id))
         })
     }
 
     #[track_caller]
-    pub(crate) fn resolve_entity_effect(
-        react_effect_to_entity: &ReactEffectToEntities,
-    ) -> Option<Entity> {
+    pub(crate) fn resolve_entity_effect(deps: ViewRef<ReactEffectToEntities>) -> Option<Entity> {
         // ACTIVE_EFFECT（エフェクト実行中）から解決
         if let Some(effect_id) = crate::ACTIVE_EFFECT.with(std::cell::Cell::get) {
-            return react_effect_to_entity.get(effect_id).copied();
+            return deps.get(effect_id).copied();
         }
 
         // ACTIVE_EFFECT が None であれば、ACTIVE_ENTITY にフォールバック
@@ -49,15 +46,14 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn use_w_provided_from<T: Send + 'static>(
         e: Entity,
-        react_providers: &ReactProviders,
-        topo_parents: &TopoParents,
+        deps: ViewRef<(TopoParents, ReactProviders)>,
     ) -> Option<WriteSignal<T>> {
+        let (parents, providers) = deps.unpack();
         let type_id = std::any::TypeId::of::<T>();
-
         // 親要素へ遡るイテレータを生成
-        std::iter::successors(Some(e), |&curr_e| *topo_parents.at(curr_e)).find_map(|curr_e| {
-            react_providers
-                .find(curr_e)
+        std::iter::successors(Some(e), |&curr| *parents.at(curr)).find_map(|cur| {
+            providers
+                .find(cur)
                 .and_then(|map| map.get(&type_id))
                 .map(|&signal_id| WriteSignal::new(signal_id))
         })
@@ -65,14 +61,13 @@ impl ReactiveStore {
 
     #[inline]
     pub(crate) fn remove_entity_effect_by_category(
-        old_id: EffectId,
-        react_effects: &mut ReactEffects,
-        react_effect_to_entity: &mut ReactEffectToEntities,
-        react_pending_entity_effects: &mut ReactPendingEffects,
+        old: EffectId,
+        target: ViewMut<(ReactEffects, ReactEffectToEntities, ReactPendingEffects)>,
     ) {
-        react_effects.remove(old_id); // エフェクト実体を削除
-        react_effect_to_entity.remove(old_id); // 要素との紐付けを解除
-        react_pending_entity_effects.retain(|&x| x != old_id); // 実行待ちキューから排除
+        let (effects, entities, pending) = target.unpack();
+        effects.remove(old); // エフェクト実体を削除
+        entities.remove(old); // 要素との紐付けを解除
+        pending.retain(|&x| x != old); // 実行待ちキューから排除
     }
 
     /// 要素にエフェクトをカテゴリ指定付きで紐づけて登録。
@@ -80,65 +75,54 @@ impl ReactiveStore {
     /// EffectCategory::Custom の場合は、key が `None` なら古いエフェクトは破棄しない。`Some` かつ key が同じ場合にのみ古いエフェクトを破棄する。
     #[inline]
     pub(crate) fn register_entity_effect(
-        entity: Entity,
+        e: Entity,
         category: EffectCategory,
         effect_id: EffectId,
-        react_effects: &mut ReactEffects,
-        react_entity_effects: &mut ReactEntityEffects,
-        react_effect_to_entity: &mut ReactEffectToEntities,
-        react_pending_entity_effects: &mut ReactPendingEffects,
+        mut entity_effects: ViewMut<ReactEntityEffects>,
+        mut target: ViewMut<(ReactEffects, ReactEffectToEntities, ReactPendingEffects)>,
     ) {
         // 既に登録済みの場合は、更新処理を行って早期リターン
-        if let Some(e) = react_entity_effects.find_mut(entity) {
+        if let Some(e) = entity_effects.find_mut(e) {
             if !matches!(category, EffectCategory::Custom(None))
                 && let Some(pos) = e.iter().position(|(cat, _)| *cat == category)
             {
-                let (_, old_id) = e.remove(pos);
-                ReactiveStore::remove_entity_effect_by_category(
-                    old_id,
-                    react_effects,
-                    react_effect_to_entity,
-                    react_pending_entity_effects,
-                );
+                let (_, old) = e.remove(pos);
+                ReactiveStore::remove_entity_effect_by_category(old, target.narrow());
             }
             e.push((category, effect_id));
             return;
         }
         // 未登録の場合
-        react_entity_effects.insert(entity, smallvec::smallvec![(category, effect_id)]);
+        entity_effects.insert(e, smallvec::smallvec![(category, effect_id)]);
     }
 
     /// 要素に動的エフェクトを登録し初期評価を実行
+    #[view_fn]
     pub(crate) fn create_entity_effect<F>(
-        entity: Entity,
+        e: Entity,
         category: EffectCategory,
-        react_effects: &mut ReactEffects,
-        react_entity_effects: &mut ReactEntityEffects,
-        react_effect_to_entity: &mut ReactEffectToEntities,
-        react_pending_entity_effects: &mut ReactPendingEffects,
+        target: ViewMut<(
+            ReactEffects,
+            ReactEntityEffects,
+            ReactEffectToEntities,
+            ReactPendingEffects,
+        )>,
         f: F,
     ) -> EffectId
     where
         F: FnMut(&mut Context) + 'static,
     {
-        let effect_id = react_effects.insert(Effects(Box::new(f)));
+        let effect_id = target.react_effects.insert(Effects(Box::new(f)));
 
         // 初回評価が走る前に要素との紐付けを登録
-        react_effect_to_entity.insert(effect_id, entity);
+        target.react_effect_to_entities.insert(effect_id, e);
 
         // 要素のエフェクトリストに登録し、古い同じカテゴリのエフェクトがあれば破棄
-        ReactiveStore::register_entity_effect(
-            entity,
-            category,
-            effect_id,
-            react_effects,
-            react_entity_effects,
-            react_effect_to_entity,
-            react_pending_entity_effects,
-        );
+        let (outer, sub_target) = target.split_view();
+        ReactiveStore::register_entity_effect(e, category, effect_id, outer, sub_target);
 
         // 即時実行を廃止。トポロジーが整うまで初回評価を一時保留
-        react_pending_entity_effects.push(effect_id);
+        target.react_pending_effects.push(effect_id);
 
         effect_id
     }
@@ -146,24 +130,20 @@ impl ReactiveStore {
     /// 指定された要素もしくはルート要素に対してシグナルコンテキストを提供
     #[inline]
     pub(crate) fn provide<T: Send + 'static>(
-        id: Option<Entity>,
+        e: Option<Entity>,
         read_signal: ReadSignal<T>,
-        react_providers: &mut ReactProviders,
-        topo_entities: &TopoEntities,
-        topo_parents: &TopoParents,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
+        mut target: ViewMut<ReactProviders>,
+        deps: ViewRef<(TopoEntities, TopoParents, TopoFlatDfsSequence)>,
     ) {
-        let id = if let Some(i) = id {
-            i
+        let e = if let Some(e) = e {
+            e
         } else {
-            let Some(i) = TopologyStore::find_root(
-                (topo_entities, topo_parents, topo_flat_dfs_sequence).into(),
-            ) else {
+            let Some(root) = TopologyStore::find_root(deps) else {
                 return;
             };
-            i
+            root
         };
-        let Some(entry) = react_providers.entry(id) else {
+        let Some(entry) = target.entry(e) else {
             return;
         };
 
@@ -176,14 +156,12 @@ impl ReactiveStore {
     #[inline]
     pub(crate) fn create_signal<T: Send + 'static>(
         initial_value: T,
-        react_signals: &mut ReactSignals,
-        react_subscribers: &mut ReactSubscribers,
+        target: ViewMut<(ReactSignals, ReactSubscribers)>,
     ) -> (ReadSignal<T>, WriteSignal<T>) {
-        let id = react_signals.insert(Box::new(initial_value));
-
-        react_subscribers.insert(id, SmallVec::new());
-
-        (ReadSignal::new(id), WriteSignal::new(id))
+        let (sinals, subscribers) = target.unpack();
+        let e = sinals.insert(Box::new(initial_value));
+        subscribers.insert(e, SmallVec::new());
+        (ReadSignal::new(e), WriteSignal::new(e))
     }
 
     #[inline]
@@ -215,25 +193,12 @@ impl Context {
     where
         F: FnMut(&mut Context) + 'static,
     {
-        ReactiveStore::create_entity_effect(
-            entity,
-            category,
-            &mut self.reactive.react_effects,
-            &mut self.reactive.react_entity_effects,
-            &mut self.reactive.react_effect_to_entity,
-            &mut self.reactive.react_pending_entity_effects,
-            f,
-        )
+        ReactiveStore::create_entity_effect(entity, category, self.borrow(), f)
     }
 
     #[inline]
-    pub(crate) fn remove_entity_effect_by_category(&mut self, old_id: EffectId) {
-        ReactiveStore::remove_entity_effect_by_category(
-            old_id,
-            &mut self.reactive.react_effects,
-            &mut self.reactive.react_effect_to_entity,
-            &mut self.reactive.react_pending_entity_effects,
-        );
+    pub(crate) fn remove_entity_effect_by_category(&mut self, old: EffectId) {
+        ReactiveStore::remove_entity_effect_by_category(old, self.borrow());
     }
 
     #[inline]
@@ -247,7 +212,7 @@ impl Context {
         match prop.into_effect_prop() {
             Prop::None => {}
             Prop::Static(val) => {
-                if let Some(effects) = self.reactive.react_entity_effects.find_mut(e)
+                if let Some(effects) = borrow_mut!(self, ReactEntityEffects).find_mut(e)
                     && !matches!(category, EffectCategory::Custom(None))
                     && let Some(pos) = effects.iter().position(|(cat, _)| *cat == category)
                 {
