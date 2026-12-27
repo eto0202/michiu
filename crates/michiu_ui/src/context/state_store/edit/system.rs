@@ -177,17 +177,17 @@ impl TextEditStore {
     /// 現在の選択範囲に基づき描画用の物理選択矩形を計算してキャッシュを更新
     #[inline]
     pub(crate) fn update_selection_rects(
-        id: Entity,
+        e: Entity,
         buffer: &Rc<Buffer>,
-        edit_selected_rects: &mut EditSelectedRects,
-        edit_selections: &EditTextSelections,
-        cont_input_contents: &ContInputs,
+        mut target: ViewMut<EditSelectedRects>,
+        deps: ViewRef<(EditTextSelections, ContInputs)>,
     ) {
-        if let Some(range) = edit_selections.get(id).cloned()
+        let (selections, inputs) = deps.unpack();
+        if let Some(range) = selections.get(e).cloned()
             && range.start < range.end
         {
             // 生テキストの選択範囲を、表示テキスト（マスク文字）の選択範囲へ変換
-            let display_range = if let Some(contents) = cont_input_contents.get(id) {
+            let display_range = if let Some(contents) = inputs.get(e) {
                 let raw_text = contents.to_michiu();
                 contents.raw_range_to_display_range(range, &raw_text)
             } else {
@@ -195,37 +195,40 @@ impl TextEditStore {
             };
 
             let out_rects = TextEditStore::calc_selection_rects(buffer, display_range);
-            edit_selected_rects.insert(id, out_rects);
+            target.insert(e, out_rects);
             return;
         }
         // 範囲が 0、または選択なしの時は自動クリーンアップ
-        edit_selected_rects.remove(id);
+        target.remove(e);
     }
 
     /// 現在フォーカスされている要素で範囲選択されている文字列を取得します。
     #[track_caller]
     pub(crate) fn get_selected_text(
-        evt_interaction_states: &EventInteractionStates,
-        cont_text_contents: &ContTexts,
-        rnd_visual: &RenderVisuals,
-        edit_selections: &EditTextSelections,
+        deps: ViewRef<(
+            EventInteractionStates,
+            ContTexts,
+            RenderVisuals,
+            EditTextSelections,
+        )>,
     ) -> Option<MichiuString> {
+        let (states, texts, visuals, selections) = deps.unpack();
         // フォーカスされている要素を最優先とし、
         // 無い場合は現在有効な空ではない選択範囲を持つ最初の要素を逆引き
-        let target_id = evt_interaction_states.focused.or_else(|| {
-            edit_selections
+        let target_e = states.focused.or_else(|| {
+            selections
                 .iter()
                 .find(|(_, range)| range.start < range.end)
                 .map(|(id, _)| id)
         })?;
 
-        let user_select = rnd_visual.user_select(target_id);
+        let user_select = visuals.user_select(target_e);
 
         if user_select == UserSelect::Text {
             // テキストを選択してるなら Some のはず
-            let range = edit_selections.at(target_id);
+            let range = selections.at(target_e);
             if range.start < range.end {
-                let text = cont_text_contents.at(target_id);
+                let text = texts.at(target_e);
                 let byte_range = range.clone();
                 return Some(text.slice(byte_range).to_string().into());
             }
@@ -323,13 +326,10 @@ impl TextEditStore {
                 final_index..anchor
             };
             target.edit_text_selections.insert(e, range);
-            TextEditStore::update_selection_rects(
-                e,
-                &buffer,
-                target.edit_selected_rects,
-                target.edit_text_selections,
-                deps.cont_inputs,
-            );
+
+            let (sub_target, sub_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
         } else {
             // 共通の通常クリックリセット
             target.edit_selection_start_indices.insert(e, final_index);
@@ -405,13 +405,8 @@ impl TextEditStore {
 
         target.edit_text_selections.insert(e, range.clone());
 
-        TextEditStore::update_selection_rects(
-            e,
-            buffer,
-            target.edit_selected_rects,
-            target.edit_text_selections,
-            target.cont_inputs,
-        );
+        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        TextEditStore::update_selection_rects(e, buffer, sub_target, sub_deps);
 
         if let Some(contents) = target.cont_inputs.find_mut(e) {
             contents.selection_reversed = is_reversed;
@@ -501,13 +496,9 @@ impl TextEditStore {
         if let Some(full_range) = input_full_range {
             target.edit_text_selections.insert(e, full_range);
 
-            TextEditStore::update_selection_rects(
-                e,
-                &buffer,
-                target.edit_selected_rects,
-                target.edit_text_selections,
-                target.cont_inputs,
-            );
+            let (sub_target, sub_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
 
             TextEditStore::apply_input_update(
                 e,
@@ -521,13 +512,10 @@ impl TextEditStore {
             target
                 .edit_text_selections
                 .insert(e, ByteIndex(0)..text_len);
-            TextEditStore::update_selection_rects(
-                e,
-                &buffer,
-                target.edit_selected_rects,
-                target.edit_text_selections,
-                target.cont_inputs,
-            );
+
+            let (sub_target, sub_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
             RenderStore::mark_render_dirty(e, target.narrow());
         }
     }
@@ -598,13 +586,10 @@ impl TextEditStore {
                         spans,
                     )
                 });
-            TextEditStore::update_selection_rects(
-                e,
-                &buffer,
-                target.edit_selected_rects,
-                target.edit_text_selections,
-                target.cont_inputs,
-            );
+
+            let (sub_target, sub_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
         }
 
         if let Some(c) = target.cont_inputs.find_mut(e) {

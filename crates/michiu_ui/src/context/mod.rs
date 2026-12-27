@@ -912,13 +912,7 @@ impl Context {
     /// Gets the selected text within the currently focused entity.
     #[inline]
     pub fn get_selected_text(&self) -> Option<String> {
-        TextEditStore::get_selected_text(
-            &self.events.evt_interaction_states,
-            &self.contents.cont_text_contents,
-            &self.renders.rnd_visual,
-            &self.states.edit.edit_selections,
-        )
-        .map(std::convert::Into::into)
+        TextEditStore::get_selected_text(self.borrow_ref()).map(std::convert::Into::into)
     }
 
     /// Get current scroll position

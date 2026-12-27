@@ -513,13 +513,8 @@ impl EventStore {
         borrow_mut!(cx, EditSelectionStartIndices).insert(target_e, range.start);
 
         // 選択矩形を更新
-        TextEditStore::update_selection_rects(
-            target_e,
-            &buffer,
-            &mut cx.states.edit.edit_selected_rects,
-            &cx.states.edit.edit_selections,
-            &cx.contents.cont_input_contents,
-        );
+        let (target, deps) = cx.borrow();
+        TextEditStore::update_selection_rects(target_e, &buffer, target, deps);
 
         if let Some(contents) = borrow_mut!(cx, ContInputs).find_mut(target_e) {
             contents.selected_range = range;
