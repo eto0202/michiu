@@ -1,5 +1,3 @@
-use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn};
-
 use crate::{
     ComponentMask, ContInputs, ContTextSpans, ContTexts, DEFAULT_FLEX, DebugStore, Entity,
     EventCurrentPointerPos, FocusCurrentScrollReq, LayoutDirtyEntities, LayoutPoint,
@@ -9,6 +7,7 @@ use crate::{
     ScrollStore, ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TopoChildren,
     TopoMasks, TopoParents, UserSelect, Val, WindowLastSize, WindowStore,
 };
+use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn};
 use std::time::Instant;
 
 impl ScrollStore {
@@ -478,89 +477,70 @@ impl ScrollStore {
             DebugStore,
         )>,
     ) -> LayoutSize {
-        let sys_text_engine = target;
-        let sys_text_buffers = deps.sys_text_buffers;
-        let cont_text_contents = deps.cont_texts;
-        let cont_text_spans = deps.cont_text_spans;
-        let cont_input_contents = deps.cont_inputs;
-        let topo_active_masks = deps.topo_masks;
-        let topo_children = deps.topo_children;
-        let lay_resolved_basic = deps.layout_resolved_basics;
-        let lay_resolved_flex = deps.layout_resolved_flexes;
-        let bar_styles = deps.scrollbar_styles;
-        let rnd_visual = deps.render_visuals;
-        let out_rects = deps.out_rects;
-        let sc_offsets = deps.scroll_offsets;
-        let debug = deps.debug_store;
-
         let mut max_x = 0.0f32;
         let mut max_y = 0.0f32;
 
-        let resolved_geom =
-            ResolvedGeometry::resolved(e, sc_offsets, lay_resolved_basic, out_rects, debug);
+        let geom = ResolvedGeometry::resolved_new(e, deps.narrow());
 
         // 自身に内包されたインラインコンテンツの計測サイズを初期値とする
-        if topo_active_masks.at(e).has_input_content() {
+        if deps.topo_masks.at(e).has_input_content() {
             // マスクがあるなら Some のはず
-            let contents = cont_input_contents.at(e);
+            let contents = deps.cont_inputs.at(e);
             if let Some(layout_rect) = contents.last_layout {
                 max_x = layout_rect.width
                     + contents.caret_width.unwrap_or(contents.default_caret_width);
                 max_y = layout_rect.height;
             }
-        } else if topo_active_masks.at(e).has_text_content() {
-            let auto_wrap = rnd_visual.auto_wrap(e);
-            let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+        } else if deps.topo_masks.at(e).has_text_content() {
+            let auto_wrap = deps.render_visuals.auto_wrap(e);
+            let max_width = geom.calc_max_width(auto_wrap);
 
             let buffer =
-                SystemStore::get_or_create_text_buffer(e, max_width_opt, sys_text_buffers, || {
-                    let text = cont_text_contents.at(e);
-                    let font = rnd_visual.font(e);
-                    let spans = cont_text_spans.span(e);
-                    let flex = lay_resolved_flex.find_or(e, &DEFAULT_FLEX, debug);
-                    sys_text_engine.create_buffer(
-                        text,
-                        &font,
-                        flex.text_align,
-                        max_width_opt,
-                        auto_wrap,
-                        spans,
-                    )
+                SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
+                    let text = deps.cont_texts.at(e);
+                    let font = deps.render_visuals.font(e);
+                    let spans = deps.cont_text_spans.span(e);
+                    let flex =
+                        deps.layout_resolved_flexes
+                            .find_or(e, &DEFAULT_FLEX, deps.debug_store);
+                    target.create_buffer(text, &font, flex.text_align, max_width, auto_wrap, spans)
                 });
+
             let size = SysTextEngine::get_layout_size(&buffer);
             max_x = size.width;
             max_y = size.height;
         }
 
-        let offset_x = resolved_geom.border.left + resolved_geom.padding.left;
-        let offset_y = resolved_geom.border.top + resolved_geom.padding.top;
+        let offset_x = geom.border.left + geom.padding.left;
+        let offset_y = geom.border.top + geom.padding.top;
 
         // スクロールバー要素のIDを取得して除外対象にする
-        let (v_track_opt, h_track_opt) = if let Some(sb_state) = bar_styles.find(e) {
+        let (v_track_opt, h_track_opt) = if let Some(sb_state) = deps.scrollbar_styles.find(e) {
             (sb_state.v_track_id, sb_state.h_track_id)
         } else {
             (None, None)
         };
 
-        let children_list = topo_children.at(e);
-        for &child_id in children_list {
+        let children_list = deps.topo_children.at(e);
+        for &child in children_list {
             // スクロールバーのトラックはサイズ計算から除外
-            if Some(child_id) == v_track_opt || Some(child_id) == h_track_opt {
+            if Some(child) == v_track_opt || Some(child) == h_track_opt {
                 continue;
             }
 
             // フロー外要素はスクロール領域サイズ計算から除外
-            let is_out_of_flow = lay_resolved_basic
-                .find(child_id)
+            let is_out_of_flow = deps
+                .layout_resolved_basics
+                .find(child)
                 .is_some_and(|l| matches!(l.position, Position::Absolute | Position::Fixed));
 
             if is_out_of_flow {
                 continue;
             }
 
-            let child_rect = *out_rects.at(child_id);
-            let parent_rect = *out_rects.at(e);
-            let scroll_offset = sc_offsets.find_or_default(e, debug);
+            let child_rect = *deps.out_rects.at(child);
+            let parent_rect = *deps.out_rects.at(e);
+            let scroll_offset = deps.scroll_offsets.find_or_default(e, deps.debug_store);
 
             // 親の左上（border+padding除外）を原点 (0,0) とした子要素の右下端
             let local_right =

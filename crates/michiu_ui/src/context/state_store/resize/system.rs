@@ -1,5 +1,3 @@
-use michiu_view::{ViewMut, ViewRef, view_fn};
-
 use crate::{
     BasicLayout, ComponentMask, CursorIcon, DEFAULT_BASIC, DebugStore, Entity,
     EventCurrentPointerPos, EventInteractionStates, LayoutBaseBasics, LayoutBasics,
@@ -8,6 +6,7 @@ use crate::{
     ResizeCurrentState, ResizeDirection, ResizeStore, ResizingState, TopoMasks, TopoParents,
     TopologyStore, Val, WindowLastSize,
 };
+use michiu_view::{ViewMut, ViewRef, view_fn};
 
 impl ResizeStore {
     /// リサイズ方向から対応するカーソル種別へ変換
@@ -21,11 +20,11 @@ impl ResizeStore {
     }
 
     pub(crate) fn apply_resizable_cursor_style(
-        id: Entity,
+        e: Entity,
         dir: ResizeDirection,
         mut target: ViewMut<RenderVisuals>,
     ) {
-        let Some(vis) = target.get_mut(id) else {
+        let Some(vis) = target.get_mut(e) else {
             return;
         };
         // 方向に対応する配列インデックス
