@@ -640,7 +640,7 @@ impl EventStore {
             })
             .unwrap_or(if reverse { len - 1 } else { 0 });
 
-        let mut target_id = None;
+        let mut target_e = None;
 
         for i in 1..len {
             let idx = if reverse {
@@ -649,7 +649,7 @@ impl EventStore {
                 (start_idx + i) % len
             };
 
-            let Some(candidate_id) = cx
+            let Some(candidate_e) = cx
                 .topology
                 .topo_flat_dfs_sequence
                 .entities
@@ -659,22 +659,13 @@ impl EventStore {
                 continue;
             };
 
-            if FocusStore::is_keyboard_focusable(
-                candidate_id,
-                cx.window.win_last_size,
-                &cx.topology.topo_entities,
-                &cx.topology.topo_active_masks,
-                &cx.topology.topo_parents,
-                &cx.layouts.lay_basic,
-                &cx.renders.rnd_visual,
-                &cx.outputs.out_rects,
-            ) {
-                target_id = Some(candidate_id);
+            if FocusStore::is_keyboard_focusable(candidate_e, cx.borrow()) {
+                target_e = Some(candidate_e);
                 break;
             }
         }
 
-        let Some(candidate_id) = target_id else {
+        let Some(candidate_id) = target_e else {
             return;
         };
 

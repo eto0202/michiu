@@ -3,9 +3,9 @@ use crate::{
     EventInteractionStates, FocusCurrentScrollReq, FocusOptions, FocusScrollRequest, FocusStore,
     FocusTrigger, Focusable, LayoutBasics, MichiuSoA, OutRects, OutputStore, Pipeline, RenderStore,
     RenderVisuals, SystemStore, TextEditStore, TopoEntities, TopoMasks, TopoParents,
-    WindowLastSize, handle_on_blur, handle_on_focus,
+    WindowLastSize, WindowVisibilityMargin, handle_on_blur, handle_on_focus,
 };
-use michiu_view::{ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt};
+use michiu_view::{ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
 
 impl FocusStore {
     /// 指定要素またはその親階層において、フォーカスの略奪を防止すべきか判定
@@ -153,27 +153,30 @@ impl FocusStore {
 
     /// 対象の要素がキーボードフォーカス可能であるかを検証
     #[track_caller]
+    #[view_fn]
     pub(crate) fn is_keyboard_focusable(
-        id: Entity,
-        win_last_size: WindowLastSize,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &TopoMasks,
-        topo_parents: &TopoParents,
-        lay_basic: &LayoutBasics,
-        rnd_visual: &RenderVisuals,
-        out_rects: &OutRects,
+        e: Entity,
+        deps: ViewRef<(
+            WindowLastSize,
+            TopoEntities,
+            TopoMasks,
+            TopoParents,
+            LayoutBasics,
+            RenderVisuals,
+            OutRects,
+        )>,
     ) -> bool {
-        if !topo_entities.contains_key(id) {
+        if !deps.topo_entities.contains_key(e) {
             return false;
         }
         // 無効化（Disabled）状態でないか検証
-        let mask = topo_active_masks.at(id);
+        let mask = deps.topo_masks.at(e);
         if mask.has(ComponentMask::STATE_DISABLED) {
             return false;
         }
 
         // 暗黙的または明示的にキーボードフォーカスを要求しているか
-        let focusable = rnd_visual.find(id).and_then(|v| v.focusable);
+        let focusable = deps.render_visuals.find(e).and_then(|v| v.focusable);
         let is_target = match focusable {
             // 明示的にフォーカス設定がある場合
             Some(Focusable::SelfStyle(trigger) | Focusable::Inherit(trigger)) => {
@@ -189,9 +192,9 @@ impl FocusStore {
         }
 
         // 自分自身、および親先祖ツリーに非表示（Display::None）が1つも含まれていないか検証
-        let mut curr = Some(id);
-        while let Some(curr_id) = curr {
-            if let Some(layout) = lay_basic.find(curr_id) {
+        let mut current = Some(e);
+        while let Some(cur) = current {
+            if let Some(layout) = deps.layout_basics.find(cur) {
                 if layout.display == Display::None {
                     return false;
                 }
@@ -203,10 +206,10 @@ impl FocusStore {
                     // Auto は画面外ならフォーカス不可（親先祖が画面外なら自分も画面外）
                     ContentVisibility::Auto => {
                         let is_visible = OutputStore::intersects_window(
-                            curr_id,
-                            win_last_size,
-                            None.into(), // 厳密に画面内か判定
-                            out_rects,
+                            cur,
+                            *deps.window_last_size,
+                            WindowVisibilityMargin(None), // 厳密に画面内か判定
+                            deps.out_rects,
                         );
                         if !is_visible {
                             return false;
@@ -216,7 +219,7 @@ impl FocusStore {
                     ContentVisibility::Visible => {}
                 }
             }
-            curr = *topo_parents.at(curr_id);
+            current = *deps.topo_parents.at(cur);
         }
         true
     }
