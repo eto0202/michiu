@@ -300,7 +300,7 @@ impl ScrollbarStore {
             let current_scroll = deps.scroll_offsets.find_or_default(id, debug);
 
             let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
-            let resolved_geom = ResolvedGeometry::resolved_new(id, sub_deps);
+            let resolved_geom = ResolvedGeometry::resolved(id, sub_deps);
             let border = resolved_geom.border;
             let (b_t, b_r, b_b, b_l) = (border.top, border.right, border.bottom, border.left);
 

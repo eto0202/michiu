@@ -1,10 +1,10 @@
 use crate::{
-    ContInputs, ContTextSpans, ContTexts, Entity, LayoutPoint, LayoutRect, LayoutResolvedFlexes,
-    MichiuSoA, RenderVisuals, ResolvedGeometry, SysTextBuffers, SysTextEngine, SystemStore,
-    TextLayoutSize, WindowDefaultHimc, WindowScaleFactor,
+    ByteIndex, ContInputs, ContTextSpans, ContTexts, DebugStore, Entity, FontStyle, LayoutPoint,
+    LayoutRect, LayoutResolvedFlexes, MichiuSoA, RenderVisuals, ResolvedGeometry, SysTextBuffers,
+    SysTextEngine, SystemStore, TextLayoutSize, WindowDefaultHimc, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef};
+use michiu_view::{ViewMut, ViewRef, view_fn};
 use std::rc::Rc;
 use windows::Win32::UI::Input::{
     Ime::{
@@ -25,19 +25,19 @@ impl SystemStore {
     /// キャッシュされたレイアウトがあればそれを返し、無ければ安全に生成して保持。
     #[inline]
     pub(crate) fn get_or_create_text_buffer<F>(
-        id: Entity,
-        max_width_opt: Option<f32>,
-        sys_text_buffers: &SysTextBuffers,
+        e: Entity,
+        max_width: Option<f32>,
+        deps: ViewRef<SysTextBuffers>,
         create_buffer: F,
     ) -> Rc<Buffer>
     where
         F: FnOnce() -> Buffer,
     {
         // キャッシュ存在時に現在の幅の制約と一致しているか検証
-        if let Some(buffer) = sys_text_buffers.borrow().find(id).cloned() {
+        if let Some(buffer) = deps.borrow().find(e).cloned() {
             let cached_size = buffer.size().0; // Option<f32>
 
-            let is_width_matched = match (cached_size, max_width_opt) {
+            let is_width_matched = match (cached_size, max_width) {
                 // 両方とも制限幅がある場合：差が 0.1 未満なら一致
                 (Some(cached), Some(current)) => (cached - current).abs() < 1e-1,
                 // 両方とも制限なし（折り返しなし）の場合：一致
@@ -51,9 +51,134 @@ impl SystemStore {
             }
         }
 
-        SystemStore::clear_text_buffer_cache(id, sys_text_buffers.into());
+        SystemStore::clear_text_buffer_cache(e, deps);
+
         let buffer = Rc::new(create_buffer());
-        sys_text_buffers.borrow_mut().insert(id, buffer.clone());
+        deps.borrow_mut().insert(e, buffer.clone());
+        buffer
+    }
+
+    #[view_fn]
+    pub(crate) fn create_buffer(
+        e: Entity,
+        max_width: Option<f32>,
+        auto_wrap: bool,
+        target: ViewMut<SysTextEngine>,
+        deps: ViewRef<(
+            ContTexts,
+            ContTextSpans,
+            LayoutResolvedFlexes,
+            RenderVisuals,
+            DebugStore,
+        )>,
+    ) -> Buffer {
+        let text = deps.cont_texts.at(e);
+        let font = deps.render_visuals.font(e);
+        let spans = deps.cont_text_spans.span(e);
+        let text_align = deps.layout_resolved_flexes.text_algin(e);
+        let font_size = font.size.unwrap_or_default();
+        let line_height = font.line_height();
+
+        let metrics = cosmic_text::Metrics::new(font_size, line_height);
+        let mut buffer = Buffer::new(&mut target.font_system, metrics);
+        let mut default_attrs = cosmic_text::Attrs::new();
+
+        if let Some(ref family) = font.family {
+            default_attrs = default_attrs.family(family.as_family());
+        }
+        if let Some(weight) = font.weight {
+            default_attrs = default_attrs.weight(weight.as_weight());
+        }
+        if let Some(style) = font.style {
+            default_attrs = default_attrs.style(match style {
+                FontStyle::Italic => cosmic_text::Style::Italic,
+                FontStyle::Oblique => cosmic_text::Style::Oblique,
+                FontStyle::Normal => cosmic_text::Style::Normal,
+            });
+        }
+        if let Some(spacing) = font.spacing {
+            default_attrs = default_attrs.letter_spacing(spacing.0);
+        }
+
+        let align = SysTextEngine::map_to_align(text_align);
+
+        buffer.set_size(max_width, None);
+        if auto_wrap && max_width.is_some() {
+            buffer.set_wrap(cosmic_text::Wrap::WordOrGlyph);
+        } else {
+            buffer.set_wrap(cosmic_text::Wrap::None);
+        }
+
+        if spans.is_empty() {
+            buffer.set_text(text, &default_attrs, cosmic_text::Shaping::Advanced, align);
+        } else {
+            let text_len = text.byte_len();
+            let mut boundaries = vec![ByteIndex(0), text_len];
+            for span in spans {
+                if span.range.start < text_len && text.is_char_boundary(span.range.start.0) {
+                    boundaries.push(span.range.start);
+                }
+                if span.range.end < text_len && text.is_char_boundary(span.range.end.0) {
+                    boundaries.push(span.range.end);
+                }
+            }
+            boundaries.sort_unstable();
+            boundaries.dedup();
+
+            let mut rich_spans = Vec::with_capacity(boundaries.len().saturating_sub(1));
+
+            for window in boundaries.windows(2) {
+                let start = window[0];
+                let end = window[1];
+                let slice_str = text.slice(start..end);
+
+                let mut attrs = default_attrs.clone();
+
+                for span in spans {
+                    if span.range.start <= start && span.range.end >= end {
+                        if let Some(size) = span.font_size {
+                            let line_height =
+                                span.line_height.unwrap_or_default().clac_height(font_size);
+                            attrs = attrs.metrics(cosmic_text::Metrics::new(size, line_height));
+                        }
+                        if let Some(color) = span.color {
+                            #[expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+                            let f32_to_u8 = |c: f32| (c * 255.0).clamp(0.0, 255.0).round() as u8;
+
+                            attrs = attrs.color(cosmic_text::Color::rgba(
+                                f32_to_u8(color.r),
+                                f32_to_u8(color.g),
+                                f32_to_u8(color.b),
+                                f32_to_u8(color.a),
+                            ));
+                        }
+                        if let Some(ref family) = span.font_family {
+                            attrs = attrs.family(cosmic_text::Family::Name(family));
+                        }
+                        if let Some(weight) = span.font_weight {
+                            attrs = attrs.weight(cosmic_text::Weight(weight));
+                        }
+                        if let Some(style) = span.font_style {
+                            attrs = attrs.style(match style {
+                                FontStyle::Italic => cosmic_text::Style::Italic,
+                                FontStyle::Oblique => cosmic_text::Style::Oblique,
+                                FontStyle::Normal => cosmic_text::Style::Normal,
+                            });
+                        }
+                    }
+                }
+                rich_spans.push((slice_str, attrs));
+            }
+
+            buffer.set_rich_text(
+                rich_spans,
+                &default_attrs,
+                cosmic_text::Shaping::Advanced,
+                align,
+            );
+        }
+
+        buffer.shape_until_scroll(&mut target.font_system, false);
         buffer
     }
 
@@ -61,10 +186,10 @@ impl SystemStore {
     #[inline]
     pub(crate) fn sync_imm_window_position(
         geom: &ResolvedGeometry,
-        win_scale: WindowScaleFactor,
         caret: LayoutRect,
         caret_offset: f32,
         scroll: LayoutPoint,
+        deps: ViewRef<WindowScaleFactor>,
     ) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
@@ -79,7 +204,7 @@ impl SystemStore {
         let rect = geom.rect;
         let border = geom.border;
         let padding = geom.padding;
-        let scale = win_scale.0;
+        let scale = deps.0;
 
         // スクロールオフセット（scroll.x / scroll.y）を正確に引いた実座標で同期
         let caret_phys_x =
@@ -189,16 +314,14 @@ impl SystemStore {
             ContTextSpans,
             LayoutResolvedFlexes,
             RenderVisuals,
+            DebugStore,
         )>,
     ) -> TextLayoutSize {
-        let (contents, spans, resolved_flex, visuals) = deps.unpack();
-        let text = contents.at(e);
-        let spans = spans.span(e);
-        let text_align = resolved_flex.text_algin(e);
-        let font = visuals.font(e);
-
-        target
-            .unpack()
-            .measure_text(text, &font, text_align, max_width, auto_wrap, spans)
+        let (texts, _, _, _, _) = deps.unpack();
+        if texts.at(e).is_empty() {
+            return TextLayoutSize::DEFAULT;
+        }
+        let buffer = SystemStore::create_buffer(e, max_width, auto_wrap, target, deps);
+        SysTextEngine::get_layout_size(&buffer)
     }
 }

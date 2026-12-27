@@ -1,5 +1,5 @@
 use crate::{
-    ComponentMask, ContInputs, ContTextSpans, ContTexts, DEFAULT_FLEX, DebugStore, Entity,
+    ComponentMask, ContInputs, ContTextSpans, ContTexts, DebugStore, Entity,
     EventCurrentPointerPos, FocusCurrentScrollReq, LayoutDirtyEntities, LayoutPoint,
     LayoutResolvedBasics, LayoutResolvedFlexes, LayoutSize, LayoutStore, LayoutTaffyNodes,
     LayoutTaffyTree, MichiuSoA, OutClipRects, OutRects, OutputStore, Position, RenderDirtyEntities,
@@ -42,7 +42,7 @@ impl ScrollStore {
         let scroll_size = deps.scroll_sizes.find_or_default(e, debug);
 
         let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
-        let resolved_geom = ResolvedGeometry::resolved_new(e, sub_deps);
+        let resolved_geom = ResolvedGeometry::resolved(e, sub_deps);
 
         let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
         let content_size = resolved_geom.inner_content_size(visible_size);
@@ -161,7 +161,7 @@ impl ScrollStore {
             // スクロール対象でない単なる箱は素通りする
             if is_scrollable {
                 let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
-                let resolved_geom = ResolvedGeometry::resolved_new(ancestor_id, sub_deps);
+                let resolved_geom = ResolvedGeometry::resolved(ancestor_id, sub_deps);
 
                 let rect = rects.find_or_default(ancestor_id, debug);
 
@@ -480,7 +480,7 @@ impl ScrollStore {
         let mut max_x = 0.0f32;
         let mut max_y = 0.0f32;
 
-        let geom = ResolvedGeometry::resolved_new(e, deps.narrow());
+        let geom = ResolvedGeometry::resolved(e, deps.narrow());
 
         // 自身に内包されたインラインコンテンツの計測サイズを初期値とする
         if deps.topo_masks.at(e).has_input_content() {
@@ -496,14 +496,14 @@ impl ScrollStore {
             let max_width = geom.calc_max_width(auto_wrap);
 
             let buffer =
-                SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
-                    let text = deps.cont_texts.at(e);
-                    let font = deps.render_visuals.font(e);
-                    let spans = deps.cont_text_spans.span(e);
-                    let flex =
-                        deps.layout_resolved_flexes
-                            .find_or(e, &DEFAULT_FLEX, deps.debug_store);
-                    target.create_buffer(text, &font, flex.text_align, max_width, auto_wrap, spans)
+                SystemStore::get_or_create_text_buffer(e, max_width, deps.narrow(), || {
+                    SystemStore::create_buffer(
+                        e,
+                        max_width,
+                        auto_wrap,
+                        target.into(),
+                        deps.narrow(),
+                    )
                 });
 
             let size = SysTextEngine::get_layout_size(&buffer);

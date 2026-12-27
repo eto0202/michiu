@@ -1480,26 +1480,18 @@ impl Pipeline {
                 let auto_wrap = deps.render_visuals.auto_wrap(e);
                 let content_width =
                     rect.width - border.right - border.left - padding.right - padding.left;
-                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+                let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
 
-                let buffer = SystemStore::get_or_create_text_buffer(
-                    e,
-                    max_width_opt,
-                    deps.sys_text_buffers,
-                    || {
-                        let text = deps.cont_texts.at(e);
-                        let font = deps.render_visuals.font(e);
-                        let spans = deps.cont_text_spans.span(e);
-                        target.create_buffer(
-                            text,
-                            &font,
-                            flex.text_align,
-                            max_width_opt,
+                let buffer =
+                    SystemStore::get_or_create_text_buffer(e, max_width, deps.narrow(), || {
+                        SystemStore::create_buffer(
+                            e,
+                            max_width,
                             auto_wrap,
-                            spans,
+                            target.into(),
+                            deps.narrow(),
                         )
-                    },
-                );
+                    });
 
                 let align_offset =
                     Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
@@ -1525,31 +1517,22 @@ impl Pipeline {
                 let auto_wrap = deps.render_visuals.auto_wrap(e);
                 let content_width =
                     rect.width - border.right - border.left - padding.right - padding.left;
-                let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+                let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
+
+                let buffer =
+                    SystemStore::get_or_create_text_buffer(e, max_width, deps.narrow(), || {
+                        SystemStore::create_buffer(
+                            e,
+                            max_width,
+                            auto_wrap,
+                            target.into(),
+                            deps.narrow(),
+                        )
+                    });
 
                 let spans = deps.cont_text_spans.span(e);
-
-                let buffer = SystemStore::get_or_create_text_buffer(
-                    e,
-                    max_width_opt,
-                    deps.sys_text_buffers,
-                    || {
-                        let text = deps.cont_texts.at(e);
-                        let font = deps.render_visuals.font(e);
-                        target.create_buffer(
-                            text,
-                            &font,
-                            flex.text_align,
-                            max_width_opt,
-                            auto_wrap,
-                            spans,
-                        )
-                    },
-                );
-
                 let align_offset =
                     Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
-
                 let resolved_color = Pipeline::resolve_text_color(e, visual, deps.narrow());
 
                 Pipeline::push_text_background_instances(

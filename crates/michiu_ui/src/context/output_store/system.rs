@@ -372,29 +372,8 @@ pub(crate) struct ResolvedGeometry {
 
 impl ResolvedGeometry {
     #[inline]
-    pub(crate) fn resolved(
-        id: Entity,
-        sc_offsets: &ScrollOffsets,
-        lay_resolved_basic: &LayoutResolvedBasics,
-        out_rects: &OutRects,
-        debug: &DebugStore,
-    ) -> Self {
-        let basic = lay_resolved_basic.find_or(id, &DEFAULT_BASIC, debug);
-        let rect = out_rects.find_or_default(id, debug);
-        let scroll = sc_offsets.find_or_default(id, debug);
-        let (border, padding) =
-            LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
-        Self {
-            rect,
-            border,
-            padding,
-            scroll,
-        }
-    }
-
-    #[inline]
     #[view_fn]
-    pub(crate) fn resolved_new(
+    pub(crate) fn resolved(
         e: Entity,
         deps: ViewRef<(ScrollOffsets, LayoutResolvedBasics, OutRects, DebugStore)>,
     ) -> Self {

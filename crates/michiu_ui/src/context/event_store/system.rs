@@ -226,7 +226,7 @@ impl EventStore {
         }
 
         let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
-        let resolved_geom = ResolvedGeometry::resolved_new(pressed_e, sub_deps);
+        let resolved_geom = ResolvedGeometry::resolved(pressed_e, sub_deps);
 
         let flex = deps
             .layout_resolved_flexes
@@ -234,26 +234,14 @@ impl EventStore {
 
         let (text_align, align_items) = (flex.text_align, flex.align_items);
         let auto_wrap = target.render_visuals.auto_wrap(pressed_e);
-        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+        let max_width = resolved_geom.calc_max_width(auto_wrap);
 
-        let buffer = SystemStore::get_or_create_text_buffer(
-            pressed_e,
-            max_width_opt,
-            deps.sys_text_buffers,
-            || {
-                let text = target.cont_texts.at(pressed_e);
-                let font = target.render_visuals.font(pressed_e);
-                let spans = deps.cont_text_spans.span(pressed_e);
-                target.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            },
-        );
+        let (outer, inner_target, inner_deps) =
+            target.as_view().with_ref(deps.as_view()).into_split_view();
+        let buffer = SystemStore::get_or_create_text_buffer(pressed_e, max_width, outer, || {
+            SystemStore::create_buffer(pressed_e, max_width, auto_wrap, inner_target, inner_deps)
+        });
+
         let text_size = if let Some(contents) = target.cont_inputs.find(pressed_e) {
             contents.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
                 TextLayoutSize::new(r.width, r.height, Some(contents.is_multiline))
@@ -464,39 +452,14 @@ impl EventStore {
             }
         }
 
-        let resolved_geom = ResolvedGeometry::resolved_new(target_e, cx.borrow());
+        let resolved_geom = ResolvedGeometry::resolved(target_e, cx.borrow());
         let auto_wrap = borrow_ref!(cx, RenderVisuals).auto_wrap(target_e);
-        let max_width_opt = resolved_geom.calc_max_width(auto_wrap);
+        let max_width = resolved_geom.calc_max_width(auto_wrap);
 
-        let (mut target, deps): (
-            ViewMut<SysTextEngine>,
-            ViewRef<(
-                ContTexts,
-                SysTextBuffers,
-                RenderVisuals,
-                ContTextSpans,
-                LayoutResolvedFlexes,
-                DebugStore,
-            )>,
-        ) = cx.borrow();
-        let (texts, buffers, visuals, spans, resolved_flex, debug) = deps.unpack();
-
-        let text = texts.at(target_e);
-
-        let buffer =
-            SystemStore::get_or_create_text_buffer(target_e, max_width_opt, buffers, || {
-                let font = visuals.font(target_e);
-                let spans = spans.span(target_e);
-                let flex = resolved_flex.find_or(target_e, &DEFAULT_FLEX, debug);
-                target.reborrow().create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            });
+        let (outer, inner_target, inner_deps) = cx.borrow();
+        let buffer = SystemStore::get_or_create_text_buffer(target_e, max_width, outer, || {
+            SystemStore::create_buffer(target_e, max_width, auto_wrap, inner_target, inner_deps)
+        });
 
         let rect = resolved_geom.rect;
         let border = resolved_geom.border;
@@ -506,6 +469,8 @@ impl EventStore {
 
         let (clicked_index, _) =
             SysTextEngine::hit_test_point(&buffer, LayoutPoint::new(local_x, local_y));
+
+        let text = borrow_ref!(cx, ContTexts).unpack().at(target_e);
         let range = text.find_word_boundaries(clicked_index);
 
         borrow_mut!(cx, EditTextSelections).insert(target_e, range.clone());

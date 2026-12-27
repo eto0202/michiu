@@ -9,7 +9,11 @@ use crate::{
     TopoMasks, TopoParents, TopologyStore, UserSelect, WindowLastSize, WindowScaleFactor,
 };
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
+use michiu_view::{
+    ViewMut, ViewRef,
+    prelude::{ViewGroupExt, ViewStoreExt},
+    view_fn,
+};
 use std::{ops::Range, rc::Rc};
 
 impl TextEditStore {
@@ -267,25 +271,16 @@ impl TextEditStore {
         let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
         let auto_wrap = deps.render_visuals.auto_wrap(e);
 
-        let resolved_geom = ResolvedGeometry::resolved_new(e, deps.narrow());
+        let resolved_geom = ResolvedGeometry::resolved(e, deps.narrow());
 
         let content_width = resolved_geom.content_width();
-        let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+        let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
 
-        let buffer =
-            SystemStore::get_or_create_text_buffer(e, max_width_opt, deps.sys_text_buffers, || {
-                let text = deps.cont_texts.at(e);
-                let font = deps.render_visuals.font(e);
-                let spans = deps.cont_text_spans.span(e);
-                target.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            });
+        let (outer, inner_target, inner_deps) =
+            target.as_view().with_ref(deps.as_view()).into_split_view();
+        let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
+            SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+        });
 
         let text_size = if let Some(c) = deps.cont_inputs.find(e) {
             let size = c
@@ -459,27 +454,14 @@ impl TextEditStore {
     ) {
         let auto_wrap = target.render_visuals.auto_wrap(e);
         let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
-        let resolved_geom = ResolvedGeometry::resolved_new(e, sub_deps);
+        let resolved_geom = ResolvedGeometry::resolved(e, sub_deps);
         let max_width = resolved_geom.calc_max_width(auto_wrap);
 
-        let buffer =
-            SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
-                let text = target.cont_texts.at(e);
-                let font = target.render_visuals.font(e);
-                let spans = deps.cont_text_spans.span(e);
-                let flex = deps
-                    .layout_resolved_flexes
-                    .find_or(e, &DEFAULT_FLEX, deps.debug_store);
-
-                target.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width,
-                    auto_wrap,
-                    spans,
-                )
-            });
+        let (outer, inner_target, inner_deps) =
+            target.as_view().with_ref(deps.as_view()).into_split_view();
+        let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
+            SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+        });
 
         // Input 要素の場合は生テキストの長さで全選択範囲を作る
         let input_full_range = if let Some(contents) = target.cont_inputs.find_mut(e) {
@@ -566,26 +548,14 @@ impl TextEditStore {
         if has_before || has_after {
             let auto_wrap = target.render_visuals.auto_wrap(e);
             let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
-            let resolved_geom = ResolvedGeometry::resolved_new(e, sub_deps);
+            let resolved_geom = ResolvedGeometry::resolved(e, sub_deps);
             let max_width = resolved_geom.calc_max_width(auto_wrap);
 
-            let buffer =
-                SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
-                    let text = target.cont_texts.at(e);
-                    let font = target.render_visuals.font(e);
-                    let spans = deps.cont_text_spans.span(e);
-                    let flex =
-                        deps.layout_resolved_flexes
-                            .find_or(e, &DEFAULT_FLEX, deps.debug_store);
-                    target.sys_text_engine.create_buffer(
-                        text,
-                        &font,
-                        flex.text_align,
-                        max_width,
-                        auto_wrap,
-                        spans,
-                    )
-                });
+            let (outer, inner_target, inner_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
+                SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+            });
 
             let (sub_target, sub_deps) =
                 target.as_view().with_ref(deps.as_view()).into_split_view();
@@ -670,7 +640,7 @@ impl TextEditStore {
         };
 
         let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
-        let geom = ResolvedGeometry::resolved_new(e, sub_deps.narrow());
+        let geom = ResolvedGeometry::resolved(e, sub_deps.narrow());
 
         // キャレットがあるなら Some のはず
         let contents = target.cont_inputs.at_mut(e);
@@ -726,10 +696,10 @@ impl TextEditStore {
         // IMM32 による IME 変換候補ウィンドウの位置同期を自動実行
         SystemStore::sync_imm_window_position(
             &geom,
-            *deps.window_scale_factor,
             caret,
             caret_offset,
             scroll_offset,
+            deps.narrow(),
         );
     }
 
@@ -823,27 +793,37 @@ impl TextEditStore {
         target.cont_texts.insert(e, display_text.clone());
 
         let auto_wrap = target.render_visuals.auto_wrap(e);
-        let geom = ResolvedGeometry::resolved_new(e, deps.narrow());
+        let geom = ResolvedGeometry::resolved(e, deps.narrow());
         let max_width = geom.calc_max_width(auto_wrap);
 
-        let buffer =
-            SystemStore::get_or_create_text_buffer(e, max_width, deps.sys_text_buffers, || {
-                let text = target.cont_texts.at(e);
-                let font = target.render_visuals.font(e);
-                let spans = deps.cont_text_spans.span(e);
-                let flex = deps
-                    .layout_resolved_flexes
-                    .find_or(e, &DEFAULT_FLEX, deps.debug_store);
-                target.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
+        // 備忘録
+        // 必要な `ViewRef` だけを作る（`&*` で一時的な不変参照として貸し出す）
+        let inner_deps = (
+            ViewRef::from((&*target.cont_texts, &*target.render_visuals)),
+            deps.as_view(),
+        )
+            .split_view();
+
+        // FnOnce ならクロージャ内で engine を直接 .into() できる
+        let buffer = SystemStore::get_or_create_text_buffer(
+            e,
+            max_width,
+            deps.sys_text_buffers.into(),
+            || {
+                SystemStore::create_buffer(
+                    e,
                     max_width,
                     auto_wrap,
-                    spans,
+                    (&mut *target.sys_text_engine).into(),
+                    inner_deps,
                 )
-            });
+            },
+        );
+        // `get_or_create_text_buffer` が終わった瞬間にクロージャと `inner_deps` の借用は解放される。
+        // `buffer` が借りているのは `deps.sys_text_buffers` だけなので、
+        // これ以降 `target.cont_inputs` / `.cont_texts` / `.render_visuals` を使える。
 
+        let contents = target.cont_inputs.find_mut(e)?;
         let text_size = SysTextEngine::get_layout_size(&buffer);
         contents.last_layout = Some(LayoutRect::new(0.0, 0.0, text_size.width, text_size.height));
 
@@ -893,11 +873,12 @@ impl TextEditStore {
         // 最終表示用テキストを Context 側に反映
         target.cont_texts.insert(e, display_text);
 
-        let visual = target.render_visuals.find_mut(e)?;
         let is_ime_active = contents
             .ime_state
             .as_ref()
             .is_some_and(|ime| !ime.composition_text.is_empty());
+
+        let visual = target.render_visuals.find_mut(e)?;
 
         if text_val.is_empty() && !is_ime_active {
             // 確定文字列が空で、かつ未確定文字列も存在しない状態のみグレー表示

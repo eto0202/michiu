@@ -6,6 +6,7 @@ use crate::{
     TextLayoutSize, TextSpan, UnderlineStyle, VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
+use michiu_view::prelude::ViewStoreExt;
 use std::{ops::Range, time::Instant};
 
 impl Entity {
@@ -111,7 +112,7 @@ impl Entity {
     #[track_caller]
     fn handle_input_mouse_pressed(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         btn: MouseButton,
         mods: Modifiers,
         state: ElementState,
@@ -123,42 +124,23 @@ impl Entity {
             return;
         };
 
+        let resolved_geom = ResolvedGeometry::resolved(e, cx.borrow());
+
+        let auto_wrap = cx.renders.rnd_visual.auto_wrap(e);
+        let content_width = resolved_geom.content_width();
+        let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
+
+        let (outer, inner_target, inner_deps) = cx.borrow();
+        let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
+            SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+        });
+
         let flex = cx
             .layouts
             .lay_resolved_flex
-            .find_or(id, &DEFAULT_FLEX, &cx.debug);
+            .find_or(e, &DEFAULT_FLEX, &cx.debug);
 
-        let resolved_geom = ResolvedGeometry::resolved(
-            id,
-            &cx.states.scroll.sc_offsets,
-            &cx.layouts.lay_resolved_basic,
-            &cx.outputs.out_rects,
-            &cx.debug,
-        );
-
-        let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
-        let content_width = resolved_geom.content_width();
-        let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
-
-        let buffer = SystemStore::get_or_create_text_buffer(
-            id,
-            max_width_opt,
-            &cx.system.sys_text_buffers,
-            || {
-                let text = cx.contents.cont_text_contents.at(id);
-                let font = cx.renders.rnd_visual.font(id);
-                let spans = cx.contents.cont_text_spans.span(id);
-                cx.system.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            },
-        );
-        let text_size = if let Some(c) = &cx.contents.cont_input_contents.find(id) {
+        let text_size = if let Some(c) = &cx.contents.cont_input_contents.find(e) {
             let size = c
                 .last_layout
                 .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
@@ -174,7 +156,7 @@ impl Entity {
             text_size,
         );
 
-        let Some(contents) = cx.contents.cont_input_contents.find_mut(id) else {
+        let Some(contents) = cx.contents.cont_input_contents.find_mut(e) else {
             return;
         };
 
@@ -190,7 +172,7 @@ impl Entity {
         // プレースホルダー選択が不許可かつプレースホルダー表示中なら、ヒットテストをスキップして 0 をセット
         if is_placeholder && !contents.placeholder_select {
             Entity::set_caret_position(
-                id,
+                e,
                 contents,
                 ByteIndex(0),
                 &mut cx.states.edit.edit_selections,
@@ -202,7 +184,7 @@ impl Entity {
             let display_text = cx
                 .contents
                 .cont_text_contents
-                .find(id)
+                .find(e)
                 .cloned()
                 .unwrap_or_default();
 
@@ -236,7 +218,7 @@ impl Entity {
                     .states
                     .edit
                     .edit_selection_start_index
-                    .entry(id)
+                    .entry(e)
                     .map_or(contents.selected_range.start, |e| {
                         *e.or_insert(contents.selected_range.start)
                     });
@@ -248,7 +230,7 @@ impl Entity {
                 };
 
                 Entity::set_selection_range(
-                    id,
+                    e,
                     contents,
                     range,
                     reversed,
@@ -256,7 +238,7 @@ impl Entity {
                 );
             } else {
                 Entity::set_caret_position(
-                    id,
+                    e,
                     contents,
                     final_caret_clamped,
                     &mut cx.states.edit.edit_selections,
@@ -267,7 +249,7 @@ impl Entity {
         }
         contents.last_interacted_time = Some(Instant::now());
         // キャレットの絶対座標と表示情報を一括更新
-        cx.apply_input_update(id, InputOp::MousePress);
+        cx.apply_input_update(e, InputOp::MousePress);
     }
 
     fn handle_input_focus_gained(cx: &mut Context, id: Entity) {
@@ -626,7 +608,7 @@ impl Entity {
     #[track_caller]
     fn handle_input_key_pressed(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         key: VirtualKey,
         mods: Modifiers,
         state: ElementState,
@@ -638,39 +620,21 @@ impl Entity {
         let basic = cx
             .layouts
             .lay_resolved_basic
-            .find_or(id, &DEFAULT_BASIC, &cx.debug);
-        let flex = cx
-            .layouts
-            .lay_resolved_flex
-            .find_or(id, &DEFAULT_FLEX, &cx.debug);
-        let rect = cx.outputs.out_rects.find_or_default(id, &cx.debug);
+            .find_or(e, &DEFAULT_BASIC, &cx.debug);
+        let rect = cx.outputs.out_rects.find_or_default(e, &cx.debug);
         let (border, padding) =
             LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
 
-        let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
+        let auto_wrap = cx.renders.rnd_visual.auto_wrap(e);
         let content_width = rect.width - border.right - border.left - padding.right - padding.left;
-        let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+        let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
 
-        let buffer = SystemStore::get_or_create_text_buffer(
-            id,
-            max_width_opt,
-            &cx.system.sys_text_buffers,
-            || {
-                let text = cx.contents.cont_text_contents.at(id);
-                let font = cx.renders.rnd_visual.font(id);
-                let spans = cx.contents.cont_text_spans.span(id);
-                cx.system.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            },
-        );
+        let (outer, inner_target, inner_deps) = cx.borrow();
+        let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
+            SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+        });
 
-        let Some(contents) = cx.contents.cont_input_contents.find_mut(id) else {
+        let Some(contents) = cx.contents.cont_input_contents.find_mut(e) else {
             return;
         };
 
@@ -691,29 +655,29 @@ impl Entity {
         match key {
             VirtualKey::BACK => {
                 Entity::pressed_back(
-                    id,
+                    e,
                     contents,
                     caret,
                     &text_val,
                     &mut cx.states.edit.edit_selections,
                     &mut cx.states.edit.edit_selection_start_index,
                 );
-                cx.apply_input_update(id, InputOp::Backspace);
+                cx.apply_input_update(e, InputOp::Backspace);
             }
             VirtualKey::DELETE => {
                 Entity::pressed_delete(
-                    id,
+                    e,
                     contents,
                     caret,
                     &text_val,
                     &mut cx.states.edit.edit_selections,
                     &mut cx.states.edit.edit_selection_start_index,
                 );
-                cx.apply_input_update(id, InputOp::Delete);
+                cx.apply_input_update(e, InputOp::Delete);
             }
             VirtualKey::LEFT => {
                 changed = Entity::pressed_left(
-                    id,
+                    e,
                     contents,
                     &text_val,
                     caret,
@@ -725,7 +689,7 @@ impl Entity {
             }
             VirtualKey::RIGHT => {
                 changed = Entity::pressed_right(
-                    id,
+                    e,
                     contents,
                     &text_val,
                     caret,
@@ -738,7 +702,7 @@ impl Entity {
             }
             VirtualKey::UP => {
                 changed = Entity::pressed_up(
-                    id,
+                    e,
                     contents,
                     &buffer,
                     caret,
@@ -751,7 +715,7 @@ impl Entity {
             }
             VirtualKey::DOWN => {
                 changed = Entity::pressed_down(
-                    id,
+                    e,
                     contents,
                     &buffer,
                     caret,
@@ -766,7 +730,7 @@ impl Entity {
         }
 
         if changed {
-            cx.apply_input_update(id, InputOp::ArrowMove);
+            cx.apply_input_update(e, InputOp::ArrowMove);
         }
     }
 
