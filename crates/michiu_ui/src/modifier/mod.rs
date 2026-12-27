@@ -1,12 +1,15 @@
+use michiu_view::{borrow_mut, borrow_ref};
+
 use crate::{
     AlignContent, AlignItems, AlignSelf, AnimationCurve, Backdrop, BasicLayout, BorderAlignment,
     BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, Context,
     CornerRadius, CursorIcon, Direction, Display, DndDragMode, DndDragPlaceholderParent,
-    DndDragProperty, DndDropProperty, DndDropTarget, EdgeInsets, Entity, FlexDirection, FlexLayout,
-    FlexWrap, FocusTrigger, Focusable, FontFamily, FontStyle, FontWeight, GlobalCursorIcon,
-    InteractionName, InteractionStyles, IntoMod, JustifyContent, KeyframeAnimation, LayoutOverflow,
-    LayoutPoint, Length, LetterSpacing, LineHeight, LinearGradient, MichiuSoA, Overflow, Point,
-    PointerEvents, Position, PropertyList, Rect, ScrollbarDisplay, ScrollbarMode, ScrollbarStyle,
+    DndDragProperties, DndDragProperty, DndDropProperties, DndDropProperty, DndDropTarget,
+    EdgeInsets, Entity, FlexDirection, FlexLayout, FlexWrap, FocusTrigger, Focusable, FontFamily,
+    FontStyle, FontWeight, GlobalCursorIcon, InteractionName, InteractionStyles, IntoMod,
+    JustifyContent, KeyframeAnimation, LayoutOverflow, LayoutPoint, Length, LetterSpacing,
+    LineHeight, LinearGradient, MichiuSoA, Overflow, Point, PointerEvents, Position, PropertyList,
+    Rect, RenderInteractions, ScrollbarDisplay, ScrollbarMode, ScrollbarStyle, ScrollbarStyles,
     Size, TargetStyle, TextAlign, Transform, Transition, UserSelect, Val, VisualProperty, auto,
     content_, fill, fit, max_content, min_content, pct,
 };
@@ -447,7 +450,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = cx.layouts.scrollbar.bar_styles.find_mut(id) {
+                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
                             v.style = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -477,7 +480,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = cx.layouts.scrollbar.bar_styles.find_mut(id) {
+                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
                             v.style.width = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -509,7 +512,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = cx.layouts.scrollbar.bar_styles.find_mut(id) {
+                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
                             v.style.display = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -569,7 +572,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = cx.layouts.scrollbar.bar_styles.find_mut(id) {
+                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
                             v.style.mode = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -5178,7 +5181,7 @@ impl Modifier {
                     if target == ModTarget::Base {
                         let m = get_m();
                         let u = get_u();
-                        cx.states.dnd.dnd_drag_properties.insert(
+                        borrow_mut!(cx, DndDragProperties).insert(
                             id,
                             DndDragProperty {
                                 placeholder_parent: DndDragPlaceholderParent::Root,
@@ -5248,7 +5251,7 @@ impl Modifier {
                         let p = get_p();
                         let m = get_m();
                         let u = get_u();
-                        cx.states.dnd.dnd_drag_properties.insert(
+                        borrow_mut!(cx, DndDragProperties).insert(
                             id,
                             DndDragProperty {
                                 placeholder_parent: DndDragPlaceholderParent::Custom(p),
@@ -5305,7 +5308,7 @@ impl Modifier {
                     if target == ModTarget::Base {
                         let t = get_t();
                         let m = get_m();
-                        cx.states.dnd.dnd_drop_properties.insert(
+                        borrow_mut!(cx, DndDropProperties).insert(
                             id,
                             DndDropProperty {
                                 target: t,
@@ -6140,13 +6143,12 @@ impl Modifier {
                     .push(Arc::new(move |cx, id, _parent_target| {
                         let val = getter();
 
-                        if !cx.renders.rnd_interaction.contains_key(id) {
-                            cx.renders
-                                .rnd_interaction
+                        if !borrow_ref!(cx,RenderInteractions).contains_key(id) {
+                            borrow_mut!(cx,RenderInteractions)
                                 .insert(id, InteractionStyles::default());
                         }
                         // 上で入れたばっかなので Some のはず
-                        let styles = cx.renders.rnd_interaction.at_mut(id);
+                        let styles = borrow_mut!(cx,RenderInteractions).unpack().at_mut(id);
 
                         // 動的に解決されたスタイルを対応する疑似フィールドへ上書きマウント
                         match target {
