@@ -5,12 +5,13 @@ use crate::{
     LayoutTaffyTree, MichiuSoA, MichiuUiError, OptionTraceExt, OutClipRects, OutRects, OutputStore,
     PointerEvents, ReactiveStore, RenderBaseVisuals, RenderDirtyEntities, RenderStore,
     RenderVisuals, ResultTraceExt, StateStore, SystemStore, TaffyResultTraceExt,
-    TopoActiveEntities, TopoChildren, TopoEffectiveZindices, TopoEntities, TopoFlatDfsSequence,
-    TopoIsSortDirty, TopoIsStructureDirty, TopoMasks, TopoParents, TopoSessionSpawns,
-    TopoSortCaches, TopoSortedEntities, TopoTagRegistry, TopologyStore, WindowIsResized,
-    WindowLastSize, WindowStore, WindowVisibilityMargin, a11y::A11yInferenceTag,
+    TopoActiveEntities, TopoChildren, TopoDespawnedQueue, TopoEffectiveZindices, TopoEntities,
+    TopoFlatDfsSequence, TopoIsSortDirty, TopoIsStructureDirty, TopoMasks, TopoParents,
+    TopoSessionRoots, TopoSessionSpawns, TopoSortCaches, TopoSortedEntities, TopoTagRegistry,
+    TopologyStore, WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin,
+    a11y::A11yInferenceTag,
 };
-use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
+use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
 use smallvec::SmallVec;
 
 #[cfg(feature = "trace-lifecycle")]
@@ -87,13 +88,7 @@ impl TopologyStore {
         if let Some(old_parent) = *target.topo_parents.at(child)
             && old_parent != parent
         {
-            TopologyStore::detach_from_parent(
-                child,
-                target.topo_parents,
-                target.topo_children,
-                target.topo_is_structure_dirty,
-                target.topo_is_sort_dirty,
-            );
+            TopologyStore::detach_from_parent(child, target.narrow());
 
             // 古い親の Taffy ノードから安全にデタッチ
             let old_parent_node = *target.layout_taffy_nodes.at(old_parent);
@@ -117,14 +112,7 @@ impl TopologyStore {
         }
 
         // 新しい親へのトポロジーアタッチ
-        TopologyStore::attach_to_parent(
-            parent,
-            child,
-            target.topo_parents,
-            target.topo_children,
-            target.topo_is_structure_dirty,
-            target.topo_is_sort_dirty,
-        );
+        TopologyStore::attach_to_parent(parent, child, target.narrow());
 
         // 新しい親の Taffy ツリーの親子関係を永続的に更新
         let parent_node = *target.layout_taffy_nodes.at(parent);
@@ -141,179 +129,114 @@ impl TopologyStore {
     /// 親要素の特定の古い子要素を新しい子要素へ直接差し替える
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn replace_child(
+        cx: &mut Context,
         parent: Entity,
         old_child: Entity,
         new_child: Entity,
-        window: &mut WindowStore,
-        system: &mut SystemStore,
-        reactive: &mut ReactiveStore,
-        events: &mut EventStore,
-        contents: &mut ContentStore,
-        topology: &mut TopologyStore,
-        states: &mut StateStore,
-        layouts: &mut LayoutStore,
-        renders: &mut RenderStore,
-        outputs: &mut OutputStore,
-        a11y: &mut A11yStore,
-        debug: &DebugStore,
     ) {
         // Taffy ツリー側の同期（古いノードを外し、新しいノードをアタッチ）
-        let parent_node = *layouts.lay_taffy_nodes.at(parent);
-        let new_node = *layouts.lay_taffy_nodes.at(new_child);
-        layouts
-            .lay_taffy_tree
+        let parent_node = *borrow_ref!(cx, LayoutTaffyNodes).at(parent);
+        let new_node = *borrow_ref!(cx, LayoutTaffyNodes).at(new_child);
+        borrow_mut!(cx, LayoutTaffyTree)
             .add_child(parent_node, new_node)
-            .unwrap_or_trace(Some(parent), debug);
+            .unwrap_or_trace(Some(parent), &borrow_ref!(cx, DebugStore));
 
-        TopologyStore::replace_child_node(
-            parent,
-            old_child,
-            new_child,
-            &mut topology.topo_parents,
-            &mut topology.topo_children,
-            &mut topology.topo_is_structure_dirty,
-            &mut topology.topo_is_sort_dirty,
-        );
+        TopologyStore::replace_child_node(parent, old_child, new_child, cx.borrow());
 
         // 古い子要素（およびその子孫）を完全に安全デスポーン
-        TopologyStore::despawn_internal(
-            old_child, window, system, reactive, events, contents, topology, states, layouts,
-            renders, outputs, a11y, debug,
-        );
+        TopologyStore::despawn_internal(cx, old_child);
 
-        LayoutStore::mark_layout_dirty(
-            parent,
-            (
-                &mut topology.topo_active_masks,
-                &mut layouts.lay_dirty_entities,
-                &mut layouts.lay_taffy_tree,
-            )
-                .into(),
-            (&topology.topo_parents, &layouts.lay_taffy_nodes, debug).into(),
-        );
+        let (target, deps) = cx.borrow();
+        LayoutStore::mark_layout_dirty(parent, target, deps);
     }
 
     /// 要素を安全に破棄（Despawn）。親が消えた場合子はフレーム末尾のクリーンアップフェーズで一掃
     #[track_caller]
     #[inline]
-    pub(crate) fn despawn_internal(
-        id: Entity,
-        window: &mut WindowStore,
-        system: &mut SystemStore,
-        reactive: &mut ReactiveStore,
-        events: &mut EventStore,
-        contents: &mut ContentStore,
-        topology: &mut TopologyStore,
-        states: &mut StateStore,
-        layouts: &mut LayoutStore,
-        renders: &mut RenderStore,
-        outputs: &mut OutputStore,
-        a11y: &mut A11yStore,
-        debug: &DebugStore,
-    ) {
-        if !topology.topo_entities.contains_key(id) {
+    #[view_fn]
+    pub(crate) fn despawn_internal(cx: &mut Context, e: Entity) {
+        if !borrow_ref!(cx, TopoEntities).contains_key(e) {
             return;
         }
 
         // キャッシュクリアの遅延処理用にキューに記録
-        topology.topo_despawned_queue.push(id);
+        borrow_mut!(cx, TopoDespawnedQueue).push(e);
 
-        topology.topo_is_structure_dirty.0 = true;
-        topology.topo_is_sort_dirty.0 = true;
+        borrow_mut!(cx, TopoIsStructureDirty).0 = true;
+        borrow_mut!(cx, TopoIsSortDirty).0 = true;
 
         // 親トポロジーおよび Taffy ツリーからのデタッチ
         // 自身がルート要素の場合親は None
-        if let Some(parent_id) = *topology.topo_parents.at(id) {
+        if let Some(parent_id) = *borrow_ref!(cx, TopoParents).at(e) {
             // 親も自分もレイアウトノードを持っている場合のみTaffyツリーからのデタッチ
-            if let Some(&parent_node) = layouts.lay_taffy_nodes.find(parent_id) {
-                let child_node = *layouts.lay_taffy_nodes.at(id); // 自分はあるはず
-                let taffy_children = layouts
-                    .lay_taffy_tree
+            if let Some(&parent_node) = borrow_ref!(cx, LayoutTaffyNodes).find(parent_id) {
+                let child_node = *borrow_ref!(cx, LayoutTaffyNodes).at(e); // 自分はあるはず
+                let taffy_children = borrow_mut!(cx, LayoutTaffyTree)
                     .children(parent_node)
-                    .unwrap_or_trace(Some(parent_id), debug);
+                    .unwrap_or_trace(Some(parent_id), &borrow_ref!(cx, DebugStore));
                 if taffy_children.contains(&child_node) {
-                    layouts
-                        .lay_taffy_tree
+                    borrow_mut!(cx, LayoutTaffyTree)
                         .remove_child(parent_node, child_node)
-                        .unwrap_or_trace(Some(parent_id), debug);
+                        .unwrap_or_trace(Some(parent_id), &borrow_ref!(cx, DebugStore));
                 }
             }
 
             // 親がまだ生きていれば外す
-            if let Some(parent_children) = topology.topo_children.find_mut(parent_id) {
-                parent_children.retain(|x| *x != id);
+            if let Some(parent_children) = borrow_mut!(cx, TopoChildren).find_mut(parent_id) {
+                parent_children.retain(|x| *x != e);
             }
         }
 
         // Taffy ノード自体の削除
-        if let Some(node) = layouts.lay_taffy_nodes.remove(id) {
-            let _ = layouts.lay_taffy_tree.remove(node);
+        if let Some(node) = borrow_mut!(cx, LayoutTaffyNodes).remove(e) {
+            let _ = borrow_mut!(cx, LayoutTaffyTree).remove(node);
         }
 
         // 子要素を再帰的に削除
-        if let Some(children_list) = topology.topo_children.remove(id) {
+        if let Some(children_list) = borrow_mut!(cx, TopoChildren).remove(e) {
             for child_id in children_list {
-                TopologyStore::despawn_internal(
-                    child_id, window, system, reactive, events, contents, topology, states,
-                    layouts, renders, outputs, a11y, debug,
-                );
+                TopologyStore::despawn_internal(cx, child_id);
             }
         }
 
         // 各ストアの SoA 配列から自分自身を一掃
-        topology.despawn(id);
-        states.despawn(id);
-        layouts.despawn(id);
-        renders.despawn(id);
-        outputs.despawn(id);
-        contents.despawn(id);
-        events.despawn(id);
-        reactive.despawn(id);
-        window.despawn(id);
-        system.despawn(id);
-        a11y.despawn(id);
+        borrow_mut!(cx, TopologyStore).despawn(e);
+        borrow_mut!(cx, StateStore).despawn(e);
+        borrow_mut!(cx, LayoutStore).despawn(e);
+        borrow_mut!(cx, RenderStore).despawn(e);
+        borrow_mut!(cx, OutputStore).despawn(e);
+        borrow_mut!(cx, ContentStore).despawn(e);
+        borrow_mut!(cx, EventStore).despawn(e);
+        borrow_mut!(cx, ReactiveStore).despawn(e);
+        borrow_mut!(cx, WindowStore).despawn(e);
+        borrow_mut!(cx, SystemStore).despawn(e);
+        borrow_mut!(cx, A11yStore).despawn(e);
     }
 
     /// セッションのクリーンアップを実行
     #[track_caller]
     #[inline]
-    pub(crate) fn end_session(
-        start_marker: usize,
-        window: &mut WindowStore,
-        system: &mut SystemStore,
-        reactive: &mut ReactiveStore,
-        events: &mut EventStore,
-        contents: &mut ContentStore,
-        topology: &mut TopologyStore,
-        states: &mut StateStore,
-        layouts: &mut LayoutStore,
-        renders: &mut RenderStore,
-        outputs: &mut OutputStore,
-        a11y: &mut A11yStore,
-        debug: &DebugStore,
-    ) {
+    #[view_fn]
+    pub(crate) fn end_session(cx: &mut Context, start_marker: usize) {
         // start_marker 以降に生成された要素をスキャン
-        let spawned_in_session: Vec<Entity> = topology
-            .topo_session_spawned
+        let spawned_in_session: Vec<Entity> = borrow_mut!(cx, TopoSessionSpawns)
             .drain(start_marker..)
             .collect();
 
-        for id in spawned_in_session {
+        for e in spawned_in_session {
             // 親が存在しない
-            let has_no_parent = topology.topo_parents.at(id).is_none();
+            let has_no_parent = borrow_ref!(cx, TopoParents).at(e).is_none();
             // ルート要素としても登録されていない
-            let is_not_root = !topology.topo_session_roots.contains(&id);
+            let is_not_root = !borrow_ref!(cx, TopoSessionRoots).contains(&e);
 
             if has_no_parent && is_not_root {
-                TopologyStore::despawn_internal(
-                    id, window, system, reactive, events, contents, topology, states, layouts,
-                    renders, outputs, a11y, debug,
-                );
+                TopologyStore::despawn_internal(cx, e);
             }
         }
         // ルートリストをクリア
-        topology.topo_session_roots.clear();
+        borrow_mut!(cx, TopoSessionRoots).clear();
     }
 
     /// 親トポロジーから子要素をデタッチする
@@ -321,16 +244,19 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn detach_from_parent(
         child: Entity,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
+        target: ViewMut<(
+            TopoParents,
+            TopoChildren,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+        )>,
     ) -> Option<Entity> {
-        let parent_id = (*topo_parents.at(child))?;
-        topo_children.at_mut(parent_id).retain(|x| *x != child);
-        topo_parents.insert(child, None);
-        *topo_is_structure_dirty = true.into();
-        *topo_is_sort_dirty = true.into();
+        let (parents, children, is_struct, is_sort) = target.unpack();
+        let parent_id = (*parents.at(child))?;
+        children.at_mut(parent_id).retain(|x| *x != child);
+        parents.insert(child, None);
+        *is_struct = true.into();
+        *is_sort = true.into();
         Some(parent_id)
     }
 
@@ -339,18 +265,21 @@ impl TopologyStore {
     pub(crate) fn attach_to_parent(
         parent: Entity,
         child: Entity,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
+        target: ViewMut<(
+            TopoParents,
+            TopoChildren,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+        )>,
     ) {
-        topo_parents.insert(child, Some(parent));
-        let children_list = topo_children.at_mut(parent);
+        let (parents, children, is_struct, is_sort) = target.unpack();
+        parents.insert(child, Some(parent));
+        let children_list = children.at_mut(parent);
         if !children_list.contains(&child) {
             children_list.push(child);
         }
-        *topo_is_structure_dirty = true.into();
-        *topo_is_sort_dirty = true.into();
+        *is_struct = true.into();
+        *is_sort = true.into();
     }
 
     /// 親要素の特定の古い子要素を、順序を維持したまま新しい子要素へ直接差し替える
@@ -359,21 +288,24 @@ impl TopologyStore {
         parent: Entity,
         old_child: Entity,
         new_child: Entity,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
+        target: ViewMut<(
+            TopoParents,
+            TopoChildren,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+        )>,
     ) {
-        if let Some(child) = topo_children
+        let (parents, children, is_struct, is_sort) = target.unpack();
+        if let Some(child) = children
             .at_mut(parent)
             .iter_mut()
             .find(|x| **x == old_child)
         {
             *child = new_child;
         }
-        topo_parents.insert(new_child, Some(parent));
-        *topo_is_structure_dirty = true.into();
-        *topo_is_sort_dirty = true.into();
+        parents.insert(new_child, Some(parent));
+        *is_struct = true.into();
+        *is_sort = true.into();
     }
 
     #[inline]
@@ -1099,23 +1031,7 @@ impl Context {
     /// 親要素の特定の古い子要素を新しい子要素へ直接差し替える
     #[inline]
     pub(crate) fn replace_child(&mut self, parent: Entity, old_child: Entity, new_child: Entity) {
-        TopologyStore::replace_child(
-            parent,
-            old_child,
-            new_child,
-            &mut self.window,
-            &mut self.system,
-            &mut self.reactive,
-            &mut self.events,
-            &mut self.contents,
-            &mut self.topology,
-            &mut self.states,
-            &mut self.layouts,
-            &mut self.renders,
-            &mut self.outputs,
-            &mut self.a11y,
-            &self.debug,
-        );
+        TopologyStore::replace_child(self, parent, old_child, new_child);
     }
 
     // セッションの開始マーカーを取得
@@ -1126,48 +1042,20 @@ impl Context {
 
     // ルート要素として保護するIDを登録
     #[inline]
-    pub(crate) fn register_root(&mut self, id: Entity) {
-        self.topology.topo_session_roots.push(id);
-        self.debug.dbg_root.0 = Some(id);
+    pub(crate) fn register_root(&mut self, e: Entity) {
+        self.topology.topo_session_roots.push(e);
+        self.debug.dbg_root.0 = Some(e);
     }
 
     // セッションのクリーンアップを実行
     #[inline]
     pub(crate) fn end_session(&mut self, start_marker: usize) {
-        TopologyStore::end_session(
-            start_marker,
-            &mut self.window,
-            &mut self.system,
-            &mut self.reactive,
-            &mut self.events,
-            &mut self.contents,
-            &mut self.topology,
-            &mut self.states,
-            &mut self.layouts,
-            &mut self.renders,
-            &mut self.outputs,
-            &mut self.a11y,
-            &self.debug,
-        );
+        TopologyStore::end_session(self, start_marker);
     }
 
     /// 要素を安全に破棄（Despawn）。親が消えた場合子はフレーム末尾のクリーンアップフェーズで自動修復・一掃
     #[inline]
-    pub(crate) fn despawn_internal(&mut self, id: Entity) {
-        TopologyStore::despawn_internal(
-            id,
-            &mut self.window,
-            &mut self.system,
-            &mut self.reactive,
-            &mut self.events,
-            &mut self.contents,
-            &mut self.topology,
-            &mut self.states,
-            &mut self.layouts,
-            &mut self.renders,
-            &mut self.outputs,
-            &mut self.a11y,
-            &self.debug,
-        );
+    pub(crate) fn despawn_internal(&mut self, e: Entity) {
+        TopologyStore::despawn_internal(self, e);
     }
 }

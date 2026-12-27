@@ -359,22 +359,8 @@ impl Context {
     /// 親を持たないルート要素の破棄に使用。
     #[expect(unused)]
     #[inline]
-    pub(crate) fn despawn(&mut self, id: Entity) {
-        TopologyStore::despawn_internal(
-            id,
-            &mut self.window,
-            &mut self.system,
-            &mut self.reactive,
-            &mut self.events,
-            &mut self.contents,
-            &mut self.topology,
-            &mut self.states,
-            &mut self.layouts,
-            &mut self.renders,
-            &mut self.outputs,
-            &mut self.a11y,
-            &self.debug,
-        );
+    pub(crate) fn despawn(&mut self, e: Entity) {
+        TopologyStore::despawn_internal(self, e);
     }
 
     #[inline]

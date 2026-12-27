@@ -538,21 +538,7 @@ impl DndStore {
         }
 
         // プレースホルダー破棄
-        TopologyStore::despawn_internal(
-            holder,
-            &mut cx.window,
-            &mut cx.system,
-            &mut cx.reactive,
-            &mut cx.events,
-            &mut cx.contents,
-            &mut cx.topology,
-            &mut cx.states,
-            &mut cx.layouts,
-            &mut cx.renders,
-            &mut cx.outputs,
-            &mut cx.a11y,
-            &cx.debug,
-        );
+        TopologyStore::despawn_internal(cx, holder);
 
         if let Some(pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
             EventStore::inject_pointer_move(cx, pos);

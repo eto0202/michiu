@@ -103,10 +103,13 @@ fn test_attach_and_detach_from_parent() {
     TopologyStore::attach_to_parent(
         parent,
         child,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
+        (
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+        )
+            .into(),
     );
 
     assert_eq!(*f.topo_parents.at(child), Some(parent));
@@ -118,10 +121,13 @@ fn test_attach_and_detach_from_parent() {
     TopologyStore::attach_to_parent(
         parent,
         child,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
+        (
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+        )
+            .into(),
     );
     assert_eq!(f.topo_children.at(parent).len(), 1);
 
@@ -131,10 +137,13 @@ fn test_attach_and_detach_from_parent() {
     // detach_from_parent
     let old_p = TopologyStore::detach_from_parent(
         child,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
+        (
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+        )
+            .into(),
     );
 
     assert_eq!(old_p, Some(parent));
@@ -226,10 +235,13 @@ fn test_replace_child_node() {
         parent,
         c2,
         new_c,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.topo_is_structure_dirty,
-        &mut f.topo_is_sort_dirty,
+        (
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.topo_is_structure_dirty,
+            &mut f.topo_is_sort_dirty,
+        )
+            .into(),
     );
 
     // c2 の位置が new_c に置換され、順序が維持されていること
@@ -572,153 +584,79 @@ fn test_has_descendant_with_state() {
 // `test_end_session`
 //  - セッション中に生成された孤立ノード（親なし）のうち、`topo_session_roots` に含まれていないものは自動破棄され、ルート登録されたものや親を持つものは生存すること。
 
-#[derive(ViewStore)]
-struct FullStoreFixture {
-    #[view(sub)]
-    window: WindowStore,
-    #[view(sub)]
-    system: SystemStore,
-    #[view(sub)]
-    reactive: ReactiveStore,
-    #[view(sub)]
-    events: EventStore,
-    #[view(sub)]
-    contents: ContentStore,
-    #[view(sub)]
-    topology: TopologyStore,
-    #[view(sub)]
-    states: StateStore,
-    #[view(sub)]
-    layouts: LayoutStore,
-    #[view(sub)]
-    renders: RenderStore,
-    #[view(sub)]
-    outputs: OutputStore,
-    #[view(sub)]
-    a11y: A11yStore,
-    #[view(sub)]
-    debug: DebugStore,
-}
+fn cx_spawn(cx: &mut Context, parent: Option<Entity>) -> Entity {
+    let (target, deps) = cx.borrow();
+    let e = TopologyStore::spawn(parent, target, deps);
 
-impl FullStoreFixture {
-    fn new() -> Self {
-        Self {
-            window: WindowStore::default(),
-            system: SystemStore::default(),
-            reactive: ReactiveStore::default(),
-            events: EventStore::default(),
-            contents: ContentStore::default(),
-            topology: TopologyStore::new(),
-            states: StateStore::default(),
-            layouts: LayoutStore::default(),
-            renders: RenderStore::default(),
-            outputs: OutputStore::default(),
-            a11y: A11yStore::default(),
-            debug: DebugStore::new(),
-        }
+    if let Some(p) = parent {
+        let (target, deps) = cx.borrow();
+        TopologyStore::add_child(p, e, target, deps);
     }
 
-    fn spawn(&mut self, parent: Option<Entity>) -> Entity {
-        let (target, deps) = self.borrow();
-        let e = TopologyStore::spawn(parent, target, deps);
-
-        if let Some(p) = parent {
-            let (target, deps) = self.borrow();
-            TopologyStore::add_child(p, e, target, deps);
-        }
-
-        e
-    }
+    e
 }
 
 #[test]
 fn test_despawn_internal_recursive() {
-    let mut f = FullStoreFixture::new();
-    let root = f.spawn(None);
-    let child = f.spawn(Some(root));
-    let grandchild = f.spawn(Some(child));
+    let mut cx = Context::new();
+    let root = cx_spawn(&mut cx, None);
+    let child = cx_spawn(&mut cx, Some(root));
+    let grandchild = cx_spawn(&mut cx, Some(child));
 
-    let root_node = *f.layouts.lay_taffy_nodes.at(root);
-    let _child_node = *f.layouts.lay_taffy_nodes.at(child);
-    let _gc_node = *f.layouts.lay_taffy_nodes.at(grandchild);
+    let root_node = *cx.layouts.lay_taffy_nodes.at(root);
+    let _child_node = *cx.layouts.lay_taffy_nodes.at(child);
+    let _gc_node = *cx.layouts.lay_taffy_nodes.at(grandchild);
 
     // child を破棄（grandchild も再帰的に破棄される）
-    TopologyStore::despawn_internal(
-        child,
-        &mut f.window,
-        &mut f.system,
-        &mut f.reactive,
-        &mut f.events,
-        &mut f.contents,
-        &mut f.topology,
-        &mut f.states,
-        &mut f.layouts,
-        &mut f.renders,
-        &mut f.outputs,
-        &mut f.a11y,
-        &f.debug,
-    );
+    TopologyStore::despawn_internal(&mut cx, child);
 
     // root は生存、child と grandchild は破棄されていること
-    assert!(f.topology.topo_entities.contains_key(root));
-    assert!(!f.topology.topo_entities.contains_key(child));
-    assert!(!f.topology.topo_entities.contains_key(grandchild));
+    assert!(cx.topology.topo_entities.contains_key(root));
+    assert!(!cx.topology.topo_entities.contains_key(child));
+    assert!(!cx.topology.topo_entities.contains_key(grandchild));
 
     // 親（root）の子リストから除外されていること
-    assert!(f.topology.topo_children.at(root).is_empty());
+    assert!(cx.topology.topo_children.at(root).is_empty());
 
     // Taffy ツリーから child ノードがデタッチされ、各ノード自体も破棄されていること
     assert_eq!(
-        f.layouts.lay_taffy_tree.children(root_node).unwrap(),
+        cx.layouts.lay_taffy_tree.children(root_node).unwrap(),
         vec![]
     );
-    assert!(!f.layouts.lay_taffy_nodes.contains(child));
-    assert!(!f.layouts.lay_taffy_nodes.contains(grandchild));
+    assert!(!cx.layouts.lay_taffy_nodes.contains(child));
+    assert!(!cx.layouts.lay_taffy_nodes.contains(grandchild));
 }
 
 #[test]
 fn test_replace_child() {
-    let mut f = FullStoreFixture::new();
-    let parent = f.spawn(None);
-    let old_child = f.spawn(Some(parent));
-    let new_child = f.spawn(None);
+    let mut cx = Context::new();
+    let parent = cx_spawn(&mut cx, None);
+    let old_child = cx_spawn(&mut cx, Some(parent));
+    let new_child = cx_spawn(&mut cx, None);
 
-    let parent_node = *f.layouts.lay_taffy_nodes.at(parent);
-    let new_node = *f.layouts.lay_taffy_nodes.at(new_child);
+    let parent_node = *cx.layouts.lay_taffy_nodes.at(parent);
+    let new_node = *cx.layouts.lay_taffy_nodes.at(new_child);
 
-    TopologyStore::replace_child(
-        parent,
-        old_child,
-        new_child,
-        &mut f.window,
-        &mut f.system,
-        &mut f.reactive,
-        &mut f.events,
-        &mut f.contents,
-        &mut f.topology,
-        &mut f.states,
-        &mut f.layouts,
-        &mut f.renders,
-        &mut f.outputs,
-        &mut f.a11y,
-        &f.debug,
-    );
+    TopologyStore::replace_child(&mut cx, parent, old_child, new_child);
 
     // old_child は破棄され、new_child は生存
-    assert!(!f.topology.topo_entities.contains_key(old_child));
-    assert!(f.topology.topo_entities.contains_key(new_child));
+    assert!(!cx.topology.topo_entities.contains_key(old_child));
+    assert!(cx.topology.topo_entities.contains_key(new_child));
 
     // parent の子リストが new_child に置換されていること
-    assert_eq!(f.topology.topo_children.at(parent).as_slice(), &[new_child]);
-    assert_eq!(*f.topology.topo_parents.at(new_child), Some(parent));
+    assert_eq!(
+        cx.topology.topo_children.at(parent).as_slice(),
+        &[new_child]
+    );
+    assert_eq!(*cx.topology.topo_parents.at(new_child), Some(parent));
 
     // Taffy 側に new_child ノードが登録されていること
-    let taffy_children = f.layouts.lay_taffy_tree.children(parent_node).unwrap();
+    let taffy_children = cx.layouts.lay_taffy_tree.children(parent_node).unwrap();
     assert!(taffy_children.contains(&new_node));
 
     // 親にレイアウトダーティがマークされていること
     assert!(
-        f.topology
+        cx.topology
             .topo_active_masks
             .at(parent)
             .has(ComponentMask::STATE_QUEUED_LAYOUT)
@@ -727,42 +665,28 @@ fn test_replace_child() {
 
 #[test]
 fn test_end_session() {
-    let mut f = FullStoreFixture::new();
-    let start_marker = f.topology.topo_session_spawned.len();
+    let mut cx = Context::new();
+    let start_marker = cx.topology.topo_session_spawned.len();
 
     // 1. ルート要素（親なし・session_roots 登録済み）
-    let root = f.spawn(None);
-    f.topology.topo_session_roots.push(root);
+    let root = cx_spawn(&mut cx, None);
+    cx.topology.topo_session_roots.push(root);
 
     // 2. 子要素（親あり）
-    let child = f.spawn(Some(root));
+    let child = cx_spawn(&mut cx, Some(root));
 
     // 3. 孤立要素（親なし・session_roots 未登録）
-    let orphan = f.spawn(None);
+    let orphan = cx_spawn(&mut cx, None);
 
-    TopologyStore::end_session(
-        start_marker,
-        &mut f.window,
-        &mut f.system,
-        &mut f.reactive,
-        &mut f.events,
-        &mut f.contents,
-        &mut f.topology,
-        &mut f.states,
-        &mut f.layouts,
-        &mut f.renders,
-        &mut f.outputs,
-        &mut f.a11y,
-        &f.debug,
-    );
+    TopologyStore::end_session(&mut cx, start_marker);
 
     // 孤立要素のみ自動デスポーンされ、root と child は生存すること
-    assert!(f.topology.topo_entities.contains_key(root));
-    assert!(f.topology.topo_entities.contains_key(child));
-    assert!(!f.topology.topo_entities.contains_key(orphan));
+    assert!(cx.topology.topo_entities.contains_key(root));
+    assert!(cx.topology.topo_entities.contains_key(child));
+    assert!(!cx.topology.topo_entities.contains_key(orphan));
 
     // session_roots はクリアされること
-    assert!(f.topology.topo_session_roots.is_empty());
+    assert!(cx.topology.topo_session_roots.is_empty());
 }
 
 // グループ4:
