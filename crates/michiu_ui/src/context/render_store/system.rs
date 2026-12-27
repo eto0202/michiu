@@ -305,15 +305,7 @@ impl RenderStore {
             RenderStore::cascade_relational_interaction(
                 interaction,
                 InteractionScope::Parent,
-                |flag| {
-                    TopologyStore::has_parent_with_state(
-                        e,
-                        flag,
-                        deps.topo_entities,
-                        deps.topo_masks,
-                        deps.topo_parents,
-                    )
-                },
+                |flag| TopologyStore::has_parent_with_state(e, flag, deps.narrow()),
                 |style| target_layout.override_with(&style.inner.basic_layout, style.inner.mask),
             );
         }
@@ -322,15 +314,7 @@ impl RenderStore {
             RenderStore::cascade_relational_interaction(
                 interaction,
                 InteractionScope::Within,
-                |flag| {
-                    TopologyStore::has_descendant_with_state(
-                        e,
-                        flag,
-                        deps.topo_entities,
-                        deps.topo_masks,
-                        deps.topo_children,
-                    )
-                },
+                |flag| TopologyStore::has_descendant_with_state(e, flag, deps.narrow()),
                 |style| target_layout.override_with(&style.inner.basic_layout, style.inner.mask),
             );
         }
@@ -370,15 +354,7 @@ impl RenderStore {
             RenderStore::cascade_relational_interaction(
                 interaction,
                 InteractionScope::Parent,
-                |flag| {
-                    TopologyStore::has_parent_with_state(
-                        e,
-                        flag,
-                        deps.topo_entities,
-                        deps.topo_masks,
-                        deps.topo_parents,
-                    )
-                },
+                |flag| TopologyStore::has_parent_with_state(e, flag, deps.narrow()),
                 |style| style.inner.apply_visual_property(target),
             );
         }
@@ -387,15 +363,7 @@ impl RenderStore {
             RenderStore::cascade_relational_interaction(
                 interaction,
                 InteractionScope::Within,
-                |flag| {
-                    TopologyStore::has_descendant_with_state(
-                        e,
-                        flag,
-                        deps.topo_entities,
-                        deps.topo_masks,
-                        deps.topo_children,
-                    )
-                },
+                |flag| TopologyStore::has_descendant_with_state(e, flag, deps.narrow()),
                 |style| style.inner.apply_visual_property(target),
             );
         }

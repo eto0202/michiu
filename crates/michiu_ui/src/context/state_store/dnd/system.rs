@@ -308,7 +308,7 @@ impl DndStore {
         let (masks, parents) = deps.unpack();
         // ヒットした要素がドラッグ元自身、またはその子孫である場合は、
         // 自身のサブツリーをすべてスキップするためにドラッグ元の親から探索を開始
-        let is_descendant = TopologyStore::is_descendant_of(hit, src, parents);
+        let is_descendant = TopologyStore::is_descendant_of(hit, src, deps.narrow());
         let mut cur = if hit == src || is_descendant {
             *parents.at(src)
         } else {
@@ -451,13 +451,8 @@ impl DndStore {
         // 相対配置: マウス座標に基づいた子要素の動的並び替えアタッチ
         if drag_prop.update_position {
             let mouse_pos = deps.event_current_pointer_pos.unwrap_or_default();
-            let insert_idx = TopologyStore::calculate_insert_index(
-                target_e,
-                mouse_pos,
-                target.topo_children,
-                deps.layout_flexes,
-                deps.out_rects,
-            );
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let insert_idx = TopologyStore::calculate_insert_index(target_e, mouse_pos, sub_deps);
 
             // 算出されたインデックス位置へ挿入
             target
@@ -512,15 +507,9 @@ impl DndStore {
         }
 
         // 子要素のツリー構造復元
-        TopologyStore::restore_child(
-            src,
-            holder,
-            &mut cx.topology.topo_parents,
-            &mut cx.topology.topo_children,
-            &mut cx.layouts.lay_taffy_tree,
-            &mut cx.layouts.lay_taffy_nodes,
-            &cx.debug,
-        );
+        let (target, deps) = cx.borrow();
+        TopologyStore::restore_child(src, holder, target, deps);
+
         borrow_mut!(cx, TopoChildren).at_mut(holder).clear();
 
         for e in [src, holder] {

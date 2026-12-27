@@ -297,11 +297,14 @@ fn test_restore_child() {
     TopologyStore::restore_child(
         src,
         holder,
-        &mut f.topo_parents,
-        &mut f.topo_children,
-        &mut f.lay_taffy_tree,
-        &mut f.lay_taffy_nodes,
-        &f.debug,
+        (
+            &mut f.topo_parents,
+            &mut f.topo_children,
+            &mut f.lay_taffy_tree,
+            &mut f.lay_taffy_nodes,
+        )
+            .into(),
+        (&f.debug).into(),
     );
 
     assert_eq!(*f.topo_parents.at(c1), Some(src));
@@ -431,36 +434,24 @@ fn test_is_descendant_of() {
     f.topo_parents.insert(grandchild, Some(child));
 
     // 自身
-    assert!(TopologyStore::is_descendant_of(root, root, &f.topo_parents));
+    assert!(TopologyStore::is_descendant_of(root, root, f.borrow()));
     // 直下の子
-    assert!(TopologyStore::is_descendant_of(
-        child,
-        root,
-        &f.topo_parents
-    ));
+    assert!(TopologyStore::is_descendant_of(child, root, f.borrow()));
     // 孫
     assert!(TopologyStore::is_descendant_of(
         grandchild,
         root,
-        &f.topo_parents
+        f.borrow()
     ));
     assert!(TopologyStore::is_descendant_of(
         grandchild,
         child,
-        &f.topo_parents
+        f.borrow()
     ));
 
     // 逆方向・無関係
-    assert!(!TopologyStore::is_descendant_of(
-        root,
-        child,
-        &f.topo_parents
-    ));
-    assert!(!TopologyStore::is_descendant_of(
-        other,
-        root,
-        &f.topo_parents
-    ));
+    assert!(!TopologyStore::is_descendant_of(root, child, f.borrow()));
+    assert!(!TopologyStore::is_descendant_of(other, root, f.borrow()));
 }
 
 #[test]
@@ -506,9 +497,7 @@ fn test_has_parent_with_state() {
     assert!(!TopologyStore::has_parent_with_state(
         child,
         test_flag,
-        &f.topo_entities,
-        &f.topo_active_masks,
-        &f.topo_parents,
+        f.borrow(),
     ));
 
     // 親がフラグを持っている場合
@@ -516,18 +505,14 @@ fn test_has_parent_with_state() {
     assert!(TopologyStore::has_parent_with_state(
         child,
         test_flag,
-        &f.topo_entities,
-        &f.topo_active_masks,
-        &f.topo_parents,
+        f.borrow(),
     ));
 
     // ルート要素（親が存在しない場合）
     assert!(!TopologyStore::has_parent_with_state(
         root,
         test_flag,
-        &f.topo_entities,
-        &f.topo_active_masks,
-        &f.topo_parents,
+        f.borrow(),
     ));
 }
 
@@ -547,9 +532,7 @@ fn test_has_descendant_with_state() {
     assert!(!TopologyStore::has_descendant_with_state(
         root,
         test_flag,
-        &f.topo_entities,
-        &f.topo_active_masks,
-        &f.topo_children,
+        f.borrow(),
     ));
 
     // 親自身にのみフラグがある場合（子孫ではないため false）
@@ -557,9 +540,7 @@ fn test_has_descendant_with_state() {
     assert!(!TopologyStore::has_descendant_with_state(
         root,
         test_flag,
-        &f.topo_entities,
-        &f.topo_active_masks,
-        &f.topo_children,
+        f.borrow(),
     ));
 
     // 孫にフラグが付与された場合
@@ -567,9 +548,7 @@ fn test_has_descendant_with_state() {
     assert!(TopologyStore::has_descendant_with_state(
         root,
         test_flag,
-        &f.topo_entities,
-        &f.topo_active_masks,
-        &f.topo_children,
+        f.borrow(),
     ));
 }
 
@@ -726,21 +705,33 @@ fn test_calculate_insert_index() {
     // 1. c1 の中心(50)より手前 -> インデックス 0
     let p0 = LayoutPoint { x: 30.0, y: 20.0 };
     assert_eq!(
-        TopologyStore::calculate_insert_index(parent, p0, &f.topo_children, &lay_flex, &out_rects,),
+        TopologyStore::calculate_insert_index(
+            parent,
+            p0,
+            (&f.topo_children, &lay_flex, &out_rects).into(),
+        ),
         0
     );
 
     // 2. c1 と c2 の中心の間(100) -> インデックス 1
     let p1 = LayoutPoint { x: 100.0, y: 20.0 };
     assert_eq!(
-        TopologyStore::calculate_insert_index(parent, p1, &f.topo_children, &lay_flex, &out_rects,),
+        TopologyStore::calculate_insert_index(
+            parent,
+            p1,
+            (&f.topo_children, &lay_flex, &out_rects).into(),
+        ),
         1
     );
 
     // 3. c3 の中心(250)より後ろ -> インデックス 3（末尾）
     let p3 = LayoutPoint { x: 300.0, y: 20.0 };
     assert_eq!(
-        TopologyStore::calculate_insert_index(parent, p3, &f.topo_children, &lay_flex, &out_rects,),
+        TopologyStore::calculate_insert_index(
+            parent,
+            p3,
+            (&f.topo_children, &lay_flex, &out_rects).into(),
+        ),
         3
     );
 }
@@ -986,23 +977,23 @@ fn test_topology_tag_and_query_global() {
     let e2 = f.spawn(None);
     let mut registry = TopoTagRegistry::default();
 
-    TopologyStore::tag::<TestTag1>(e1, &mut registry);
-    TopologyStore::tag::<TestTag2>(e1, &mut registry);
-    TopologyStore::tag::<TestTag1>(e2, &mut registry);
+    TopologyStore::tag::<TestTag1>(e1, (&mut registry).into());
+    TopologyStore::tag::<TestTag2>(e1, (&mut registry).into());
+    TopologyStore::tag::<TestTag1>(e2, (&mut registry).into());
 
     // try_query_first
     assert_eq!(
-        TopologyStore::try_query_first::<TestTag1>(&registry),
+        TopologyStore::try_query_first::<TestTag1>((&registry).into()),
         Some(e1)
     );
     assert_eq!(
-        TopologyStore::try_query_first::<TestTagUnregistered>(&registry),
+        TopologyStore::try_query_first::<TestTagUnregistered>((&registry).into()),
         None
     );
 
     // query_first (正常系)
     assert_eq!(
-        TopologyStore::query_first::<TestTag1>(&registry, &f.debug),
+        TopologyStore::query_first::<TestTag1>((&registry, &f.debug).into()),
         e1
     );
 
@@ -1010,16 +1001,16 @@ fn test_topology_tag_and_query_global() {
     let panic_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let reg = registry.clone();
         let dbg = DebugStore::new();
-        TopologyStore::query_first::<TestTagUnregistered>(&reg, &dbg);
+        TopologyStore::query_first::<TestTagUnregistered>((&reg, &dbg).into());
     }));
     assert!(panic_res.is_err());
 
     // query_all
-    let all_tag1: Vec<Entity> = TopologyStore::query_all::<TestTag1>(&registry).collect();
+    let all_tag1: Vec<Entity> = TopologyStore::query_all::<TestTag1>((&registry).into()).collect();
     assert_eq!(all_tag1, vec![e1, e2]);
 
     let all_unregistered: Vec<Entity> =
-        TopologyStore::query_all::<TestTagUnregistered>(&registry).collect();
+        TopologyStore::query_all::<TestTagUnregistered>((&registry).into()).collect();
     assert_eq!(all_unregistered, [] as [Entity; 0]);
 }
 
@@ -1041,38 +1032,41 @@ fn test_topology_query_descendants() {
 
     let mut registry = TopoTagRegistry::default();
     // gc1（c1の子孫）と c2（rootの子孫だがc1の子孫ではない）にタグを付与
-    TopologyStore::tag::<TestTag1>(gc1, &mut registry);
-    TopologyStore::tag::<TestTag1>(c2, &mut registry);
+    TopologyStore::tag::<TestTag1>(gc1, (&mut registry).into());
+    TopologyStore::tag::<TestTag1>(c2, (&mut registry).into());
 
     // 1. try_query_descendant
     assert_eq!(
-        TopologyStore::try_query_descendant::<TestTag1>(c1, &registry, &dfs_seq),
+        TopologyStore::try_query_descendant::<TestTag1>(c1, (&registry, &dfs_seq).into()),
         Some(gc1)
     );
     assert_eq!(
-        TopologyStore::try_query_descendant::<TestTag1>(c2, &registry, &dfs_seq),
+        TopologyStore::try_query_descendant::<TestTag1>(c2, (&registry, &dfs_seq).into()),
         None
     );
 
     // 2. query_descendant (正常系)
     assert_eq!(
-        TopologyStore::query_descendant::<TestTag1>(c1, &registry, &dfs_seq, &f.debug),
+        TopologyStore::query_descendant::<TestTag1>(c1, (&registry, &dfs_seq, &f.debug).into()),
         gc1
     );
 
     // 3. query_descendant (異常系: 見つからない場合パニック)
     let panic_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let dbg = DebugStore::new();
-        TopologyStore::query_descendant::<TestTagUnregistered>(root, &registry, &dfs_seq, &dbg);
+        TopologyStore::query_descendant::<TestTagUnregistered>(
+            root,
+            (&registry, &dfs_seq, &dbg).into(),
+        );
     }));
     assert!(panic_res.is_err());
 
     // 4. query_descendants (複数ヒットの走査)
     let root_descendants: Vec<Entity> =
-        TopologyStore::query_descendants::<TestTag1>(root, &registry, &dfs_seq).collect();
+        TopologyStore::query_descendants::<TestTag1>(root, (&registry, &dfs_seq).into()).collect();
     assert_eq!(root_descendants, vec![gc1, c2]);
 
     let c1_descendants: Vec<Entity> =
-        TopologyStore::query_descendants::<TestTag1>(c1, &registry, &dfs_seq).collect();
+        TopologyStore::query_descendants::<TestTag1>(c1, (&registry, &dfs_seq).into()).collect();
     assert_eq!(c1_descendants, vec![gc1]);
 }

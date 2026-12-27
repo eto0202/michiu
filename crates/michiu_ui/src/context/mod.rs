@@ -1077,7 +1077,7 @@ impl Context {
     /// You can also use `A11yInferenceTag` for accessibility.
     #[inline]
     pub fn tag<T: 'static>(&mut self, e: Entity) {
-        TopologyStore::tag::<T>(e, &mut self.topology.topo_tag_registry);
+        TopologyStore::tag::<T>(e, self.borrow());
     }
 
     /// Configure the user-defined inference tags used when building the accessibility tree.
@@ -1086,14 +1086,14 @@ impl Context {
     /// It does not override the [`Entity::a11y`] roles.
     #[inline]
     pub fn tag_a11y<T: A11yInferenceTag + 'static>(&mut self, e: Entity) {
-        TopologyStore::tag_a11y::<T>(e, &mut self.topology.topo_tag_registry);
+        TopologyStore::tag_a11y::<T>(e, self.borrow());
     }
 
     /// Get the first entity with the tag `T` found.
     #[inline]
     #[must_use]
     pub fn try_query_first<T: 'static>(&self) -> Option<Entity> {
-        TopologyStore::try_query_first::<T>(&self.topology.topo_tag_registry)
+        TopologyStore::try_query_first::<T>(self.borrow_ref())
     }
 
     /// Get the first entity with the tag `T` found.
@@ -1101,24 +1101,20 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn query_first<T: 'static>(&self) -> Entity {
-        TopologyStore::query_first::<T>(&self.topology.topo_tag_registry, &self.debug)
+        TopologyStore::query_first::<T>(self.borrow_ref())
     }
 
     /// Get all entities with the tag `T`.
     #[inline]
     pub fn query_all<T: 'static>(&self) -> impl Iterator<Item = Entity> + '_ {
-        TopologyStore::query_all::<T>(&self.topology.topo_tag_registry)
+        TopologyStore::query_all::<T>(self.borrow_ref())
     }
 
     /// Retrieve the first entity of type `T` found among the descendants.
     #[inline]
     #[must_use]
     pub fn try_query_descendant<T: 'static>(&self, parent: Entity) -> Option<Entity> {
-        TopologyStore::try_query_descendant::<T>(
-            parent,
-            &self.topology.topo_tag_registry,
-            &self.topology.topo_flat_dfs_sequence,
-        )
+        TopologyStore::try_query_descendant::<T>(parent, self.borrow_ref())
     }
 
     /// Retrieve the first entity of type `T` found among the descendants.
@@ -1126,12 +1122,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn query_descendant<T: 'static>(&self, parent: Entity) -> Entity {
-        TopologyStore::query_descendant::<T>(
-            parent,
-            &self.topology.topo_tag_registry,
-            &self.topology.topo_flat_dfs_sequence,
-            &self.debug,
-        )
+        TopologyStore::query_descendant::<T>(parent, self.borrow_ref())
     }
 
     /// Search for an entity of type `T` among its descendants.
@@ -1140,11 +1131,7 @@ impl Context {
         &self,
         parent: Entity,
     ) -> impl Iterator<Item = Entity> + '_ {
-        TopologyStore::query_descendants::<T>(
-            parent,
-            &self.topology.topo_tag_registry,
-            &self.topology.topo_flat_dfs_sequence,
-        )
+        TopologyStore::query_descendants::<T>(parent, self.borrow_ref())
     }
 
     /// Resolve [`CursorIcon`] by traversing the parent tree from the currently hovered entity.

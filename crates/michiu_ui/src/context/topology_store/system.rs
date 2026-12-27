@@ -486,23 +486,20 @@ impl TopologyStore {
     pub(crate) fn has_descendant_with_state(
         parent: Entity,
         state_flag: u128,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &TopoMasks,
-        topo_children: &TopoChildren,
+        deps: ViewRef<(TopoEntities, TopoMasks, TopoChildren)>,
     ) -> bool {
+        let (entities, masks, children) = deps.unpack();
         let mut stack = SmallVec::<[Entity; 16]>::new();
 
-        let list = topo_children.at(parent);
+        let list = children.at(parent);
         stack.extend(list.iter().copied());
 
         while let Some(child_id) = stack.pop() {
-            if topo_entities.contains_key(child_id)
-                && topo_active_masks.at(child_id).has(state_flag)
-            {
+            if entities.contains_key(child_id) && masks.at(child_id).has(state_flag) {
                 return true;
             }
 
-            let list = topo_children.at(child_id);
+            let list = children.at(child_id);
             stack.extend(list.iter().copied());
         }
         false
@@ -531,19 +528,18 @@ impl TopologyStore {
     #[track_caller]
     #[inline]
     pub(crate) fn has_parent_with_state(
-        id: Entity,
+        e: Entity,
         state_flag: u128,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &TopoMasks,
-        topo_parents: &TopoParents,
+        deps: ViewRef<(TopoEntities, TopoMasks, TopoParents)>,
     ) -> bool {
-        let Some(parent_id) = *topo_parents.at(id) else {
+        let (entities, masks, parents) = deps.unpack();
+        let Some(parent_id) = *parents.at(e) else {
             return false;
         };
-        if !topo_entities.contains_key(parent_id) {
+        if !entities.contains_key(parent_id) {
             return false;
         }
-        let mask = topo_active_masks.at(parent_id);
+        let mask = masks.at(parent_id);
         mask.has(state_flag)
     }
 
@@ -554,16 +550,15 @@ impl TopologyStore {
     pub(crate) fn calculate_insert_index(
         parent: Entity,
         logical_pos: LayoutPoint,
-        topo_children: &TopoChildren,
-        lay_flex: &LayoutFlexes,
-        out_rects: &OutRects,
+        deps: ViewRef<(TopoChildren, LayoutFlexes, OutRects)>,
     ) -> usize {
-        let is_row = lay_flex.flex_direction(parent).is_row();
+        let (children, flexes, rects) = deps.unpack();
+        let is_row = flexes.flex_direction(parent).is_row();
 
         let mut insert_idx = 0;
 
-        for (idx, &child) in topo_children.at(parent).iter().enumerate() {
-            let rect = *out_rects.at(child);
+        for (idx, &child) in children.at(parent).iter().enumerate() {
+            let rect = *rects.at(child);
 
             // 縦・横の判定
             let (mouse_pos, center_pos) = if is_row {
@@ -586,13 +581,13 @@ impl TopologyStore {
     pub(crate) fn is_descendant_of(
         target: Entity,
         parent: Entity,
-        topo_parents: &TopoParents,
+        parents: ViewRef<TopoParents>,
     ) -> bool {
         if target == parent {
             return true;
         }
         let mut curr = target;
-        while let Some(p) = *topo_parents.at(curr) {
+        while let Some(p) = *parents.at(curr) {
             if p == parent {
                 return true;
             }
@@ -797,30 +792,26 @@ impl TopologyStore {
     pub(crate) fn restore_child(
         src_id: Entity,
         holder: Entity,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &mut LayoutTaffyNodes,
-        debug: &DebugStore,
+        target: ViewMut<(TopoParents, TopoChildren, LayoutTaffyTree, LayoutTaffyNodes)>,
+        debug: ViewRef<DebugStore>,
     ) {
-        for child_id in topo_children.at(holder).clone() {
+        let (parents, children, tree, nodes) = target.unpack();
+        for child_id in children.at(holder).clone() {
             // 子要素の親ポインタを元の要素に書き戻し
-            topo_parents.insert(child_id, Some(src_id));
+            parents.insert(child_id, Some(src_id));
 
             // 元の要素の子要素リストへ復旧
-            topo_children.at_mut(src_id).push(child_id);
+            children.at_mut(src_id).push(child_id);
 
             // Taffy 側の親子構造も、元の要素に繋ぎ戻し
-            let src_node = *lay_taffy_nodes.at(src_id);
-            let ph_node = *lay_taffy_nodes.at(holder);
-            let child_node = *lay_taffy_nodes.at(child_id);
+            let src_node = *nodes.at(src_id);
+            let ph_node = *nodes.at(holder);
+            let child_node = *nodes.at(child_id);
 
-            lay_taffy_tree
-                .remove_child(ph_node, child_node)
-                .unwrap_or_trace(Some(child_id), debug);
-            lay_taffy_tree
-                .add_child(src_node, child_node)
-                .unwrap_or_trace(Some(child_id), debug);
+            tree.remove_child(ph_node, child_node)
+                .unwrap_or_trace(Some(child_id), &debug);
+            tree.add_child(src_node, child_node)
+                .unwrap_or_trace(Some(child_id), &debug);
         }
     }
 
@@ -927,36 +918,33 @@ impl TopologyStore {
     }
 
     #[inline]
-    pub(crate) fn tag<T: 'static>(e: Entity, topo_tag_registry: &mut TopoTagRegistry) {
-        topo_tag_registry.register_entity::<T>(e);
+    pub(crate) fn tag<T: 'static>(e: Entity, mut tag_registry: ViewMut<TopoTagRegistry>) {
+        tag_registry.register_entity::<T>(e);
     }
 
     #[inline]
     pub(crate) fn tag_a11y<T: A11yInferenceTag + 'static>(
         e: Entity,
-        topo_tag_registry: &mut TopoTagRegistry,
+        mut tag_registry: ViewMut<TopoTagRegistry>,
     ) {
-        topo_tag_registry.register_entity::<T>(e);
-        topo_tag_registry.register_a11y_inference::<T>();
+        tag_registry.register_entity::<T>(e);
+        tag_registry.register_a11y_inference::<T>();
     }
 
     #[inline]
     pub(crate) fn try_query_first<T: 'static>(
-        topo_tag_registry: &TopoTagRegistry,
+        tag_registry: ViewRef<TopoTagRegistry>,
     ) -> Option<Entity> {
-        topo_tag_registry
+        tag_registry
             .get_entities::<T>()
             .and_then(|t| t.first().copied())
     }
 
     #[track_caller]
     #[inline]
-    pub(crate) fn query_first<T: 'static>(
-        topo_tag_registry: &TopoTagRegistry,
-        debug: &DebugStore,
-    ) -> Entity {
-        topo_tag_registry
-            .get_entities::<T>()
+    pub(crate) fn query_first<T: 'static>(deps: ViewRef<(TopoTagRegistry, DebugStore)>) -> Entity {
+        let (reg, debug) = deps.unpack();
+        reg.get_entities::<T>()
             .and_then(|t| t.first().copied())
             .unwrap_or_trace(None, debug, || MichiuUiError::TagNotFound {
                 type_name: std::any::type_name::<T>(),
@@ -965,9 +953,10 @@ impl TopologyStore {
 
     #[inline]
     pub(crate) fn query_all<T: 'static>(
-        topo_tag_registry: &TopoTagRegistry,
+        tag_registry: ViewRef<'_, TopoTagRegistry>,
     ) -> impl Iterator<Item = Entity> + '_ {
-        topo_tag_registry
+        tag_registry
+            .unpack()
             .get_entities::<T>()
             .map(|t| t.iter().copied())
             .into_iter()
@@ -977,34 +966,32 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn try_query_descendant<T: 'static>(
         parent: Entity,
-        topo_tag_registry: &TopoTagRegistry,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
+        deps: ViewRef<(TopoTagRegistry, TopoFlatDfsSequence)>,
     ) -> Option<Entity> {
-        topo_tag_registry.query_first_descendant_of_type::<T>(parent, topo_flat_dfs_sequence)
+        let (reg, dfs) = deps.unpack();
+        reg.query_first_descendant_of_type::<T>(parent, dfs)
     }
 
     #[track_caller]
     #[inline]
     pub(crate) fn query_descendant<T: 'static>(
         parent: Entity,
-        topo_tag_registry: &TopoTagRegistry,
-        topo_flat_dfs_sequence: &TopoFlatDfsSequence,
-        debug: &DebugStore,
+        deps: ViewRef<(TopoTagRegistry, TopoFlatDfsSequence, DebugStore)>,
     ) -> Entity {
-        topo_tag_registry
-            .query_first_descendant_of_type::<T>(parent, topo_flat_dfs_sequence)
+        let (reg, dfs, debug) = deps.unpack();
+        reg.query_first_descendant_of_type::<T>(parent, dfs)
             .unwrap_or_trace(None, debug, || MichiuUiError::TagNotFound {
                 type_name: std::any::type_name::<T>(),
             })
     }
 
     #[inline]
-    pub(crate) fn query_descendants<'a, T: 'static>(
+    pub(crate) fn query_descendants<T: 'static>(
         parent: Entity,
-        topo_tag_registry: &'a TopoTagRegistry,
-        topo_flat_dfs_sequence: &'a TopoFlatDfsSequence,
-    ) -> impl Iterator<Item = Entity> + 'a {
-        topo_tag_registry.query_descendants_of_type::<T>(parent, topo_flat_dfs_sequence)
+        deps: ViewRef<'_, (TopoTagRegistry, TopoFlatDfsSequence)>,
+    ) -> impl Iterator<Item = Entity> + '_ {
+        let (reg, dfs) = deps.unpack();
+        reg.query_descendants_of_type::<T>(parent, dfs)
     }
 }
 
