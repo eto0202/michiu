@@ -98,15 +98,11 @@ impl EventStore {
         let (_, found_resize_hover) =
             ResizeStore::found_resize_hover(pressed_e, logical_pos, cx.borrow());
 
-        if let Some((id, dir)) = found_resize_hover {
-            borrow_mut!(cx, ResizeActiveHover).0 = Some((id, dir));
-            ResizeStore::apply_resizable_cursor_style(id, dir, cx.borrow());
+        if let Some((e, dir)) = found_resize_hover {
+            borrow_mut!(cx, ResizeActiveHover).0 = Some((e, dir));
+            ResizeStore::apply_resizable_cursor_style(e, dir, cx.borrow());
 
-            RenderStore::mark_render_dirty(
-                id,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+            RenderStore::mark_render_dirty(e, cx.borrow());
         }
 
         // 枠線から外れた、または異なる要素に変わった場合
@@ -116,13 +112,9 @@ impl EventStore {
             // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
             if Some(prev) != now {
                 // スタイルの再解決を叩き、上書きされていた vis.cursor を本来のカーソル（通常ホバー/ベース等）へ復旧
-                let (target, deps) = cx.borrow();
-                RenderStore::resolve_entity_style_state(prev, false, target, deps);
-                RenderStore::mark_render_dirty(
-                    prev,
-                    &mut cx.topology.topo_active_masks,
-                    &mut cx.renders.rnd_dirty_entities,
-                );
+                let (sub_target, sub_deps) = cx.borrow();
+                RenderStore::resolve_entity_style_state(prev, false, sub_target, sub_deps);
+                RenderStore::mark_render_dirty(prev, cx.borrow());
             }
         }
 
@@ -317,13 +309,9 @@ impl EventStore {
         if button == MouseButton::Left
             && let Some((e, dir)) = borrow_ref!(cx, ResizeActiveHover).0
         {
-            let (target, deps) = cx.borrow();
-            ResizeStore::state_pressed_resize_drag(e, dir, target, deps);
-            RenderStore::mark_render_dirty(
-                e,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+            let (sub_target, sub_deps) = cx.borrow();
+            ResizeStore::state_pressed_resize_drag(e, dir, sub_target, sub_deps);
+            RenderStore::mark_render_dirty(e, cx.borrow());
             return; // リサイズ開始時は以降の処理を完全にスキップ
         }
 
@@ -333,9 +321,13 @@ impl EventStore {
 
         // スクロールバーのクリック判定
         if let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
-            let (target, deps) = cx.borrow();
-            let clicked_scrollbar =
-                ScrollbarStore::hit_decision_entity_scrollbar(cur, pointer_pos, target, deps);
+            let (sub_target, sub_deps) = cx.borrow();
+            let clicked_scrollbar = ScrollbarStore::hit_decision_entity_scrollbar(
+                cur,
+                pointer_pos,
+                sub_target,
+                sub_deps,
+            );
             if clicked_scrollbar {
                 return; // スクロールバー上の場合は背後への透過を防ぐ
             }
@@ -379,11 +371,7 @@ impl EventStore {
             if let Some(pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
                 EventStore::inject_pointer_move(cx, pos);
             }
-            RenderStore::mark_render_dirty(
-                state.entity,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+            RenderStore::mark_render_dirty(state.entity, cx.borrow());
             return;
         }
 
@@ -394,13 +382,9 @@ impl EventStore {
         }
 
         // スクロールバーの表示更新
-        let dirty_ids = ScrollbarStore::get_scrollbar_dirty_ids(cx.borrow());
-        for id in dirty_ids {
-            RenderStore::mark_render_dirty(
-                id,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+        let dirty_es = ScrollbarStore::get_scrollbar_dirty_ids(cx.borrow());
+        for e in dirty_es {
+            RenderStore::mark_render_dirty(e, cx.borrow());
         }
 
         // 通常要素のリリース
@@ -543,11 +527,7 @@ impl EventStore {
             let (target, deps) = cx.borrow();
             TextEditStore::apply_input_update(target_e, InputOp::MousePress, target, deps);
         } else {
-            RenderStore::mark_render_dirty(
-                target_e,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+            RenderStore::mark_render_dirty(target_e, cx.borrow());
         }
     }
 

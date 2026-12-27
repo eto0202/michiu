@@ -685,11 +685,7 @@ impl Context {
     /// Mark the specified entity as drity, causing it to re-render.
     #[inline]
     pub fn mark_render_dirty(&mut self, e: Entity) {
-        RenderStore::mark_render_dirty(
-            e,
-            &mut self.topology.topo_active_masks,
-            &mut self.renders.rnd_dirty_entities,
-        );
+        RenderStore::mark_render_dirty(e, self.borrow());
     }
 
     /// Clear all the dirty marks.
@@ -708,10 +704,7 @@ impl Context {
     /// Clear all the render dirty marks.
     #[inline]
     pub fn clear_render_dirty(&mut self) {
-        RenderStore::clear_render_dirty(
-            &mut self.topology.topo_active_masks,
-            &mut self.renders.rnd_dirty_entities,
-        );
+        self.run(RenderStore::clear_render_dirty);
     }
 
     #[inline]
@@ -1187,34 +1180,25 @@ impl Context {
     /// Resolve [`CursorIcon`] by traversing the parent tree from the currently hovered entity.
     #[inline]
     pub fn resolve_cursor(&self, hovered: Entity) -> CursorIcon {
-        RenderStore::resolve_cursor(
-            hovered,
-            &self.events.evt_interaction_states,
-            &self.topology.topo_parents,
-            &self.renders.rnd_visual,
-            &self.renders.rnd_base_visual,
-        )
+        RenderStore::resolve_cursor(hovered, self.borrow_ref())
     }
 
     /// Whether there is currently an active transition.
     #[inline]
     pub fn has_transitions(&self) -> bool {
-        RenderStore::has_transitions(&self.renders.rnd_active_transitions)
+        RenderStore::has_transitions(self.borrow_ref())
     }
 
     /// Whether there is currently an active animation.
     #[inline]
     pub fn has_animations(&self) -> bool {
-        RenderStore::has_animations(&self.renders.rnd_active_animations)
+        RenderStore::has_animations(self.borrow_ref())
     }
 
     /// Checks whether the active caret is blinking.
     #[inline]
     pub fn has_blinking_caret(&self) -> bool {
-        RenderStore::has_blinking_caret(
-            &self.events.evt_interaction_states,
-            &self.contents.cont_input_contents,
-        )
+        RenderStore::has_blinking_caret(self.borrow_ref())
     }
 
     /// Get the blinking status of the caret.
@@ -1246,23 +1230,13 @@ impl Context {
     /// Whether there is currently an active transient scrollbar.
     #[inline]
     pub fn has_active_transient_scrollbar(&self) -> bool {
-        RenderStore::has_active_transient_scrollbar(&self.layouts.scrollbar.bar_styles)
+        RenderStore::has_active_transient_scrollbar(self.borrow_ref())
     }
 
     /// Determine if there are active transitions or animations.
     #[inline]
     pub fn has_active_frame(&self) -> bool {
-        RenderStore::has_active_frame(
-            &self.events.evt_interaction_states,
-            &self.events.evt_current_pointer_position,
-            &self.contents.cont_input_contents,
-            &self.layouts.scrollbar.bar_styles,
-            &self.renders.rnd_visual,
-            &self.renders.rnd_active_transitions,
-            &self.renders.rnd_active_animations,
-            &self.outputs.out_clip_rects,
-            &self.debug,
-        )
+        RenderStore::has_active_frame(self.borrow_ref())
     }
 
     /// Called before each frame is drawn, it advances all active transitions and animations by 1 tick.

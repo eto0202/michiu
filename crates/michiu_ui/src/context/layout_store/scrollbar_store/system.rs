@@ -90,11 +90,7 @@ impl ScrollbarStore {
                     st.drag_start_offset = offset;
                 }
                 target.event_interaction_states.pressed = Some(target_e);
-                RenderStore::mark_render_dirty(
-                    target_e,
-                    target.topo_masks,
-                    target.render_dirty_entities,
-                );
+                RenderStore::mark_render_dirty(target_e, target.narrow());
             }
             ScrollbarComponent::VTrack | ScrollbarComponent::HTrack => {
                 // レールをクリックした場合：ダイレクトジャンプスクロールを実行
@@ -164,11 +160,7 @@ impl ScrollbarStore {
 
                 target.event_interaction_states.pressed = thumb_id;
                 if let Some(tid) = thumb_id {
-                    RenderStore::mark_render_dirty(
-                        tid,
-                        target.topo_masks,
-                        target.render_dirty_entities,
-                    );
+                    RenderStore::mark_render_dirty(tid, target.narrow());
                 }
             }
         }

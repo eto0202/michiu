@@ -350,12 +350,7 @@ impl DndStore {
         base_basic.inset.right = Val::Auto;
         base_basic.inset.bottom = Val::Auto;
 
-        LayoutStore::mark_layout_dirty(placeholder, target.narrow(), deps.narrow());
-        RenderStore::mark_render_dirty(
-            placeholder,
-            target.topo_masks,
-            target.render_dirty_entities,
-        );
+        TopologyStore::mark_dirty(placeholder, target.narrow(), deps.narrow());
     }
 
     pub(crate) fn detect_drop_target_during_intrusion(
@@ -618,10 +613,6 @@ impl DndStore {
             EventStore::inject_pointer_move(cx, pos);
         }
 
-        RenderStore::mark_render_dirty(
-            src,
-            &mut cx.topology.topo_active_masks,
-            &mut cx.renders.rnd_dirty_entities,
-        );
+        RenderStore::mark_render_dirty(src, cx.borrow());
     }
 }

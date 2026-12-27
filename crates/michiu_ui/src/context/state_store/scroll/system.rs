@@ -278,14 +278,14 @@ impl ScrollStore {
             }
         });
 
-        let Some((current_id, direction)) = active_drag_target else {
+        let Some((current_e, direction)) = active_drag_target else {
             return;
         };
 
         let (sb_state, container_rect, scroll_size) = {
-            let sb_state = target.scrollbar_styles.find_or_default(current_id, debug);
-            let container_rect = rects.find_or_default(current_id, debug);
-            let scroll_size = deps.scroll_sizes.find_or_default(current_id, debug);
+            let sb_state = target.scrollbar_styles.find_or_default(current_e, debug);
+            let container_rect = rects.find_or_default(current_e, debug);
+            let scroll_size = deps.scroll_sizes.find_or_default(current_e, debug);
             (sb_state, container_rect, scroll_size)
         };
 
@@ -358,20 +358,20 @@ impl ScrollStore {
 
             let (target_x, target_y) = match direction {
                 DragDirection::Vertical => {
-                    let current_x = target.scroll_offsets.find(current_id).map_or(0.0, |o| o.x);
+                    let current_x = target.scroll_offsets.find(current_e).map_or(0.0, |o| o.x);
                     (current_x, target_scroll)
                 }
                 DragDirection::Horizontal => {
-                    let current_y = target.scroll_offsets.find(current_id).map_or(0.0, |o| o.y);
+                    let current_y = target.scroll_offsets.find(current_e).map_or(0.0, |o| o.y);
                     (target_scroll, current_y)
                 }
             };
 
             let (target, deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
-            ScrollStore::scroll_to(current_id, target_x, target_y, target, deps);
+            ScrollStore::scroll_to(current_e, target_x, target_y, target, deps);
         }
 
-        RenderStore::mark_render_dirty(current_id, target.topo_masks, target.render_dirty_entities);
+        RenderStore::mark_render_dirty(current_e, target.narrow());
     }
 
     pub(crate) fn scroll_by(

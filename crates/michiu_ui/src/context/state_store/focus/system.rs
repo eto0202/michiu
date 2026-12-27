@@ -99,11 +99,7 @@ impl FocusStore {
             // 進行中の IME コンポジションを強制的に確定させ候補窓を閉じる
             SystemStore::force_complete_ime_composition();
 
-            RenderStore::mark_render_dirty(
-                old_focus,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+            RenderStore::mark_render_dirty(old_focus, cx.borrow());
 
             handle_on_blur(cx, old_focus);
         }
@@ -122,11 +118,7 @@ impl FocusStore {
 
         borrow_mut!(cx, EventInteractionStates).focused = Some(e);
 
-        RenderStore::mark_render_dirty(
-            e,
-            &mut cx.topology.topo_active_masks,
-            &mut cx.renders.rnd_dirty_entities,
-        );
+        RenderStore::mark_render_dirty(e, cx.borrow());
 
         if options.scroll_into_view {
             borrow_mut!(cx, FocusCurrentScrollReq).0 = Some(FocusScrollRequest::new(e).margin(8.0));

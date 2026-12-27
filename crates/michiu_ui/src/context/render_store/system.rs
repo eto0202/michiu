@@ -1,5 +1,3 @@
-use michiu_view::{ViewMut, ViewRef, prelude::ViewStoreExt, view_fn};
-
 use crate::{
     ActiveAnimation, ActiveTransition, BasicLayout, BorderAlignment, BorderStyle, CaretBlinkState,
     CascadeInteractionState, Color, ComponentMask, ContInputs, Context, CursorIcon, DEFAULT_BASIC,
@@ -13,6 +11,11 @@ use crate::{
     SysTextBuffers, SystemStore, TargetStyle, TopoChildren, TopoEntities, TopoIsSortDirty,
     TopoMasks, TopoParents, TopologyStore, TransitionValue, Val, VisualProperty, WindowLastSize,
 };
+use michiu_view::{
+    ViewMut, ViewRef,
+    prelude::{ViewGroupExt, ViewStoreExt},
+    view_fn,
+};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -20,85 +23,75 @@ use std::{
 
 impl RenderStore {
     #[inline]
-    pub(crate) fn mark_render_dirty(
-        id: Entity,
-        topo_active_masks: &mut TopoMasks,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-    ) {
-        let mask = topo_active_masks.at_mut(id);
-
+    pub(crate) fn mark_render_dirty(e: Entity, target: ViewMut<(TopoMasks, RenderDirtyEntities)>) {
+        let (masks, entities) = target.unpack();
+        let mask = masks.at_mut(e);
         if mask.has(ComponentMask::STATE_QUEUED_RENDER) {
             return;
         }
         mask.set(ComponentMask::STATE_QUEUED_RENDER);
-        rnd_dirty_entities.push(id);
+        entities.push(e);
     }
 
     /// 描画（レンダー）ダーティ状態として登録された要素をすべてクリアします。
     #[inline]
-    pub(crate) fn clear_render_dirty(
-        topo_active_masks: &mut TopoMasks,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-    ) {
-        for id in rnd_dirty_entities.drain(..) {
+    pub(crate) fn clear_render_dirty(target: ViewMut<(TopoMasks, RenderDirtyEntities)>) {
+        let (masks, entities) = target.unpack();
+        for id in entities.drain(..) {
             // 過去に詰まれたIDのため、破棄されて死んでいる可能性がある
-            let Some(mask) = topo_active_masks.find_mut(id) else {
+            let Some(mask) = masks.find_mut(id) else {
                 continue;
             };
             mask.unset(ComponentMask::STATE_QUEUED_RENDER);
         }
-        rnd_dirty_entities.clear();
+        entities.clear();
     }
 
     #[inline]
-    pub(crate) fn get_visual_property_mut<'a>(
-        id: Entity,
+    pub(crate) fn get_visual_property_mut(
+        e: Entity,
         target: ModTarget,
-        rnd_base_visual: &'a mut RenderBaseVisuals,
-        rnd_interaction: &'a mut RenderInteractions,
-    ) -> &'a mut VisualProperty {
+        view: ViewMut<'_, (RenderBaseVisuals, RenderInteractions)>,
+    ) -> &mut VisualProperty {
+        let (visuals, interactions) = view.unpack();
         if target == ModTarget::Base {
-            rnd_base_visual.at_mut(id)
+            visuals.at_mut(e)
         } else {
-            if !rnd_interaction.contains_key(id) {
-                rnd_interaction.insert(id, InteractionStyles::default());
+            if !interactions.contains_key(e) {
+                interactions.insert(e, InteractionStyles::default());
             }
             // 上で入れたばっかだから Some のはず
-            let styles = rnd_interaction.at_mut(id);
+            let styles = interactions.at_mut(e);
             let style_ref = styles.get_mod_target_mut(target);
             &mut Arc::make_mut(&mut style_ref.inner).visual_property
         }
     }
 
     #[inline]
-    pub(crate) fn has_transitions(rnd_active_transitions: &RenderActiveTransitions) -> bool {
-        !rnd_active_transitions.is_empty()
-            && rnd_active_transitions.values().any(|list| !list.is_empty())
+    pub(crate) fn has_transitions(deps: ViewRef<RenderActiveTransitions>) -> bool {
+        !deps.is_empty() && deps.values().any(|list| !list.is_empty())
     }
 
     #[inline]
-    pub(crate) fn has_animations(rnd_active_animations: &RenderActiveAnimations) -> bool {
-        !rnd_active_animations.is_empty()
-            && rnd_active_animations.values().any(|list| !list.is_empty())
+    pub(crate) fn has_animations(deps: ViewRef<RenderActiveAnimations>) -> bool {
+        !deps.is_empty() && deps.values().any(|list| !list.is_empty())
     }
 
     #[inline]
-    pub(crate) fn has_blinking_caret(
-        evt_interaction_states: &EventInteractionStates,
-        cont_input_contents: &ContInputs,
-    ) -> bool {
-        evt_interaction_states
+    pub(crate) fn has_blinking_caret(deps: ViewRef<(EventInteractionStates, ContInputs)>) -> bool {
+        let (states, inputs) = deps.unpack();
+        states
             .focused
-            .and_then(|id| cont_input_contents.find(id))
+            .and_then(|e| inputs.find(e))
             .and_then(|c| c.last_caret_visible)
             .is_some_and(CaretBlinkState::needs_redraw_loop)
     }
 
     #[inline]
-    pub(crate) fn has_active_transient_scrollbar(bar_styles: &ScrollbarStyles) -> bool {
-        bar_styles.values().any(|sb_state| {
-            sb_state.style.display == ScrollbarDisplay::Transient
-                && sb_state
+    pub(crate) fn has_active_transient_scrollbar(deps: ViewRef<ScrollbarStyles>) -> bool {
+        deps.values().any(|state| {
+            state.style.display == ScrollbarDisplay::Transient
+                && state
                     .last_scroll_time
                     .is_some_and(|t| t.elapsed() < Duration::from_millis(1500))
         })
@@ -106,43 +99,33 @@ impl RenderStore {
 
     /// 現在、アクティブに動いているトランジションがあるか判定します
     pub(crate) fn has_active_frame(
-        evt_interaction_states: &EventInteractionStates,
-        evt_current_pointer_position: &EventCurrentPointerPos,
-        cont_input_contents: &ContInputs,
-        bar_styles: &ScrollbarStyles,
-        rnd_visual: &RenderVisuals,
-        rnd_active_transitions: &RenderActiveTransitions,
-        rnd_active_animations: &RenderActiveAnimations,
-        out_clip_rects: &OutClipRects,
-        debug: &DebugStore,
+        deps: ViewRef<(
+            EventInteractionStates,
+            EventCurrentPointerPos,
+            ContInputs,
+            ScrollbarStyles,
+            RenderVisuals,
+            RenderActiveTransitions,
+            RenderActiveAnimations,
+            OutClipRects,
+            DebugStore,
+        )>,
     ) -> bool {
         // ドラッグ選択中でポインタが可視境界外にある場合も継続
-        let has_drag_autoscroll = OutputStore::is_drag_autoscroll_active(
-            evt_interaction_states,
-            evt_current_pointer_position,
-            rnd_visual,
-            out_clip_rects,
-            debug,
-        );
-
+        let has_drag_autoscroll = OutputStore::is_drag_autoscroll_active(deps.narrow());
         // トランジションのアクティブ判定
-        let has_transitions = RenderStore::has_transitions(rnd_active_transitions);
-
+        let has_transitions = RenderStore::has_transitions(deps.narrow());
         // キーフレームアニメーションのアクティブ判定
-        let has_animations = RenderStore::has_animations(rnd_active_animations);
-
+        let has_animations = RenderStore::has_animations(deps.narrow());
         // フォーカスされたインプットがあり、キャレット点滅が有効な間は描画ループを駆動
-        let has_blinking_input =
-            RenderStore::has_blinking_caret(evt_interaction_states, cont_input_contents);
-
+        let has_blinking_input = RenderStore::has_blinking_caret(deps.narrow());
         // 一時的表示スクロールバーのフェード進行中は描画更新ループを継続
-        let has_active_transient_scrollbar =
-            RenderStore::has_active_transient_scrollbar(bar_styles);
+        let has_active_transient = RenderStore::has_active_transient_scrollbar(deps.narrow());
 
         has_transitions
             || has_animations
             || has_blinking_input
-            || has_active_transient_scrollbar
+            || has_active_transient
             || has_drag_autoscroll
     }
 
@@ -175,17 +158,16 @@ impl RenderStore {
 
     #[track_caller]
     pub(crate) fn resolv_focus_style(
-        id: Entity,
+        e: Entity,
         active_mask: &ComponentMask,
         flag: u128,
-        topo_parents: &TopoParents,
-        rnd_visual: &RenderVisuals,
-        rnd_interaction: &RenderInteractions,
+        deps: ViewRef<(TopoParents, RenderVisuals, RenderInteractions)>,
     ) -> Option<Modifier> {
+        let (parents, visuals, interactions) = deps.unpack();
         if !active_mask.has(flag) {
             return None;
         }
-        let self_style = rnd_interaction.find(id).and_then(|interaction| {
+        let self_style = interactions.find(e).and_then(|interaction| {
             if flag == ComponentMask::STATE_FOCUSED_VISIBLE {
                 interaction.focused_visible.clone()
             } else {
@@ -197,7 +179,7 @@ impl RenderStore {
             return Some(style);
         }
 
-        let focus_mode = rnd_visual.focusable(id);
+        let focus_mode = visuals.focusable(e);
 
         let is_trigger_match = match (flag, focus_mode) {
             (ComponentMask::STATE_FOCUSED, Focusable::Inherit(_)) => true,
@@ -212,9 +194,9 @@ impl RenderStore {
         }
 
         // 親先祖を上に辿り、最初に focused 疑似スタイルを定義している要素の設定をそのまま借用する
-        let mut curr = *topo_parents.at(id);
-        while let Some(curr_id) = curr {
-            if let Some(parent_interaction) = rnd_interaction.find(curr_id) {
+        let mut curr = *parents.at(e);
+        while let Some(cur) = curr {
+            if let Some(parent_interaction) = interactions.find(cur) {
                 let parent_style = if flag == ComponentMask::STATE_FOCUSED_VISIBLE {
                     &parent_interaction.focused_visible
                 } else {
@@ -225,7 +207,7 @@ impl RenderStore {
                     return Some(p_style.clone());
                 }
             }
-            curr = *topo_parents.at(curr_id);
+            curr = *parents.at(cur);
         }
         None
     }
@@ -290,19 +272,22 @@ impl RenderStore {
     }
 
     #[inline]
+    #[view_fn]
     pub(crate) fn apply_basic_layout_cascade(
-        id: Entity,
+        e: Entity,
         target_layout: &mut BasicLayout,
         active_mask: &ComponentMask,
         resolved_focus: Option<&Modifier>,
         resolved_focus_visible: Option<&Modifier>,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &TopoMasks,
-        topo_parents: &TopoParents,
-        topo_children: &TopoChildren,
-        rnd_interaction: &RenderInteractions,
+        deps: ViewRef<(
+            TopoEntities,
+            TopoMasks,
+            TopoParents,
+            TopoChildren,
+            RenderInteractions,
+        )>,
     ) {
-        let Some(interaction) = rnd_interaction.find(id) else {
+        let Some(interaction) = deps.render_interactions.find(e) else {
             return;
         };
 
@@ -322,11 +307,11 @@ impl RenderStore {
                 InteractionScope::Parent,
                 |flag| {
                     TopologyStore::has_parent_with_state(
-                        id,
+                        e,
                         flag,
-                        topo_entities,
-                        topo_active_masks,
-                        topo_parents,
+                        deps.topo_entities,
+                        deps.topo_masks,
+                        deps.topo_parents,
                     )
                 },
                 |style| target_layout.override_with(&style.inner.basic_layout, style.inner.mask),
@@ -339,11 +324,11 @@ impl RenderStore {
                 InteractionScope::Within,
                 |flag| {
                     TopologyStore::has_descendant_with_state(
-                        id,
+                        e,
                         flag,
-                        topo_entities,
-                        topo_active_masks,
-                        topo_children,
+                        deps.topo_entities,
+                        deps.topo_masks,
+                        deps.topo_children,
                     )
                 },
                 |style| target_layout.override_with(&style.inner.basic_layout, style.inner.mask),
@@ -352,19 +337,22 @@ impl RenderStore {
     }
 
     #[inline]
+    #[view_fn]
     pub(crate) fn apply_interaction_cascades(
-        id: Entity,
+        e: Entity,
         target: &mut TargetStyle,
         active_mask: &ComponentMask,
         resolved_focus: Option<&Modifier>,
         resolved_focus_visible: Option<&Modifier>,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &TopoMasks,
-        topo_parents: &TopoParents,
-        topo_children: &TopoChildren,
-        rnd_interaction: &RenderInteractions,
+        deps: ViewRef<(
+            TopoEntities,
+            TopoMasks,
+            TopoParents,
+            TopoChildren,
+            RenderInteractions,
+        )>,
     ) {
-        let Some(interaction) = rnd_interaction.find(id) else {
+        let Some(interaction) = deps.render_interactions.find(e) else {
             return;
         };
 
@@ -384,11 +372,11 @@ impl RenderStore {
                 InteractionScope::Parent,
                 |flag| {
                     TopologyStore::has_parent_with_state(
-                        id,
+                        e,
                         flag,
-                        topo_entities,
-                        topo_active_masks,
-                        topo_parents,
+                        deps.topo_entities,
+                        deps.topo_masks,
+                        deps.topo_parents,
                     )
                 },
                 |style| style.inner.apply_visual_property(target),
@@ -401,11 +389,11 @@ impl RenderStore {
                 InteractionScope::Within,
                 |flag| {
                     TopologyStore::has_descendant_with_state(
-                        id,
+                        e,
                         flag,
-                        topo_entities,
-                        topo_active_masks,
-                        topo_children,
+                        deps.topo_entities,
+                        deps.topo_masks,
+                        deps.topo_children,
                     )
                 },
                 |style| style.inner.apply_visual_property(target),
@@ -477,11 +465,11 @@ impl RenderStore {
     }
 
     fn trigger_keyframe_animations_if_needed(
-        id: Entity,
-        rnd_active_animations: &mut RenderActiveAnimations,
-        rnd_visual: &RenderVisuals,
+        e: Entity,
+        mut target: ViewMut<RenderActiveAnimations>,
+        deps: ViewRef<RenderVisuals>,
     ) {
-        let Some(visual) = rnd_visual.find(id) else {
+        let Some(visual) = deps.find(e) else {
             return;
         };
         if visual.keyframe_animations.is_empty() {
@@ -490,11 +478,11 @@ impl RenderStore {
 
         let now = Instant::now();
 
-        if !rnd_active_animations.contains_key(id) {
-            rnd_active_animations.insert(id, Vec::new());
+        if !target.contains_key(e) {
+            target.insert(e, Vec::new());
         }
         // 上で入れたばっかなので Some のはず
-        let active_list = rnd_active_animations.at_mut(id);
+        let active_list = target.at_mut(e);
 
         for anim in &visual.keyframe_animations {
             // すでに同じプロパティのアニメーションが駆動中なら重複起動をスルー
@@ -530,11 +518,10 @@ impl RenderStore {
     }
 
     /// 状態の変更を検知しアニメーションが必要な箇所を自動的に開始・制御
-    #[view_fn]
     pub(crate) fn resolve_entity_style_state(
         e: Entity,
         allow_transition: bool,
-        target: ViewMut<(
+        mut target: ViewMut<(
             TopoMasks,
             TopoIsSortDirty,
             LayoutDirtyEntities,
@@ -561,118 +548,71 @@ impl RenderStore {
             DebugStore,
         )>,
     ) {
-        RenderStore::resolve_visual_styles(
-            e,
-            allow_transition,
-            deps.sys_text_buffers,
-            deps.react_entity_effects,
-            deps.cont_inputs,
-            target.topo_masks,
-            target.topo_is_sort_dirty,
-            deps.topo_entities,
-            deps.topo_parents,
-            deps.topo_children,
-            target.layout_dirty_entities,
-            target.layout_taffy_tree,
-            deps.layout_taffy_nodes,
-            target.render_dirty_entities,
-            target.render_visuals,
-            target.render_active_transitions,
-            deps.render_base_visuals,
-            deps.render_interactions,
-            deps.debug_store,
-        );
+        RenderStore::resolve_visual_styles(e, allow_transition, target.narrow(), deps.narrow());
 
-        RenderStore::resolve_layout_styles(
-            e,
-            allow_transition,
-            *deps.window_last_size,
-            deps.react_entity_effects,
-            deps.topo_entities,
-            target.topo_masks,
-            deps.topo_parents,
-            deps.topo_children,
-            target.layout_dirty_entities,
-            target.layout_taffy_tree,
-            target.layout_basics,
-            deps.layout_taffy_nodes,
-            deps.layout_base_basics,
-            target.render_active_transitions,
-            target.render_visuals,
-            deps.render_base_visuals,
-            deps.render_interactions,
-            deps.out_rects,
-            deps.debug_store,
-        );
+        let (sub_target, sub_deps) = (&mut target, deps).split_view();
+        RenderStore::resolve_layout_styles(e, allow_transition, sub_target, sub_deps);
 
         // スタイル解決が完了した結果、自身に新しくキーフレームアニメーション定義が
         // 読み込まれていれば、自動的にそのアニメーションの再生を開始する
-        RenderStore::trigger_keyframe_animations_if_needed(
-            e,
-            target.render_active_animations,
-            target.render_visuals,
-        );
+        let (sub_target, sub_deps) = target.split_view();
+        RenderStore::trigger_keyframe_animations_if_needed(e, sub_target, sub_deps);
     }
 
     #[track_caller]
+    #[view_fn]
     fn resolve_layout_styles(
         e: Entity,
         allow_transition: bool,
-        win_last_size: WindowLastSize,
-        react_entity_effects: &ReactEntityEffects,
-        topo_entities: &TopoEntities,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &TopoParents,
-        topo_children: &TopoChildren,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_basic: &mut LayoutBasics,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        lay_base_basic: &LayoutBaseBasics,
-        rnd_active_transitions: &mut RenderActiveTransitions,
-        rnd_visual: &RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
-        rnd_interaction: &RenderInteractions,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            LayoutBasics,
+            RenderActiveTransitions,
+        )>,
+        deps: ViewRef<(
+            WindowLastSize,
+            ReactEntityEffects,
+            TopoEntities,
+            TopoParents,
+            TopoChildren,
+            LayoutTaffyNodes,
+            LayoutBaseBasics,
+            RenderVisuals,
+            RenderBaseVisuals,
+            RenderInteractions,
+            OutRects,
+            DebugStore,
+        )>,
     ) {
-        let active_mask = topo_active_masks.at(e);
-        let has_base_layout = lay_base_basic.contains_key(e);
-        let has_active_layout = lay_basic.contains_key(e);
+        let debug = deps.debug_store;
+        let active_mask = target.topo_masks.at(e);
+        let has_base_layout = deps.layout_base_basics.contains_key(e);
+        let has_active_layout = target.layout_basics.contains_key(e);
 
         if !has_base_layout && !has_active_layout {
             return;
         }
 
-        let active_layout = lay_basic.find_or(e, &DEFAULT_BASIC, debug);
-        let base_layout = lay_base_basic.find_or_default(e, debug);
+        let active_layout = target.layout_basics.find_or(e, &DEFAULT_BASIC, debug);
+        let base_layout = deps.layout_base_basics.find_or_default(e, debug);
         let mut target_layout = base_layout;
 
-        let resolv_focus = |flag| {
-            RenderStore::resolv_focus_style(
-                e,
-                active_mask,
-                flag,
-                topo_parents,
-                rnd_visual,
-                rnd_interaction,
-            )
-        };
+        let resolv_focus =
+            |flag| RenderStore::resolv_focus_style(e, active_mask, flag, deps.narrow());
 
         let resolved_focus = resolv_focus(ComponentMask::STATE_FOCUSED);
         let resolved_focus_visible = resolv_focus(ComponentMask::STATE_FOCUSED_VISIBLE);
 
+        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
         RenderStore::apply_basic_layout_cascade(
             e,
             &mut target_layout,
             active_mask,
             resolved_focus.as_ref(),
             resolved_focus_visible.as_ref(),
-            topo_entities,
-            topo_active_masks,
-            topo_parents,
-            topo_children,
-            rnd_interaction,
+            sub_deps,
         );
 
         let to_px = |val, is_width| {
@@ -680,9 +620,9 @@ impl RenderStore {
                 e,
                 val,
                 is_width,
-                win_last_size,
-                topo_parents,
-                out_rects,
+                *deps.window_last_size,
+                deps.topo_parents,
+                deps.out_rects,
                 debug,
             )
         };
@@ -701,13 +641,12 @@ impl RenderStore {
                 prop,
                 start,
                 end,
-                react_entity_effects,
-                rnd_active_transitions,
-                rnd_base_visual,
+                target.narrow(),
+                deps.narrow(),
             )
         };
 
-        let can_trigger_width = rnd_visual.find(e).is_some_and(|v| {
+        let can_trigger_width = deps.render_visuals.find(e).is_some_and(|v| {
             v.transitions.iter().any(|t| {
                 t.property_list == PropertyList::Width || t.property_list == PropertyList::Size
             })
@@ -725,7 +664,7 @@ impl RenderStore {
             );
         }
 
-        let can_trigger_height = rnd_visual.find(e).is_some_and(|v| {
+        let can_trigger_height = deps.render_visuals.find(e).is_some_and(|v| {
             v.transitions.iter().any(|t| {
                 t.property_list == PropertyList::Height || t.property_list == PropertyList::Size
             })
@@ -743,10 +682,10 @@ impl RenderStore {
             );
         }
 
-        if !lay_basic.contains_key(e) {
-            lay_basic.insert(e, BasicLayout::default());
+        if !target.layout_basics.contains_key(e) {
+            target.layout_basics.insert(e, BasicLayout::default());
         }
-        let active_layout_mut = lay_basic.at_mut(e);
+        let active_layout_mut = target.layout_basics.at_mut(e);
 
         // 解決後の target_layout と 現在の active_layout が異なっているか
         let is_layout_changed = *active_layout_mut != target_layout;
@@ -761,77 +700,69 @@ impl RenderStore {
         }
 
         if is_layout_changed {
-            LayoutStore::mark_layout_dirty(
-                e,
-                (topo_active_masks, lay_dirty_entities, lay_taffy_tree).into(),
-                (topo_parents, lay_taffy_nodes, debug).into(),
-            );
+            LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
         }
     }
 
     #[track_caller]
+    #[view_fn]
     fn resolve_visual_styles(
         e: Entity,
         allow_transition: bool,
-        sys_text_buffers: &SysTextBuffers,
-        react_entity_effects: &ReactEntityEffects,
-        cont_input_contents: &ContInputs,
-        topo_active_masks: &mut TopoMasks,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
-        topo_entities: &TopoEntities,
-        topo_parents: &TopoParents,
-        topo_children: &TopoChildren,
-        lay_dirty_entities: &mut LayoutDirtyEntities,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &LayoutTaffyNodes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        rnd_visual: &mut RenderVisuals,
-        rnd_active_transitions: &mut RenderActiveTransitions,
-        rnd_base_visual: &RenderBaseVisuals,
-        rnd_interaction: &RenderInteractions,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoMasks,
+            TopoIsSortDirty,
+            LayoutDirtyEntities,
+            LayoutTaffyTree,
+            RenderDirtyEntities,
+            RenderVisuals,
+            RenderActiveTransitions,
+        )>,
+        deps: ViewRef<(
+            SysTextBuffers,
+            ReactEntityEffects,
+            ContInputs,
+            TopoEntities,
+            TopoParents,
+            TopoChildren,
+            LayoutTaffyNodes,
+            RenderBaseVisuals,
+            RenderInteractions,
+            DebugStore,
+        )>,
     ) {
-        let active_mask = topo_active_masks.at(e);
-        let has_base_visual = rnd_base_visual.contains_key(e);
-        let has_active_visual = rnd_visual.contains_key(e);
-        let has_interaction_styles = rnd_interaction.contains_key(e);
+        let active_mask = target.topo_masks.at(e);
+        let has_base_visual = deps.render_base_visuals.contains_key(e);
+        let has_active_visual = target.render_visuals.contains_key(e);
+        let has_interaction_styles = deps.render_interactions.contains_key(e);
 
         if !has_base_visual && !has_active_visual && !has_interaction_styles {
             return;
         }
 
-        let current = VisualProperty::get_current_style(e, rnd_visual);
-        let mut target = VisualProperty::get_target_style(e, rnd_base_visual);
+        let current = VisualProperty::get_current_style(e, target.render_visuals);
+        let mut target_style = VisualProperty::get_target_style(e, deps.render_base_visuals);
 
         let resolv_focus = |flag| {
-            RenderStore::resolv_focus_style(
-                e,
-                active_mask,
-                flag,
-                topo_parents,
-                rnd_visual,
-                rnd_interaction,
-            )
+            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            RenderStore::resolv_focus_style(e, active_mask, flag, sub_deps)
         };
 
         let focused_style_resolved = resolv_focus(ComponentMask::STATE_FOCUSED);
         let focused_visible_style_resolved = resolv_focus(ComponentMask::STATE_FOCUSED_VISIBLE);
 
+        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
         RenderStore::apply_interaction_cascades(
             e,
-            &mut target,
+            &mut target_style,
             active_mask,
             focused_style_resolved.as_ref(),
             focused_visible_style_resolved.as_ref(),
-            topo_entities,
-            topo_active_masks,
-            topo_parents,
-            topo_children,
-            rnd_interaction,
+            sub_deps,
         );
 
         let mut is_placeholder_active = false;
-        if let Some(contents) = cont_input_contents.find(e) {
+        if let Some(contents) = deps.cont_inputs.find(e) {
             let has_no_ime = contents
                 .ime_state
                 .as_ref()
@@ -842,46 +773,46 @@ impl RenderStore {
         }
 
         // 変更評価の計算
-        let target_bg_val = target.bg_color.unwrap_or_default();
+        let target_bg_val = target_style.bg_color.unwrap_or_default();
         let bg_changed = current.bg_color != target_bg_val;
 
-        let target_border_val = target.border_color.unwrap_or_default();
+        let target_border_val = target_style.border_color.unwrap_or_default();
         let border_changed = current.border_color != target_border_val;
 
-        let target_outline_width_val = target.outline_width.unwrap_or_default();
+        let target_outline_width_val = target_style.outline_width.unwrap_or_default();
         let outline_width_changed = current.outline_width != target_outline_width_val;
 
-        let target_outline_color_val = target.outline_color.unwrap_or_default();
+        let target_outline_color_val = target_style.outline_color.unwrap_or_default();
         let outline_color_changed = current.outline_color != target_outline_color_val;
 
-        let target_outline_offset_val = target.outline_offset.unwrap_or(0.0);
+        let target_outline_offset_val = target_style.outline_offset.unwrap_or(0.0);
         let outline_offset_changed =
             (current.outline_offset - target_outline_offset_val).abs() > 0.001;
 
-        let target_opacity_val = target.opacity.unwrap_or(1.0);
+        let target_opacity_val = target_style.opacity.unwrap_or(1.0);
         let opacity_changed = (current.opacity - target_opacity_val).abs() > 0.001;
 
-        let target_transform_val = target.transform.unwrap_or(IDENTITY_MATRIX);
+        let target_transform_val = target_style.transform.unwrap_or(IDENTITY_MATRIX);
         let transform_changed = current.transform != target_transform_val;
 
-        let target_transform_origin_val = target.transform_origin.unwrap_or(Point::ORIGIN);
+        let target_transform_origin_val = target_style.transform_origin.unwrap_or(Point::ORIGIN);
         let transform_origin_changed = current.transform_origin != target_transform_origin_val;
 
-        let target_radius_val = target.corner_radius.unwrap_or_default();
+        let target_radius_val = target_style.corner_radius.unwrap_or_default();
         let radius_changed = current.corner_radius != target_radius_val;
 
-        let target_shadow_val = target.shadow_params.unwrap_or_default();
+        let target_shadow_val = target_style.shadow_params.unwrap_or_default();
         let shadow_changed = current.shadow_params != target_shadow_val;
 
-        let target_text_color = target.text_color.unwrap_or(Color::WHITE);
+        let target_text_color = target_style.text_color.unwrap_or(Color::WHITE);
         let text_color_changed = current.text_color != target_text_color;
 
-        let target_font_size = target.font.size.unwrap_or(FontDate::FONT_SIZE);
-        let target_font_family = target.font.family.clone();
-        let target_font_weight = target.font.weight.unwrap_or_default();
-        let target_font_style = target.font.style.unwrap_or_default();
-        let target_spacing = target.font.spacing.unwrap_or_default();
-        let target_auto_wrap = target.auto_wrap.unwrap_or(false);
+        let target_font_size = target_style.font.size.unwrap_or(FontDate::FONT_SIZE);
+        let target_font_family = target_style.font.family.clone();
+        let target_font_weight = target_style.font.weight.unwrap_or_default();
+        let target_font_style = target_style.font.style.unwrap_or_default();
+        let target_spacing = target_style.font.spacing.unwrap_or_default();
+        let target_auto_wrap = target_style.auto_wrap.unwrap_or(false);
 
         let font_changed = (current.font_size - target_font_size).abs() >= 0.01
             || current.font_family != target_font_family
@@ -890,20 +821,14 @@ impl RenderStore {
             || current.spacing != target_spacing
             || current.auto_wrap != target_auto_wrap;
 
-        let target_pointer_events = target.pointer_events.unwrap_or_default();
+        let target_pointer_events = target_style.pointer_events.unwrap_or_default();
         let pointer_events_changed = current.pointer_events != target_pointer_events;
 
         // トランジション判定
         let mut if_needed = |prop, start, end| {
-            RenderStore::trigger_transition_if_needed(
-                e,
-                prop,
-                start,
-                end,
-                react_entity_effects,
-                rnd_active_transitions,
-                rnd_base_visual,
-            )
+            let (sub_target, sub_deps) =
+                target.as_view().with_ref(deps.as_view()).into_split_view();
+            RenderStore::trigger_transition_if_needed(e, prop, start, end, sub_target, sub_deps)
         };
 
         let mut bg_triggered = false;
@@ -979,65 +904,65 @@ impl RenderStore {
             || text_color_changed
             || font_changed
             || pointer_events_changed
-            || rnd_base_visual.contains_key(e)
+            || deps.render_base_visuals.contains_key(e)
         {
-            if !rnd_visual.contains_key(e) {
-                rnd_visual.insert(e, VisualProperty::default());
+            if !target.render_visuals.contains_key(e) {
+                target.render_visuals.insert(e, VisualProperty::default());
             }
 
-            let active_vis = rnd_visual.at_mut(e);
+            let active_vis = target.render_visuals.at_mut(e);
 
             if !bg_triggered {
-                active_vis.bg_color = target.bg_color;
+                active_vis.bg_color = target_style.bg_color;
             }
             if !border_triggered {
-                active_vis.border_color = target.border_color;
+                active_vis.border_color = target_style.border_color;
             }
             if !opacity_triggered {
-                active_vis.opacity = target.opacity;
+                active_vis.opacity = target_style.opacity;
             }
             if !transform_triggered {
-                active_vis.transform = target.transform;
-                active_vis.transform_origin = target.transform_origin;
+                active_vis.transform = target_style.transform;
+                active_vis.transform_origin = target_style.transform_origin;
             }
             if !radius_triggered {
-                active_vis.corner_radius = target.corner_radius;
+                active_vis.corner_radius = target_style.corner_radius;
             }
 
             if is_placeholder_active {
                 active_vis.text_color = Some(Color::rgb_f32(0.5, 0.5, 0.5));
             } else {
-                active_vis.text_color = target.text_color;
+                active_vis.text_color = target_style.text_color;
             }
 
             if !shadow_triggered {
-                active_vis.shadow_params = target.shadow_params;
-                active_vis.shadow_color = target.shadow_color;
+                active_vis.shadow_params = target_style.shadow_params;
+                active_vis.shadow_color = target_style.shadow_color;
             }
 
-            active_vis.border_lengths = target.border_lengths;
-            active_vis.border_styles = target.border_styles;
-            active_vis.border_alignments = target.border_alignments;
+            active_vis.border_lengths = target_style.border_lengths;
+            active_vis.border_styles = target_style.border_styles;
+            active_vis.border_alignments = target_style.border_alignments;
 
-            active_vis.outline_width = target.outline_width;
-            active_vis.outline_color = target.outline_color;
-            active_vis.outline_lengths = target.outline_lengths;
-            active_vis.outline_styles = target.outline_styles;
-            active_vis.outline_alignments = target.outline_alignments;
-            active_vis.outline_offset = target.outline_offset;
+            active_vis.outline_width = target_style.outline_width;
+            active_vis.outline_color = target_style.outline_color;
+            active_vis.outline_lengths = target_style.outline_lengths;
+            active_vis.outline_styles = target_style.outline_styles;
+            active_vis.outline_alignments = target_style.outline_alignments;
+            active_vis.outline_offset = target_style.outline_offset;
 
-            active_vis.select_bg_color = target.select_bg_color;
-            active_vis.select_text_color = target.select_text_color;
+            active_vis.select_bg_color = target_style.select_bg_color;
+            active_vis.select_text_color = target_style.select_text_color;
 
-            active_vis.cursor = target.cursor;
-            active_vis.resizable_cursor = target.resizable_cursor;
+            active_vis.cursor = target_style.cursor;
+            active_vis.resizable_cursor = target_style.resizable_cursor;
 
-            active_vis.font.clone_from(&target.font);
-            active_vis.auto_wrap = target.auto_wrap;
+            active_vis.font.clone_from(&target_style.font);
+            active_vis.auto_wrap = target_style.auto_wrap;
 
-            active_vis.pointer_events = target.pointer_events;
+            active_vis.pointer_events = target_style.pointer_events;
 
-            if let Some(base_vis) = rnd_base_visual.find(e) {
+            if let Some(base_vis) = deps.render_base_visuals.find(e) {
                 active_vis.z_index = base_vis.z_index;
                 active_vis.backdrop = base_vis.backdrop;
                 active_vis.bg_gradient = base_vis.bg_gradient;
@@ -1048,47 +973,38 @@ impl RenderStore {
                 active_vis.focusable = base_vis.focusable;
                 active_vis.prevent_focus_steal = base_vis.prevent_focus_steal;
                 active_vis.prevent_focus_steal_within = base_vis.prevent_focus_steal_within;
-                active_vis.transform_inherit = target.transform_inherit;
+                active_vis.transform_inherit = target_style.transform_inherit;
                 active_vis.user_select = base_vis.user_select;
             }
 
-            let mut target = ViewMut::from((
-                topo_active_masks,
-                lay_dirty_entities,
-                lay_taffy_tree,
-                rnd_dirty_entities,
-            ));
-            let deps = ViewRef::from((topo_parents, lay_taffy_nodes, debug));
-
             if font_changed {
-                SystemStore::clear_text_buffer_cache(e, sys_text_buffers.into());
+                SystemStore::clear_text_buffer_cache(e, deps.narrow());
                 LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
             }
 
             if transform_changed || transform_origin_changed {
-                *topo_is_sort_dirty = true.into();
+                *target.topo_is_sort_dirty = true.into();
             }
 
-            let (masks, _, _, entities) = target.unpack();
-            RenderStore::mark_render_dirty(e, masks, entities);
+            RenderStore::mark_render_dirty(e, target.narrow());
         }
     }
 
     /// 必要に応じてトランジションを起動、または上書き（逆再生含む）します
     pub(crate) fn trigger_transition_if_needed(
-        id: Entity,
+        e: Entity,
         property_list: PropertyList,
         start_value: TransitionValue,
         end_value: TransitionValue,
-        react_entity_effects: &ReactEntityEffects,
-        rnd_active_transitions: &mut RenderActiveTransitions,
-        rnd_base_visual: &RenderBaseVisuals,
+        mut target: ViewMut<RenderActiveTransitions>,
+        deps: ViewRef<(ReactEntityEffects, RenderBaseVisuals)>,
     ) -> bool {
+        let (effects, visuals) = deps.unpack();
         // スタイルの再評価エフェクトの実行中であるか
         let is_style_evaluating = crate::signal::ACTIVE_EFFECT.with(|cell| {
             if let Some(effect_id) = cell.get() {
                 // 現在走っているエフェクトがいずれかの要素の StyleCategory::Style のものであるか走査
-                react_entity_effects.values().any(|list| {
+                effects.values().any(|list| {
                     list.iter()
                         .any(|(cat, eff_id)| *eff_id == effect_id && *cat == EffectCategory::Style)
                 })
@@ -1102,7 +1018,7 @@ impl RenderStore {
             return false;
         }
 
-        let Some(visual) = rnd_base_visual.find(id) else {
+        let Some(visual) = visuals.find(e) else {
             return false;
         };
 
@@ -1114,7 +1030,7 @@ impl RenderStore {
             return false;
         };
 
-        let Some(entry) = rnd_active_transitions.entry(id) else {
+        let Some(entry) = target.entry(e) else {
             return false;
         };
 
@@ -1164,24 +1080,28 @@ impl RenderStore {
 
     /// 現在ホバーされている要素から親ツリーを遡り、適用するべき物理的な `CursorIcon` を正確に解決します。
     #[track_caller]
+    #[view_fn]
     pub(crate) fn resolve_cursor(
-        hovered_id: Entity,
-        evt_interaction_states: &EventInteractionStates,
-        topo_parents: &TopoParents,
-        rnd_visual: &RenderVisuals,
-        rnd_base_visual: &RenderBaseVisuals,
+        hovered_e: Entity,
+        deps: ViewRef<(
+            EventInteractionStates,
+            TopoParents,
+            RenderVisuals,
+            RenderBaseVisuals,
+        )>,
     ) -> CursorIcon {
         // 現在プレス中の要素（pressed）があればそれを最優先で探索の基点にする
-        let start_id = evt_interaction_states.pressed.unwrap_or(hovered_id);
+        let start_e = deps.event_interaction_states.pressed.unwrap_or(hovered_e);
 
-        let mut curr = Some(start_id);
+        let mut curr = Some(start_e);
         let mut global_cursor = None;
 
-        while let Some(id) = curr {
-            let cursor_opt = rnd_visual
-                .find(id)
+        while let Some(e) = curr {
+            let cursor_opt = deps
+                .render_visuals
+                .find(e)
                 .and_then(|v| v.cursor)
-                .or_else(|| rnd_base_visual.find(id).and_then(|v| v.cursor));
+                .or_else(|| deps.render_base_visuals.find(e).and_then(|v| v.cursor));
 
             if let Some(cursor) = cursor_opt {
                 match cursor {
@@ -1198,7 +1118,7 @@ impl RenderStore {
                     }
                 }
             }
-            curr = *topo_parents.at(id);
+            curr = *deps.topo_parents.at(e);
         }
 
         // 個別指定がなく、親のいずれかに Global カーソルが定義されていた場合はそれを採用
@@ -1223,15 +1143,15 @@ impl RenderStore {
     /// 指定された要素の実効トランスフォームを親に遡りながら動的に解決
     #[track_caller]
     pub(crate) fn resolve_effective_transform(
-        id: Entity,
-        topo_parents: &TopoParents,
-        rnd_visual: &RenderVisuals,
+        e: Entity,
+        deps: ViewRef<(TopoParents, RenderVisuals)>,
     ) -> [[f32; 4]; 4] {
-        let mut curr = Some(id);
+        let (parents, visuals) = deps.unpack();
+        let mut current = Some(e);
         let mut result = IDENTITY_MATRIX;
 
-        while let Some(curr_id) = curr {
-            let (self_transform, transform_inherit) = match rnd_visual.find(curr_id) {
+        while let Some(cur) = current {
+            let (self_transform, transform_inherit) = match visuals.find(cur) {
                 Some(v) => (
                     v.transform.unwrap_or(IDENTITY_MATRIX),
                     v.transform_inherit.unwrap_or(false),
@@ -1245,7 +1165,7 @@ impl RenderStore {
 
             // 継承設定があり親が存在する場合のみ上に遡る
             if transform_inherit {
-                curr = *topo_parents.at(curr_id);
+                current = *parents.at(cur);
             } else {
                 break;
             }
@@ -1375,7 +1295,7 @@ impl RenderStore {
                     *target.topo_is_sort_dirty = true.into();
                 }
 
-                RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
+                RenderStore::mark_render_dirty(e, target.narrow());
                 true // 継続して保持
             });
 
@@ -1485,11 +1405,7 @@ impl RenderStore {
                     LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
                 }
                 if mark_render {
-                    RenderStore::mark_render_dirty(
-                        e,
-                        target.topo_masks,
-                        target.render_dirty_entities,
-                    );
+                    RenderStore::mark_render_dirty(e, target.narrow());
                 }
 
                 // アニメーション完了判定 (1.0未満なら継続=true, 1.0に達したら削除=false)
@@ -1506,22 +1422,16 @@ impl Context {
     #[inline]
     pub(crate) fn get_visual_property_mut(
         &mut self,
-        id: Entity,
+        e: Entity,
         target: ModTarget,
     ) -> &mut VisualProperty {
-        RenderStore::get_visual_property_mut(
-            id,
-            target,
-            &mut self.renders.rnd_base_visual,
-            &mut self.renders.rnd_interaction,
-        )
+        RenderStore::get_visual_property_mut(e, target, self.borrow())
     }
 
     /// 状態の変更を検知し、アニメーション（トランジション）が必要な箇所を自動的に開始・制御します。
     #[inline]
     pub(crate) fn resolve_entity_style_state(&mut self, e: Entity, allow_transition: bool) {
-        self.run(|target: ViewMut<_>, deps: ViewRef<_>| {
-            RenderStore::resolve_entity_style_state(e, allow_transition, target, deps);
-        });
+        let (target, deps) = self.borrow();
+        RenderStore::resolve_entity_style_state(e, allow_transition, target, deps);
     }
 }

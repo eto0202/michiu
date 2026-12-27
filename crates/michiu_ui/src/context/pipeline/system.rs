@@ -280,11 +280,7 @@ impl Pipeline {
                 let (target, deps) = cx.borrow();
                 LayoutStore::mark_layout_dirty(e, target, deps);
             }
-            RenderStore::mark_render_dirty(
-                e,
-                &mut cx.topology.topo_active_masks,
-                &mut cx.renders.rnd_dirty_entities,
-            );
+            RenderStore::mark_render_dirty(e, cx.borrow());
         };
 
         resolve_layout(cx, e);
@@ -663,11 +659,7 @@ impl Pipeline {
                 // 現在のポインタ座標で仮想的にポインタ移動を再トリガーし、
                 // 選択文字インデックスおよびキャレット位置を同期
                 EventStore::inject_pointer_move(cx, pos);
-                RenderStore::mark_render_dirty(
-                    e,
-                    &mut cx.topology.topo_active_masks,
-                    &mut cx.renders.rnd_dirty_entities,
-                );
+                RenderStore::mark_render_dirty(e, cx.borrow());
             }
         }
     }
@@ -1329,7 +1321,7 @@ impl Pipeline {
             // トランスフォームブランチの場合のみその場で累積を解決
             // それ以外は IDENTITY_MATRIX
             let eff_transform = if masks.at(e).has(ComponentMask::STATE_TRANSFORM_ACTIVE) {
-                RenderStore::resolve_effective_transform(e, deps.topo_parents, deps.render_visuals)
+                RenderStore::resolve_effective_transform(e, deps.narrow())
             } else {
                 IDENTITY_MATRIX
             };

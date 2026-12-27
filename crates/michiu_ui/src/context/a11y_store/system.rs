@@ -307,20 +307,13 @@ impl A11yStore {
 
         let blur = listeners.is_some_and(|l| l.on_blur.is_some());
 
-        let is_scrollable = if mask.has(ComponentMask::STYLE_OVERFLOW) {
-            matches!(
+        let is_scrollable = mask.has(ComponentMask::STYLE_OVERFLOW)
+            && matches!(
                 (basic.overflow.x, basic.overflow.y),
                 (_, Overflow::Scroll) | (Overflow::Scroll, _)
-            )
-        } else {
-            false
-        };
+            );
 
-        let display = if mask.has(ComponentMask::STYLE_DISPLAY) {
-            basic.display == Display::None
-        } else {
-            false
-        };
+        let display = mask.has(ComponentMask::STYLE_DISPLAY) && basic.display == Display::None;
 
         let is_content_hidden = basic.content_visibility == ContentVisibility::Hidden;
         let is_hidden = display || is_content_hidden || rect.width == 0.0 || rect.height == 0.0;

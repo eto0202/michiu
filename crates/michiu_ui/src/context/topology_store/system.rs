@@ -28,7 +28,7 @@ impl TopologyStore {
     /// 要素を新規に生成
     #[inline]
     pub(crate) fn spawn(
-        parent_id: Option<Entity>,
+        parent_e: Option<Entity>,
         topo_entities: &mut TopoEntities,
         topo_active_entities: &mut TopoActiveEntities,
         topo_active_masks: &mut TopoMasks,
@@ -43,7 +43,7 @@ impl TopologyStore {
         debug: &DebugStore,
     ) -> Entity {
         let id = topo_entities.insert(());
-        topo_parents.insert(id, parent_id);
+        topo_parents.insert(id, parent_e);
         topo_children.insert(id, SmallVec::new());
         topo_active_masks.insert(id, ComponentMask::new(0));
         topo_active_entities.push(id);
@@ -56,7 +56,7 @@ impl TopologyStore {
 
         *topo_is_structure_dirty = true.into();
         *topo_is_sort_dirty = true.into();
-        RenderStore::mark_render_dirty(id, topo_active_masks, rnd_dirty_entities);
+        RenderStore::mark_render_dirty(id, (topo_active_masks, rnd_dirty_entities).into());
 
         id
     }
@@ -510,16 +510,13 @@ impl TopologyStore {
             // 画面外にある場合のみスキップ
             ContentVisibility::Auto => {
                 // 初回などで rect がまだ無いノードはスキップせず一度レイアウトさせる
-                if rects.find(id).is_some() {
-                    !OutputStore::intersects_window(
+                rects.find(id).is_some()
+                    && !OutputStore::intersects_window(
                         id,
                         *win_last_size,
                         *win_visibility_margin,
                         rects,
                     )
-                } else {
-                    false
-                }
             }
         };
 
@@ -910,7 +907,7 @@ impl TopologyStore {
         deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
         LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
-        RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
+        RenderStore::mark_render_dirty(e, target.narrow());
     }
 
     /// マウス座標などが、要素の描画領域かつ表示枠内に収まっているかを判定。

@@ -26,7 +26,7 @@ impl LayoutStore {
     #[inline]
     #[view_fn]
     pub(crate) fn resolve_active_layouts(
-        id: Entity,
+        e: Entity,
         deps: ViewRef<(
             TopoMasks,
             TopoParents,
@@ -38,38 +38,25 @@ impl LayoutStore {
             DebugStore,
         )>,
     ) -> (BasicLayout, FlexLayout) {
-        let topo_parents = deps.topo_parents;
-        let rnd_visual = deps.render_visuals;
-        let rnd_interaction = deps.render_interactions;
         let debug = deps.debug_store;
+        let mut basic = deps.layout_basics.find_or_default(e, debug);
+        let mut flex = deps.layout_flexes.find_or_default(e, debug);
 
-        let mut basic = deps.layout_basics.find_or_default(id, debug);
-        let mut flex = deps.layout_flexes.find_or_default(id, debug);
-
-        let active_mask = deps.topo_masks.at(id);
+        let active_mask = deps.topo_masks.at(e);
 
         // 幅・高さ・一括サイズに対して、現在トランジションアニメーションが駆動中であるかを走査
-        let is_transitioning = LayoutStore::is_transition_currently_running(id, deps.narrow());
+        let is_transitioning = LayoutStore::is_transition_currently_running(e, deps.narrow());
 
         // 自身、または親先祖から focused / focus_visible のフォーカス関連スタイルを解決
         let [focused_style_resolved, focused_visible_style_resolved] = [
             ComponentMask::STATE_FOCUSED,
             ComponentMask::STATE_FOCUSED_VISIBLE,
         ]
-        .map(|state| {
-            RenderStore::resolv_focus_style(
-                id,
-                active_mask,
-                state,
-                topo_parents,
-                rnd_visual,
-                rnd_interaction,
-            )
-        });
+        .map(|state| RenderStore::resolv_focus_style(e, active_mask, state, deps.narrow()));
 
         // 状態マッピング解決のルックアップとループを1回に集約
         LayoutStore::apply_interaction_styles(
-            id,
+            e,
             active_mask,
             &mut basic,
             &mut flex,

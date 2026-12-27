@@ -339,7 +339,7 @@ impl TextEditStore {
             target.edit_selected_rects.remove(e);
         }
 
-        RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
+        RenderStore::mark_render_dirty(e, target.narrow());
     }
 
     #[track_caller]
@@ -424,7 +424,7 @@ impl TextEditStore {
                 deps.narrow(),
             );
         } else {
-            RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
+            RenderStore::mark_render_dirty(e, target.narrow());
         }
     }
 
@@ -528,7 +528,7 @@ impl TextEditStore {
                 target.edit_text_selections,
                 target.cont_inputs,
             );
-            RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
+            RenderStore::mark_render_dirty(e, target.narrow());
         }
     }
 
@@ -615,7 +615,7 @@ impl TextEditStore {
             // コンテンツのサイズに変動がない（Taffyレイアウトの再計算が不要）操作
             InputOp::MousePress | InputOp::ArrowMove | InputOp::SelectAll => {
                 TextEditStore::update_input_caret_position(e, target.narrow(), deps.narrow());
-                RenderStore::mark_render_dirty(e, target.topo_masks, target.render_dirty_entities);
+                RenderStore::mark_render_dirty(e, target.narrow());
             }
 
             // Taffy計算前に表示用テキストの同期が必須

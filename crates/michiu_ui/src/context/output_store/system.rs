@@ -332,24 +332,25 @@ impl OutputStore {
     /// 現在テキスト選択ドラッグ中かつ、マウスポインタが要素の可視境界外にあるかを判定
     #[track_caller]
     #[inline]
+    #[view_fn]
     pub(crate) fn is_drag_autoscroll_active(
-        evt_interaction_states: &EventInteractionStates,
-        evt_current_pointer_position: &EventCurrentPointerPos,
-        rnd_visual: &RenderVisuals,
-        out_clip_rects: &OutClipRects,
-        debug: &DebugStore,
+        deps: ViewRef<(
+            EventInteractionStates,
+            EventCurrentPointerPos,
+            RenderVisuals,
+            OutClipRects,
+            DebugStore,
+        )>,
     ) -> bool {
-        let Some(id) = evt_interaction_states.pressed else {
+        let Some(e) = deps.event_interaction_states.pressed else {
+            return false;
+        };
+        let Some(pointer_pos) = deps.event_current_pointer_pos.0 else {
             return false;
         };
 
-        let Some(pointer_pos) = evt_current_pointer_position.0 else {
-            return false;
-        };
-
-        let clip = out_clip_rects.find_or_default(id, debug);
-
-        let user_select = rnd_visual.user_select(id);
+        let clip = deps.out_clip_rects.find_or_default(e, deps.debug_store);
+        let user_select = deps.render_visuals.user_select(e);
 
         if user_select != UserSelect::Text {
             return false;
