@@ -207,9 +207,8 @@ impl FocusStore {
                     ContentVisibility::Auto => {
                         let is_visible = OutputStore::intersects_window(
                             cur,
-                            *deps.window_last_size,
                             WindowVisibilityMargin(None), // 厳密に画面内か判定
-                            deps.out_rects,
+                            deps.narrow(),
                         );
                         if !is_visible {
                             return false;

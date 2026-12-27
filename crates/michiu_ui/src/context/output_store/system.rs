@@ -1,5 +1,3 @@
-use michiu_view::{ViewMut, ViewRef, view_fn};
-
 use crate::{
     AlignItems, DEFAULT_BASIC, DebugStore, EdgeInsets, Entity, EventCurrentPointerPos,
     EventInteractionStates, LayoutBasics, LayoutPoint, LayoutRect, LayoutResolvedBasics,
@@ -8,6 +6,7 @@ use crate::{
     TextAlign, TextLayoutSize, TopoMasks, TopoParents, UserSelect, Val, WindowLastSize,
     WindowVisibilityMargin,
 };
+use michiu_view::{ViewMut, ViewRef, view_fn};
 
 impl OutputStore {
     #[inline]
@@ -24,7 +23,7 @@ impl OutputStore {
     #[track_caller]
     #[inline]
     pub(crate) fn has_parent_changed(
-        id: Entity,
+        e: Entity,
         deps: ViewRef<(
             TopoMasks,
             TopoParents,
@@ -35,7 +34,7 @@ impl OutputStore {
         )>,
     ) -> bool {
         let (masks, parents, rects, clip, p_rects, p_clip) = deps.unpack();
-        let Some(parent_id) = *parents.at(id) else {
+        let Some(parent_id) = *parents.at(e) else {
             return false;
         };
 
@@ -47,33 +46,33 @@ impl OutputStore {
     /// ウィンドウ範囲内に要素の可視領域が一部でも重なっているか（可視かどうか）
     #[inline]
     pub(crate) fn intersects_window(
-        id: Entity,
-        win_last_size: WindowLastSize,
-        win_visibility_margin: WindowVisibilityMargin,
-        out_rects: &OutRects,
+        e: Entity,
+        visibility_margin: WindowVisibilityMargin,
+        deps: ViewRef<(WindowLastSize, OutRects)>,
     ) -> bool {
-        let Some(self_rect) = out_rects.find(id) else {
+        let (window_size, rects) = deps.unpack();
+        let Some(self_rect) = rects.find(e) else {
             return false;
         };
 
-        let window_size = win_last_size.unwrap_or_default();
+        let size = window_size.unwrap_or_default();
 
         // 幅・高さが0以下ならそもそも見えない
         if self_rect.width <= 0.0
             || self_rect.height <= 0.0
-            || window_size.width <= 0.0
-            || window_size.height <= 0.0
+            || size.width <= 0.0
+            || size.height <= 0.0
         {
             return false;
         }
 
-        let m = win_visibility_margin.unwrap_or_default();
+        let m = visibility_margin.unwrap_or_default();
 
         let window_rect = LayoutRect {
             x: 0.0,
             y: 0.0,
-            width: window_size.width + m.width,
-            height: window_size.height + m.height,
+            width: size.width + m.width,
+            height: size.height + m.height,
         };
 
         self_rect.intersect(&window_rect).has_area()
@@ -82,15 +81,15 @@ impl OutputStore {
     /// 指定の要素（target）の可視領域と一部でも重なっているか
     #[inline]
     pub(crate) fn intersects_rect(
-        id: Entity,
+        e: Entity,
         target: Entity,
-        win_visibility_margin: WindowVisibilityMargin,
-        out_rects: &OutRects,
+        visibility_margin: WindowVisibilityMargin,
+        view: ViewRef<OutRects>,
     ) -> bool {
-        let Some(self_rect) = out_rects.find(id) else {
+        let Some(self_rect) = view.find(e) else {
             return false;
         };
-        let Some(target_rect) = out_rects.find(target) else {
+        let Some(target_rect) = view.find(target) else {
             return false;
         };
 
@@ -102,7 +101,7 @@ impl OutputStore {
             return false;
         }
 
-        let m = win_visibility_margin.unwrap_or_default();
+        let m = visibility_margin.unwrap_or_default();
 
         let margin_rect = LayoutRect {
             x: target_rect.x,
@@ -204,19 +203,17 @@ impl OutputStore {
         id: Entity,
         val: Val,
         is_width: bool,
-        win_last_size: WindowLastSize,
-        topo_parents: &TopoParents,
-        out_rects: &OutRects,
-        debug: &DebugStore,
+        deps: ViewRef<(WindowLastSize, TopoParents, OutRects, DebugStore)>,
     ) -> f32 {
+        let (window_size, parents, rects, debug) = deps.unpack();
         // 親要素（またはウィンドウ）の基準サイズを取得
         let get_parent_ref = || {
-            let parent_size = topo_parents
+            let parent_size = parents
                 .at(id)
-                .and_then(|p_id| out_rects.find(p_id))
+                .and_then(|p_id| rects.find(p_id))
                 .map(|r| LayoutSize::new(r.width, r.height));
 
-            let ref_size = parent_size.or(win_last_size.0).unwrap_or_default();
+            let ref_size = parent_size.or(window_size.0).unwrap_or_default();
             if is_width {
                 ref_size.width
             } else {
@@ -225,7 +222,7 @@ impl OutputStore {
         };
 
         // 前フレームで確定している自身の Taffy 結果を取得
-        let prev_size = out_rects
+        let prev_size = rects
             .find(id)
             .map(|r| if is_width { r.width } else { r.height });
 
@@ -237,7 +234,7 @@ impl OutputStore {
             Val::Stretch => prev_size.unwrap_or_else(get_parent_ref),
             // 前フレームの Taffy 計算値をベースにする
             Val::Auto | Val::Content => {
-                let r = out_rects.find_or_default(id, debug);
+                let r = rects.find_or_default(id, debug);
                 if is_width { r.width } else { r.height }
             }
             Val::MinContent => {

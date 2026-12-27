@@ -858,24 +858,14 @@ impl Context {
 
     /// Whether any part of the `Entity`'s visible area overlaps with the window area (i.e., whether it is visible).
     #[inline]
-    pub fn intersects_window_with_margin(&self, id: Entity, margin: LayoutSize) -> bool {
-        OutputStore::intersects_window(
-            id,
-            self.window.win_last_size,
-            Some(margin).into(),
-            &self.outputs.out_rects,
-        )
+    pub fn intersects_window_with_margin(&self, e: Entity, margin: LayoutSize) -> bool {
+        OutputStore::intersects_window(e, Some(margin).into(), self.borrow_ref())
     }
 
     /// Whether any part of the `Entity`'s visible area overlaps with the window area (i.e., whether it is visible).
     #[inline]
-    pub fn intersects_window(&self, id: Entity) -> bool {
-        OutputStore::intersects_window(
-            id,
-            self.window.win_last_size,
-            None.into(),
-            &self.outputs.out_rects,
-        )
+    pub fn intersects_window(&self, e: Entity) -> bool {
+        OutputStore::intersects_window(e, None.into(), self.borrow_ref())
     }
 
     /// Whether the visible area of the specified `Entity` (`target`) overlaps with the window area, even partially.
@@ -886,13 +876,13 @@ impl Context {
         target: Entity,
         margin: LayoutSize,
     ) -> bool {
-        OutputStore::intersects_rect(id, target, Some(margin).into(), &self.outputs.out_rects)
+        OutputStore::intersects_rect(id, target, Some(margin).into(), self.borrow_ref())
     }
 
     /// Whether the visible area of the specified `Entity` (`target`) overlaps with the window area, even partially.
     #[inline]
     pub fn intersects_rect(&self, id: Entity, target: Entity) -> bool {
-        OutputStore::intersects_rect(id, target, None.into(), &self.outputs.out_rects)
+        OutputStore::intersects_rect(id, target, None.into(), self.borrow_ref())
     }
 
     /// Gets the selected text within the currently focused entity.

@@ -615,17 +615,7 @@ impl RenderStore {
             sub_deps,
         );
 
-        let to_px = |val, is_width| {
-            OutputStore::val_to_px(
-                e,
-                val,
-                is_width,
-                *deps.window_last_size,
-                deps.topo_parents,
-                deps.out_rects,
-                debug,
-            )
-        };
+        let to_px = |val, is_width| OutputStore::val_to_px(e, val, is_width, deps.narrow());
 
         let target_w = to_px(target_layout.size.width, true);
         let current_w = to_px(active_layout.size.width, true);

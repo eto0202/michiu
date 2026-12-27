@@ -244,15 +244,9 @@ impl ResizeStore {
                 Val::FitContentPx(limit) => limit,
 
                 // FitContentPercent もドラッグ制限の境界壁としては親の % と同等
-                Val::Percent(p) | Val::FitContentPercent(p) => OutputStore::val_to_px(
-                    e,
-                    Val::Percent(p),
-                    is_width,
-                    *deps.window_last_size,
-                    deps.topo_parents,
-                    deps.out_rects,
-                    debug,
-                ),
+                Val::Percent(p) | Val::FitContentPercent(p) => {
+                    OutputStore::val_to_px(e, Val::Percent(p), is_width, deps.narrow())
+                }
 
                 // コンテンツ依存や未指定の値はドラッグを阻害しないよう fallback に
                 Val::Auto

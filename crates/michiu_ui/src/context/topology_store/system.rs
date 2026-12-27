@@ -430,7 +430,7 @@ impl TopologyStore {
             OutRects,
         )>,
     ) -> bool {
-        let (win_last_size, win_visibility_margin, masks, basics, rects) = deps.unpack();
+        let (_, win_visibility_margin, masks, basics, rects) = deps.unpack();
         let mask = masks.at(id);
         if !mask.has_content_visibility() {
             return false;
@@ -446,12 +446,7 @@ impl TopologyStore {
             ContentVisibility::Auto => {
                 // 初回などで rect がまだ無いノードはスキップせず一度レイアウトさせる
                 rects.find(id).is_some()
-                    && !OutputStore::intersects_window(
-                        id,
-                        *win_last_size,
-                        *win_visibility_margin,
-                        rects,
-                    )
+                    && !OutputStore::intersects_window(id, *win_visibility_margin, deps.narrow())
             }
         };
 
