@@ -27,38 +27,41 @@ struct StackFrame {
 impl TopologyStore {
     /// 要素を新規に生成
     #[inline]
+    #[view_fn]
     pub(crate) fn spawn(
         parent_e: Option<Entity>,
-        topo_entities: &mut TopoEntities,
-        topo_active_entities: &mut TopoActiveEntities,
-        topo_active_masks: &mut TopoMasks,
-        topo_parents: &mut TopoParents,
-        topo_children: &mut TopoChildren,
-        topo_session_spawned: &mut TopoSessionSpawns,
-        topo_is_structure_dirty: &mut TopoIsStructureDirty,
-        topo_is_sort_dirty: &mut TopoIsSortDirty,
-        lay_taffy_tree: &mut LayoutTaffyTree,
-        lay_taffy_nodes: &mut LayoutTaffyNodes,
-        rnd_dirty_entities: &mut RenderDirtyEntities,
-        debug: &DebugStore,
+        target: ViewMut<(
+            TopoEntities,
+            TopoActiveEntities,
+            TopoMasks,
+            TopoParents,
+            TopoChildren,
+            TopoSessionSpawns,
+            TopoIsStructureDirty,
+            TopoIsSortDirty,
+            LayoutTaffyTree,
+            LayoutTaffyNodes,
+            RenderDirtyEntities,
+        )>,
+        deps: ViewRef<DebugStore>,
     ) -> Entity {
-        let id = topo_entities.insert(());
-        topo_parents.insert(id, parent_e);
-        topo_children.insert(id, SmallVec::new());
-        topo_active_masks.insert(id, ComponentMask::new(0));
-        topo_active_entities.push(id);
-        topo_session_spawned.push(id);
+        let e = target.topo_entities.insert(());
+        target.topo_parents.insert(e, parent_e);
+        target.topo_children.insert(e, SmallVec::new());
+        target.topo_masks.insert(e, ComponentMask::new(0));
+        target.topo_active_entities.push(e);
+        target.topo_session_spawns.push(e);
         // Taffyノードとの同期
-        let node = lay_taffy_tree
-            .new_leaf_with_context(taffy::Style::default(), id)
-            .unwrap_or_trace(Some(id), debug);
-        lay_taffy_nodes.insert(id, node);
+        let node = target
+            .layout_taffy_tree
+            .new_leaf_with_context(taffy::Style::default(), e)
+            .unwrap_or_trace(Some(e), deps);
+        target.layout_taffy_nodes.insert(e, node);
+        *target.topo_is_structure_dirty = true.into();
+        *target.topo_is_sort_dirty = true.into();
+        RenderStore::mark_render_dirty(e, target.narrow());
 
-        *topo_is_structure_dirty = true.into();
-        *topo_is_sort_dirty = true.into();
-        RenderStore::mark_render_dirty(id, (topo_active_masks, rnd_dirty_entities).into());
-
-        id
+        e
     }
 
     /// 親子関係の追加
@@ -1081,22 +1084,9 @@ impl TopologyStore {
 impl Context {
     /// 要素を新規に生成
     #[inline]
-    pub(crate) fn spawn(&mut self, parent_id: Option<Entity>) -> Entity {
-        TopologyStore::spawn(
-            parent_id,
-            &mut self.topology.topo_entities,
-            &mut self.topology.topo_active_entities,
-            &mut self.topology.topo_active_masks,
-            &mut self.topology.topo_parents,
-            &mut self.topology.topo_children,
-            &mut self.topology.topo_session_spawned,
-            &mut self.topology.topo_is_structure_dirty,
-            &mut self.topology.topo_is_sort_dirty,
-            &mut self.layouts.lay_taffy_tree,
-            &mut self.layouts.lay_taffy_nodes,
-            &mut self.renders.rnd_dirty_entities,
-            &self.debug,
-        )
+    pub(crate) fn spawn(&mut self, parent_e: Option<Entity>) -> Entity {
+        let (target, deps) = self.borrow();
+        TopologyStore::spawn(parent_e, target, deps)
     }
 
     /// 親子関係の追加

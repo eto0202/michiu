@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::*;
+use michiu_view::{ViewStore, prelude::ViewStoreExt};
 
+#[derive(ViewStore)]
 struct TopologyFixture {
     topo_entities: TopoEntities,
     topo_active_entities: TopoActiveEntities,
@@ -16,6 +18,7 @@ struct TopologyFixture {
     lay_taffy_tree: LayoutTaffyTree,
     lay_taffy_nodes: LayoutTaffyNodes,
     rnd_dirty_entities: RenderDirtyEntities,
+    #[view(sub)]
     debug: DebugStore,
 }
 
@@ -38,22 +41,9 @@ impl TopologyFixture {
         }
     }
 
-    fn spawn(&mut self, parent_id: Option<Entity>) -> Entity {
-        TopologyStore::spawn(
-            parent_id,
-            &mut self.topo_entities,
-            &mut self.topo_active_entities,
-            &mut self.topo_active_masks,
-            &mut self.topo_parents,
-            &mut self.topo_children,
-            &mut self.topo_session_spawned,
-            &mut self.topo_is_structure_dirty,
-            &mut self.topo_is_sort_dirty,
-            &mut self.lay_taffy_tree,
-            &mut self.lay_taffy_nodes,
-            &mut self.rnd_dirty_entities,
-            &self.debug,
-        )
+    fn spawn(&mut self, parent_e: Option<Entity>) -> Entity {
+        let (target, deps) = self.borrow();
+        TopologyStore::spawn(parent_e, target, deps)
     }
 }
 
@@ -582,18 +572,31 @@ fn test_has_descendant_with_state() {
 // `test_end_session`
 //  - セッション中に生成された孤立ノード（親なし）のうち、`topo_session_roots` に含まれていないものは自動破棄され、ルート登録されたものや親を持つものは生存すること。
 
+#[derive(ViewStore)]
 struct FullStoreFixture {
+    #[view(sub)]
     window: WindowStore,
+    #[view(sub)]
     system: SystemStore,
+    #[view(sub)]
     reactive: ReactiveStore,
+    #[view(sub)]
     events: EventStore,
+    #[view(sub)]
     contents: ContentStore,
+    #[view(sub)]
     topology: TopologyStore,
+    #[view(sub)]
     states: StateStore,
+    #[view(sub)]
     layouts: LayoutStore,
+    #[view(sub)]
     renders: RenderStore,
+    #[view(sub)]
     outputs: OutputStore,
+    #[view(sub)]
     a11y: A11yStore,
+    #[view(sub)]
     debug: DebugStore,
 }
 
@@ -616,42 +619,15 @@ impl FullStoreFixture {
     }
 
     fn spawn(&mut self, parent: Option<Entity>) -> Entity {
-        let id = TopologyStore::spawn(
-            parent,
-            &mut self.topology.topo_entities,
-            &mut self.topology.topo_active_entities,
-            &mut self.topology.topo_active_masks,
-            &mut self.topology.topo_parents,
-            &mut self.topology.topo_children,
-            &mut self.topology.topo_session_spawned,
-            &mut self.topology.topo_is_structure_dirty,
-            &mut self.topology.topo_is_sort_dirty,
-            &mut self.layouts.lay_taffy_tree,
-            &mut self.layouts.lay_taffy_nodes,
-            &mut self.renders.rnd_dirty_entities,
-            &self.debug,
-        );
+        let (target, deps) = self.borrow();
+        let e = TopologyStore::spawn(parent, target, deps);
 
         if let Some(p) = parent {
-            TopologyStore::add_child(
-                p,
-                id,
-                (
-                    &mut self.topology.topo_active_masks,
-                    &mut self.topology.topo_parents,
-                    &mut self.topology.topo_children,
-                    &mut self.topology.topo_is_structure_dirty,
-                    &mut self.topology.topo_is_sort_dirty,
-                    &mut self.layouts.lay_dirty_entities,
-                    &mut self.layouts.lay_taffy_tree,
-                    &mut self.layouts.lay_taffy_nodes,
-                )
-                    .into(),
-                (&self.debug).into(),
-            );
+            let (target, deps) = self.borrow();
+            TopologyStore::add_child(p, e, target, deps);
         }
 
-        id
+        e
     }
 }
 
