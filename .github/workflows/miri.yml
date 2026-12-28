@@ -1,0 +1,55 @@
+name: Miri
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/michiu_view/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/miri.yml"
+  pull_request:
+    paths:
+      - "crates/michiu_view/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/miri.yml"
+  schedule:
+    - cron: "0 0 * * 1" # 毎週月曜 0:00 UTC
+
+env:
+  MIRIFLAGS: "-Zmiri-tree-borrows -Zmiri-strict-provenance"
+  MIRI_TOOLCHAIN: nightly-2026-12-28
+  RUST_BACKTRACE: 1
+
+jobs:
+  miri:
+    name: Miri (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust nightly with Miri (non-default)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri
+          default: false
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: "miri"
+          cache-all-crates: true
+
+      - name: Setup Miri sysroot
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri setup
+
+      - name: Run tests under Miri
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p michiu_view --all-features

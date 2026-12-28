@@ -1,5 +1,8 @@
 #[cfg(feature = "trace-entity")]
-use crate::{ActiveAnimation, ActiveTransition, BasicLayout, ModInner, VisualProperty};
+use crate::{
+    ActiveAnimation, ActiveTransition, BasicLayout, ModInner, TopoIsStructureDirty, VisualProperty,
+    WindowIsResized,
+};
 #[allow(unused)]
 use crate::{
     ActiveDragState, Backdrop, BatchType, CapacityConfig, ComponentMask, ContExternalMasks,
@@ -18,10 +21,12 @@ use crate::{
     TopoEntities, TopoFlatDfsSequence, TopoMasks, TopoParents, TopoSessionRoots, TopoSessionSpawns,
     TopoSortCaches, TopoSortedEntities, TopoTagRegistry, VirtualKey,
 };
-use crate::{MichiuUiError, MichiuUiResult, TopoIsStructureDirty, WindowIsResized};
+use crate::{MichiuUiError, MichiuUiResult};
 use cosmic_text::Buffer;
 use derive_more::IntoIterator;
-use michiu_view::{ViewRef, ViewStore, view_cols};
+#[cfg(feature = "trace-entity")]
+use michiu_view::ViewRef;
+use michiu_view::{ViewStore, view_cols};
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 use std::{
@@ -723,6 +728,7 @@ pub struct DirtyReason {
     pub is_empty_output_rect: bool,
 }
 impl DirtyReason {
+    #[cfg(feature = "trace-lifecycle")]
     #[inline]
     pub(crate) fn new(
         deps: ViewRef<(

@@ -5,6 +5,7 @@
 // $env:TRYBUILD="overwrite"; cargo test --test ui; Remove-Item Env:TRYBUILD
 
 #[test]
+#[cfg_attr(miri, ignore)]
 fn ui() {
     let t = trybuild::TestCases::new();
     // const アサートを使っているため、cargo build を走らせるためにダミーのテストを配置

@@ -29,7 +29,7 @@
 //!
 //! ## Todo
 //! - コンパイルエラーの可読性の改善（`#[diagnostic::on_unimplemented(...)]` 等）
-//! - Miri による検証
+//! - Miri による検証（`cargo +nightly miri test --all-features`）
 //! - ドキュメントと Example の追加
 //!
 //! ---

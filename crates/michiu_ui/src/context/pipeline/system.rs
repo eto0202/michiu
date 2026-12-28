@@ -1282,14 +1282,23 @@ impl Pipeline {
         let mut current_batch_type = BatchType::Normal;
         let mut last_clip = None;
 
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_external_visual_ready = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_external_texture = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_external_mask = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_normal_entity = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_selection_highlight = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_background = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_text = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_fallback_border = false;
+        #[cfg(feature = "trace-lifecycle")]
         let mut has_caret = false;
 
         view.render_data.clear();
