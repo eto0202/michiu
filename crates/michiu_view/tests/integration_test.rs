@@ -679,3 +679,58 @@ fn test_borrow_ref_and_mut() {
     let r2 = borrow_ref!(&cx, PlainBoolFlag);
     assert_eq!((r1[k], r2.0), (123.0, true));
 }
+
+fn inner_process(target: ViewMut<'_, (TestSecondaryMap, TestVec)>, k: Key) {
+    let (sec, vec) = target.unpack();
+    if let Some(v) = sec.get_mut(k) {
+        *v += vec.len() as f32;
+    }
+}
+
+// ViewRef::view() は元の寿命 'a を保ったまま直接 &'a を返せる
+// （narrow() で同じことをするには .unpack() が必要になる）
+fn get_sec_value(deps: ViewRef<'_, (TestVec, TestSecondaryMap)>, k: Key) -> Option<&f32> {
+    deps.view::<TestSecondaryMap, _>().get(k)
+}
+
+#[test]
+fn test_col_vs_narrow() {
+    let mut slots = TestSlotMap(SlotMap::with_key());
+    let mut vec = TestVec(Vec::new());
+    let mut sec = TestSecondaryMap(SecondaryMap::new());
+    let mut fx = TestFxHashMap(FxHashMap::default());
+
+    let k = slots.insert(());
+    vec.push(k);
+    sec.insert(k, 10.0);
+    fx.insert(k, 1.0);
+
+    let mut target = ViewMut::from((&mut sec, &mut vec, &mut fx));
+
+    // narrow() との違いはチェーンして参照を変数に保持できる点。
+    // view_mut() は `&mut target` に直結した `&mut TestSecondaryMap` を返すため、
+    // セミコロンをまたいで要素への参照 `val_mut` を保持できる。
+    let Some(val_mut) = target.view_mut::<TestSecondaryMap, _>().get_mut(k) else {
+        return;
+    };
+    *val_mut += 5.0; // 10.0 -> 15.0
+    // （ここで val_mut の最終使用が終わり、NLL で target の借用が解除される）
+
+    // narrow() との使い分け。サブ関数には narrow() + reborrow() で渡す。
+    // target 自体は消費されていないため、そのままサブ関数へサブViewを切り出して渡せる。
+    inner_process(target.narrow(), k); // 15.0 + 1.0 (vec.len) = 16.0
+
+    // 再度 view_mut() / view() で引き直して後半処理
+    if let Some(val_mut) = target.view_mut::<TestSecondaryMap, _>().get_mut(k) {
+        *val_mut *= 2.0; // 16.0 * 2.0 = 32.0
+    }
+
+    // 読み取り時も view() ならチェーンして変数束縛が可能
+    let current = target.view::<TestSecondaryMap, _>().get(k).copied();
+    assert_eq!(current, Some(32.0));
+
+    // ViewRef::view() による 'a 寿命維持のテスト
+    let view_ref = target.narrow_ref::<(TestVec, TestSecondaryMap), _>();
+    let val_ref: Option<&f32> = get_sec_value(view_ref, k);
+    assert_eq!(val_ref, Some(&32.0));
+}

@@ -394,8 +394,8 @@ impl ScrollStore {
             DebugStore,
         )>,
     ) -> bool {
-        let offsets = target.narrow_ref::<ScrollOffsets, _>();
-        let debug = deps.narrow::<DebugStore, _>().unpack();
+        let offsets = target.view::<ScrollOffsets, _>();
+        let debug = deps.view::<DebugStore, _>();
         let current = offsets.find_or_default(e, debug);
         let (x, y) = (current.x + dx, current.y + dy);
         ScrollStore::scroll_to(e, x, y, target.narrow(), deps.narrow())

@@ -1,0 +1,31 @@
+error[E0716]: temporary value dropped while borrowed
+  --> tests/ui/narrow_temporary_chain.rs:21:19
+   |
+21 |     let val_mut = target.narrow::<TestSecondaryMap, _>().get_mut(k);
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^           - temporary value is freed at the end of this statement
+   |                   |
+   |                   creates a temporary value which is freed while still in use
+22 |     assert_eq!(val_mut, Some(&mut 10.0));
+   |     ------------------------------------ borrow later used here
+   |
+help: consider using a `let` binding to create a longer lived value
+   |
+21 ~     let mut binding = target.narrow::<TestSecondaryMap, _>();
+22 ~     let val_mut = binding.get_mut(k);
+   |
+
+error[E0716]: temporary value dropped while borrowed
+  --> tests/ui/narrow_temporary_chain.rs:33:19
+   |
+33 |     let val_ref = target.narrow_ref::<TestSecondaryMap, _>().get(k);
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^       - temporary value is freed at the end of this statement
+   |                   |
+   |                   creates a temporary value which is freed while still in use
+34 |     assert_eq!(val_ref, Some(&10.0));
+   |     -------------------------------- borrow later used here
+   |
+help: consider using a `let` binding to create a longer lived value
+   |
+33 ~     let binding = target.narrow_ref::<TestSecondaryMap, _>();
+34 ~     let val_ref = binding.get(k);
+   |

@@ -1,4 +1,4 @@
-//#[path = "ui/visit_fail.rs"]
+//#[path = "ui/narrow_temporary_chain.rs"]
 //#[allow(dead_code)]
 //mod _edit_tmp;
 
@@ -22,4 +22,5 @@ fn ui() {
     t.compile_fail("tests/ui/view_fn_type_check.rs");
     t.compile_fail("tests/ui/visit_fail.rs");
     t.compile_fail("tests/ui/borrow_mut_conflict.rs");
+    t.compile_fail("tests/ui/narrow_temporary_chain.rs");
 }

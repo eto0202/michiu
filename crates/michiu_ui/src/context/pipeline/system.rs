@@ -589,10 +589,7 @@ impl Pipeline {
         let mut iter = dfs.iter_skippable();
         while let Some(e) = iter.next() {
             // Deref 対策
-            if let Some(cur) = ViewMut::narrow_ref::<ScrollOffsets, _>(&target)
-                .find(e)
-                .copied()
-            {
+            if let Some(cur) = ViewMut::view::<ScrollOffsets, _>(&target).find(e).copied() {
                 // 既存のスクロール処理
                 // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
                 let sub_target = ViewMut::reborrow(&mut target); // Deref 対策

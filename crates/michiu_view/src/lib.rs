@@ -40,7 +40,7 @@
 //! | `view_mut.reborrow()` | ループやコールバック内で消費せず短いライフタイムの `ViewMut` として再借用 |
 //! | `view_mut.as_view_ref()` | `ViewMut` から一時的な読み取り専用 [`ViewRef`] を取得 |
 //!
-//! ### 絞り込み・分割・合成（`narrow` / `split_view` / [`ViewGroupExt`](crate::pair_split::ViewGroupExt)）
+//! ### 絞り込み・分割・合成（`narrow` / `split_view` / `view` / [`ViewGroupExt`](crate::pair_split::ViewGroupExt)）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
 //! | `view.narrow()` | 親ビューから必要なカラム群だけへ型推論で絞り込み（任意順・重複はエラー） |
@@ -48,6 +48,16 @@
 //! | `view.split_view()` | 1つのビュー、または複数ビューのタプル（2〜4個・`Mut`/`Ref` 順不同）を別の `ViewMut` / `ViewRef` 群へ再配分 |
 //! | `view.run(fn)` | `ViewMut` / `ViewRef` / 複数ビューのタプルから直接サブビューを切り出して関数を実行 |
 //! | `view_mut.with_ref(r)` / `with_mut(m)` | 値消費チェーンで別ビューを合成（`into_split_view()` / `into_narrow()` と併用して一時値エラーを回避） |
+//! | `view.view()` / view_mut() | 親ビューから必要なカラムだけを絞り込む |
+//!
+//! #### view() / view_mut() と narrow() / narrow_ref() の違い
+//!
+//! | 比較軸 | `view()` / `view_mut()` | `narrow()` / `narrow_ref()` |
+//! | :--- | :--- | :--- |
+//! | 返り値 | 直接 `&C` / `&mut C` | ラッパー `ViewRef<'_, C>` / `ViewMut<'_, C>` |
+//! | 対象 | 単体カラム1個のみ | 単体でも複数タプル `(A, B)`でも可 |
+//! | チェーンして変数束縛 | 可。一時値を作らないため `let x = v.col_mut::<...>().get_mut(k);` がそのまま通る | 不可。`ViewMut::narrow` が一時値になるため、中の参照を変数に持ち出せない |
+//! | 主な用途 | その場でコンテナの中身（`get_mut` 等）を触る / 親を消費せず引き直す | サブ関数へ `ViewMut` / `ViewRef` として渡す |
 //!
 //! ### 一括処理（Visitor）
 //! | メソッド | 概要 |
