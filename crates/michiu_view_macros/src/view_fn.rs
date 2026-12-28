@@ -313,44 +313,46 @@ fn gen_local_view_methods(
                         self.as_view().with_mut(other)
                     }
 
-                    #[inline(always)]
-                    fn visit<V>(&self, visitor: &mut V)
-                    where
-                        (#(*const #field_base_tys,)*): #root::VisitRefPtrs<V>,
-                        V: ?Sized,
-                    {
-                        let ptrs = (#(#const_ptrs_vec,)*);
-                        unsafe { <(#(*const #field_base_tys,)*) as #root::VisitRefPtrs<V>>::visit_ref_ptrs(ptrs, visitor) }
-                    }
+                    #root::__if_visitor! {
+                        #[inline(always)]
+                        fn visit<V>(&self, visitor: &mut V)
+                        where
+                            (#(*const #field_base_tys,)*): #root::VisitRefPtrs<V>,
+                            V: ?Sized,
+                        {
+                            let ptrs = (#(#const_ptrs_vec,)*);
+                            unsafe { <(#(*const #field_base_tys,)*) as #root::VisitRefPtrs<V>>::visit_ref_ptrs(ptrs, visitor) }
+                        }
 
-                    #[inline(always)]
-                    fn try_visit<V, B>(&self, visitor: &mut V) -> ::core::ops::ControlFlow<B>
-                    where
-                        (#(*const #field_base_tys,)*): #root::TryVisitRefPtrs<V, B>,
-                        V: ?Sized,
-                    {
-                        let ptrs = (#(#const_ptrs_vec,)*);
-                        unsafe { <(#(*const #field_base_tys,)*) as #root::TryVisitRefPtrs<V, B>>::try_visit_ref_ptrs(ptrs, visitor) }
-                    }
+                        #[inline(always)]
+                        fn try_visit<V, B>(&self, visitor: &mut V) -> ::core::ops::ControlFlow<B>
+                        where
+                            (#(*const #field_base_tys,)*): #root::TryVisitRefPtrs<V, B>,
+                            V: ?Sized,
+                        {
+                            let ptrs = (#(#const_ptrs_vec,)*);
+                            unsafe { <(#(*const #field_base_tys,)*) as #root::TryVisitRefPtrs<V, B>>::try_visit_ref_ptrs(ptrs, visitor) }
+                        }
 
-                    #[inline(always)]
-                    fn visit_mut<V>(&mut self, visitor: &mut V)
-                    where
-                        (#(*mut #field_base_tys,)*): #root::VisitMutPtrs<V>,
-                        V: ?Sized,
-                    {
-                        let ptrs = (#(#mut_ptrs_vec,)*);
-                        unsafe { <(#(*mut #field_base_tys,)*) as #root::VisitMutPtrs<V>>::visit_mut_ptrs(ptrs, visitor) }
-                    }
+                        #[inline(always)]
+                        fn visit_mut<V>(&mut self, visitor: &mut V)
+                        where
+                            (#(*mut #field_base_tys,)*): #root::VisitMutPtrs<V>,
+                            V: ?Sized,
+                        {
+                            let ptrs = (#(#mut_ptrs_vec,)*);
+                            unsafe { <(#(*mut #field_base_tys,)*) as #root::VisitMutPtrs<V>>::visit_mut_ptrs(ptrs, visitor) }
+                        }
 
-                    #[inline(always)]
-                    fn try_visit_mut<V, B>(&mut self, visitor: &mut V) -> ::core::ops::ControlFlow<B>
-                    where
-                        (#(*mut #field_base_tys,)*): #root::TryVisitMutPtrs<V, B>,
-                        V: ?Sized,
-                    {
-                        let ptrs = (#(#mut_ptrs_vec,)*);
-                        unsafe { <(#(*mut #field_base_tys,)*) as #root::TryVisitMutPtrs<V, B>>::try_visit_mut_ptrs(ptrs, visitor) }
+                        #[inline(always)]
+                        fn try_visit_mut<V, B>(&mut self, visitor: &mut V) -> ::core::ops::ControlFlow<B>
+                        where
+                            (#(*mut #field_base_tys,)*): #root::TryVisitMutPtrs<V, B>,
+                            V: ?Sized,
+                        {
+                            let ptrs = (#(#mut_ptrs_vec,)*);
+                            unsafe { <(#(*mut #field_base_tys,)*) as #root::TryVisitMutPtrs<V, B>>::try_visit_mut_ptrs(ptrs, visitor) }
+                        }
                     }
                 }
             }
@@ -407,24 +409,26 @@ fn gen_local_view_methods(
                         unsafe { f.execute_ref_view(ptrs) }
                     }
 
-                    #[inline(always)]
-                    fn visit<V>(&self, visitor: &mut V)
-                    where
-                        (#(*const #field_base_tys,)*): #root::VisitRefPtrs<V>,
-                        V: ?Sized,
-                    {
-                        let ptrs = (#(#const_ptrs,)*);
-                        unsafe { <(#(*const #field_base_tys,)*) as #root::VisitRefPtrs<V>>::visit_ref_ptrs(ptrs, visitor) }
-                    }
+                    #root::__if_visitor! {
+                        #[inline(always)]
+                        fn visit<V>(&self, visitor: &mut V)
+                        where
+                            (#(*const #field_base_tys,)*): #root::VisitRefPtrs<V>,
+                            V: ?Sized,
+                        {
+                            let ptrs = (#(#const_ptrs,)*);
+                            unsafe { <(#(*const #field_base_tys,)*) as #root::VisitRefPtrs<V>>::visit_ref_ptrs(ptrs, visitor) }
+                        }
 
-                    #[inline(always)]
-                    fn try_visit<V, B>(&self, visitor: &mut V) -> ::core::ops::ControlFlow<B>
-                    where
-                        (#(*const #field_base_tys,)*): #root::TryVisitRefPtrs<V, B>,
-                        V: ?Sized,
-                    {
-                        let ptrs = (#(#const_ptrs,)*);
-                        unsafe { <(#(*const #field_base_tys,)*) as #root::TryVisitRefPtrs<V, B>>::try_visit_ref_ptrs(ptrs, visitor) }
+                        #[inline(always)]
+                        fn try_visit<V, B>(&self, visitor: &mut V) -> ::core::ops::ControlFlow<B>
+                        where
+                            (#(*const #field_base_tys,)*): #root::TryVisitRefPtrs<V, B>,
+                            V: ?Sized,
+                        {
+                            let ptrs = (#(#const_ptrs,)*);
+                            unsafe { <(#(*const #field_base_tys,)*) as #root::TryVisitRefPtrs<V, B>>::try_visit_ref_ptrs(ptrs, visitor) }
+                        }
                     }
                 }
             }

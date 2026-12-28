@@ -93,34 +93,34 @@ mod fetch_90;
 #[rustfmt::skip]
 mod fetch_100;
 
-#[cfg(feature = "view-10")]
+#[cfg(all(feature = "view-10", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_10;
-#[cfg(feature = "view-20")]
+#[cfg(all(feature = "view-20", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_20;
-#[cfg(feature = "view-30")]
+#[cfg(all(feature = "view-30", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_30;
-#[cfg(feature = "view-40")]
+#[cfg(all(feature = "view-40", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_40;
-#[cfg(feature = "view-50")]
+#[cfg(all(feature = "view-50", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_50;
-#[cfg(feature = "view-60")]
+#[cfg(all(feature = "view-60", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_60;
-#[cfg(feature = "view-70")]
+#[cfg(all(feature = "view-70", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_70;
-#[cfg(feature = "view-80")]
+#[cfg(all(feature = "view-80", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_80;
-#[cfg(feature = "view-90")]
+#[cfg(all(feature = "view-90", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_90;
-#[cfg(feature = "view-100")]
+#[cfg(all(feature = "view-100", feature = "visitor"))]
 #[rustfmt::skip]
 mod visit_100;
 

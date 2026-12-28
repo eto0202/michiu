@@ -108,7 +108,15 @@ fn gen_mod_rs() -> String {
     let mut s = header("");
     for prefix in ["view_target", "narrow", "fetch", "visit"] {
         for &tier in &TIERS {
-            writeln!(s, "#[cfg(feature = \"view-{tier}\")]").unwrap();
+            if prefix == "visit" {
+                writeln!(
+                    s,
+                    "#[cfg(all(feature = \"view-{tier}\", feature = \"visitor\"))]"
+                )
+                .unwrap();
+            } else {
+                writeln!(s, "#[cfg(feature = \"view-{tier}\")]").unwrap();
+            }
             writeln!(s, "#[rustfmt::skip]").unwrap();
             writeln!(s, "mod {prefix}_{tier};").unwrap();
         }

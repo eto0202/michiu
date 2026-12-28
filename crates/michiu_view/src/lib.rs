@@ -1,3 +1,4 @@
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![allow(
     clippy::inline_always,
     clippy::doc_markdown,
@@ -17,6 +18,19 @@
 //! - **コンパイル時安全性**: `Store` や親ビューからの複数ビュー同時切り出し時に、`Mut` 同士および `Mut` と `Ref` の競合を `const` 評価によってコンパイルエラーとして弾く（`Ref` 同士の重複は許可）。
 //! - **任意階層の Store 貫通**: `#[view(sub)]` でネストされたサブ Store の最深部までフラットに借用でき、サブ Store 丸ごとの借用との競合も自動で検証される。
 //! - **IDE フレンドリー**: `#[view_fn]` は関数シグネチャを書き換えず、内部にローカル構造体を展開して通常のフィールド分割借用を可能にする。
+//!
+//! ## 制約
+//! - 同じ型のフィールドを2つ持つことができない（NewTypeが必須）。
+//! - 上記同様、同じ型のサブ Store（`#[view(sub)]`）も1つの Store 内に2つ置けない
+//!   （例：`store_a: TestStore` と `store_b: TestStore`）。
+//! - 同じ型のサブStore、フィールドを2つ持ちたい場合は `#[view(opaque)]` にするかNewTypeにする必要がある。
+//! - `#[derive(ViewStore)]` 等はジェネリクス非対応。ライフタイム付きのStore（例: `struct Store<'a>`）も作れない。
+//!   - ただし、`Vec<T>` のようなジェネリック型は、具体型として NewType 化すれば問題なく利用可能。
+//!
+//! ## Todo
+//! - コンパイルエラーの可読性の改善（`#[diagnostic::on_unimplemented(...)]` 等）
+//! - Miri による検証
+//! - ドキュメントと Example の追加
 //!
 //! ---
 //!
@@ -73,6 +87,7 @@
 //! | 主な用途 | その場でコンテナの中身（`get_mut` 等）を触る / 親を消費せず引き直す | サブ関数へ `ViewMut` / `ViewRef` として渡す |
 //!
 //! ### 一括処理（Visitor）
+//! **Note**: 要 `visitor` フラグ（`features = ["visitor"] }`）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
 //! | `view.visit(&mut v)` / `visit_mut(&mut v)` | [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) を実装した共通トレイト経由で全要素へ一括適用 |
@@ -84,7 +99,7 @@
 //! - [`RefTarget`] / [`MutTarget`]: `ViewRef` / `ViewMut` のターゲットとなる単体カラム・タプル用トレイト
 //! - [`ViewStore`] / [`ViewStoreExt`](crate::store::ViewStoreExt): Store 構造体のスロット定義と `run` / `borrow` 提供
 //! - [`ViewGroupExt`](crate::pair_split::ViewGroupExt): 複数ビューのタプル（`(&mut m, r)`, `(r1, r2, &mut m)` 等 2〜4個・順不同）に対する `split_view` / `run` 提供
-//! - [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) / [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor): 異種型タプルへの一括ディスパッチ用ビジター
+//! - [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) / [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor): 異種型タプルへの一括ディスパッチ用ビジター。要 `visitor` フラグ（`features = ["visitor"] }`）。
 //!
 //! ---
 //!
@@ -164,7 +179,8 @@
 //! ## Feature Flags
 //! - `macros`（デフォルト有効）: `ViewCol`, `ViewStore`, `view_fn` の proc-macro を有効化
 //! - `view-10` 〜 `view-100`（デフォルト `view-30`）: タプルの最大要素数を 10 個刻みで段階的に有効化
-//! - `from_deref` / `from_deref_mut`: `ViewRef` / `ViewMut` への `Deref` / `Deref` の実装を有効化
+//! - `from_deref` / `from_deref_mut`: `ViewRef` / `ViewMut` への `DerefMut` / `Deref` の実装を有効化
+//! - `visitor`: Visitor 系トレイトを有効化
 //!
 //! ---
 //!
@@ -419,6 +435,8 @@ mod split;
 mod store;
 mod store_macros;
 mod view_macros;
+
+#[cfg(feature = "visitor")]
 mod visit;
 
 // cargo xtask codegen で全ファイルを生成
@@ -674,7 +692,7 @@ mod visit;
 ///
 /// ---
 ///
-/// `visit_*.rs`
+/// `visit_*.rs` ("visitor" フラグ有効時)
 ///
 /// 入れ子のタプル (`MutPair` やネストビュー) も自動で潜る。
 ///
@@ -701,6 +719,7 @@ pub use michiu_view_macros::*;
 pub mod __private {
     pub use crate::private::Sealed;
     pub use crate::{
+        __if_visitor,
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
         pair_split::{MutRefPair, MutSource, RefSource},
         prelude::*,
@@ -709,9 +728,24 @@ pub mod __private {
             ViewTask, assert_no_split_conflicts,
         },
         store::{AssertNoConflict, assert_no_borrow_conflicts},
-        visit::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs},
     };
     pub use std::marker::PhantomData;
+
+    #[cfg(feature = "visitor")]
+    pub use crate::visit::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs};
+}
+
+#[doc(hidden)]
+#[macro_export]
+#[cfg(feature = "visitor")]
+macro_rules! __if_visitor {
+    ($($tt:tt)*) => { $($tt)* };
+}
+#[doc(hidden)]
+#[macro_export]
+#[cfg(not(feature = "visitor"))]
+macro_rules! __if_visitor {
+    ($($tt:tt)*) => {};
 }
 
 pub mod prelude {
@@ -727,8 +761,10 @@ pub mod prelude {
             BorrowStoreCol, FetchMut, FetchRef, Leaf, RangeNode, Step, ViewStore, ViewStoreExt,
         },
         view_cols, view_store,
-        visit::{TryViewMutVisitor, TryViewRefVisitor, ViewMutVisitor, ViewRefVisitor},
     };
+
+    #[cfg(feature = "visitor")]
+    pub use crate::visit::{TryViewMutVisitor, TryViewRefVisitor, ViewMutVisitor, ViewRefVisitor};
 }
 
 use std::{fmt, marker::PhantomData};
