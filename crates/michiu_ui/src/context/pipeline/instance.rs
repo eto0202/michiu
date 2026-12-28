@@ -527,7 +527,7 @@ impl Pipeline {
                 .calc_align_offset(text_size, flex.text_align, flex.align_items);
 
         let caret_rect =
-            TextEditStore::calculate_caret_rect(&params.geom, contents, scale.0, align_offset);
+            TextEditStore::calculate_caret_rect(params.geom, contents, scale.0, align_offset);
 
         let c_color = contents
             .caret_color

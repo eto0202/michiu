@@ -1547,13 +1547,13 @@ impl Modifier {
             ModValue::Dynamic(getter) => {
                 let inner = Arc::make_mut(&mut self.inner);
                 inner.mask.set(ComponentMask::STYLE_MARGIN);
-                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                inner.dynamic_setters.push(Arc::new(move |cx, e, target| {
                     let size = getter();
-                    let b = cx.get_basic_layout_mut(id, target);
+                    let b = cx.get_basic_layout_mut(e, target);
                     b.margin.right = size.width;
                     b.margin.left = size.height;
 
-                    cx.mark_layout_dirty(id);
+                    cx.mark_layout_dirty(e);
                 }));
                 self
             }

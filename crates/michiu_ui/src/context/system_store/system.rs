@@ -24,17 +24,21 @@ impl SystemStore {
 
     /// キャッシュされたレイアウトがあればそれを返し、無ければ安全に生成して保持。
     #[inline]
+    #[view_fn]
     pub(crate) fn get_or_create_text_buffer<F>(
         e: Entity,
-        max_width: Option<f32>,
-        deps: ViewRef<SysTextBuffers>,
+        geom: &ResolvedGeometry,
+        deps: ViewRef<(SysTextBuffers, RenderVisuals)>,
         create_buffer: F,
     ) -> Rc<Buffer>
     where
-        F: FnOnce() -> Buffer,
+        F: FnOnce(Option<f32>) -> Buffer,
     {
+        let auto_wrap = deps.render_visuals.auto_wrap(e);
+        let max_width = geom.calc_max_width(auto_wrap);
+
         // キャッシュ存在時に現在の幅の制約と一致しているか検証
-        if let Some(buffer) = deps.borrow().find(e).cloned() {
+        if let Some(buffer) = deps.sys_text_buffers.borrow().find(e).cloned() {
             let cached_size = buffer.size().0; // Option<f32>
 
             let is_width_matched = match (cached_size, max_width) {
@@ -51,10 +55,10 @@ impl SystemStore {
             }
         }
 
-        SystemStore::clear_text_buffer_cache(e, deps);
+        SystemStore::clear_text_buffer_cache(e, deps.narrow());
 
-        let buffer = Rc::new(create_buffer());
-        deps.borrow_mut().insert(e, buffer.clone());
+        let buffer = Rc::new(create_buffer(max_width));
+        deps.sys_text_buffers.borrow_mut().insert(e, buffer.clone());
         buffer
     }
 
@@ -62,7 +66,6 @@ impl SystemStore {
     pub(crate) fn create_buffer(
         e: Entity,
         max_width: Option<f32>,
-        auto_wrap: bool,
         target: ViewMut<SysTextEngine>,
         deps: ViewRef<(
             ContTexts,
@@ -74,6 +77,7 @@ impl SystemStore {
     ) -> Buffer {
         let text = deps.cont_texts.at(e);
         let font = deps.render_visuals.font(e);
+        let auto_wrap = deps.render_visuals.auto_wrap(e);
         let spans = deps.cont_text_spans.span(e);
         let text_align = deps.layout_resolved_flexes.text_algin(e);
         let font_size = font.size.unwrap_or_default();
@@ -306,7 +310,6 @@ impl SystemStore {
     #[inline]
     pub(crate) fn measure_text(
         e: Entity,
-        auto_wrap: bool,
         max_width: Option<f32>,
         target: ViewMut<SysTextEngine>,
         deps: ViewRef<(
@@ -321,7 +324,7 @@ impl SystemStore {
         if texts.at(e).is_empty() {
             return TextLayoutSize::DEFAULT;
         }
-        let buffer = SystemStore::create_buffer(e, max_width, auto_wrap, target, deps);
+        let buffer = SystemStore::create_buffer(e, max_width, target, deps);
         SysTextEngine::get_layout_size(&buffer)
     }
 }

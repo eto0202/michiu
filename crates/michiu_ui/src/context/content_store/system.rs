@@ -1,7 +1,10 @@
+use std::rc::Rc;
+
 use crate::{
     CaretBlinkState, ContInputs, ContTextSpans, ContentStore, Entity, EventInteractionStates,
-    LayoutRect, RenderVisuals, TextLayoutSize, TextSpan, TopoMasks, soa::MichiuSoA,
+    LayoutRect, RenderVisuals, SysTextEngine, TextLayoutSize, TextSpan, TopoMasks, soa::MichiuSoA,
 };
+use cosmic_text::Buffer;
 use michiu_view::{ViewMut, ViewRef};
 
 impl ContTextSpans {
@@ -67,7 +70,7 @@ impl ContentStore {
         measure_text: F,
     ) -> taffy::LayoutOutput
     where
-        F: FnOnce(bool, Option<f32>) -> TextLayoutSize,
+        F: FnOnce(Option<f32>) -> TextLayoutSize,
     {
         let (masks, visuals) = deps.unpack();
         let mask = masks.at(e);
@@ -133,7 +136,7 @@ impl ContentStore {
             });
         }
 
-        let size = measure_text(auto_wrap, max_width);
+        let size = measure_text(max_width);
 
         // 計測した文字自体の正確なサイズをここでインプット要素にキャッシュする
         if has_input {
@@ -147,5 +150,19 @@ impl ContentStore {
             width: known_dimensions.width.unwrap_or(size.width),
             height: known_dimensions.height.unwrap_or(size.height),
         })
+    }
+
+    pub(crate) fn text_size(
+        e: Entity,
+        buffer: &Rc<Buffer>,
+        deps: ViewRef<ContInputs>,
+    ) -> TextLayoutSize {
+        if let Some(c) = deps.find(e) {
+            c.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
+                TextLayoutSize::new(r.width, r.height, Some(c.is_multiline))
+            })
+        } else {
+            SysTextEngine::get_layout_size(buffer).set_multiline(Some(false))
+        }
     }
 }

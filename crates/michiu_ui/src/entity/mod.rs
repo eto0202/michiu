@@ -265,16 +265,20 @@ pub mod handler;
 pub mod input_func;
 
 use crate::{
-    BasicLayout, ComponentMask, Context, EffectCategory, ExternalMask, ExternalTexture,
-    ExternalVisual, FlexLayout, FocusScrollRequest, IntoChildren, IntoEffectProp, IntoOptionProp,
-    IntoProp, IntoTextProp, LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier,
-    ReactiveStore, ReadSignal, ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle,
-    SystemStore, Val, VisualProperty, a11y::A11yInferenceTag, div_n,
+    A11yNodes, BasicLayout, ComponentMask, ContExternalMasks, ContExternalTextures,
+    ContExternalVisuals, ContTexts, Context, DebugStore, DndDragProperties, DndDropProperties,
+    EffectCategory, ExternalMask, ExternalTexture, ExternalVisual, FlexLayout, FocusScrollRequest,
+    IntoChildren, IntoEffectProp, IntoOptionProp, IntoProp, IntoTextProp, LayoutBaseBasics,
+    LayoutFlexes, LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier, ReactEffectToEntities,
+    ReactEffects, ReactEntityEffects, ReactPendingEffects, ReactiveStore, ReadSignal,
+    RenderBaseVisuals, RenderInteractions, ResultTraceExt, ScrollBarState, ScrollbarDisplay,
+    ScrollbarStyle, ScrollbarStyles, SystemStore, TopoChildren, TopoIsSortDirty,
+    TopoIsStructureDirty, TopoMasks, Val, VisualProperty, a11y::A11yInferenceTag, div_n,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, MichiuTrace, trace_lifecycle};
 use accesskit::{Node, Role};
-use michiu_view::prelude::ViewStoreExt;
+use michiu_view::{borrow_mut, borrow_ref, prelude::ViewStoreExt};
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc};
@@ -581,7 +585,7 @@ impl Entity {
                 .map_err(move |e| MichiuUiError::LoadFontFileFailed {
                     source: Arc::new(e),
                 })
-                .unwrap_or_trace(None, &cx.debug);
+                .unwrap_or_trace(None, &borrow_ref!(cx, DebugStore));
         });
         self
     }
@@ -778,7 +782,7 @@ impl Entity {
     }
 
     /// スタイルの適用
-    pub(crate) fn modify_internal(cx: &mut Context, id: Entity, m: &Modifier, merge: bool) {
+    pub(crate) fn modify_internal(cx: &mut Context, e: Entity, m: &Modifier, merge: bool) {
         let inner = &m.inner;
         let mask = inner.mask;
 
@@ -789,21 +793,18 @@ impl Entity {
 
         let mut need_push_dirty = false;
 
-        cx.topology
-            .topo_active_masks
-            .at_mut(id)
-            .set(property_only_mask);
+        borrow_mut!(cx, TopoMasks).at_mut(e).set(property_only_mask);
 
         if mask.has_basic_layout()
             || mask.has(ComponentMask::STYLE_FONT_SIZE)
             || mask.has(ComponentMask::STYLE_AUTO_WRAP)
         {
-            if merge && cx.layouts.lay_base_basic.contains_key(id) {
-                let base = cx.layouts.lay_base_basic.at_mut(id);
+            if merge && borrow_ref!(cx, LayoutBaseBasics).contains_key(e) {
+                let base = borrow_mut!(cx, LayoutBaseBasics).unpack().at_mut(e);
                 base.override_with(&inner.basic_layout, mask);
             } else {
                 // 前回の設定蓄積をクリアして置換
-                cx.layouts.lay_base_basic.insert(id, inner.basic_layout);
+                borrow_mut!(cx, LayoutBaseBasics).insert(e, inner.basic_layout);
             }
             need_push_dirty = true;
         }
@@ -811,14 +812,12 @@ impl Entity {
         let has_visual =
             mask.has_visual_property() || inner.visual_property.border_lengths.is_some();
         if has_visual {
-            if merge && cx.renders.rnd_base_visual.contains_key(id) {
+            if merge && borrow_ref!(cx, RenderBaseVisuals).contains_key(e) {
                 // マスクがあるなら Some のはず
-                let vis = cx.renders.rnd_base_visual.at_mut(id);
+                let vis = borrow_mut!(cx, RenderBaseVisuals).unpack().at_mut(e);
                 vis.override_with(&inner.visual_property, mask);
             } else {
-                cx.renders
-                    .rnd_base_visual
-                    .insert(id, inner.visual_property.clone());
+                borrow_mut!(cx, RenderBaseVisuals).insert(e, inner.visual_property.clone());
             }
         }
 
@@ -826,23 +825,21 @@ impl Entity {
             || mask.has(ComponentMask::STYLE_INTERACTION_WITHIN)
             || mask.has(ComponentMask::STYLE_INTERACTION_PARENT)
         {
-            if merge && cx.renders.rnd_interaction.contains_key(id) {
+            if merge && borrow_ref!(cx, RenderInteractions).contains_key(e) {
                 // マスクがあるなら Some のはず
-                let interaction = cx.renders.rnd_interaction.at_mut(id);
+                let interaction = borrow_mut!(cx, RenderInteractions).unpack().at_mut(e);
                 interaction.override_with(&inner.interaction_styles, mask);
             } else {
-                cx.renders
-                    .rnd_interaction
-                    .insert(id, inner.interaction_styles.clone());
+                borrow_mut!(cx, RenderInteractions).insert(e, inner.interaction_styles.clone());
             }
         }
 
         if mask.has_flex_layout() {
-            if merge && cx.layouts.lay_flex.contains_key(id) {
-                let flex = cx.layouts.lay_flex.at_mut(id);
+            if merge && borrow_ref!(cx, LayoutFlexes).contains_key(e) {
+                let flex = borrow_mut!(cx, LayoutFlexes).unpack().at_mut(e);
                 flex.override_with(&inner.flex_layout, mask);
             } else {
-                cx.layouts.lay_flex.insert(id, inner.flex_layout);
+                borrow_mut!(cx, LayoutFlexes).insert(e, inner.flex_layout);
             }
             need_push_dirty = true;
         }
@@ -850,26 +847,26 @@ impl Entity {
         if mask.has(ComponentMask::STYLE_SCROLLBAR)
             && let Some(ref sb) = inner.scrollbar_style
         {
-            Entity::ensure_scrollbar_entities(cx, id, sb, merge);
+            Entity::ensure_scrollbar_entities(cx, e, sb, merge);
             need_push_dirty = true;
         }
 
         if mask.has(ComponentMask::STYLE_DND_DRAGGABLE)
             && let Some(dp) = inner.drag_property
         {
-            cx.states.dnd.dnd_drag_properties.insert(id, dp);
+            borrow_mut!(cx, DndDragProperties).insert(e, dp);
         }
         if mask.has(ComponentMask::STYLE_DND_DROPPABLE)
             && let Some(dp) = inner.drop_property
         {
-            cx.states.dnd.dnd_drop_properties.insert(id, dp);
+            borrow_mut!(cx, DndDropProperties).insert(e, dp);
         }
 
         if need_push_dirty {
-            cx.mark_layout_dirty(id);
+            cx.mark_layout_dirty(e);
         }
 
-        cx.resolve_entity_style_state(id, false);
+        cx.resolve_entity_style_state(e, false);
     }
 
     /// Add a child entity.
@@ -942,17 +939,15 @@ impl Entity {
             Prop::Static(new_child) => {
                 with_context(|cx| {
                     // 静的なコンテンツ上書き時のみ古い動的評価エフェクトを一括破棄
-                    if let Some(effects) = cx.reactive.react_entity_effects.find_mut(self)
+                    if let Some(effects) = borrow_mut!(cx, ReactEntityEffects).find_mut(self)
                         && let Some(i) = effects
                             .iter()
                             .position(|(cat, _)| *cat == EffectCategory::Contents)
                     {
                         let (_, old_effect) = effects.remove(i);
-                        cx.reactive.react_effects.remove(old_effect);
-                        cx.reactive.react_effect_to_entity.remove(old_effect);
-                        cx.reactive
-                            .react_pending_entity_effects
-                            .retain(|&x| x != old_effect);
+                        borrow_mut!(cx, ReactEffects).remove(old_effect);
+                        borrow_mut!(cx, ReactEffectToEntities).remove(old_effect);
+                        borrow_mut!(cx, ReactPendingEffects).retain(|&x| x != old_effect);
                     }
                     self.set_contents_internal(cx, new_child);
                 });
@@ -975,7 +970,7 @@ impl Entity {
     fn set_contents_internal(self, cx: &mut Context, new_child: Entity) {
         // 親コンテナに紐づくスクロールバー専用要素のIDを安全に抽出
         let mut scrollbar_ids = std::collections::HashSet::new();
-        if let Some(sb) = cx.layouts.scrollbar.bar_styles.find(self) {
+        if let Some(sb) = borrow_ref!(cx, ScrollbarStyles).find(self) {
             if let Some(tid) = sb.v_track_id {
                 scrollbar_ids.insert(tid);
             }
@@ -991,17 +986,16 @@ impl Entity {
         }
 
         // 現在の子要素のうち、スクロールバー関係の要素以外のコンテンツのみを再帰破棄
-        let children_list = cx.topology.topo_children.at(self);
+        let children_list = borrow_ref!(cx, TopoChildren).unpack().at(self);
         let old_children: SmallVec<[Entity; 8]> = children_list.iter().copied().collect();
-        for child_id in old_children {
-            if !scrollbar_ids.contains(&child_id) {
-                cx.despawn_internal(child_id);
+        for child in old_children {
+            if !scrollbar_ids.contains(&child) {
+                cx.despawn_internal(child);
             }
         }
 
         // 新しい子要素を追加（親子トポロジーおよび Taffy ツリーの同期）
         cx.add_child(self, new_child);
-
         // レイアウトと描画の再計算を要求
         cx.mark_dirty(self);
     }
@@ -1011,14 +1005,13 @@ impl Entity {
     #[inline]
     pub fn text<M>(self, content: impl IntoTextProp<M>) -> Self {
         let prop = content.into_text_prop();
-        self.bind_prop_with(prop, EffectCategory::Text, |cx, id, val| {
-            cx.contents.cont_text_contents.insert(id, val.into());
-            cx.topology
-                .topo_active_masks
-                .at_mut(id)
+        self.bind_prop_with(prop, EffectCategory::Text, |cx, e, val| {
+            borrow_mut!(cx, ContTexts).insert(e, val.into());
+            borrow_mut!(cx, TopoMasks)
+                .at_mut(e)
                 .set(ComponentMask::COMP_TEXT_CONTENT);
-            SystemStore::clear_text_buffer_cache(id, cx.borrow());
-            cx.mark_dirty(id);
+            SystemStore::clear_text_buffer_cache(e, cx.borrow());
+            cx.mark_dirty(e);
         })
     }
 
@@ -1056,18 +1049,15 @@ impl Entity {
         let metadata = texture_arc.metadata();
 
         with_context(|cx| {
-            cx.contents.cont_external_textures.insert(self, texture_arc);
-            cx.topology
-                .topo_active_masks
+            borrow_mut!(cx, ContExternalTextures).insert(self, texture_arc);
+            borrow_mut!(cx, TopoMasks)
                 .at_mut(self)
                 .set(ComponentMask::COMP_EXTERNAL_TEXTURE_CONTENT);
 
-            if !cx.layouts.lay_base_basic.contains_key(self) {
-                cx.layouts
-                    .lay_base_basic
-                    .insert(self, BasicLayout::default());
+            if !borrow_ref!(cx, LayoutBaseBasics).contains_key(self) {
+                borrow_mut!(cx, LayoutBaseBasics).insert(self, BasicLayout::default());
             }
-            let basic = cx.layouts.lay_base_basic.at_mut(self);
+            let basic = borrow_mut!(cx, LayoutBaseBasics).unpack().at_mut(self);
             basic.size.width = Val::Px(metadata.size.width);
             basic.size.height = Val::Px(metadata.size.height);
 
@@ -1084,19 +1074,16 @@ impl Entity {
         let metadata = visual_arc.metadata();
 
         with_context(|cx| {
-            cx.contents.cont_external_visual.insert(self, visual_arc);
-            cx.topology
-                .topo_active_masks
+            borrow_mut!(cx, ContExternalVisuals).insert(self, visual_arc);
+            borrow_mut!(cx, TopoMasks)
                 .at_mut(self)
                 .set(ComponentMask::COMP_EXTERNAL_VISUAL_CONTENT);
 
             if metadata.size.width > 0.0 || metadata.size.height > 0.0 {
-                if !cx.layouts.lay_base_basic.contains_key(self) {
-                    cx.layouts
-                        .lay_base_basic
-                        .insert(self, BasicLayout::default());
+                if !borrow_ref!(cx, LayoutBaseBasics).contains_key(self) {
+                    borrow_mut!(cx, LayoutBaseBasics).insert(self, BasicLayout::default());
                 }
-                let basic = cx.layouts.lay_base_basic.at_mut(self);
+                let basic = borrow_mut!(cx, LayoutBaseBasics).unpack().at_mut(self);
                 basic.size.width = Val::Px(metadata.size.width);
                 basic.size.height = Val::Px(metadata.size.height);
             }
@@ -1113,18 +1100,15 @@ impl Entity {
         let metadata = mask_arc.metadata();
 
         with_context(|cx| {
-            cx.contents.cont_external_masks.insert(self, mask_arc);
-            cx.topology
-                .topo_active_masks
+            borrow_mut!(cx, ContExternalMasks).insert(self, mask_arc);
+            borrow_mut!(cx, TopoMasks)
                 .at_mut(self)
                 .set(ComponentMask::COMP_EXTERNAL_MASK_CONTENT);
 
-            if !cx.layouts.lay_base_basic.contains_key(self) {
-                cx.layouts
-                    .lay_base_basic
-                    .insert(self, BasicLayout::default());
+            if !borrow_ref!(cx, LayoutBaseBasics).contains_key(self) {
+                borrow_mut!(cx, LayoutBaseBasics).insert(self, BasicLayout::default());
             }
-            let basic = cx.layouts.lay_base_basic.at_mut(self);
+            let basic = borrow_mut!(cx, LayoutBaseBasics).unpack().at_mut(self);
             basic.size.width = Val::Px(metadata.size.width);
             basic.size.height = Val::Px(metadata.size.height);
 
@@ -1139,13 +1123,12 @@ impl Entity {
     #[must_use]
     pub fn a11y<M>(self, node: impl IntoOptionProp<Node, M>) -> Self {
         let prop = node.into_option_prop();
-        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
-            cx.a11y.a11y_nodes.insert(id, val);
-            cx.topology
-                .topo_active_masks
-                .at_mut(id)
+        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, e, val| {
+            borrow_mut!(cx, A11yNodes).insert(e, val);
+            borrow_mut!(cx, TopoMasks)
+                .at_mut(e)
                 .set(ComponentMask::COMP_A11Y);
-            cx.mark_layout_dirty(id);
+            cx.mark_layout_dirty(e);
         })
     }
 
@@ -1186,13 +1169,12 @@ impl Entity {
     #[must_use]
     pub fn a11y_role<M>(self, role: impl IntoOptionProp<Role, M>) -> Self {
         let prop = role.into_option_prop();
-        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, id, val| {
-            cx.a11y.a11y_nodes.insert(id, val.map(Node::new));
-            cx.topology
-                .topo_active_masks
-                .at_mut(id)
+        self.bind_prop_with(prop, EffectCategory::Accessibility, move |cx, e, val| {
+            borrow_mut!(cx, A11yNodes).insert(e, val.map(Node::new));
+            borrow_mut!(cx, TopoMasks)
+                .at_mut(e)
                 .set(ComponentMask::COMP_A11Y);
-            cx.mark_layout_dirty(id);
+            cx.mark_layout_dirty(e);
         })
     }
 
@@ -1226,17 +1208,16 @@ impl Entity {
         self.bind_prop_with(
             combined,
             EffectCategory::Accessibility,
-            move |cx, id, (role, label)| {
+            move |cx, e, (role, label)| {
                 let mut node = role.map(Node::new);
                 if let (Some(n), Some(l)) = (&mut node, label) {
                     n.set_label(l);
                 }
-                cx.a11y.a11y_nodes.insert(id, node);
-                cx.topology
-                    .topo_active_masks
-                    .at_mut(id)
+                borrow_mut!(cx, A11yNodes).insert(e, node);
+                borrow_mut!(cx, TopoMasks)
+                    .at_mut(e)
                     .set(ComponentMask::COMP_A11Y);
-                cx.mark_layout_dirty(id);
+                cx.mark_layout_dirty(e);
             },
         )
     }
@@ -1247,13 +1228,13 @@ impl Entity {
     #[inline]
     pub(crate) fn ensure_scrollbar_entities(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         sb: &ScrollbarStyle,
         merge: bool,
     ) {
-        if !cx.layouts.scrollbar.bar_styles.contains_key(id) {
-            cx.layouts.scrollbar.bar_styles.insert(
-                id,
+        if !borrow_ref!(cx, ScrollbarStyles).contains_key(e) {
+            borrow_mut!(cx, ScrollbarStyles).insert(
+                e,
                 ScrollBarState {
                     style: sb.clone(),
                     ..Default::default()
@@ -1261,7 +1242,7 @@ impl Entity {
             );
         }
 
-        let mut state = cx.layouts.scrollbar.bar_styles.at(id).clone();
+        let mut state = borrow_mut!(cx, ScrollbarStyles).at(e).clone();
         state.style = sb.clone();
         let mut changed = false;
 
@@ -1270,8 +1251,8 @@ impl Entity {
             let v_track = if let Some(v_track) = state.v_track_id {
                 v_track
             } else {
-                let v_track = cx.spawn(Some(id));
-                cx.add_child(id, v_track);
+                let v_track = cx.spawn(Some(e));
+                cx.add_child(e, v_track);
                 state.v_track_id = Some(v_track);
                 changed = true;
                 v_track
@@ -1324,8 +1305,8 @@ impl Entity {
             let h_track = if let Some(h_track) = state.h_track_id {
                 h_track
             } else {
-                let h_track = cx.spawn(Some(id));
-                cx.add_child(id, h_track);
+                let h_track = cx.spawn(Some(e));
+                cx.add_child(e, h_track);
                 state.h_track_id = Some(h_track);
                 changed = true;
                 h_track
@@ -1374,9 +1355,9 @@ impl Entity {
         }
 
         if changed {
-            *cx.layouts.scrollbar.bar_styles.at_mut(id) = state;
-            cx.topology.topo_is_structure_dirty.0 = true;
-            cx.topology.topo_is_sort_dirty.0 = true;
+            *borrow_mut!(cx, ScrollbarStyles).at_mut(e) = state;
+            borrow_mut!(cx, TopoIsStructureDirty).0 = true;
+            borrow_mut!(cx, TopoIsSortDirty).0 = true;
         }
     }
 }

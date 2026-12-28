@@ -1,14 +1,14 @@
 use crate::{
-    ActiveFocusTrigger, ByteIndex, ComponentMask, ContInputs, ContTextSpans, ContTexts, Context,
-    DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, DndCurrentDragState, DndDragProperties, DndStore,
-    EditSelectedRects, EditSelectionStartIndices, EditTextSelections, ElementState, Entity,
-    EventCurrentPointerPos, EventInteractionStates, EventListeners, EventStore, FocusOptions,
-    FocusStore, InputOp, LayoutDirtyEntities, LayoutPoint, LayoutResolvedBasics,
-    LayoutResolvedFlexes, LayoutTaffyNodes, LayoutTaffyTree, MichiuString, MichiuUiError,
-    Modifiers, MouseButton, OptionTraceExt, OutRects, Overflow, Pipeline, RenderBaseVisuals,
-    RenderDirtyEntities, RenderStore, RenderVisuals, ResizeActiveHover, ResizeCurrentState,
-    ResizeStore, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore, ScrollbarStore,
-    ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
+    ActiveFocusTrigger, ByteIndex, ComponentMask, ContInputs, ContTextSpans, ContTexts,
+    ContentStore, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, DndCurrentDragState,
+    DndDragProperties, DndStore, EditSelectedRects, EditSelectionStartIndices, EditTextSelections,
+    ElementState, Entity, EventCurrentPointerPos, EventInteractionStates, EventListeners,
+    EventStore, FocusOptions, FocusStore, InputOp, LayoutDirtyEntities, LayoutPoint,
+    LayoutResolvedBasics, LayoutResolvedFlexes, LayoutTaffyNodes, LayoutTaffyTree, MichiuString,
+    MichiuUiError, Modifiers, MouseButton, OptionTraceExt, OutRects, Overflow, Pipeline,
+    RenderBaseVisuals, RenderDirtyEntities, RenderStore, RenderVisuals, ResizeActiveHover,
+    ResizeCurrentState, ResizeStore, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
+    ScrollbarStore, ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore,
     TopoMasks, TopoParents, TopologyStore, UserSelect, VirtualKey, WindowLastSize,
     WindowScaleFactor, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
     handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
@@ -226,32 +226,23 @@ impl EventStore {
         }
 
         let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
-        let resolved_geom = ResolvedGeometry::resolved(pressed_e, sub_deps);
+        let geom = ResolvedGeometry::resolved(pressed_e, sub_deps);
 
         let flex = deps
             .layout_resolved_flexes
             .find_or(pressed_e, &DEFAULT_FLEX, deps.debug_store);
 
         let (text_align, align_items) = (flex.text_align, flex.align_items);
-        let auto_wrap = target.render_visuals.auto_wrap(pressed_e);
-        let max_width = resolved_geom.calc_max_width(auto_wrap);
 
         let (outer, inner_target, inner_deps) =
             target.as_view().with_ref(deps.as_view()).into_split_view();
-        let buffer = SystemStore::get_or_create_text_buffer(pressed_e, max_width, outer, || {
-            SystemStore::create_buffer(pressed_e, max_width, auto_wrap, inner_target, inner_deps)
+        let buffer = SystemStore::get_or_create_text_buffer(pressed_e, &geom, outer, |max_width| {
+            SystemStore::create_buffer(pressed_e, max_width, inner_target, inner_deps)
         });
 
-        let text_size = if let Some(contents) = target.cont_inputs.find(pressed_e) {
-            contents.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
-                TextLayoutSize::new(r.width, r.height, Some(contents.is_multiline))
-            })
-        } else {
-            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
-        };
+        let text_size = ContentStore::text_size(pressed_e, &buffer, target.narrow_ref());
 
-        let local =
-            resolved_geom.pressed_local_point(logical_pos, text_align, align_items, text_size);
+        let local = geom.pressed_local_point(logical_pos, text_align, align_items, text_size);
 
         let (target, deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
         TextEditStore::handle_text_selection_click(
@@ -452,18 +443,16 @@ impl EventStore {
             }
         }
 
-        let resolved_geom = ResolvedGeometry::resolved(target_e, cx.borrow());
-        let auto_wrap = borrow_ref!(cx, RenderVisuals).auto_wrap(target_e);
-        let max_width = resolved_geom.calc_max_width(auto_wrap);
+        let geom = ResolvedGeometry::resolved(target_e, cx.borrow());
 
         let (outer, inner_target, inner_deps) = cx.borrow();
-        let buffer = SystemStore::get_or_create_text_buffer(target_e, max_width, outer, || {
-            SystemStore::create_buffer(target_e, max_width, auto_wrap, inner_target, inner_deps)
+        let buffer = SystemStore::get_or_create_text_buffer(target_e, &geom, outer, |max_width| {
+            SystemStore::create_buffer(target_e, max_width, inner_target, inner_deps)
         });
 
-        let rect = resolved_geom.rect;
-        let border = resolved_geom.border;
-        let padding = resolved_geom.padding;
+        let rect = geom.rect;
+        let border = geom.border;
+        let padding = geom.padding;
         let local_x = pointer_pos.x - (rect.x + border.left + padding.left);
         let local_y = pointer_pos.y - (rect.y + border.top + padding.top);
 

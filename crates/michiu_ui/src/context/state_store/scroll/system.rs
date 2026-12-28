@@ -492,18 +492,9 @@ impl ScrollStore {
                 max_y = layout_rect.height;
             }
         } else if deps.topo_masks.at(e).has_text_content() {
-            let auto_wrap = deps.render_visuals.auto_wrap(e);
-            let max_width = geom.calc_max_width(auto_wrap);
-
             let buffer =
-                SystemStore::get_or_create_text_buffer(e, max_width, deps.narrow(), || {
-                    SystemStore::create_buffer(
-                        e,
-                        max_width,
-                        auto_wrap,
-                        target.into(),
-                        deps.narrow(),
-                    )
+                SystemStore::get_or_create_text_buffer(e, &geom, deps.narrow(), |max_width| {
+                    SystemStore::create_buffer(e, max_width, target.into(), deps.narrow())
                 });
 
             let size = SysTextEngine::get_layout_size(&buffer);

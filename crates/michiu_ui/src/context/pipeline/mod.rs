@@ -264,8 +264,8 @@ pub enum StateFlag {
 
 pub struct Pipeline;
 
-pub(crate) struct CommonParameters {
-    pub(crate) geom: ResolvedGeometry,
+pub(crate) struct CommonParameters<'a> {
+    pub(crate) geom: &'a ResolvedGeometry,
     pub(crate) transform: [[f32; 4]; 3],
     pub(crate) corner_radius: CornerRadius,
     pub(crate) border_width: EdgeInsets,
@@ -280,10 +280,10 @@ pub(crate) struct CommonParameters {
     pub(crate) box_sizing_val: f32,
 }
 
-impl CommonParameters {
+impl<'a> CommonParameters<'a> {
     #[inline]
     pub(crate) fn new(
-        geom: ResolvedGeometry,
+        geom: &'a ResolvedGeometry,
         basic: &BasicLayout,
         visual: &VisualProperty,
         eff_transform: [[f32; 4]; 4],

@@ -978,10 +978,9 @@ impl Pipeline {
                         layout.available_space,
                         target.cont_inputs.into(),
                         deps.narrow(),
-                        |auto_wrap, max_width| {
+                        |max_width| {
                             SystemStore::measure_text(
                                 e,
-                                auto_wrap,
                                 max_width,
                                 target.sys_text_engine.into(),
                                 deps.narrow(),
@@ -1333,7 +1332,7 @@ impl Pipeline {
                 scroll,
             };
 
-            let params = CommonParameters::new(geom, basic, visual, eff_transform);
+            let params = CommonParameters::new(&geom, basic, visual, eff_transform);
 
             let is_extrnal_visual = masks.at(e).has_external_visual_content();
             // コントローラーがまだ初期化されていない場合は通常通り背景を描画し透過を防止
@@ -1477,20 +1476,9 @@ impl Pipeline {
                     has_selection_highlight = true;
                 }
 
-                let auto_wrap = deps.render_visuals.auto_wrap(e);
-                let content_width =
-                    rect.width - border.right - border.left - padding.right - padding.left;
-                let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
-
                 let buffer =
-                    SystemStore::get_or_create_text_buffer(e, max_width, deps.narrow(), || {
-                        SystemStore::create_buffer(
-                            e,
-                            max_width,
-                            auto_wrap,
-                            target.into(),
-                            deps.narrow(),
-                        )
+                    SystemStore::get_or_create_text_buffer(e, &geom, deps.narrow(), |max_width| {
+                        SystemStore::create_buffer(e, max_width, target.into(), deps.narrow())
                     });
 
                 let align_offset =
@@ -1514,20 +1502,9 @@ impl Pipeline {
                     has_text = is_text;
                 }
 
-                let auto_wrap = deps.render_visuals.auto_wrap(e);
-                let content_width =
-                    rect.width - border.right - border.left - padding.right - padding.left;
-                let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
-
                 let buffer =
-                    SystemStore::get_or_create_text_buffer(e, max_width, deps.narrow(), || {
-                        SystemStore::create_buffer(
-                            e,
-                            max_width,
-                            auto_wrap,
-                            target.into(),
-                            deps.narrow(),
-                        )
+                    SystemStore::get_or_create_text_buffer(e, &geom, deps.narrow(), |max_width| {
+                        SystemStore::create_buffer(e, max_width, target.into(), deps.narrow())
                     });
 
                 let spans = deps.cont_text_spans.span(e);

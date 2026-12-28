@@ -117,6 +117,7 @@ impl SysTextEngine {
         }
     }
 
+    /// cx_offset, cy_offset, ch_height
     pub(crate) fn get_caret_position(buffer: &Buffer, index: ByteIndex) -> (f32, f32, f32) {
         let mut x = 0.0f32;
         let mut y = 0.0f32;
@@ -243,6 +244,7 @@ impl SysTextEngine {
         ByteIndex(flat_idx + cursor.index)
     }
 
+    /// new_caret, is_trailing
     #[inline]
     pub(crate) fn hit_test_point(buffer: &Buffer, point: LayoutPoint) -> (ByteIndex, bool) {
         if let Some(cursor) = buffer.hit(point.x, point.y) {

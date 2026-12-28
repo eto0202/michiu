@@ -866,6 +866,16 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
     pub fn unpack(self) -> T::Refs<'a> {
         unsafe { T::ptrs_to_refs(self.ptrs) }
     }
+
+    /// `ViewRef` から特定の1カラムへの参照を直接取得する
+    #[inline(always)]
+    #[must_use]
+    pub fn view<C, I>(&self) -> &'a C
+    where
+        C: __private::ExtractRef<T, I> + RefTarget<ConstPtrs = *const C>,
+    {
+        unsafe { &*C::extract_ref_ptrs(self.ptrs) }
+    }
 }
 
 // ============================================================================
@@ -936,6 +946,27 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
             ptrs: T::mut_to_const_ptrs(self.ptrs),
             _marker: PhantomData,
         }
+    }
+
+    /// ViewMut から特定の1カラムへの不変参照を直接取得する。
+    #[inline(always)]
+    #[must_use]
+    pub fn view<C, I>(&self) -> &C
+    where
+        C: __private::ExtractRef<T, I> + RefTarget<ConstPtrs = *const C>,
+    {
+        unsafe { &*C::extract_ref_ptrs(T::mut_to_const_ptrs(self.ptrs)) }
+    }
+
+    /// ViewMut から特定の1カラムへの可変参照を直接取得する。
+    #[inline(always)]
+    #[must_use]
+    pub fn view_mut<C, I>(&mut self) -> &mut C
+    where
+        C: __private::ExtractMut<T, I> + MutTarget<MutPtrs = *mut C>,
+        I: index::FieldIdxList,
+    {
+        unsafe { &mut *C::extract_mut_ptrs(self.ptrs) }
     }
 }
 

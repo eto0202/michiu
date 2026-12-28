@@ -1,12 +1,13 @@
 use crate::{
-    ByteIndex, CharIndex, Color, ComponentMask, ContInputs, ContTextSpans, ContTexts, Context,
-    DEFAULT_FLEX, DebugStore, EditSelectedRects, EditSelectionStartIndices, EditTextSelections,
-    Entity, EventInteractionStates, InputContents, InputOp, LayoutDirtyEntities, LayoutPoint,
-    LayoutRect, LayoutResolvedBasics, LayoutResolvedFlexes, LayoutSize, LayoutTaffyNodes,
-    LayoutTaffyTree, MichiuSoA, MichiuString, OutRects, RenderBaseVisuals, RenderDirtyEntities,
-    RenderStore, RenderVisuals, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
-    ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore, TextLayoutSize,
-    TopoMasks, TopoParents, TopologyStore, UserSelect, WindowLastSize, WindowScaleFactor,
+    ByteIndex, CharIndex, Color, ComponentMask, ContInputs, ContTextSpans, ContTexts, ContentStore,
+    Context, DEFAULT_FLEX, DebugStore, EditSelectedRects, EditSelectionStartIndices,
+    EditTextSelections, Entity, EventInteractionStates, InputContents, InputOp,
+    LayoutDirtyEntities, LayoutPoint, LayoutRect, LayoutResolvedBasics, LayoutResolvedFlexes,
+    LayoutTaffyNodes, LayoutTaffyTree, MichiuSoA, MichiuString, OutRects, RenderBaseVisuals,
+    RenderDirtyEntities, RenderStore, RenderVisuals, ResolvedGeometry, ScrollOffsets, ScrollSizes,
+    ScrollStore, ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore,
+    TextLayoutSize, TopoMasks, TopoParents, TopologyStore, UserSelect, WindowLastSize,
+    WindowScaleFactor,
 };
 use cosmic_text::Buffer;
 use michiu_view::{
@@ -269,34 +270,19 @@ impl TextEditStore {
     ) {
         let debug = deps.debug_store;
         let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
-        let auto_wrap = deps.render_visuals.auto_wrap(e);
 
-        let resolved_geom = ResolvedGeometry::resolved(e, deps.narrow());
-
-        let content_width = resolved_geom.content_width();
-        let max_width = (auto_wrap && content_width > 0.0).then_some(content_width);
+        let geom = ResolvedGeometry::resolved(e, deps.narrow());
 
         let (outer, inner_target, inner_deps) =
             target.as_view().with_ref(deps.as_view()).into_split_view();
-        let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
-            SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+        let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
+            SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
         });
 
-        let text_size = if let Some(c) = deps.cont_inputs.find(e) {
-            let size = c
-                .last_layout
-                .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
-            TextLayoutSize::new(size.width, size.height, Some(c.is_multiline))
-        } else {
-            SysTextEngine::get_layout_size(&buffer).set_multiline(Some(false))
-        };
+        let text_size = ContentStore::text_size(e, &buffer, deps.narrow());
 
-        let local = resolved_geom.pressed_local_point(
-            pointer_pos,
-            flex.text_align,
-            flex.align_items,
-            text_size,
-        );
+        let local =
+            geom.pressed_local_point(pointer_pos, flex.text_align, flex.align_items, text_size);
         let (clicked_index, is_trailing) = SysTextEngine::hit_test_point(&buffer, local);
 
         let final_index = if is_trailing {
@@ -452,15 +438,13 @@ impl TextEditStore {
             DebugStore,
         )>,
     ) {
-        let auto_wrap = target.render_visuals.auto_wrap(e);
         let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
-        let resolved_geom = ResolvedGeometry::resolved(e, sub_deps);
-        let max_width = resolved_geom.calc_max_width(auto_wrap);
+        let geom = ResolvedGeometry::resolved(e, sub_deps);
 
         let (outer, inner_target, inner_deps) =
             target.as_view().with_ref(deps.as_view()).into_split_view();
-        let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
-            SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+        let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
+            SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
         });
 
         // Input 要素の場合は生テキストの長さで全選択範囲を作る
@@ -546,15 +530,13 @@ impl TextEditStore {
 
         // 選択範囲の描画を更新
         if has_before || has_after {
-            let auto_wrap = target.render_visuals.auto_wrap(e);
             let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
-            let resolved_geom = ResolvedGeometry::resolved(e, sub_deps);
-            let max_width = resolved_geom.calc_max_width(auto_wrap);
+            let geom = ResolvedGeometry::resolved(e, sub_deps);
 
             let (outer, inner_target, inner_deps) =
                 target.as_view().with_ref(deps.as_view()).into_split_view();
-            let buffer = SystemStore::get_or_create_text_buffer(e, max_width, outer, || {
-                SystemStore::create_buffer(e, max_width, auto_wrap, inner_target, inner_deps)
+            let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
+                SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
             });
 
             let (sub_target, sub_deps) =
@@ -595,6 +577,11 @@ impl TextEditStore {
                 SystemStore::clear_text_buffer_cache(e, deps.narrow());
                 TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
             }
+        }
+
+        // キャレット点滅用に操作時刻を記録
+        if let Some(c) = target.cont_inputs.find_mut(e) {
+            c.last_interacted_time = Some(std::time::Instant::now());
         }
     }
 
@@ -650,7 +637,7 @@ impl TextEditStore {
         let mut scroll_offset = target.scroll_offsets.find_or_default(e, debug);
 
         if should_scroll && geom.rect.width > 0.0 && geom.rect.height > 0.0 {
-            let viewport = geom.viewport_size();
+            let content_size = geom.content_size();
 
             let text_size = if let Some(layout_rect) = contents.last_layout {
                 TextLayoutSize::new(layout_rect.width, layout_rect.height, None)
@@ -668,15 +655,16 @@ impl TextEditStore {
             // 横方向スクロール (X軸)
             if aligned_caret_x < scroll_offset.x {
                 scroll_offset.x = aligned_caret_x.max(0.0);
-            } else if aligned_caret_x + caret.width > scroll_offset.x + viewport.width {
-                scroll_offset.x = (aligned_caret_x + caret.width - viewport.width).max(0.0);
+            } else if aligned_caret_x + caret.width > scroll_offset.x + content_size.width {
+                scroll_offset.x = (aligned_caret_x + caret.width - content_size.width).max(0.0);
             }
             // 縦方向スクロール (Y軸 - マルチラインのみ)
             if is_multiline {
                 if aligned_caret_y < scroll_offset.y {
                     scroll_offset.y = aligned_caret_y.max(0.0);
-                } else if aligned_caret_y + caret.height > scroll_offset.y + viewport.height {
-                    scroll_offset.y = (aligned_caret_y + caret.height - viewport.height).max(0.0);
+                } else if aligned_caret_y + caret.height > scroll_offset.y + content_size.height {
+                    scroll_offset.y =
+                        (aligned_caret_y + caret.height - content_size.height).max(0.0);
                 }
             } else {
                 scroll_offset.y = 0.0;
@@ -792,9 +780,7 @@ impl TextEditStore {
 
         target.cont_texts.insert(e, display_text.clone());
 
-        let auto_wrap = target.render_visuals.auto_wrap(e);
         let geom = ResolvedGeometry::resolved(e, deps.narrow());
-        let max_width = geom.calc_max_width(auto_wrap);
 
         // 備忘録
         // 必要な `ViewRef` だけを作る（`&*` で一時的な不変参照として貸し出す）
@@ -805,20 +791,16 @@ impl TextEditStore {
             .split_view();
 
         // FnOnce ならクロージャ内で engine を直接 .into() できる
-        let buffer = SystemStore::get_or_create_text_buffer(
-            e,
-            max_width,
-            deps.sys_text_buffers.into(),
-            || {
+        let sub_deps = ViewRef::from((&*target.render_visuals, deps.sys_text_buffers));
+        let buffer =
+            SystemStore::get_or_create_text_buffer(e, &geom, sub_deps.narrow(), |max_width| {
                 SystemStore::create_buffer(
                     e,
                     max_width,
-                    auto_wrap,
                     (&mut *target.sys_text_engine).into(),
                     inner_deps,
                 )
-            },
-        );
+            });
         // `get_or_create_text_buffer` が終わった瞬間にクロージャと `inner_deps` の借用は解放される。
         // `buffer` が借りているのは `deps.sys_text_buffers` だけなので、
         // これ以降 `target.cont_inputs` / `.cont_texts` / `.render_visuals` を使える。

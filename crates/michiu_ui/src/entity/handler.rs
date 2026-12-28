@@ -1,8 +1,9 @@
 use crate::{
-    Context, EffectCategory, ElementState, Entity, EventListener, ImeState, IntoEffectProp,
-    IntoProp, LayoutPoint, MichiuSoA, Modifiers, MouseButton, Pipeline, StateFlag, VirtualKey,
-    with_context,
+    Context, EffectCategory, ElementState, Entity, EventListener, EventListeners, ImeState,
+    IntoEffectProp, IntoProp, LayoutPoint, MichiuSoA, Modifiers, MouseButton, Pipeline, StateFlag,
+    VirtualKey, with_context,
 };
+use michiu_view::{borrow_mut, borrow_ref};
 use std::path::PathBuf;
 
 impl Entity {
@@ -12,12 +13,10 @@ impl Entity {
     pub(crate) fn get_or_create_listeners<R>(self, f: impl FnOnce(&mut EventListener) -> R) -> R {
         with_context(|cx| {
             // SparseSecondaryMap にキーが存在しない場合は Default (すべて None) で差し込む
-            if !cx.events.evt_listeners.contains_key(self) {
-                cx.events
-                    .evt_listeners
-                    .insert(self, EventListener::default());
+            if !borrow_ref!(cx, EventListeners).contains_key(self) {
+                borrow_mut!(cx, EventListeners).insert(self, EventListener::default());
             }
-            let listeners = cx.events.evt_listeners.at_mut(self);
+            let listeners = borrow_mut!(cx, EventListeners).unpack().at_mut(self);
             f(listeners)
         })
     }

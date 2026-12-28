@@ -402,6 +402,15 @@ impl ResolvedGeometry {
     }
 
     #[inline]
+    pub(crate) fn content_height(&self) -> f32 {
+        self.rect.height
+            - self.border.top
+            - self.border.bottom
+            - self.padding.top
+            - self.padding.bottom
+    }
+
+    #[inline]
     pub(crate) fn content_left(&self) -> f32 {
         self.rect.x + self.border.left + self.padding.left
     }
@@ -411,15 +420,11 @@ impl ResolvedGeometry {
         self.rect.y + self.border.top + self.padding.top
     }
 
+    /// 実際の可視サイズ
     #[inline]
-    pub(crate) fn viewport_size(&self) -> LayoutSize {
-        let rect = self.rect;
-        let border = self.border;
-        let padding = self.padding;
-        let content_w =
-            (rect.width - border.left - border.right - padding.left - padding.right).max(0.0);
-        let content_h =
-            (rect.height - border.top - border.bottom - padding.top - padding.bottom).max(0.0);
+    pub(crate) fn content_size(&self) -> LayoutSize {
+        let content_w = self.content_width().max(0.0);
+        let content_h = self.content_height().max(0.0);
 
         LayoutSize::new(content_w, content_h)
     }
@@ -466,11 +471,7 @@ impl ResolvedGeometry {
 
     #[inline]
     pub(crate) fn calc_max_width(&self, auto_wrap: bool) -> Option<f32> {
-        let rect = self.rect;
-        let border = self.border;
-        let padding = self.padding;
-        let content_width = rect.width - border.right - border.left - padding.right - padding.left;
-
+        let content_width = self.content_width();
         (auto_wrap && content_width > 0.0).then_some(content_width)
     }
 
@@ -481,20 +482,14 @@ impl ResolvedGeometry {
         text_align: TextAlign,
         align_items: AlignItems,
     ) -> LayoutPoint {
-        let rect = self.rect;
-        let border = self.border;
-        let padding = self.padding;
+        let content_w = self.content_width().max(0.0);
+        let content_h = self.content_height().max(0.0);
 
-        let content_w =
-            (rect.width - border.left - border.right - padding.left - padding.right).max(0.0);
         let align_offset_x = match text_align {
             TextAlign::Center => ((content_w - text_size.width) * 0.5).max(0.0),
             TextAlign::Right => (content_w - text_size.width).max(0.0),
             _ => 0.0,
         };
-
-        let content_h =
-            (rect.height - border.top - border.bottom - padding.top - padding.bottom).max(0.0);
 
         // 複数行入力時は標準で上端揃え、単一行は標準で中央揃えにフォールバック
         let align_items_resolved = match align_items {
