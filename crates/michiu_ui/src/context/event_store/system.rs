@@ -9,10 +9,11 @@ use crate::{
     RenderBaseVisuals, RenderDirtyEntities, RenderStore, RenderVisuals, ResizeActiveHover,
     ResizeCurrentState, ResizeStore, ResolvedGeometry, ScrollOffsets, ScrollSizes, ScrollStore,
     ScrollbarStore, ScrollbarStyles, SysTextBuffers, SysTextEngine, SystemStore, TextEditStore,
-    TopoMasks, TopoParents, TopologyStore, UserSelect, VirtualKey, WindowLastSize,
-    WindowScaleFactor, handle_on_a11y_action, handle_on_click, handle_on_cursor_moved,
-    handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter, handle_on_mouse_input,
-    handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click, soa::MichiuSoA,
+    TopoFlatDfsSequence, TopoMasks, TopoParents, TopologyStore, UserSelect, VirtualKey,
+    WindowLastSize, WindowScaleFactor, handle_on_a11y_action, handle_on_click,
+    handle_on_cursor_moved, handle_on_hover, handle_on_keyboard_input, handle_on_mouse_enter,
+    handle_on_mouse_input, handle_on_mouse_leave, handle_on_mouse_wheel, handle_on_right_click,
+    soa::MichiuSoA,
 };
 use accesskit::ActionRequest;
 use michiu_view::{
@@ -137,9 +138,9 @@ impl EventStore {
         };
 
         // ウィンドウのルート要素を解決
-        let debug = refs!(cx, DebugStore);
-        let root = TopologyStore::find_root(cx.borrow_ref())
-            .unwrap_or_trace(None, debug, || MichiuUiError::RootEntityNotFound);
+        let root =
+            TopologyStore::find_root(cx.borrow_ref())
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
 
         let src = drag_state.source;
         let placeholder = drag_state.placeholder;
@@ -345,7 +346,7 @@ impl EventStore {
     ) {
         // リサイズドラッグの終了処理
         if let Some(state) = muts!(cx, ResizeCurrentState).take() {
-            cx.events.evt_interaction_states.pressed = None;
+            muts!(cx, EventInteractionStates).pressed = None;
 
             if let Some(pos) = refs!(cx, EventCurrentPointerPos).0 {
                 EventStore::inject_pointer_move(cx, pos);
@@ -575,21 +576,20 @@ impl EventStore {
 
     /// キーボードフォーカスを次の適格な要素へ巡回
     pub(crate) fn cycle_keyboard_focus_internal(cx: &mut Context, reverse: bool) {
-        if cx.topology.topo_flat_dfs_sequence.entities.is_empty() {
+        if refs!(cx, TopoFlatDfsSequence).entities.is_empty() {
             return;
         }
 
-        let len = cx.topology.topo_flat_dfs_sequence.len();
+        let len = refs!(cx, TopoFlatDfsSequence).len();
         // 現在フォーカスされている要素のインデックスを特定（無ければ探索方向の末端から開始）
-        let current_focused = cx.events.evt_interaction_states.focused;
+        let current_focused = refs!(cx, EventInteractionStates).focused;
 
         let start_idx = current_focused
-            .and_then(|id| {
-                cx.topology
-                    .topo_flat_dfs_sequence
+            .and_then(|e| {
+                refs!(cx, TopoFlatDfsSequence)
                     .entities
                     .iter()
-                    .position(|&x| x == id)
+                    .position(|&x| x == e)
             })
             .unwrap_or(if reverse { len - 1 } else { 0 });
 
@@ -602,12 +602,7 @@ impl EventStore {
                 (start_idx + i) % len
             };
 
-            let Some(candidate_e) = cx
-                .topology
-                .topo_flat_dfs_sequence
-                .entities
-                .get(idx)
-                .copied()
+            let Some(candidate_e) = refs!(cx, TopoFlatDfsSequence).entities.get(idx).copied()
             else {
                 continue;
             };

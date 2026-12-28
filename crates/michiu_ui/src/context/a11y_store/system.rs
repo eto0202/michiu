@@ -1,11 +1,11 @@
 use crate::{
-    A11yNodes, A11yStore, AccessibilitySnapshot, ComponentMask, ContInputs, ContTexts,
-    ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity, EventListeners, LayoutBasics,
-    LayoutResolvedBasics, MichiuSoA, NodeSnapshot, OutRects, Overflow, ROOT_ID, SysTaskSender,
-    TopoChildren, TopoMasks,
+    A11yAdapter, A11yBuffer, A11yNodes, A11yStore, AccessibilitySnapshot, ComponentMask,
+    ContInputs, ContTexts, ContentVisibility, DEFAULT_BASIC, DebugStore, Display, Entity,
+    EventListeners, LayoutBasics, LayoutResolvedBasics, MichiuSoA, NodeSnapshot, OutRects,
+    Overflow, ROOT_ID, SysTaskSender, TopoChildren, TopoMasks,
 };
 use accesskit::{Action, Node, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
-use michiu_view::{ViewRef, view_fn};
+use michiu_view::{ViewRef, muts, view_fn};
 use std::sync::{
     Arc,
     atomic::Ordering,
@@ -192,13 +192,13 @@ impl A11yStore {
 
             // メインスレッドへタスクとして送信
             let _ = task_sender.send(move |cx| {
-                if let Some(ref mut adapter) = cx.a11y.a11y_adapter.0
+                if let Some(ref mut adapter) = muts!(cx, A11yAdapter).0
                     && let Some(events) = adapter.update_if_active(|| update)
                 {
                     events.raise();
                 }
                 // 空バッファを返却して次回フレームで再利用
-                cx.a11y.a11y_buffer.0 = Some(buffer);
+                muts!(cx, A11yBuffer).0 = Some(buffer);
             });
         }
     }

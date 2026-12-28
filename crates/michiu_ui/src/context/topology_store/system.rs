@@ -141,7 +141,7 @@ impl TopologyStore {
         let new_node = *refs!(cx, LayoutTaffyNodes).at(new_child);
         muts!(cx, LayoutTaffyTree)
             .add_child(parent_node, new_node)
-            .unwrap_or_trace(Some(parent), refs!(cx, DebugStore));
+            .unwrap_or_trace(Some(parent), &cx.debug);
 
         TopologyStore::replace_child_node(parent, old_child, new_child, cx.borrow());
 
@@ -175,11 +175,11 @@ impl TopologyStore {
                 let child_node = *refs!(cx, LayoutTaffyNodes).at(e); // 自分はあるはず
                 let taffy_children = muts!(cx, LayoutTaffyTree)
                     .children(parent_node)
-                    .unwrap_or_trace(Some(parent_id), refs!(cx, DebugStore));
+                    .unwrap_or_trace(Some(parent_id), &cx.debug);
                 if taffy_children.contains(&child_node) {
                     muts!(cx, LayoutTaffyTree)
                         .remove_child(parent_node, child_node)
-                        .unwrap_or_trace(Some(parent_id), refs!(cx, DebugStore));
+                        .unwrap_or_trace(Some(parent_id), &cx.debug);
                 }
             }
 

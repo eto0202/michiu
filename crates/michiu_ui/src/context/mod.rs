@@ -336,7 +336,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn with_accessibility(mut self, hwnd: HWND) -> Self {
-        self.a11y = A11yStore::init(hwnd, self.system.sys_task_sender.clone());
+        self.a11y = A11yStore::init(hwnd, refs!(&self, SysTaskSender).clone());
         self
     }
 

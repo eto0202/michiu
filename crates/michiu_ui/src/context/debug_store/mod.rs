@@ -1076,21 +1076,22 @@ macro_rules! trace_entity {
 #[macro_export]
 macro_rules! flush_trace {
     ($cx:expr) => {
+        use michiu_view::{muts, refs};
         let _: &Context = $cx;
 
-        if let Some(ref tx) = $cx.debug.dbg_tx.0.clone() {
-            $cx.debug.frame.0 += 1;
+        if let Some(ref tx) = refs!($cx, DebugSender).0.clone() {
+            muts!($cx, DebugFrame).0 += 1;
             let record = $crate::MichiuTraceRecord {
                 e: None,
-                frame: $cx.debug.frame.0,
-                time: $cx.debug.since_boot(),
+                frame: refs!($cx, DebugFrame).0,
+                time: refs!($cx, DebugStore).since_boot(),
                 func: $crate::current_fn!(),
                 loc: $crate::caller_location(),
                 trace: $crate::MichiuTrace::Snapshot,
                 cx: Some(std::sync::Arc::new($crate::ContextSnapshot::flush($cx))),
             };
-            $cx.debug.dbg_trace_queue.borrow_mut().push(record);
-            if let Some(batch) = $cx.debug.take_trace_queue() {
+            muts!($cx, DebugTraceQueue).borrow_mut().push(record);
+            if let Some(batch) = muts!($cx, DebugStore).take_trace_queue() {
                 tx.send_batch(batch);
             }
         }
@@ -1101,11 +1102,12 @@ macro_rules! flush_trace {
 #[macro_export]
 macro_rules! flush_trace {
     ($cx:expr) => {
-        let _: &$crate::Context = $cx;
+        use michiu_view::muts;
+        let _: &Context = $cx;
 
-        if let Some(tx) = $cx.debug.dbg_tx.0.clone() {
-            $cx.debug.frame.0 += 1;
-            if let Some(batch) = $cx.debug.take_trace_queue() {
+        if let Some(tx) = refs!($cx, DebugSender).0.clone() {
+            muts!($cx, DebugFrame).0 += 1;
+            if let Some(batch) = muts!($cx, DebugStore).take_trace_queue() {
                 tx.send_batch(batch);
             }
         }
@@ -1292,110 +1294,115 @@ pub struct OutputStoreSnapshot {
 impl ContextSnapshot {
     #[inline]
     pub(crate) fn flush(cx: &Context) -> Self {
+        use crate::{
+            ContCutText, DndCurrentDragState, EventCurrentPointerPos, LayoutTaffyTree,
+            RenderLastTickTime, ResizeCurrentState, SysTextBuffers, TopoIsSortDirty,
+            WindowDefaultHimc, WindowLastSize, WindowScaleFactor,
+        };
+        use michiu_view::refs;
+
         Self {
-            frame: cx.debug.frame.0,
+            frame: refs!(cx, DebugFrame).0,
             window: WindowStoreSnapshot {
-                win_scale_factor: cx.window.win_scale_factor.0,
-                win_is_resized: cx.window.win_is_resized.0,
-                win_last_size: cx.window.win_last_size.0,
-                win_default_himc: cx.window.win_default_himc.map(|h| h.0 as usize),
+                win_scale_factor: refs!(cx, WindowScaleFactor).0,
+                win_is_resized: refs!(cx, WindowIsResized).0,
+                win_last_size: refs!(cx, WindowLastSize).0,
+                win_default_himc: refs!(cx, WindowDefaultHimc).map(|h| h.0 as usize),
             },
             system: SystemStoreSnapshot {
-                sys_text_buffers: cx
-                    .system
-                    .sys_text_buffers
+                sys_text_buffers: refs!(cx, SysTextBuffers)
                     .borrow()
                     .iter()
                     .map(|(e, rc_buf)| (e, (**rc_buf).clone()))
                     .collect(),
             },
             reactive: ReactiveStoreSnapshot {
-                react_subscribers: cx.reactive.react_subscribers.clone(),
-                react_entity_effects: cx.reactive.react_entity_effects.clone(),
-                react_effect_to_entity: cx.reactive.react_effect_to_entity.clone(),
-                react_pending_entity_effects: cx.reactive.react_pending_entity_effects.clone(),
-                react_providers: cx.reactive.react_providers.clone(),
+                react_subscribers: refs!(cx, ReactSubscribers).clone(),
+                react_entity_effects: refs!(cx, ReactEntityEffects).clone(),
+                react_effect_to_entity: refs!(cx, ReactEffectToEntities).clone(),
+                react_pending_entity_effects: refs!(cx, ReactPendingEffects).clone(),
+                react_providers: refs!(cx, ReactProviders).clone(),
             },
             events: EventStoreSnapshot {
-                evt_interaction_states: cx.events.evt_interaction_states,
-                evt_current_pointer_position: cx.events.evt_current_pointer_position.0,
-                evt_pending_actions: cx.events.evt_pending_actions.clone(),
+                evt_interaction_states: *refs!(cx, EventInteractionStates),
+                evt_current_pointer_position: refs!(cx, EventCurrentPointerPos).0,
+                evt_pending_actions: refs!(cx, EventPendingActions).clone(),
             },
             contents: ContentStoreSnapshot {
-                cont_text_contents: cx.contents.cont_text_contents.clone(),
-                cont_text_spans: cx.contents.cont_text_spans.clone(),
-                cont_input_contents: cx.contents.cont_input_contents.clone(),
-                cont_external_textures: cx.contents.cont_external_textures.clone(),
-                cont_external_visual: cx.contents.cont_external_visual.clone(),
-                cont_external_masks: cx.contents.cont_external_masks.clone(),
-                cont_cut_text: cx.contents.cont_cut_text.0.clone(),
+                cont_text_contents: refs!(cx, ContTexts).clone(),
+                cont_text_spans: refs!(cx, ContTextSpans).clone(),
+                cont_input_contents: refs!(cx, ContInputs).clone(),
+                cont_external_textures: refs!(cx, ContExternalTextures).clone(),
+                cont_external_visual: refs!(cx, ContExternalVisuals).clone(),
+                cont_external_masks: refs!(cx, ContExternalMasks).clone(),
+                cont_cut_text: refs!(cx, ContCutText).0.clone(),
             },
             topology: TopologyStoreSnapshot {
-                topo_entities: cx.topology.topo_entities.clone(),
-                topo_active_entities: cx.topology.topo_active_entities.clone(),
-                topo_active_masks: cx.topology.topo_active_masks.clone(),
-                topo_parents: cx.topology.topo_parents.clone(),
-                topo_children: cx.topology.topo_children.clone(),
-                topo_session_spawned: cx.topology.topo_session_spawned.clone(),
-                topo_session_roots: cx.topology.topo_session_roots.clone(),
-                topo_flat_dfs_sequence: cx.topology.topo_flat_dfs_sequence.clone(),
-                topo_effective_z_indices: cx.topology.topo_effective_z_indices.clone(),
-                topo_sorted_entities: cx.topology.topo_sorted_entities.clone(),
-                topo_sort_cache: cx.topology.topo_sort_cache.clone(),
-                topo_is_structure_dirty: cx.topology.topo_is_structure_dirty.0,
-                topo_is_sort_dirty: cx.topology.topo_is_sort_dirty.0,
-                topo_despawned_queue: cx.topology.topo_despawned_queue.clone(),
-                topo_tag_registry: cx.topology.topo_tag_registry.clone(),
+                topo_entities: refs!(cx, TopoEntities).clone(),
+                topo_active_entities: refs!(cx, TopoActiveEntities).clone(),
+                topo_active_masks: refs!(cx, TopoMasks).clone(),
+                topo_parents: refs!(cx, TopoParents).clone(),
+                topo_children: refs!(cx, TopoChildren).clone(),
+                topo_session_spawned: refs!(cx, TopoSessionSpawns).clone(),
+                topo_session_roots: refs!(cx, TopoSessionRoots).clone(),
+                topo_flat_dfs_sequence: refs!(cx, TopoFlatDfsSequence).clone(),
+                topo_effective_z_indices: refs!(cx, TopoEffectiveZindices).clone(),
+                topo_sorted_entities: refs!(cx, TopoSortedEntities).clone(),
+                topo_sort_cache: refs!(cx, TopoSortCaches).clone(),
+                topo_is_structure_dirty: refs!(cx, TopoIsStructureDirty).0,
+                topo_is_sort_dirty: refs!(cx, TopoIsSortDirty).0,
+                topo_despawned_queue: refs!(cx, TopoDespawnedQueue).clone(),
+                topo_tag_registry: refs!(cx, TopoTagRegistry).clone(),
             },
             states: StateStoreSnapshot {
                 dnd: DndStoreSnapshot {
-                    dnd_drag_properties: cx.states.dnd.dnd_drag_properties.clone(),
-                    dnd_drop_properties: cx.states.dnd.dnd_drop_properties.clone(),
-                    dnd_active_drag_state: cx.states.dnd.dnd_active_drag_state.0.clone(),
+                    dnd_drag_properties: refs!(cx, DndDragProperties).clone(),
+                    dnd_drop_properties: refs!(cx, DndDropProperties).clone(),
+                    dnd_active_drag_state: refs!(cx, DndCurrentDragState).0.clone(),
                 },
                 resize: ResizeStoreSnapshot {
-                    res_resizing_state: cx.states.resize.res_resizing_state.0.clone(),
-                    res_active_resize_hover: cx.states.resize.res_active_resize_hover,
+                    res_resizing_state: refs!(cx, ResizeCurrentState).0.clone(),
+                    res_active_resize_hover: *refs!(cx, ResizeActiveHover),
                 },
                 scroll: ScrollStoreSnapshot {
-                    sc_offsets: cx.states.scroll.sc_offsets.clone(),
-                    sc_sizes: cx.states.scroll.sc_sizes.clone(),
+                    sc_offsets: refs!(cx, ScrollOffsets).clone(),
+                    sc_sizes: refs!(cx, ScrollSizes).clone(),
                 },
                 edit: TextEditStoreSnapshot {
-                    edit_selections: cx.states.edit.edit_selections.clone(),
-                    edit_selection_start_index: cx.states.edit.edit_selection_start_index.clone(),
-                    edit_selected_rects: cx.states.edit.edit_selected_rects.clone(),
+                    edit_selections: refs!(cx, EditTextSelections).clone(),
+                    edit_selection_start_index: refs!(cx, EditSelectionStartIndices).clone(),
+                    edit_selected_rects: refs!(cx, EditSelectedRects).clone(),
                 },
             },
             layouts: LayoutStoreSnapshot {
                 scrollbar: ScrollbarStoreSnapshot {
-                    bar_styles: cx.layouts.scrollbar.bar_styles.clone(),
+                    bar_styles: refs!(cx, ScrollbarStyles).clone(),
                 },
-                lay_dirty_entities: cx.layouts.lay_dirty_entities.clone(),
-                lay_taffy_tree: cx.layouts.lay_taffy_tree.0.clone().into(),
-                lay_taffy_nodes: cx.layouts.lay_taffy_nodes.clone(),
-                lay_basic: cx.layouts.lay_basic.clone(),
-                lay_flex: cx.layouts.lay_flex.clone(),
-                lay_base_basic: cx.layouts.lay_base_basic.clone(),
-                lay_base_flex: cx.layouts.lay_base_flex.clone(),
-                lay_resolved_basic: cx.layouts.lay_resolved_basic.clone(),
-                lay_resolved_flex: cx.layouts.lay_resolved_flex.clone(),
+                lay_dirty_entities: refs!(cx, LayoutDirtyEntities).clone(),
+                lay_taffy_tree: refs!(cx, LayoutTaffyTree).0.clone().into(),
+                lay_taffy_nodes: refs!(cx, LayoutTaffyNodes).clone(),
+                lay_basic: refs!(cx, LayoutBasics).clone(),
+                lay_flex: refs!(cx, LayoutFlexes).clone(),
+                lay_base_basic: refs!(cx, LayoutBaseBasics).clone(),
+                lay_base_flex: refs!(cx, LayoutBaseFlexes).clone(),
+                lay_resolved_basic: refs!(cx, LayoutResolvedBasics).clone(),
+                lay_resolved_flex: refs!(cx, LayoutResolvedFlexes).clone(),
             },
             renders: RenderStoreSnapshot {
-                rnd_dirty_entities: cx.renders.rnd_dirty_entities.clone(),
-                rnd_visual: cx.renders.rnd_visual.clone(),
-                rnd_base_visual: cx.renders.rnd_base_visual.clone(),
-                rnd_interaction: cx.renders.rnd_interaction.clone(),
-                rnd_active_transitions: cx.renders.rnd_active_transitions.clone(),
-                rnd_active_animations: cx.renders.rnd_active_animations.clone(),
-                rnd_active_external_visual: cx.renders.rnd_active_external_visual.clone(),
-                rnd_last_tick_time: cx.renders.rnd_last_tick_time.0,
+                rnd_dirty_entities: refs!(cx, RenderDirtyEntities).clone(),
+                rnd_visual: refs!(cx, RenderVisuals).clone(),
+                rnd_base_visual: refs!(cx, RenderBaseVisuals).clone(),
+                rnd_interaction: refs!(cx, RenderInteractions).clone(),
+                rnd_active_transitions: refs!(cx, RenderActiveTransitions).clone(),
+                rnd_active_animations: refs!(cx, RenderActiveAnimations).clone(),
+                rnd_active_external_visual: refs!(cx, RenderActiveExternalVisuals).clone(),
+                rnd_last_tick_time: refs!(cx, RenderLastTickTime).0,
             },
             outputs: OutputStoreSnapshot {
-                out_rects: cx.outputs.out_rects.clone(),
-                out_clip_rects: cx.outputs.out_clip_rects.clone(),
-                out_prev_rects: cx.outputs.out_prev_rects.clone(),
-                out_prev_clip_rects: cx.outputs.out_prev_clip_rects.clone(),
+                out_rects: refs!(cx, OutRects).clone(),
+                out_clip_rects: refs!(cx, OutClipRects).clone(),
+                out_prev_rects: refs!(cx, OutPrevRects).clone(),
+                out_prev_clip_rects: refs!(cx, OutPrevClipRects).clone(),
             },
         }
     }

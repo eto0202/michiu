@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::*;
-use michiu_view::{ViewStore, prelude::ViewStoreExt};
+use michiu_view::{ViewStore, muts, prelude::ViewStoreExt, refs};
 
 #[derive(ViewStore)]
 struct TopologyFixture {
@@ -582,28 +582,28 @@ fn test_despawn_internal_recursive() {
     let child = cx_spawn(&mut cx, Some(root));
     let grandchild = cx_spawn(&mut cx, Some(child));
 
-    let root_node = *cx.layouts.lay_taffy_nodes.at(root);
-    let _child_node = *cx.layouts.lay_taffy_nodes.at(child);
-    let _gc_node = *cx.layouts.lay_taffy_nodes.at(grandchild);
+    let root_node = *refs!(&cx, LayoutTaffyNodes).at(root);
+    let _child_node = *refs!(&cx, LayoutTaffyNodes).at(child);
+    let _gc_node = *refs!(&cx, LayoutTaffyNodes).at(grandchild);
 
     // child を破棄（grandchild も再帰的に破棄される）
     TopologyStore::despawn_internal(&mut cx, child);
 
     // root は生存、child と grandchild は破棄されていること
-    assert!(cx.topology.topo_entities.contains_key(root));
-    assert!(!cx.topology.topo_entities.contains_key(child));
-    assert!(!cx.topology.topo_entities.contains_key(grandchild));
+    assert!(refs!(&cx, TopoEntities).contains_key(root));
+    assert!(!refs!(&cx, TopoEntities).contains_key(child));
+    assert!(!refs!(&cx, TopoEntities).contains_key(grandchild));
 
     // 親（root）の子リストから除外されていること
-    assert!(cx.topology.topo_children.at(root).is_empty());
+    assert!(refs!(&cx, TopoChildren).at(root).is_empty());
 
     // Taffy ツリーから child ノードがデタッチされ、各ノード自体も破棄されていること
     assert_eq!(
-        cx.layouts.lay_taffy_tree.children(root_node).unwrap(),
+        refs!(&cx, LayoutTaffyTree).children(root_node).unwrap(),
         vec![]
     );
-    assert!(!cx.layouts.lay_taffy_nodes.contains(child));
-    assert!(!cx.layouts.lay_taffy_nodes.contains(grandchild));
+    assert!(!refs!(&cx, LayoutTaffyNodes).contains(child));
+    assert!(!refs!(&cx, LayoutTaffyNodes).contains(grandchild));
 }
 
 #[test]
@@ -613,43 +613,35 @@ fn test_replace_child() {
     let old_child = cx_spawn(&mut cx, Some(parent));
     let new_child = cx_spawn(&mut cx, None);
 
-    let parent_node = *cx.layouts.lay_taffy_nodes.at(parent);
-    let new_node = *cx.layouts.lay_taffy_nodes.at(new_child);
+    let parent_node = *refs!(&cx, LayoutTaffyNodes).at(parent);
+    let new_node = *refs!(&cx, LayoutTaffyNodes).at(new_child);
 
     TopologyStore::replace_child(&mut cx, parent, old_child, new_child);
 
     // old_child は破棄され、new_child は生存
-    assert!(!cx.topology.topo_entities.contains_key(old_child));
-    assert!(cx.topology.topo_entities.contains_key(new_child));
+    assert!(!refs!(&cx, TopoEntities).contains_key(old_child));
+    assert!(refs!(&cx, TopoEntities).contains_key(new_child));
 
     // parent の子リストが new_child に置換されていること
-    assert_eq!(
-        cx.topology.topo_children.at(parent).as_slice(),
-        &[new_child]
-    );
-    assert_eq!(*cx.topology.topo_parents.at(new_child), Some(parent));
+    assert_eq!(refs!(&cx, TopoChildren).at(parent).as_slice(), &[new_child]);
+    assert_eq!(*refs!(&cx, TopoParents).at(new_child), Some(parent));
 
     // Taffy 側に new_child ノードが登録されていること
-    let taffy_children = cx.layouts.lay_taffy_tree.children(parent_node).unwrap();
+    let taffy_children = refs!(&cx, LayoutTaffyTree).children(parent_node).unwrap();
     assert!(taffy_children.contains(&new_node));
 
     // 親にレイアウトダーティがマークされていること
-    assert!(
-        cx.topology
-            .topo_active_masks
-            .at(parent)
-            .has(ComponentMask::STATE_QUEUED_LAYOUT)
-    );
+    assert!(cx.has_mask(parent, ComponentMask::STATE_QUEUED_LAYOUT));
 }
 
 #[test]
 fn test_end_session() {
     let mut cx = Context::new();
-    let start_marker = cx.topology.topo_session_spawned.len();
+    let start_marker = refs!(&cx, TopoSessionSpawns).len();
 
     // 1. ルート要素（親なし・session_roots 登録済み）
     let root = cx_spawn(&mut cx, None);
-    cx.topology.topo_session_roots.push(root);
+    muts!(&mut cx, TopoSessionRoots).push(root);
 
     // 2. 子要素（親あり）
     let child = cx_spawn(&mut cx, Some(root));
@@ -660,12 +652,12 @@ fn test_end_session() {
     TopologyStore::end_session(&mut cx, start_marker);
 
     // 孤立要素のみ自動デスポーンされ、root と child は生存すること
-    assert!(cx.topology.topo_entities.contains_key(root));
-    assert!(cx.topology.topo_entities.contains_key(child));
-    assert!(!cx.topology.topo_entities.contains_key(orphan));
+    assert!(refs!(&cx, TopoEntities).contains_key(root));
+    assert!(refs!(&cx, TopoEntities).contains_key(child));
+    assert!(!refs!(&cx, TopoEntities).contains_key(orphan));
 
     // session_roots はクリアされること
-    assert!(cx.topology.topo_session_roots.is_empty());
+    assert!(refs!(&cx, TopoSessionRoots).is_empty());
 }
 
 // グループ4:

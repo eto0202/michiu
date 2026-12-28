@@ -115,19 +115,17 @@ impl<T: 'static> ReadSignal<T> {
         self.track();
 
         with_context(|cx| {
-            let any_val = refs!(cx, ReactSignals).get(self.id).unwrap_or_trace(
-                None,
-                refs!(cx, DebugStore),
-                || MichiuUiError::SignalNotFound { id: self.id },
-            );
-            let val =
-                any_val
-                    .downcast_ref::<T>()
-                    .unwrap_or_trace(None, refs!(cx, DebugStore), || {
-                        MichiuUiError::DowncastFailed {
-                            expected: std::any::type_name::<T>(),
-                        }
+            let any_val =
+                refs!(cx, ReactSignals)
+                    .get(self.id)
+                    .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
+                        id: self.id,
                     });
+            let val = any_val
+                .downcast_ref::<T>()
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::DowncastFailed {
+                    expected: std::any::type_name::<T>(),
+                });
             f(val)
         })
     }
@@ -200,18 +198,18 @@ impl<T: Clone + 'static> ReadSignal<T> {
     #[must_use]
     pub fn get_untracked(&self) -> T {
         with_context(|cx| {
-            let any_val = refs!(cx, ReactSignals).get(self.id).unwrap_or_trace(
-                None,
-                refs!(cx, DebugStore),
-                || MichiuUiError::SignalNotFound { id: self.id },
-            );
-            any_val.downcast_ref::<T>().cloned().unwrap_or_trace(
-                None,
-                refs!(cx, DebugStore),
-                || MichiuUiError::DowncastFailed {
+            let any_val =
+                refs!(cx, ReactSignals)
+                    .get(self.id)
+                    .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
+                        id: self.id,
+                    });
+            any_val
+                .downcast_ref::<T>()
+                .cloned()
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::DowncastFailed {
                     expected: std::any::type_name::<T>(),
-                },
-            )
+                })
         })
     }
 
@@ -454,7 +452,7 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
         // 元のクロージャがまだ実行中（返却前）に、同一のエフェクトが再帰トリガーされたことを意味する
         let dummy = Effects(Box::new(move |cx| {
             #[cfg(feature = "trace-error")]
-            trace_error!(None, refs!(cx, DebugStore), || MichiuTrace::Error {
+            trace_error!(None, &cx.debug, || MichiuTrace::Error {
                 detail: MichiuUiError::RecursiveEffectDetected { effect_id },
                 add: None,
             });

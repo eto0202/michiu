@@ -34,6 +34,9 @@ derive_more = { version = "2.1.1", features = ["debug", "deref", "deref_mut", "i
 parking_lot = "0.13.0"
 dhat = { version = "0.3.3", optional = true }
 
+[dev-dependencies]
+michiu_ui = { path = ".", features = ["trace-entity", "snapshot"] }
+
 [dependencies.windows]
 version = "0.62.2"
 features = [
@@ -53,7 +56,7 @@ features = [
 [features]
 serde = ["dep:serde"]
 dhat-heap = ["dep:dhat"]
-default = ["trace-entity", "snapshot"]
+default = ["trace-error"]
 trace-error = []
 trace-lifecycle = ["trace-error"]
 trace-entity = ["trace-lifecycle"]

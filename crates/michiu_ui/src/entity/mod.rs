@@ -266,14 +266,14 @@ pub mod input_func;
 
 use crate::{
     A11yNodes, BasicLayout, ComponentMask, ContExternalMasks, ContExternalTextures,
-    ContExternalVisuals, ContTexts, Context, DebugStore, DndDragProperties, DndDropProperties,
-    EffectCategory, ExternalMask, ExternalTexture, ExternalVisual, FlexLayout, FocusScrollRequest,
-    IntoChildren, IntoEffectProp, IntoOptionProp, IntoProp, IntoTextProp, LayoutBaseBasics,
-    LayoutFlexes, LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier, ReactEffectToEntities,
-    ReactEffects, ReactEntityEffects, ReactPendingEffects, ReactiveStore, ReadSignal,
-    RenderBaseVisuals, RenderInteractions, ResultTraceExt, ScrollBarState, ScrollbarDisplay,
-    ScrollbarStyle, ScrollbarStyles, SystemStore, TopoChildren, TopoIsSortDirty,
-    TopoIsStructureDirty, TopoMasks, Val, VisualProperty, a11y::A11yInferenceTag, div_n,
+    ContExternalVisuals, ContTexts, Context, DndDragProperties, DndDropProperties, EffectCategory,
+    ExternalMask, ExternalTexture, ExternalVisual, FlexLayout, FocusScrollRequest, IntoChildren,
+    IntoEffectProp, IntoOptionProp, IntoProp, IntoTextProp, LayoutBaseBasics, LayoutFlexes,
+    LayoutSize, MichiuSoA, MichiuUiError, ModTarget, Modifier, ReactEffectToEntities, ReactEffects,
+    ReactEntityEffects, ReactPendingEffects, ReactiveStore, ReadSignal, RenderBaseVisuals,
+    RenderInteractions, ResultTraceExt, ScrollBarState, ScrollbarDisplay, ScrollbarStyle,
+    ScrollbarStyles, SystemStore, TopoChildren, TopoIsSortDirty, TopoIsStructureDirty, TopoMasks,
+    Val, VisualProperty, a11y::A11yInferenceTag, div_n,
 };
 #[cfg(feature = "trace-lifecycle")]
 use crate::{ContextState, MichiuTrace, trace_lifecycle};
@@ -585,7 +585,7 @@ impl Entity {
                 .map_err(move |e| MichiuUiError::LoadFontFileFailed {
                     source: Arc::new(e),
                 })
-                .unwrap_or_trace(None, refs!(cx, DebugStore));
+                .unwrap_or_trace(None, &cx.debug);
         });
         self
     }

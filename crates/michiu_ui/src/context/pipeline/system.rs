@@ -700,12 +700,11 @@ impl Pipeline {
         e: Entity,
         instance: &QuadInstance,
     ) -> QuadInstance {
-        let debug = refs!(cx, DebugStore);
         let basics = refs!(cx, LayoutResolvedBasics);
         let flexes = refs!(cx, LayoutResolvedFlexes);
         let visuals = refs!(cx, RenderVisuals);
-        let basic = basics.find_or(e, &DEFAULT_BASIC, debug);
-        let _flex = flexes.find_or(e, &DEFAULT_FLEX, debug);
+        let basic = basics.find_or(e, &DEFAULT_BASIC, &cx.debug);
+        let _flex = flexes.find_or(e, &DEFAULT_FLEX, &cx.debug);
         let default_visual = VisualProperty::default();
         let visual = visuals.find(e).unwrap_or(&default_visual);
 

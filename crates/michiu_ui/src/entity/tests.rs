@@ -1,5 +1,6 @@
 #![expect(clippy::expect_used, clippy::panic)]
 use super::*;
+use crate::{TopoEntities, TopoSessionRoots};
 
 // `test_bind_context_lifecycle`
 //  - バインド前：`with_context` がパニックすること。
@@ -127,12 +128,12 @@ fn test_build_ui_lifecycle() {
 
     let root_entity = build_ui(&mut cx, || {
         // build_ui 内で with_context が機能すること
-        with_context(|c| c.topology.topo_entities.insert(()))
+        with_context(|c| muts!(c, TopoEntities).insert(()))
     });
 
     // 戻り値の Entity がルート要素として登録されていること
-    assert!(cx.topology.topo_entities.contains_key(root_entity));
-    assert!(cx.topology.topo_session_roots.is_empty()); // end_session でクリアされる
+    assert!(refs!(&cx, TopoEntities).contains_key(root_entity));
+    assert!(refs!(&cx, TopoSessionRoots).is_empty()); // end_session でクリアされる
 
     // build_ui 終了後は未バインド状態に戻っていること
     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

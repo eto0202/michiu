@@ -174,17 +174,17 @@ impl DndStore {
 
     #[track_caller]
     fn start_dnd_drag_session(cx: &mut Context, pressed_e: Entity, logical_pos: LayoutPoint) {
-        let debug = refs!(cx, DebugStore);
         let drag_prop = *refs!(cx, DndDragProperties).at(pressed_e);
-        let start_rect = refs!(cx, OutRects).find_or_default(pressed_e, debug);
+        let start_rect = refs!(cx, OutRects).find_or_default(pressed_e, &cx.debug);
 
         // 開始時のクリック位置と要素左上の相対的なズレを計算
         let click_offset =
             LayoutPoint::new(logical_pos.x - start_rect.x, logical_pos.y - start_rect.y);
 
         // ウィンドウのルート要素を自己解決
-        let root = TopologyStore::find_root(cx.borrow_ref())
-            .unwrap_or_trace(None, debug, || MichiuUiError::RootEntityNotFound);
+        let root =
+            TopologyStore::find_root(cx.borrow_ref())
+                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::RootEntityNotFound);
 
         // プレースホルダーをアタッチ先親の直下へ spawn して生成
         let (target, deps) = cx.borrow();
@@ -201,7 +201,7 @@ impl DndStore {
         let original_parent = *refs!(cx, TopoParents).at(pressed_e);
 
         // セッション開始
-        cx.states.dnd.dnd_active_drag_state.0 = Some(ActiveDragState {
+        muts!(cx, DndCurrentDragState).0 = Some(ActiveDragState {
             source: pressed_e,
             placeholder,
             current_drop_target: None,

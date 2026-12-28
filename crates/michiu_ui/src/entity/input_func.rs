@@ -137,7 +137,7 @@ impl Entity {
         });
         let text_size = ContentStore::text_size(e, &buffer, cx.borrow_ref());
 
-        let flex = refs!(cx, LayoutResolvedFlexes).find_or(e, &DEFAULT_FLEX, refs!(cx, DebugStore));
+        let flex = refs!(cx, LayoutResolvedFlexes).find_or(e, &DEFAULT_FLEX, &cx.debug);
 
         let local =
             geom.pressed_local_point(pointer_pos, flex.text_align, flex.align_items, text_size);
