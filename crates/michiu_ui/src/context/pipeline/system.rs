@@ -26,9 +26,9 @@ use crate::{
 use accesskit::{Node, Role};
 use cosmic_text::Buffer;
 use michiu_view::{
-    ViewMut, ViewRef, borrow_mut, borrow_ref,
+    ViewMut, ViewRef, muts,
     prelude::{ViewGroupExt, ViewStoreExt},
-    view_fn,
+    refs, view_fn,
 };
 use std::collections::HashSet;
 #[cfg(feature = "trace-lifecycle")]
@@ -70,7 +70,7 @@ impl Pipeline {
     pub(crate) fn process_events(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
-        let mut pending_actions = borrow_mut!(cx, EventPendingActions);
+        let mut pending_actions = muts!(cx, EventPendingActions);
         let mut actions = std::mem::take(&mut pending_actions.0);
 
         // 古い順でイテレート
@@ -152,7 +152,7 @@ impl Pipeline {
                     EventStore::inject_keyboard_key(cx, key, state, modifiers);
                 }
                 EventAction::Character(c) => {
-                    let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+                    let Some(focused_e) = refs!(cx, EventInteractionStates).focused else {
                         return;
                     };
 
@@ -164,7 +164,7 @@ impl Pipeline {
                     handle_on_char_input(cx, focused_e, c);
                 }
                 EventAction::Ime(ime_state) => {
-                    let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+                    let Some(focused_e) = refs!(cx, EventInteractionStates).focused else {
                         return;
                     };
 
@@ -186,7 +186,7 @@ impl Pipeline {
                     handle_on_ime(cx, focused_e, ime_state);
                 }
                 EventAction::FileDropped(path_bufs) => {
-                    let Some(hovered_e) = borrow_ref!(cx, EventInteractionStates).hovered else {
+                    let Some(hovered_e) = refs!(cx, EventInteractionStates).hovered else {
                         return;
                     };
 
@@ -215,7 +215,7 @@ impl Pipeline {
                         event_trace = TraceEventList::Cut { text: text.0 };
                     }
 
-                    borrow_mut!(cx, ContCutText).0 = cut;
+                    muts!(cx, ContCutText).0 = cut;
                 }
                 EventAction::Undo => {
                     EventStore::inject_undo(cx);
@@ -243,7 +243,7 @@ impl Pipeline {
         }
 
         // 空になったバッファを戻して次のフレームで再アロケーションが発生するのを防ぐ
-        let mut pending_actions = borrow_mut!(cx, EventPendingActions);
+        let mut pending_actions = muts!(cx, EventPendingActions);
         if pending_actions.is_empty() {
             pending_actions.0 = actions;
         }
@@ -253,7 +253,7 @@ impl Pipeline {
     #[track_caller]
     #[inline]
     pub(crate) fn update_state(cx: &mut Context, e: Entity, state_flag: u128, actived: bool) {
-        let mask = borrow_mut!(cx, TopoMasks).unpack().at_mut(e); // 絶対に生きてるはず
+        let mask = muts!(cx, TopoMasks).at_mut(e); // 絶対に生きてるはず
 
         if mask.has(state_flag) == actived {
             return;
@@ -286,8 +286,8 @@ impl Pipeline {
         resolve_layout(cx, e);
 
         // 親から子方向へのスタイル解決の伝播
-        for child in borrow_ref!(cx, TopoChildren).at(e).clone() {
-            let has_parent = borrow_ref!(cx, TopoMasks)
+        for child in refs!(cx, TopoChildren).at(e).clone() {
+            let has_parent = refs!(cx, TopoMasks)
                 .at(child)
                 .has(ComponentMask::STYLE_INTERACTION_PARENT);
 
@@ -299,9 +299,9 @@ impl Pipeline {
 
         // STYLE_INTERACTION_WITHIN マスク判定による親先祖の早期バイパス
         let mut curr = e;
-        while let Some(parent) = *borrow_ref!(cx, TopoParents).at(curr) {
-            if borrow_ref!(cx, TopoEntities).contains_key(parent) {
-                let has_within = borrow_ref!(cx, TopoMasks)
+        while let Some(parent) = *refs!(cx, TopoParents).at(curr) {
+            if refs!(cx, TopoEntities).contains_key(parent) {
+                let has_within = refs!(cx, TopoMasks)
                     .at(parent)
                     .has(ComponentMask::STYLE_INTERACTION_WITHIN);
 
@@ -541,8 +541,8 @@ impl Pipeline {
 
         // リサイズ追従に伴い、インプットのキャレット・選択ハイライトを同期
         // フォーカスを得ている入力要素のみ、レイアウト確定後にキャレット・スクロールを同期
-        if let Some(focused_e) = borrow_ref!(cx, EventInteractionStates).focused
-            && borrow_ref!(cx, TopoMasks).at(focused_e).has_input_content()
+        if let Some(focused_e) = refs!(cx, EventInteractionStates).focused
+            && refs!(cx, TopoMasks).at(focused_e).has_input_content()
         {
             let (target, deps) = cx.borrow();
             TextEditStore::update_input_caret_position(focused_e, target, deps);
@@ -565,7 +565,7 @@ impl Pipeline {
         // フォーカス対象が画面外にあるなら自動でスクロール
         need_resync |= cx.run(ScrollStore::resolve_pending_scroll_into_view);
 
-        if borrow_ref!(cx, LayoutDirtyEntities).is_empty() {
+        if refs!(cx, LayoutDirtyEntities).is_empty() {
             return;
         }
 
@@ -592,7 +592,7 @@ impl Pipeline {
             if let Some(cur) = ViewMut::view::<ScrollOffsets, _>(&target).find(e).copied() {
                 // 既存のスクロール処理
                 // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
-                let sub_target = ViewMut::reborrow(&mut target); // Deref 対策
+                let sub_target = ViewMut::reborrow(&mut target);
                 need_resync |= ScrollStore::scroll_to(e, cur.x, cur.y, sub_target, deps.narrow());
             }
             let sub_deps = (&mut target, deps).split_view(); // + TopoMasks
@@ -639,7 +639,7 @@ impl Pipeline {
             });
         }
         if *tick == TickType::AutoScroll || *tick == TickType::All {
-            let Some(e) = borrow_ref!(cx, EventInteractionStates).pressed else {
+            let Some(e) = refs!(cx, EventInteractionStates).pressed else {
                 return;
             };
             let (target, deps) = cx.borrow();
@@ -700,10 +700,10 @@ impl Pipeline {
         e: Entity,
         instance: &QuadInstance,
     ) -> QuadInstance {
-        let debug = borrow_ref!(cx, DebugStore).unpack();
-        let basics = borrow_ref!(cx, LayoutResolvedBasics).unpack();
-        let flexes = borrow_ref!(cx, LayoutResolvedFlexes).unpack();
-        let visuals = borrow_ref!(cx, RenderVisuals).unpack();
+        let debug = refs!(cx, DebugStore);
+        let basics = refs!(cx, LayoutResolvedBasics);
+        let flexes = refs!(cx, LayoutResolvedFlexes);
+        let visuals = refs!(cx, RenderVisuals);
         let basic = basics.find_or(e, &DEFAULT_BASIC, debug);
         let _flex = flexes.find_or(e, &DEFAULT_FLEX, debug);
         let default_visual = VisualProperty::default();
@@ -757,11 +757,11 @@ impl Pipeline {
                 // DCompブレンド時の濃さの補正
                 let mut has_active_visual_parent = false;
                 let mut cur = e;
-                while let Some(parent) = *borrow_ref!(cx, TopoParents).at(cur) {
-                    if borrow_ref!(cx, TopoMasks)
+                while let Some(parent) = *refs!(cx, TopoParents).at(cur) {
+                    if refs!(cx, TopoMasks)
                         .at(parent)
                         .has_external_visual_content()
-                        && borrow_ref!(cx, RenderActiveExternalVisuals).contains(&parent)
+                        && refs!(cx, RenderActiveExternalVisuals).contains(&parent)
                     {
                         has_active_visual_parent = true;
                         break;
@@ -821,23 +821,23 @@ impl Pipeline {
     pub(crate) fn handle_accessibility(cx: &mut Context) {
         let _context_guard = bind_context(cx);
 
-        if !borrow_ref!(cx, A11yStore).is_active() {
+        if !refs!(cx, A11yStore).is_active() {
             return;
         }
 
-        let sender = borrow_ref!(cx, SysTaskSender).unpack().clone();
-        borrow_mut!(cx, A11yStore).ensure_worker_spawned(sender);
+        let sender = refs!(cx, SysTaskSender).clone();
+        muts!(cx, A11yStore).ensure_worker_spawned(sender);
 
-        let mut buffer = borrow_mut!(cx, A11yStore).take_buffer();
+        let mut buffer = muts!(cx, A11yStore).take_buffer();
         buffer.clear();
 
         let mut i = 0;
-        while i < borrow_ref!(cx, TopoFlatDfsSequence).entities.len() {
-            let e = borrow_ref!(cx, TopoFlatDfsSequence).entities[i];
-            let subtree_size = borrow_ref!(cx, TopoFlatDfsSequence).subtree_sizes[i] as usize;
+        while i < refs!(cx, TopoFlatDfsSequence).entities.len() {
+            let e = refs!(cx, TopoFlatDfsSequence).entities[i];
+            let subtree_size = refs!(cx, TopoFlatDfsSequence).subtree_sizes[i] as usize;
 
             // 非表示チェック（Display::None または content-visibility: Hidden）
-            if let Some(layout) = borrow_ref!(cx, LayoutBasics).find(e) {
+            if let Some(layout) = refs!(cx, LayoutBasics).find(e) {
                 let is_display_none = layout.display == Display::None;
                 let is_content_hidden = layout.content_visibility == ContentVisibility::Hidden;
 
@@ -848,7 +848,7 @@ impl Pipeline {
                 }
             }
 
-            let inferences = borrow_ref!(cx, TopoTagRegistry).collect_a11y_inferences(e);
+            let inferences = refs!(cx, TopoTagRegistry).collect_a11y_inferences(e);
             let user_node = if inferences.is_empty() {
                 None
             } else {
@@ -868,14 +868,14 @@ impl Pipeline {
 
         // バッファが空ならワーカーへ送らずに保持して抜ける
         if buffer.is_empty() {
-            borrow_mut!(cx, A11yBuffer).0 = Some(buffer);
+            muts!(cx, A11yBuffer).0 = Some(buffer);
             return;
         }
 
         let root = cx.find_root();
         let focused = cx.focused_entity();
 
-        borrow_mut!(cx, A11yStore).send_snapshot(AccessibilitySnapshot {
+        muts!(cx, A11yStore).send_snapshot(AccessibilitySnapshot {
             root_id: root.into(),
             focused_id: focused.map(std::convert::Into::into),
             nodes: buffer,

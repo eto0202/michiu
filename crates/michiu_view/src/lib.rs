@@ -28,9 +28,22 @@
 //! | `store.run(fn)` | Store から関数の引数（`ViewMut` / `ViewRef` 1〜4個）を静的検証付きで解決して実行 |
 //! | `store.borrow()` | 戻り値の型推論を用いて `ViewMut` / `ViewRef`（またはそのタプル）を直接取得 |
 //! | `store.borrow_ref::<R, _>()` | `&self` のまま単体（またはタプル）を [`ViewRef`] として直接取得 |
-//! | `borrow_ref(store, R)` | 同上 |
+//! | `borrow_ref!(store, R)` | 同上 |
+//! | `refs!(store, R)` | `borrow_ref` 後、 `unpack` を行なって `ViewRef` の中身を直接取得 |
 //! | `store.borrow_mut::<M, _>()` | 単体（またはタプル）を [`ViewMut`] として直接取得（競合時は静的エラー） |
-//! | `borrow_mut(store, M)` | 同上 |
+//! | `borrow_mut!(store, M)` | 同上 |
+//! | `muts!(store, M)` | `borrow_mut` 後、 `unpack` を行なって `ViewMut` の中身を直接取得 |
+//!
+//! #### `borrow_ref / borrow_mut` と `refs / muts`
+//! - `borrow_ref!` / `borrow_mut!`（`ViewRef` / `ViewMut` を返す）
+//!   - サブ関数へ View のまま渡したいときや、後から `.narrow()` / `.split_view()` したいとき。
+//!
+//! - `refs!` / `muts!`（直接 `&T` / `&mut T` または参照タプルを返す）
+//!   - `from_deref` / `from_deref_mut` 有効時の View 側メソッドとの名前衝突を避けたいとき。
+//!   - `let val = refs!(cx, Map).get(k);` のように、一時値 View に縛られず要素の参照を外へ持ち出したいとき。
+//!   - `let (a, b) = muts!(cx, (A, B));` のように複数要素をそのまま展開して受け取りたいとき
+//!     （毎回 `.unpack()` を書く手間を省略）
+//!
 //!
 //! ### ビューの操作（[`ViewMut`] / [`ViewRef`]）
 //! | メソッド | 概要 |
@@ -56,7 +69,7 @@
 //! | :--- | :--- | :--- |
 //! | 返り値 | 直接 `&C` / `&mut C` | ラッパー `ViewRef<'_, C>` / `ViewMut<'_, C>` |
 //! | 対象 | 単体カラム1個のみ | 単体でも複数タプル `(A, B)`でも可 |
-//! | チェーンして変数束縛 | 可。一時値を作らないため `let x = v.col_mut::<...>().get_mut(k);` がそのまま通る | 不可。`ViewMut::narrow` が一時値になるため、中の参照を変数に持ち出せない |
+//! | チェーンして変数束縛 | 可。一時値を作らないため `let x = v.view_mut::<...>().get_mut(k);` がそのまま通る | 不可。`ViewMut::narrow` が一時値になるため、中の参照を変数に持ち出せない |
 //! | 主な用途 | その場でコンテナの中身（`get_mut` 等）を触る / 親を消費せず引き直す | サブ関数へ `ViewMut` / `ViewRef` として渡す |
 //!
 //! ### 一括処理（Visitor）
@@ -75,7 +88,7 @@
 //!
 //! ---
 //!
-//! ## マクロ一覧
+//! ## 主要マクロ一覧
 //!
 //! ### 1. カラム定義・ターゲット化
 //! - [`view_cols!`]: NewType 定義 ＋ `Deref` / `DerefMut` / `From` ＋ コアトレイトを一括生成
@@ -706,8 +719,10 @@ pub mod prelude {
         MutTarget, RefTarget, ViewMut, ViewRef, borrow_mut, borrow_ref, impl_view_store,
         impl_view_target,
         index::Idx,
+        muts,
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
         pair_split::{MutPair, RefPair, ViewGroupExt},
+        refs,
         store::{
             BorrowStoreCol, FetchMut, FetchRef, Leaf, RangeNode, Step, ViewStore, ViewStoreExt,
         },

@@ -12,9 +12,9 @@ use crate::{
     handle_on_dnd_drop_passive, handle_on_drag,
 };
 use michiu_view::{
-    ViewMut, ViewRef, borrow_mut, borrow_ref,
+    ViewMut, ViewRef, muts,
     prelude::{ViewGroupExt, ViewStoreExt},
-    view_fn,
+    refs, view_fn,
 };
 
 impl DndStore {
@@ -88,23 +88,23 @@ impl DndStore {
         start_rect: LayoutRect,
     ) {
         // 元要素のレイアウトおよびビジュアル情報をコピー
-        let basic = *borrow_mut!(cx, LayoutBaseBasics).at_mut(pressed_e);
-        borrow_mut!(cx, LayoutBaseBasics).insert(placeholder, basic);
-        borrow_mut!(cx, LayoutBasics).insert(placeholder, basic);
+        let basic = *muts!(cx, LayoutBaseBasics).at_mut(pressed_e);
+        muts!(cx, LayoutBaseBasics).insert(placeholder, basic);
+        muts!(cx, LayoutBasics).insert(placeholder, basic);
 
-        let visual = borrow_ref!(cx, RenderBaseVisuals).at(pressed_e).clone();
-        borrow_mut!(cx, RenderBaseVisuals).insert(placeholder, visual.clone());
-        borrow_mut!(cx, RenderVisuals).insert(placeholder, visual);
+        let visual = refs!(cx, RenderBaseVisuals).at(pressed_e).clone();
+        muts!(cx, RenderBaseVisuals).insert(placeholder, visual.clone());
+        muts!(cx, RenderVisuals).insert(placeholder, visual);
 
-        let interaction = borrow_ref!(cx, RenderInteractions).at(pressed_e).clone();
-        borrow_mut!(cx, RenderInteractions).insert(placeholder, interaction);
+        let interaction = refs!(cx, RenderInteractions).at(pressed_e).clone();
+        muts!(cx, RenderInteractions).insert(placeholder, interaction);
 
         // ドラッグ元とプレースホルダーの状態を同期
         Pipeline::update_state(cx, pressed_e, ComponentMask::STATE_DND_DRAGGING, true);
         Pipeline::update_state(cx, placeholder, ComponentMask::STATE_DND_DRAG_OVER, true);
 
         // プレースホルダー側を Absolute 配置化
-        let (basics, base_basics) = borrow_mut!(cx, (LayoutBasics, LayoutBaseBasics)).unpack();
+        let (basics, base_basics) = muts!(cx, (LayoutBasics, LayoutBaseBasics));
         let basic = basics.get_mut(placeholder);
         let base_basic = base_basics.get_mut(placeholder);
         for layout in [basic, base_basic].into_iter().flatten() {
@@ -114,14 +114,14 @@ impl DndStore {
         }
 
         // ヒットテストを透過
-        let (visuals, base_visuals) = borrow_mut!(cx, (RenderVisuals, RenderBaseVisuals)).unpack();
+        let (visuals, base_visuals) = muts!(cx, (RenderVisuals, RenderBaseVisuals));
         let visual = visuals.get_mut(placeholder);
         let base_visual = base_visuals.get_mut(placeholder);
         for vis in [visual, base_visual].into_iter().flatten() {
             vis.pointer_events = Some(PointerEvents::None);
         }
 
-        let mask = borrow_mut!(cx, TopoMasks).unpack().at_mut(placeholder);
+        let mask = muts!(cx, TopoMasks).at_mut(placeholder);
         mask.set(ComponentMask::STYLE_POINTER_EVENTS);
     }
 
@@ -174,9 +174,9 @@ impl DndStore {
 
     #[track_caller]
     fn start_dnd_drag_session(cx: &mut Context, pressed_e: Entity, logical_pos: LayoutPoint) {
-        let debug = borrow_ref!(cx, DebugStore);
-        let drag_prop = *borrow_ref!(cx, DndDragProperties).at(pressed_e);
-        let start_rect = borrow_ref!(cx, OutRects).find_or_default(pressed_e, &debug);
+        let debug = refs!(cx, DebugStore);
+        let drag_prop = *refs!(cx, DndDragProperties).at(pressed_e);
+        let start_rect = refs!(cx, OutRects).find_or_default(pressed_e, debug);
 
         // 開始時のクリック位置と要素左上の相対的なズレを計算
         let click_offset =
@@ -184,7 +184,7 @@ impl DndStore {
 
         // ウィンドウのルート要素を自己解決
         let root = TopologyStore::find_root(cx.borrow_ref())
-            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound);
+            .unwrap_or_trace(None, debug, || MichiuUiError::RootEntityNotFound);
 
         // プレースホルダーをアタッチ先親の直下へ spawn して生成
         let (target, deps) = cx.borrow();
@@ -198,7 +198,7 @@ impl DndStore {
         DndStore::transfer_children_to_placeholder(pressed_e, placeholder, target, deps);
 
         // プレースホルダーアタッチ前の、本当の元の親要素のIDを記録
-        let original_parent = *borrow_ref!(cx, TopoParents).at(pressed_e);
+        let original_parent = *refs!(cx, TopoParents).at(pressed_e);
 
         // セッション開始
         cx.states.dnd.dnd_active_drag_state.0 = Some(ActiveDragState {
@@ -221,7 +221,7 @@ impl DndStore {
         prev_pos: Option<LayoutPoint>,
         logical_pos: LayoutPoint,
     ) {
-        let Some(pressed) = borrow_ref!(cx, EventInteractionStates).pressed else {
+        let Some(pressed) = refs!(cx, EventInteractionStates).pressed else {
             return;
         };
         let Some(prev) = prev_pos else {
@@ -234,13 +234,13 @@ impl DndStore {
         }
 
         Pipeline::update_state(cx, pressed, ComponentMask::STATE_DRAGGED, true);
-        borrow_mut!(cx, EventInteractionStates).dragged = Some(pressed);
+        muts!(cx, EventInteractionStates).dragged = Some(pressed);
 
         // D&D 設定（STYLE_DRAGGABLE）を持っている場合のセッションのキック
-        if borrow_ref!(cx, TopoMasks)
+        if refs!(cx, TopoMasks)
             .at(pressed)
             .has(ComponentMask::STYLE_DND_DRAGGABLE)
-            && borrow_ref!(cx, DndCurrentDragState).is_none()
+            && refs!(cx, DndCurrentDragState).is_none()
         {
             DndStore::start_dnd_drag_session(cx, pressed, logical_pos);
         }
@@ -328,12 +328,12 @@ impl DndStore {
     }
 
     pub(crate) fn sync_state_drag_in(cx: &mut Context, found_drop_target: Option<Entity>) {
-        let Some(mut drag_state) = borrow_mut!(cx, DndCurrentDragState).take() else {
+        let Some(mut drag_state) = muts!(cx, DndCurrentDragState).take() else {
             return;
         };
 
         if found_drop_target == drag_state.current_drop_target {
-            borrow_mut!(cx, DndCurrentDragState).0 = Some(drag_state);
+            muts!(cx, DndCurrentDragState).0 = Some(drag_state);
             return;
         }
 
@@ -345,7 +345,7 @@ impl DndStore {
         }
 
         drag_state.current_drop_target = found_drop_target;
-        borrow_mut!(cx, DndCurrentDragState).0 = Some(drag_state);
+        muts!(cx, DndCurrentDragState).0 = Some(drag_state);
     }
 
     pub(crate) fn callback_drag_prop(
@@ -478,7 +478,7 @@ impl DndStore {
         let src = drag_state.source;
         let holder = drag_state.placeholder;
 
-        let Some(drag_prop) = borrow_ref!(cx, DndDragProperties).find(src).copied() else {
+        let Some(drag_prop) = refs!(cx, DndDragProperties).find(src).copied() else {
             return;
         };
 
@@ -488,29 +488,29 @@ impl DndStore {
             Pipeline::update_state(cx, target_e, ComponentMask::STATE_DND_DRAG_IN, false);
         }
 
-        borrow_mut!(cx, EventInteractionStates).pressed = None;
-        borrow_mut!(cx, EventInteractionStates).dragged = None;
+        muts!(cx, EventInteractionStates).pressed = None;
+        muts!(cx, EventInteractionStates).dragged = None;
 
         let drop_success = drag_state.current_drop_target;
 
         // トポロジー書き換え（要素移動時のみ）
         if let Some(target_e) = drop_success
             && drag_prop.drag_mode == DndDragMode::Interactive
-            && borrow_ref!(cx, DndDropProperties).contains(target_e)
+            && refs!(cx, DndDropProperties).contains(target_e)
         {
             let (target, deps) = cx.borrow();
             DndStore::remove_dragged_elemet(src, drag_state, target, deps);
             let (target, deps) = cx.borrow();
             DndStore::dnd_rewrite_tree_topology(src, target_e, holder, &drag_prop, target, deps);
-            borrow_mut!(cx, TopoIsStructureDirty).0 = true;
-            borrow_mut!(cx, TopoIsSortDirty).0 = true;
+            muts!(cx, TopoIsStructureDirty).0 = true;
+            muts!(cx, TopoIsSortDirty).0 = true;
         }
 
         // 子要素のツリー構造復元
         let (target, deps) = cx.borrow();
         TopologyStore::restore_child(src, holder, target, deps);
 
-        borrow_mut!(cx, TopoChildren).at_mut(holder).clear();
+        muts!(cx, TopoChildren).at_mut(holder).clear();
 
         for e in [src, holder] {
             let (target, deps) = cx.borrow();
@@ -529,7 +529,7 @@ impl DndStore {
         // プレースホルダー破棄
         TopologyStore::despawn_internal(cx, holder);
 
-        if let Some(pos) = borrow_ref!(cx, EventCurrentPointerPos).0 {
+        if let Some(pos) = refs!(cx, EventCurrentPointerPos).0 {
             EventStore::inject_pointer_move(cx, pos);
         }
 

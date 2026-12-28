@@ -4,7 +4,7 @@ use crate::{
     Context, DebugStore, Effects, Entity, MichiuTrace, MichiuUiError, OptionTraceExt, ReactEffects,
     ReactSignals, ReactSubscribers, SysTaskSender, with_context,
 };
-use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt};
+use michiu_view::{ViewMut, ViewRef, muts, prelude::ViewStoreExt, refs};
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{cell::Cell, marker::PhantomData};
@@ -94,14 +94,14 @@ impl<T: 'static> ReadSignal<T> {
         ACTIVE_EFFECT.with(|cell| {
             if let Some(active_effect_id) = cell.get() {
                 with_context(|cx| {
-                    if let Some(subs) = borrow_mut!(cx, ReactSubscribers).get_mut(self.id) {
+                    if let Some(subs) = muts!(cx, ReactSubscribers).get_mut(self.id) {
                         if !subs.contains(&active_effect_id) {
                             subs.push(active_effect_id);
                         }
                     } else {
                         let mut subs: SmallVec<[EffectId; 8]> = SmallVec::new();
                         subs.push(active_effect_id);
-                        borrow_mut!(cx, ReactSubscribers).insert(self.id, subs);
+                        muts!(cx, ReactSubscribers).insert(self.id, subs);
                     }
                 });
             }
@@ -115,19 +115,19 @@ impl<T: 'static> ReadSignal<T> {
         self.track();
 
         with_context(|cx| {
-            let any_val = borrow_ref!(cx, ReactSignals)
-                .unpack()
-                .get(self.id)
-                .unwrap_or_trace(None, &borrow_ref!(cx, DebugStore), || {
-                    MichiuUiError::SignalNotFound { id: self.id }
-                });
-            let val = any_val.downcast_ref::<T>().unwrap_or_trace(
+            let any_val = refs!(cx, ReactSignals).get(self.id).unwrap_or_trace(
                 None,
-                &borrow_ref!(cx, DebugStore),
-                || MichiuUiError::DowncastFailed {
-                    expected: std::any::type_name::<T>(),
-                },
+                refs!(cx, DebugStore),
+                || MichiuUiError::SignalNotFound { id: self.id },
             );
+            let val =
+                any_val
+                    .downcast_ref::<T>()
+                    .unwrap_or_trace(None, refs!(cx, DebugStore), || {
+                        MichiuUiError::DowncastFailed {
+                            expected: std::any::type_name::<T>(),
+                        }
+                    });
             f(val)
         })
     }
@@ -200,15 +200,14 @@ impl<T: Clone + 'static> ReadSignal<T> {
     #[must_use]
     pub fn get_untracked(&self) -> T {
         with_context(|cx| {
-            let any_val = borrow_ref!(cx, ReactSignals)
-                .unpack()
-                .get(self.id)
-                .unwrap_or_trace(None, &borrow_ref!(cx, DebugStore), || {
-                    MichiuUiError::SignalNotFound { id: self.id }
-                });
+            let any_val = refs!(cx, ReactSignals).get(self.id).unwrap_or_trace(
+                None,
+                refs!(cx, DebugStore),
+                || MichiuUiError::SignalNotFound { id: self.id },
+            );
             any_val.downcast_ref::<T>().cloned().unwrap_or_trace(
                 None,
-                &borrow_ref!(cx, DebugStore),
+                refs!(cx, DebugStore),
                 || MichiuUiError::DowncastFailed {
                     expected: std::any::type_name::<T>(),
                 },
@@ -371,7 +370,7 @@ impl<T: Send + 'static> WriteSignal<T> {
             }) = Box::new(new_value);
 
             // 依存しているエフェクトIDのリストをクローン
-            if let Some(subs) = borrow_ref!(cx, ReactSubscribers).get(self.id) {
+            if let Some(subs) = refs!(cx, ReactSubscribers).get(self.id) {
                 effects_to_run.clone_from(subs);
             }
         });
@@ -379,7 +378,7 @@ impl<T: Send + 'static> WriteSignal<T> {
         // 依存エフェクトを順次実行
         for effect_id in effects_to_run {
             // エフェクトがデスポーンされて消滅していない場合のみ実行する
-            let exists = with_context(|cx| borrow_ref!(cx, ReactEffects).contains_key(effect_id));
+            let exists = with_context(|cx| refs!(cx, ReactEffects).contains_key(effect_id));
             if exists {
                 execute_effect(effect_id);
             }
@@ -455,7 +454,7 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
         // 元のクロージャがまだ実行中（返却前）に、同一のエフェクトが再帰トリガーされたことを意味する
         let dummy = Effects(Box::new(move |cx| {
             #[cfg(feature = "trace-error")]
-            trace_error!(None, &borrow_ref!(cx, DebugStore), || MichiuTrace::Error {
+            trace_error!(None, refs!(cx, DebugStore), || MichiuTrace::Error {
                 detail: MichiuUiError::RecursiveEffectDetected { effect_id },
                 add: None,
             });
@@ -485,7 +484,7 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
         ACTIVE_EFFECT.with(|cell| cell.set(prev_effect));
 
         // プレースホルダがあった場所に元のクロージャを書き戻す
-        if let Some(slot) = borrow_mut!(cx, ReactEffects).get_mut(effect_id) {
+        if let Some(slot) = muts!(cx, ReactEffects).get_mut(effect_id) {
             *slot = effect_closure;
         }
     });
@@ -499,7 +498,7 @@ where
     F: FnMut(&mut Context) + 'static,
 {
     // SoA にクロージャを登録
-    let id = with_context(|cx| borrow_mut!(cx, ReactEffects).insert(Effects(Box::new(f))));
+    let id = with_context(|cx| muts!(cx, ReactEffects).insert(Effects(Box::new(f))));
     // 初回評価を実行し、同時にシグナルとの依存関係マップを自動構築する
     execute_effect(id);
     id

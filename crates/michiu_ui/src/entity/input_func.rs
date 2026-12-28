@@ -7,7 +7,7 @@ use crate::{
     VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
+use michiu_view::{ViewMut, ViewRef, muts, prelude::ViewStoreExt, refs, view_fn};
 use std::ops::Range;
 
 impl Entity {
@@ -125,7 +125,7 @@ impl Entity {
         if btn != MouseButton::Left || state != ElementState::Pressed {
             return;
         }
-        let Some(pointer_pos) = borrow_ref!(cx, EventCurrentPointerPos).0 else {
+        let Some(pointer_pos) = refs!(cx, EventCurrentPointerPos).0 else {
             return;
         };
 
@@ -137,11 +137,7 @@ impl Entity {
         });
         let text_size = ContentStore::text_size(e, &buffer, cx.borrow_ref());
 
-        let flex = borrow_ref!(cx, LayoutResolvedFlexes).unpack().find_or(
-            e,
-            &DEFAULT_FLEX,
-            &borrow_ref!(cx, DebugStore),
-        );
+        let flex = refs!(cx, LayoutResolvedFlexes).find_or(e, &DEFAULT_FLEX, refs!(cx, DebugStore));
 
         let local =
             geom.pressed_local_point(pointer_pos, flex.text_align, flex.align_items, text_size);
@@ -224,7 +220,7 @@ impl Entity {
     }
 
     fn handle_input_focus_gained(cx: &mut Context, e: Entity) {
-        if let Some(contents) = borrow_mut!(cx, ContInputs).find_mut(e) {
+        if let Some(contents) = muts!(cx, ContInputs).find_mut(e) {
             contents.is_selecting = false;
         }
         cx.mark_render_dirty(e);
@@ -684,8 +680,8 @@ impl Entity {
 
         // IME の未確定状態（未確定波線、変換フォーカス太線/細線）を TextSpan に自動マッピング
         if ime.composition_text.is_empty() {
-            borrow_mut!(cx, ContTextSpans).remove(e);
-            borrow_mut!(cx, TopoMasks)
+            muts!(cx, ContTextSpans).remove(e);
+            muts!(cx, TopoMasks)
                 .at_mut(e)
                 .unset(ComponentMask::STYLE_TEXT_SPANS);
         } else {
@@ -758,8 +754,8 @@ impl Entity {
                 }
             }
 
-            borrow_mut!(cx, ContTextSpans).insert(e, spans);
-            borrow_mut!(cx, TopoMasks)
+            muts!(cx, ContTextSpans).insert(e, spans);
+            muts!(cx, TopoMasks)
                 .at_mut(e)
                 .set(ComponentMask::STYLE_TEXT_SPANS);
         }
@@ -773,7 +769,7 @@ impl Entity {
         // シグナル更新やテーマ変更、親コンポーネントの再レンダリングによる
         // キャレット位置（selected_range）や Undo/Redo 履歴の末尾への強制初期化を防止
         // 既存の状態を検知した場合はデザイン設定のみを上書き
-        if let Some(existing) = borrow_mut!(cx, ContInputs).find_mut(self) {
+        if let Some(existing) = muts!(cx, ContInputs).find_mut(self) {
             Entity::sync_existing_input_properties(existing, c);
             // 早期リターンを抜ける前に、最新の文字列状態を SoA / DWrite 側へ即座に同期・反映
             cx.apply_input_update(self, InputOp::Init);
@@ -786,8 +782,8 @@ impl Entity {
         let current_len = current_text.byte_len();
         c.selected_range = current_len..current_len;
 
-        borrow_mut!(cx, ContInputs).insert(self, c);
-        borrow_mut!(cx, TopoMasks)
+        muts!(cx, ContInputs).insert(self, c);
+        muts!(cx, TopoMasks)
             .at_mut(self)
             .set(ComponentMask::COMP_INPUT_CONTENT | ComponentMask::COMP_TEXT_CONTENT);
 
@@ -838,7 +834,7 @@ impl Entity {
         });
 
         cx.create_entity_effect(self, EffectCategory::Text, move |cx| {
-            if let Some(contents) = borrow_mut!(cx, ContInputs).find(self) {
+            if let Some(contents) = muts!(cx, ContInputs).find(self) {
                 let _base_text_val = contents.text.0.get();
             }
             cx.apply_input_update(self, InputOp::TextEffect);

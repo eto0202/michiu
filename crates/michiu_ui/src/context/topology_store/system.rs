@@ -11,7 +11,7 @@ use crate::{
     TopologyStore, WindowIsResized, WindowLastSize, WindowStore, WindowVisibilityMargin,
     a11y::A11yInferenceTag,
 };
-use michiu_view::{ViewMut, ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
+use michiu_view::{ViewMut, ViewRef, muts, prelude::ViewStoreExt, refs, view_fn};
 use smallvec::SmallVec;
 
 #[cfg(feature = "trace-lifecycle")]
@@ -137,11 +137,11 @@ impl TopologyStore {
         new_child: Entity,
     ) {
         // Taffy ツリー側の同期（古いノードを外し、新しいノードをアタッチ）
-        let parent_node = *borrow_ref!(cx, LayoutTaffyNodes).at(parent);
-        let new_node = *borrow_ref!(cx, LayoutTaffyNodes).at(new_child);
-        borrow_mut!(cx, LayoutTaffyTree)
+        let parent_node = *refs!(cx, LayoutTaffyNodes).at(parent);
+        let new_node = *refs!(cx, LayoutTaffyNodes).at(new_child);
+        muts!(cx, LayoutTaffyTree)
             .add_child(parent_node, new_node)
-            .unwrap_or_trace(Some(parent), &borrow_ref!(cx, DebugStore));
+            .unwrap_or_trace(Some(parent), refs!(cx, DebugStore));
 
         TopologyStore::replace_child_node(parent, old_child, new_child, cx.borrow());
 
@@ -157,62 +157,62 @@ impl TopologyStore {
     #[inline]
     #[view_fn]
     pub(crate) fn despawn_internal(cx: &mut Context, e: Entity) {
-        if !borrow_ref!(cx, TopoEntities).contains_key(e) {
+        if !refs!(cx, TopoEntities).contains_key(e) {
             return;
         }
 
         // キャッシュクリアの遅延処理用にキューに記録
-        borrow_mut!(cx, TopoDespawnedQueue).push(e);
+        muts!(cx, TopoDespawnedQueue).push(e);
 
-        borrow_mut!(cx, TopoIsStructureDirty).0 = true;
-        borrow_mut!(cx, TopoIsSortDirty).0 = true;
+        muts!(cx, TopoIsStructureDirty).0 = true;
+        muts!(cx, TopoIsSortDirty).0 = true;
 
         // 親トポロジーおよび Taffy ツリーからのデタッチ
         // 自身がルート要素の場合親は None
-        if let Some(parent_id) = *borrow_ref!(cx, TopoParents).at(e) {
+        if let Some(parent_id) = *refs!(cx, TopoParents).at(e) {
             // 親も自分もレイアウトノードを持っている場合のみTaffyツリーからのデタッチ
-            if let Some(&parent_node) = borrow_ref!(cx, LayoutTaffyNodes).find(parent_id) {
-                let child_node = *borrow_ref!(cx, LayoutTaffyNodes).at(e); // 自分はあるはず
-                let taffy_children = borrow_mut!(cx, LayoutTaffyTree)
+            if let Some(&parent_node) = refs!(cx, LayoutTaffyNodes).find(parent_id) {
+                let child_node = *refs!(cx, LayoutTaffyNodes).at(e); // 自分はあるはず
+                let taffy_children = muts!(cx, LayoutTaffyTree)
                     .children(parent_node)
-                    .unwrap_or_trace(Some(parent_id), &borrow_ref!(cx, DebugStore));
+                    .unwrap_or_trace(Some(parent_id), refs!(cx, DebugStore));
                 if taffy_children.contains(&child_node) {
-                    borrow_mut!(cx, LayoutTaffyTree)
+                    muts!(cx, LayoutTaffyTree)
                         .remove_child(parent_node, child_node)
-                        .unwrap_or_trace(Some(parent_id), &borrow_ref!(cx, DebugStore));
+                        .unwrap_or_trace(Some(parent_id), refs!(cx, DebugStore));
                 }
             }
 
             // 親がまだ生きていれば外す
-            if let Some(parent_children) = borrow_mut!(cx, TopoChildren).find_mut(parent_id) {
+            if let Some(parent_children) = muts!(cx, TopoChildren).find_mut(parent_id) {
                 parent_children.retain(|x| *x != e);
             }
         }
 
         // Taffy ノード自体の削除
-        if let Some(node) = borrow_mut!(cx, LayoutTaffyNodes).remove(e) {
-            let _ = borrow_mut!(cx, LayoutTaffyTree).remove(node);
+        if let Some(node) = muts!(cx, LayoutTaffyNodes).remove(e) {
+            let _ = muts!(cx, LayoutTaffyTree).remove(node);
         }
 
         // 子要素を再帰的に削除
-        if let Some(children_list) = borrow_mut!(cx, TopoChildren).remove(e) {
+        if let Some(children_list) = muts!(cx, TopoChildren).remove(e) {
             for child_id in children_list {
                 TopologyStore::despawn_internal(cx, child_id);
             }
         }
 
         // 各ストアの SoA 配列から自分自身を一掃
-        borrow_mut!(cx, TopologyStore).despawn(e);
-        borrow_mut!(cx, StateStore).despawn(e);
-        borrow_mut!(cx, LayoutStore).despawn(e);
-        borrow_mut!(cx, RenderStore).despawn(e);
-        borrow_mut!(cx, OutputStore).despawn(e);
-        borrow_mut!(cx, ContentStore).despawn(e);
-        borrow_mut!(cx, EventStore).despawn(e);
-        borrow_mut!(cx, ReactiveStore).despawn(e);
-        borrow_mut!(cx, WindowStore).despawn(e);
-        borrow_mut!(cx, SystemStore).despawn(e);
-        borrow_mut!(cx, A11yStore).despawn(e);
+        muts!(cx, TopologyStore).despawn(e);
+        muts!(cx, StateStore).despawn(e);
+        muts!(cx, LayoutStore).despawn(e);
+        muts!(cx, RenderStore).despawn(e);
+        muts!(cx, OutputStore).despawn(e);
+        muts!(cx, ContentStore).despawn(e);
+        muts!(cx, EventStore).despawn(e);
+        muts!(cx, ReactiveStore).despawn(e);
+        muts!(cx, WindowStore).despawn(e);
+        muts!(cx, SystemStore).despawn(e);
+        muts!(cx, A11yStore).despawn(e);
     }
 
     /// セッションのクリーンアップを実行
@@ -221,22 +221,21 @@ impl TopologyStore {
     #[view_fn]
     pub(crate) fn end_session(cx: &mut Context, start_marker: usize) {
         // start_marker 以降に生成された要素をスキャン
-        let spawned_in_session: Vec<Entity> = borrow_mut!(cx, TopoSessionSpawns)
-            .drain(start_marker..)
-            .collect();
+        let spawned_in_session: Vec<Entity> =
+            muts!(cx, TopoSessionSpawns).drain(start_marker..).collect();
 
         for e in spawned_in_session {
             // 親が存在しない
-            let has_no_parent = borrow_ref!(cx, TopoParents).at(e).is_none();
+            let has_no_parent = refs!(cx, TopoParents).at(e).is_none();
             // ルート要素としても登録されていない
-            let is_not_root = !borrow_ref!(cx, TopoSessionRoots).contains(&e);
+            let is_not_root = !refs!(cx, TopoSessionRoots).contains(&e);
 
             if has_no_parent && is_not_root {
                 TopologyStore::despawn_internal(cx, e);
             }
         }
         // ルートリストをクリア
-        borrow_mut!(cx, TopoSessionRoots).clear();
+        muts!(cx, TopoSessionRoots).clear();
     }
 
     /// 親トポロジーから子要素をデタッチする
@@ -993,6 +992,43 @@ impl TopologyStore {
         let (reg, dfs) = deps.unpack();
         reg.query_descendants_of_type::<T>(parent, dfs)
     }
+
+    #[inline]
+    pub(crate) fn has_mask(e: Entity, flag: u128, deps: ViewRef<TopoMasks>) -> bool {
+        deps.find(e).is_some_and(|f| f.has(flag))
+    }
+
+    #[inline]
+    pub(crate) fn set_mask(
+        e: Entity,
+        flag: u128,
+        mut masks: ViewMut<TopoMasks>,
+        debug: ViewRef<DebugStore>,
+    ) {
+        masks
+            .find_mut(e)
+            .unwrap_or_trace(Some(e), &debug, || MichiuUiError::ComponentNotFound {
+                e,
+                component: "TopoMasks",
+            })
+            .set(flag);
+    }
+
+    #[inline]
+    pub(crate) fn unset_mask(
+        e: Entity,
+        flag: u128,
+        mut masks: ViewMut<TopoMasks>,
+        debug: ViewRef<DebugStore>,
+    ) {
+        masks
+            .find_mut(e)
+            .unwrap_or_trace(Some(e), &debug, || MichiuUiError::ComponentNotFound {
+                e,
+                component: "TopoMasks",
+            })
+            .unset(flag);
+    }
 }
 
 impl Context {
@@ -1039,5 +1075,22 @@ impl Context {
     #[inline]
     pub(crate) fn despawn_internal(&mut self, e: Entity) {
         TopologyStore::despawn_internal(self, e);
+    }
+
+    #[inline]
+    pub(crate) fn has_mask(&self, e: Entity, flag: u128) -> bool {
+        TopologyStore::has_mask(e, flag, self.borrow_ref())
+    }
+
+    #[inline]
+    pub(crate) fn set_mask(&mut self, e: Entity, flag: u128) {
+        let (masks, debug) = self.borrow();
+        TopologyStore::set_mask(e, flag, masks, debug);
+    }
+
+    #[inline]
+    pub(crate) fn unset_mask(&mut self, e: Entity, flag: u128) {
+        let (masks, debug) = self.borrow();
+        TopologyStore::unset_mask(e, flag, masks, debug);
     }
 }

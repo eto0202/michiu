@@ -232,3 +232,17 @@ macro_rules! borrow_mut {
         $crate::__private::ViewStoreExt::borrow_mut::<$T, _>($store)
     };
 }
+
+#[macro_export]
+macro_rules! refs {
+    ($store:expr, $T:ty) => {
+        $crate::borrow_ref!($store, $T).unpack()
+    };
+}
+
+#[macro_export]
+macro_rules! muts {
+    ($store:expr, $T:ty) => {
+        $crate::borrow_mut!($store, $T).unpack()
+    };
+}

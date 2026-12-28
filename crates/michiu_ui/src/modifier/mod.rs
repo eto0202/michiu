@@ -1,5 +1,3 @@
-use michiu_view::{borrow_mut, borrow_ref};
-
 use crate::{
     AlignContent, AlignItems, AlignSelf, AnimationCurve, Backdrop, BasicLayout, BorderAlignment,
     BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, Context,
@@ -13,6 +11,7 @@ use crate::{
     Size, TargetStyle, TextAlign, Transform, Transition, UserSelect, Val, VisualProperty, auto,
     content_, fill, fit, max_content, min_content, pct,
 };
+use michiu_view::{muts, refs};
 use std::{sync::Arc, time::Duration};
 
 // スレッド安全な動的クロージャをサポートする `ModValue` の定義
@@ -450,7 +449,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
                             v.style = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -480,7 +479,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
                             v.style.width = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -512,7 +511,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
                             v.style.display = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -572,7 +571,7 @@ impl Modifier {
                 inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
                     if target == ModTarget::Base {
                         let val = getter();
-                        if let Some(v) = borrow_mut!(cx, ScrollbarStyles).find_mut(id) {
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
                             v.style.mode = val;
                         }
                         cx.mark_layout_dirty(id);
@@ -5181,7 +5180,7 @@ impl Modifier {
                     if target == ModTarget::Base {
                         let m = get_m();
                         let u = get_u();
-                        borrow_mut!(cx, DndDragProperties).insert(
+                        muts!(cx, DndDragProperties).insert(
                             id,
                             DndDragProperty {
                                 placeholder_parent: DndDragPlaceholderParent::Root,
@@ -5251,7 +5250,7 @@ impl Modifier {
                         let p = get_p();
                         let m = get_m();
                         let u = get_u();
-                        borrow_mut!(cx, DndDragProperties).insert(
+                        muts!(cx, DndDragProperties).insert(
                             id,
                             DndDragProperty {
                                 placeholder_parent: DndDragPlaceholderParent::Custom(p),
@@ -5308,7 +5307,7 @@ impl Modifier {
                     if target == ModTarget::Base {
                         let t = get_t();
                         let m = get_m();
-                        borrow_mut!(cx, DndDropProperties).insert(
+                        muts!(cx, DndDropProperties).insert(
                             id,
                             DndDropProperty {
                                 target: t,
@@ -6143,12 +6142,12 @@ impl Modifier {
                     .push(Arc::new(move |cx, id, _parent_target| {
                         let val = getter();
 
-                        if !borrow_ref!(cx,RenderInteractions).contains_key(id) {
-                            borrow_mut!(cx,RenderInteractions)
+                        if !refs!(cx,RenderInteractions).contains_key(id) {
+                            muts!(cx,RenderInteractions)
                                 .insert(id, InteractionStyles::default());
                         }
                         // 上で入れたばっかなので Some のはず
-                        let styles = borrow_mut!(cx,RenderInteractions).unpack().at_mut(id);
+                        let styles = muts!(cx,RenderInteractions).at_mut(id);
 
                         // 動的に解決されたスタイルを対応する疑似フィールドへ上書きマウント
                         match target {

@@ -145,7 +145,6 @@ pub use content_store::*;
 pub use debug_store::*;
 pub use event_store::*;
 pub use layout_store::*;
-use michiu_view::{ViewStore, borrow_ref, prelude::ViewStoreExt};
 pub use output_store::*;
 pub use pipeline::*;
 pub use reactive_store::*;
@@ -164,6 +163,7 @@ use crate::{
     RendererView, SysTextEngine, VisualProperty, WriteSignal, a11y::A11yInferenceTag, bind_context,
     flush_trace, handle_on_click,
 };
+use michiu_view::{ViewStore, muts, prelude::ViewStoreExt, refs};
 use std::{borrow::Cow, sync::Arc};
 use windows::Win32::Foundation::HWND;
 
@@ -435,7 +435,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn with_visibility_margin(mut self, m: LayoutSize) -> Self {
-        self.window.win_visibility_margin.0 = Some(m);
+        muts!(&mut self, WindowVisibilityMargin).0 = Some(m);
         self
     }
 
@@ -444,15 +444,14 @@ impl Context {
     /// For details, see [`with_visibility_margin`](Self::with_visibility_margin).
     #[inline]
     pub fn set_visibility_margin(&mut self, m: LayoutSize) {
-        self.window.win_visibility_margin.0 = Some(m);
+        muts!(self, WindowVisibilityMargin).0 = Some(m);
     }
 
     /// Retrieves the parent entity of the specified entity.
     #[track_caller]
     #[inline]
     pub fn parent(&self, e: Entity) -> Option<Entity> {
-        self.topology
-            .topo_parents
+        refs!(self, TopoParents)
             .find(e)
             .and_then(|f| f.map(Entity::from))
     }
@@ -460,54 +459,55 @@ impl Context {
     /// Get the list of handles for the child entities.
     #[inline]
     pub fn children_list(&self, e: Entity) -> impl Iterator<Item = Entity> + '_ {
-        let list = self.topology.topo_children.find(e);
+        let list = refs!(self, TopoChildren).find(e);
         list.into_iter().flatten().copied()
     }
 
     #[inline]
     pub fn active_entities(&self) -> &TopoActiveEntities {
-        &self.topology.topo_active_entities
+        refs!(self, TopoActiveEntities)
     }
     #[inline]
     pub fn layout_dirty_entities(&self) -> &LayoutDirtyEntities {
-        &self.layouts.lay_dirty_entities
+        refs!(self, LayoutDirtyEntities)
     }
     #[inline]
     pub fn render_dirty_entities(&self) -> &RenderDirtyEntities {
-        &self.renders.rnd_dirty_entities
+        refs!(self, RenderDirtyEntities)
     }
 
     /// Retrieves the total number of active entities on the screen.
     #[inline]
     pub fn active_entities_len(&self) -> usize {
-        self.topology.topo_active_entities.len()
+        refs!(self, TopoActiveEntities).len()
     }
     #[inline]
     pub fn layout_dirty_entities_len(&self) -> usize {
-        self.layouts.lay_dirty_entities.len()
+        refs!(self, LayoutDirtyEntities).len()
     }
     #[inline]
     pub fn render_dirty_entities_len(&self) -> usize {
-        self.renders.rnd_dirty_entities.len()
+        refs!(self, RenderDirtyEntities).len()
     }
 
     /// Get the [`BasicLayout`] currently set for the specified entity.
     #[inline]
     #[must_use]
     pub fn try_basic_layout(&self, e: Entity) -> Option<&BasicLayout> {
-        self.layouts.lay_basic.find(e)
+        refs!(self, LayoutBasics).find(e)
     }
 
     /// Get the [`BasicLayout`] currently set for the specified entity.
     #[inline]
     #[must_use]
     pub fn basic_layout(&self, e: Entity) -> &BasicLayout {
-        self.layouts
-            .lay_basic
+        refs!(self, LayoutBasics)
             .find(e)
-            .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
-                e,
-                component: "LayoutBasics",
+            .unwrap_or_trace(Some(e), refs!(self, DebugStore), || {
+                MichiuUiError::ComponentNotFound {
+                    e,
+                    component: "LayoutBasics",
+                }
             })
     }
 
@@ -515,19 +515,20 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn try_flex_layout(&self, e: Entity) -> Option<&FlexLayout> {
-        self.layouts.lay_flex.find(e)
+        refs!(self, LayoutFlexes).find(e)
     }
 
     /// Get the [`FlexLayout`] currently set for the specified entity.
     #[inline]
     #[must_use]
     pub fn flex_layout(&self, e: Entity) -> &FlexLayout {
-        self.layouts
-            .lay_flex
+        refs!(self, LayoutFlexes)
             .find(e)
-            .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
-                e,
-                component: "LayoutFlexes",
+            .unwrap_or_trace(Some(e), refs!(self, DebugStore), || {
+                MichiuUiError::ComponentNotFound {
+                    e,
+                    component: "LayoutFlexes",
+                }
             })
     }
 
@@ -535,109 +536,89 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn try_visual_property(&self, e: Entity) -> Option<&VisualProperty> {
-        self.renders.rnd_visual.find(e)
+        refs!(self, RenderVisuals).find(e)
     }
 
     /// Get the [`VisualProperty`] currently set for the specified entity.
     #[inline]
     #[must_use]
     pub fn visual_property(&self, e: Entity) -> &VisualProperty {
-        self.renders
-            .rnd_visual
+        refs!(self, RenderVisuals)
             .find(e)
-            .unwrap_or_trace(Some(e), &self.debug, || MichiuUiError::ComponentNotFound {
-                e,
-                component: "RenderVisuals",
+            .unwrap_or_trace(Some(e), refs!(self, DebugStore), || {
+                MichiuUiError::ComponentNotFound {
+                    e,
+                    component: "RenderVisuals",
+                }
             })
     }
 
     /// Sets whether the window has been resized.
     #[inline]
     pub fn set_window_resized(&mut self, resized: bool) {
-        self.window.win_is_resized.0 = resized;
+        muts!(self, WindowIsResized).0 = resized;
     }
 
     /// Determines whether the specified entity is currently being hovered over.
     #[track_caller]
     #[inline]
     pub fn is_hovered(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_HOVERED)
+        self.has_mask(e, ComponentMask::STATE_HOVERED)
     }
 
     /// Determine if the specified entity currently has focus.
     #[track_caller]
     #[inline]
     pub fn is_focused(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_FOCUSED)
+        self.has_mask(e, ComponentMask::STATE_FOCUSED)
     }
 
     /// Determine if the specified entity is currently pressed.
     #[track_caller]
     #[inline]
     pub fn is_pressed(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_PRESSED)
+        self.has_mask(e, ComponentMask::STATE_PRESSED)
     }
 
     /// Determine if the specified entity is currently disabled.
     #[track_caller]
     #[inline]
     pub fn is_disabled(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_DISABLED)
+        self.has_mask(e, ComponentMask::STATE_DISABLED)
     }
 
     /// Determine if the specified entity is currently actived.
     #[track_caller]
     #[inline]
     pub fn is_actived(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_ACTIVED)
+        self.has_mask(e, ComponentMask::STATE_ACTIVED)
     }
 
     /// Determine if the specified entity is currently selected.
     #[track_caller]
     #[inline]
     pub fn is_selected(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_SELECTED)
+        self.has_mask(e, ComponentMask::STATE_SELECTED)
     }
 
     /// Determine if the specified entity is currently dragged.
     #[track_caller]
     #[inline]
     pub fn is_dragged(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
-            .at(e)
-            .has(ComponentMask::STATE_DRAGGED)
+        self.has_mask(e, ComponentMask::STATE_DRAGGED)
     }
 
     /// Determine if there is a redraw request (for entities marked as dirty).
     #[inline]
     pub fn has_dirty(&self) -> bool {
-        !self.renders.rnd_dirty_entities.is_empty()
-            || !self.layouts.lay_dirty_entities.is_empty()
-            || self.topology.topo_is_structure_dirty.0
+        !refs!(self, RenderDirtyEntities).is_empty()
+            || !refs!(self, LayoutDirtyEntities).is_empty()
+            || refs!(self, TopoIsStructureDirty).0
     }
 
     #[inline]
     pub fn has_pending_events(&self) -> bool {
-        !self.events.evt_pending_actions.is_empty()
+        !refs!(self, EventPendingActions).is_empty()
     }
 
     /// Gets the entity currently executing the event handler.
@@ -651,7 +632,9 @@ impl Context {
     #[inline]
     pub fn current(&self) -> Entity {
         self.try_current()
-            .unwrap_or_trace(None, &self.debug, || MichiuUiError::NoActiveEntity)
+            .unwrap_or_trace(None, refs!(self, DebugStore), || {
+                MichiuUiError::NoActiveEntity
+            })
     }
 
     /// Mark the specified entity as drity, causing it to redraw and re-render.
@@ -726,82 +709,67 @@ impl Context {
     /// Get the absolute coordinates of the specified entity on the screen.
     #[inline]
     pub fn rect(&self, e: Entity) -> LayoutRect {
-        self.outputs.out_rects.find_or_default(e, &self.debug)
+        refs!(self, OutRects).find_or_default(e, refs!(self, DebugStore))
     }
 
     /// Get the absolute coordinates of the specified entity on the screen.
     #[inline]
     pub fn try_rect(&self, e: Entity) -> Option<LayoutRect> {
-        self.outputs.out_rects.find(e).copied()
+        refs!(self, OutRects).find(e).copied()
     }
 
     #[inline]
     pub fn prev_rect(&self, e: Entity) -> LayoutRect {
-        self.outputs.out_prev_rects.find_or_default(e, &self.debug)
+        refs!(self, OutPrevRects).find_or_default(e, refs!(self, DebugStore))
     }
 
     #[inline]
     pub fn try_prev_rect(&self, e: Entity) -> Option<LayoutRect> {
-        self.outputs.out_prev_rects.find(e).copied()
+        refs!(self, OutPrevRects).find(e).copied()
     }
 
     /// Get the on-screen clipping boundary of the specified entity.
     #[inline]
     pub fn clip_rect(&self, e: Entity) -> LayoutRect {
-        self.outputs.out_clip_rects.find_or_default(e, &self.debug)
+        refs!(self, OutClipRects).find_or_default(e, refs!(self, DebugStore))
     }
 
     /// Get the on-screen clipping boundary of the specified entity.
     #[inline]
     pub fn try_clip_rect(&self, e: Entity) -> Option<LayoutRect> {
-        self.outputs.out_clip_rects.find(e).copied()
+        refs!(self, OutClipRects).find(e).copied()
     }
 
     /// Get the on-screen clipping boundary of the specified entity.
     #[inline]
     pub fn prev_clip_rect(&self, e: Entity) -> LayoutRect {
-        self.outputs.out_clip_rects.find_or_default(e, &self.debug)
+        refs!(self, OutPrevClipRects).find_or_default(e, refs!(self, DebugStore))
     }
 
     /// Get the on-screen clipping boundary of the specified entity.
     #[inline]
     pub fn try_prev_clip_rect(&self, e: Entity) -> Option<LayoutRect> {
-        self.outputs.out_prev_clip_rects.find(e).copied()
+        refs!(self, OutPrevClipRects).find(e).copied()
     }
 
     #[inline]
     pub fn target_backdrop(&self) -> Backdrop {
-        let root =
-            self.topology
-                .topo_active_entities
-                .first()
-                .unwrap_or_trace(None, &self.debug, || MichiuUiError::RootEntityNotFound);
-        let visual_prop =
-            self.renders
-                .rnd_visual
-                .find(*root)
-                .unwrap_or_trace(Some(*root), &self.debug, || {
-                    MichiuUiError::ComponentNotFound {
-                        e: *root,
-                        component: "rnd_visual",
-                    }
-                });
-        visual_prop.backdrop
+        let root = self.find_root();
+        self.visual_property(root).backdrop
     }
 
     #[inline]
     pub fn try_target_backdrop(&self) -> Option<Backdrop> {
-        let root_id = self.topology.topo_active_entities.first()?;
-        let visual_prop = self.renders.rnd_visual.find(*root_id)?;
-        Some(visual_prop.backdrop)
+        let root = self.try_find_root()?;
+        let visual = self.try_visual_property(root)?;
+        Some(visual.backdrop)
     }
 
     #[inline]
     pub fn external_textures(&self) -> Vec<(Entity, Arc<dyn ExternalTexture + 'static>)> {
-        self.contents
-            .cont_external_textures
+        refs!(self, ContExternalTextures)
             .iter()
-            .map(|(entity, texture)| (entity, texture.clone()))
+            .map(|(e, t)| (e, t.clone()))
             .collect()
     }
 
@@ -811,46 +779,38 @@ impl Context {
         e: Entity,
         static_tex: Arc<dyn ExternalTexture + 'static>,
     ) {
-        self.contents.cont_external_textures.insert(e, static_tex);
-        self.topology
-            .topo_active_masks
-            .at_mut(e)
-            .set(ComponentMask::COMP_EXTERNAL_TEXTURE_CONTENT);
-        self.renders.rnd_active_external_visual.remove(&e);
+        self.set_mask(e, ComponentMask::COMP_EXTERNAL_TEXTURE_CONTENT);
+        muts!(self, ContExternalTextures).insert(e, static_tex);
+        muts!(self, RenderActiveExternalVisuals).remove(&e);
     }
 
     #[inline]
     pub fn unset_external_textures(&mut self, e: Entity) {
-        self.topology
-            .topo_active_masks
-            .at_mut(e)
-            .unset(ComponentMask::COMP_EXTERNAL_TEXTURE_CONTENT);
-        self.renders.rnd_active_external_visual.insert(e);
-        self.contents.cont_external_textures.remove(e);
+        self.unset_mask(e, ComponentMask::COMP_EXTERNAL_TEXTURE_CONTENT);
+        muts!(self, ContExternalTextures).remove(e);
+        muts!(self, RenderActiveExternalVisuals).insert(e);
     }
 
     #[inline]
     pub fn has_external_visual(&self, e: Entity) -> bool {
-        self.topology
-            .topo_active_masks
+        refs!(self, TopoMasks)
             .find(e)
             .is_some_and(ComponentMask::has_external_visual_content)
     }
 
     #[inline]
     pub fn external_visual(&self, e: Entity) -> Option<Arc<dyn ExternalVisual>> {
-        self.contents.cont_external_visual.find(e).cloned()
+        refs!(self, ContExternalVisuals).find(e).cloned()
     }
 
     #[inline]
     pub fn external_visual_despawned_queue(&self) -> Vec<Entity> {
-        self.topology.topo_despawned_queue.iter().copied().collect()
+        refs!(self, TopoDespawnedQueue).iter().copied().collect()
     }
 
     #[inline]
     pub fn external_visual_entries(&self) -> Vec<(Entity, Arc<dyn ExternalVisual + 'static>)> {
-        self.contents
-            .cont_external_visual
+        refs!(self, ContExternalVisuals)
             .iter()
             .map(|(id, v)| (id, Arc::clone(v)))
             .collect()
@@ -872,11 +832,11 @@ impl Context {
     #[inline]
     pub fn intersects_rect_with_margin(
         &self,
-        id: Entity,
+        e: Entity,
         target: Entity,
         margin: LayoutSize,
     ) -> bool {
-        OutputStore::intersects_rect(id, target, Some(margin).into(), self.borrow_ref())
+        OutputStore::intersects_rect(e, target, Some(margin).into(), self.borrow_ref())
     }
 
     /// Whether the visible area of the specified `Entity` (`target`) overlaps with the window area, even partially.
@@ -895,7 +855,7 @@ impl Context {
     #[inline]
     #[must_use]
     pub fn scroll_offset(&self, e: Entity) -> Option<LayoutPoint> {
-        self.states.scroll.sc_offsets.find(e).copied()
+        refs!(self, ScrollOffsets).find(e).copied()
     }
 
     /// Moves relative to the current scroll position.
@@ -908,7 +868,7 @@ impl Context {
     /// Get the cut text
     #[inline]
     pub fn cut_text(&self) -> Option<Cow<'_, str>> {
-        self.contents.cont_cut_text.0.clone().map(|f| f.0)
+        refs!(self, ContCutText).0.clone().map(|f| f.0)
     }
 
     /// Generates signals directly from the `Context`.
@@ -970,7 +930,7 @@ impl Context {
     pub fn use_w_provided<T: Send + 'static>(&mut self) -> WriteSignal<T> {
         let e = ReactiveStore::resolve_entity_effect(self.borrow()).unwrap_or_trace(
             None,
-            &self.debug,
+            refs!(self, DebugStore),
             || MichiuUiError::ScopeViolation {
                 caller: "use_w_provided",
             },
@@ -978,7 +938,7 @@ impl Context {
 
         ReactiveStore::use_w_provided_from::<T>(e, self.borrow()).unwrap_or_trace(
             Some(e),
-            &self.debug,
+            refs!(self, DebugStore),
             || MichiuUiError::EntityNotFound { e },
         )
     }
@@ -999,7 +959,7 @@ impl Context {
     pub fn use_r_provided<T: 'static>(&mut self) -> ReadSignal<T> {
         let e = ReactiveStore::resolve_entity_effect(self.borrow()).unwrap_or_trace(
             None,
-            &self.debug,
+            refs!(self, DebugStore),
             || MichiuUiError::ScopeViolation {
                 caller: "use_r_provided",
             },
@@ -1007,7 +967,7 @@ impl Context {
 
         ReactiveStore::use_r_provided_from::<T>(e, self.borrow()).unwrap_or_trace(
             Some(e),
-            &self.debug,
+            refs!(self, DebugStore),
             || MichiuUiError::EntityNotFound { e },
         )
     }
@@ -1213,7 +1173,7 @@ impl Context {
     where
         F: Fn() + Send + Sync + 'static,
     {
-        self.system.sys_task_sender.waker = Some(Arc::new(f));
+        muts!(self, SysTaskSender).waker = Some(Arc::new(f));
     }
 
     /// This function is called at the start of each frame in the main thread,
@@ -1223,7 +1183,7 @@ impl Context {
     pub fn process_main_thread_tasks(&mut self) {
         let _context_guard = bind_context(self);
         // キューに溜まっているクロージャをすべてメインスレッドのコンテキスト上で実行
-        while let Ok(task) = self.system.sys_task_receiver.try_recv() {
+        while let Ok(task) = refs!(self, SysTaskReceiver).try_recv() {
             task(self);
         }
     }
@@ -1232,33 +1192,33 @@ impl Context {
     #[inline]
     pub fn interacted_entity(&self, state: InteractionState) -> Option<Entity> {
         match state {
-            InteractionState::Hovered => self.events.evt_interaction_states.hovered,
-            InteractionState::Focused => self.events.evt_interaction_states.focused,
-            InteractionState::Pressed => self.events.evt_interaction_states.pressed,
-            InteractionState::Dragged => self.events.evt_interaction_states.dragged,
+            InteractionState::Hovered => self.hovered_entity(),
+            InteractionState::Focused => self.focused_entity(),
+            InteractionState::Pressed => self.pressed_entity(),
+            InteractionState::Dragged => self.dragged_entity(),
         }
     }
     #[inline]
     pub fn hovered_entity(&self) -> Option<Entity> {
-        self.events.evt_interaction_states.hovered
+        refs!(self, EventInteractionStates).hovered
     }
     #[inline]
     pub fn pressed_entity(&self) -> Option<Entity> {
-        self.events.evt_interaction_states.pressed
+        refs!(self, EventInteractionStates).pressed
     }
     #[inline]
     pub fn focused_entity(&self) -> Option<Entity> {
-        self.events.evt_interaction_states.focused
+        refs!(self, EventInteractionStates).focused
     }
     #[inline]
     pub fn dragged_entity(&self) -> Option<Entity> {
-        self.events.evt_interaction_states.dragged
+        refs!(self, EventInteractionStates).dragged
     }
 
     /// Programmatically click the specified entity.
     #[inline]
     pub fn trigger_entity_click(&mut self, e: Entity) {
-        if !self.topology.topo_entities.contains_key(e) || self.is_disabled(e) {
+        if !refs!(self, TopoEntities).contains_key(e) || self.is_disabled(e) {
             return;
         }
         handle_on_click(self, e);
@@ -1277,17 +1237,17 @@ impl Context {
 
     #[inline]
     pub fn scroll_into_view(&mut self, req: FocusScrollRequest) {
-        self.states.focus.focus_pending_scroll_into_view.0 = Some(req);
+        muts!(self, FocusCurrentScrollReq).0 = Some(req);
     }
 
     #[inline]
     pub fn text_engine(&self) -> &SysTextEngine {
-        &self.system.sys_text_engine
+        refs!(self, SysTextEngine)
     }
 
     #[inline]
     pub fn load_font_data(&mut self, data: Vec<u8>) {
-        self.system.sys_text_engine.db_mut().load_font_data(data);
+        muts!(self, SysTextEngine).db_mut().load_font_data(data);
     }
 
     #[inline]
@@ -1296,7 +1256,7 @@ impl Context {
     where
         P: AsRef<std::path::Path>,
     {
-        self.system.sys_text_engine.db_mut().load_font_file(path)
+        muts!(self, SysTextEngine).db_mut().load_font_file(path)
     }
 
     #[inline]
@@ -1304,7 +1264,7 @@ impl Context {
     where
         P: AsRef<std::path::Path>,
     {
-        self.system.sys_text_engine.db_mut().load_fonts_dir(path);
+        muts!(self, SysTextEngine).db_mut().load_fonts_dir(path);
     }
 
     #[inline]
@@ -1312,8 +1272,7 @@ impl Context {
     where
         S: Into<String>,
     {
-        self.system
-            .sys_text_engine
+        muts!(self, SysTextEngine)
             .db_mut()
             .set_sans_serif_family(family);
     }
@@ -1323,10 +1282,7 @@ impl Context {
     where
         S: Into<String>,
     {
-        self.system
-            .sys_text_engine
-            .db_mut()
-            .set_serif_family(family);
+        muts!(self, SysTextEngine).db_mut().set_serif_family(family);
     }
 
     #[inline]
@@ -1334,8 +1290,7 @@ impl Context {
     where
         S: Into<String>,
     {
-        self.system
-            .sys_text_engine
+        muts!(self, SysTextEngine)
             .db_mut()
             .set_monospace_family(family);
     }
@@ -1345,8 +1300,7 @@ impl Context {
     where
         S: Into<String>,
     {
-        self.system
-            .sys_text_engine
+        muts!(self, SysTextEngine)
             .db_mut()
             .set_cursive_family(family);
     }
@@ -1356,8 +1310,7 @@ impl Context {
     where
         S: Into<String>,
     {
-        self.system
-            .sys_text_engine
+        muts!(self, SysTextEngine)
             .db_mut()
             .set_fantasy_family(family);
     }
@@ -1372,10 +1325,10 @@ impl Context {
     #[inline]
     pub fn interaction_states(&mut self, e: Entity, interaction: InteractionState) {
         match interaction {
-            InteractionState::Hovered => self.events.evt_interaction_states.hovered = Some(e),
-            InteractionState::Focused => self.events.evt_interaction_states.focused = Some(e),
-            InteractionState::Pressed => self.events.evt_interaction_states.pressed = Some(e),
-            InteractionState::Dragged => self.events.evt_interaction_states.dragged = Some(e),
+            InteractionState::Hovered => muts!(self, EventInteractionStates).hovered = Some(e),
+            InteractionState::Focused => muts!(self, EventInteractionStates).focused = Some(e),
+            InteractionState::Pressed => muts!(self, EventInteractionStates).pressed = Some(e),
+            InteractionState::Dragged => muts!(self, EventInteractionStates).dragged = Some(e),
         }
     }
 
@@ -1400,13 +1353,13 @@ impl Context {
     /// Whether the window is currently being resized
     #[inline]
     pub fn window_is_resized(&self) -> bool {
-        self.window.win_is_resized.0
+        refs!(self, WindowIsResized).0
     }
 
     /// Retrieves the final window size.
     #[inline]
     pub fn window_last_size(&self) -> Option<LayoutSize> {
-        self.window.win_last_size.0
+        refs!(self, WindowLastSize).0
     }
 
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
@@ -1418,15 +1371,17 @@ impl Context {
     /// Resolves and returns the `Entity` of the top-level root entity within the window.
     #[inline]
     pub fn find_root(&self) -> Entity {
-        let debug = borrow_ref!(self, DebugStore);
-        TopologyStore::find_root(self.borrow_ref())
-            .unwrap_or_trace(None, &debug, || MichiuUiError::RootEntityNotFound)
+        TopologyStore::find_root(self.borrow_ref()).unwrap_or_trace(
+            None,
+            refs!(self, DebugStore),
+            || MichiuUiError::RootEntityNotFound,
+        )
     }
 
     /// Retrieves the coordinates of the current pointer.
     #[inline]
     pub fn pointer_position(&self) -> Option<LayoutPoint> {
-        self.events.evt_current_pointer_position.0
+        refs!(self, EventCurrentPointerPos).0
     }
 
     /// Retrieves the first valid entity found at the specified coordinates.
@@ -1466,8 +1421,7 @@ impl Context {
 
     #[inline]
     pub fn has_active_transform(&self, e: Entity) -> bool {
-        self.renders
-            .rnd_active_transitions
+        refs!(self, RenderActiveTransitions)
             .find(e)
             .is_some_and(|list| {
                 list.iter()
@@ -1477,8 +1431,7 @@ impl Context {
 
     #[inline]
     pub fn is_entity_transitioning(&self, e: Entity) -> bool {
-        self.renders
-            .rnd_active_transitions
+        refs!(self, RenderActiveTransitions)
             .find(e)
             .is_some_and(|list| {
                 list.iter().any(|t| {
@@ -1488,9 +1441,7 @@ impl Context {
                         || t.property_list == PropertyList::Transform
                 })
             })
-            || self
-                .renders
-                .rnd_active_animations
+            || refs!(self, RenderActiveAnimations)
                 .find(e)
                 .is_some_and(|list| {
                     list.iter().any(|a| {

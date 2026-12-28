@@ -5,7 +5,7 @@ use crate::{
     RenderVisuals, SystemStore, TextEditStore, TopoEntities, TopoMasks, TopoParents,
     WindowLastSize, WindowVisibilityMargin, handle_on_blur, handle_on_focus,
 };
-use michiu_view::{ViewRef, borrow_mut, borrow_ref, prelude::ViewStoreExt, view_fn};
+use michiu_view::{ViewRef, muts, prelude::ViewStoreExt, refs, view_fn};
 
 impl FocusStore {
     /// 指定要素またはその親階層において、フォーカスの略奪を防止すべきか判定
@@ -33,7 +33,7 @@ impl FocusStore {
                 return true;
             }
 
-            current = *borrow_ref!(cx, TopoParents).at(cur);
+            current = *refs!(cx, TopoParents).at(cur);
         }
         false
     }
@@ -81,17 +81,16 @@ impl FocusStore {
         options: FocusOptions,
     ) {
         // すでに同一要素にフォーカスがある場合
-        if borrow_ref!(cx, EventInteractionStates).focused == Some(e) {
+        if refs!(cx, EventInteractionStates).focused == Some(e) {
             FocusStore::set_focused_by_trigger(cx, e, true, trigger);
             // 同一要素でもプログラムや明示指定で画面内に持ってくる場合はリクエストを積む
             if options.scroll_into_view {
-                borrow_mut!(cx, FocusCurrentScrollReq).0 =
-                    Some(FocusScrollRequest::new(e).margin(8.0));
+                muts!(cx, FocusCurrentScrollReq).0 = Some(FocusScrollRequest::new(e).margin(8.0));
             }
             return;
         }
 
-        if let Some(old_focus) = borrow_ref!(cx, EventInteractionStates).focused {
+        if let Some(old_focus) = refs!(cx, EventInteractionStates).focused {
             FocusStore::set_focused_by_trigger(cx, old_focus, false, trigger);
 
             // 古いフォーカス要素の選択範囲とハイライト矩形をクリア
@@ -108,7 +107,7 @@ impl FocusStore {
         FocusStore::set_focused_by_trigger(cx, e, true, trigger);
 
         // 新しいフォーカス先が is_ime(false) の場合は IME 関連付けを解除
-        let is_input = borrow_ref!(cx, TopoMasks).at(e).has_input_content();
+        let is_input = refs!(cx, TopoMasks).at(e).has_input_content();
         if is_input {
             let (target, deps) = cx.borrow();
             SystemStore::unassociate_ime(e, target, deps);
@@ -116,12 +115,12 @@ impl FocusStore {
             SystemStore::reset_ime_default_state(cx.borrow());
         }
 
-        borrow_mut!(cx, EventInteractionStates).focused = Some(e);
+        muts!(cx, EventInteractionStates).focused = Some(e);
 
         RenderStore::mark_render_dirty(e, cx.borrow());
 
         if options.scroll_into_view {
-            borrow_mut!(cx, FocusCurrentScrollReq).0 = Some(FocusScrollRequest::new(e).margin(8.0));
+            muts!(cx, FocusCurrentScrollReq).0 = Some(FocusScrollRequest::new(e).margin(8.0));
         }
 
         handle_on_focus(cx, e);
@@ -129,12 +128,12 @@ impl FocusStore {
 
     #[inline]
     pub(crate) fn handle_remove_focus(cx: &mut Context, trigger: ActiveFocusTrigger) {
-        let Some(old_focus_e) = borrow_ref!(cx, EventInteractionStates).focused else {
+        let Some(old_focus_e) = refs!(cx, EventInteractionStates).focused else {
             return;
         };
         // 先にフォーカス状態を解除しておく
         // コールバック内で再フォーカスされても上書きしないため
-        borrow_mut!(cx, EventInteractionStates).focused = None;
+        muts!(cx, EventInteractionStates).focused = None;
 
         FocusStore::set_focused_by_trigger(cx, old_focus_e, false, trigger);
 

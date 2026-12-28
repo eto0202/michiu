@@ -4,7 +4,7 @@ use crate::{
     ReactSignals, ReactSubscribers, ReactiveStore, ReadSignal, TopoEntities, TopoFlatDfsSequence,
     TopoParents, TopologyStore, WriteSignal, execute_effect,
 };
-use michiu_view::{ViewMut, ViewRef, borrow_mut, prelude::ViewStoreExt, view_fn};
+use michiu_view::{ViewMut, ViewRef, muts, prelude::ViewStoreExt, view_fn};
 use smallvec::SmallVec;
 
 impl ReactiveStore {
@@ -212,7 +212,7 @@ impl Context {
         match prop.into_effect_prop() {
             Prop::None => {}
             Prop::Static(val) => {
-                if let Some(effects) = borrow_mut!(self, ReactEntityEffects).find_mut(e)
+                if let Some(effects) = muts!(self, ReactEntityEffects).find_mut(e)
                     && !matches!(category, EffectCategory::Custom(None))
                     && let Some(pos) = effects.iter().position(|(cat, _)| *cat == category)
                 {
