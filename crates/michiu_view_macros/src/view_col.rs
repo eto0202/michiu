@@ -20,6 +20,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 // impl_view_target! と同じ
 /// 指定された型 `ty` に対して `RefTarget` 〜 `FetchMut` のコアトレイトを生成する
 /// `#[derive(ViewStore)]` からも共通で利用する
+#[allow(clippy::too_many_lines)]
 pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStream {
     quote! {
         impl #root::Sealed for #ty {}
@@ -128,6 +129,20 @@ pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStrea
             #[inline(always)]
             unsafe fn fetch_mut_ptrs(store: *mut Store) -> Self::MutPtrs {
                 unsafe { <Store as #root::BorrowStoreCol<#ty, Path>>::col_ptr(store) }
+            }
+        }
+
+        impl<From: #root::HasViewRefCol<$Ty, I>, I> #root::ExtractRefFromView<From, I> for $Ty {
+            #[inline(always)]
+            unsafe fn extract_ref_from_view(ptrs: From::Ptrs) -> Self::ConstPtrs {
+                unsafe { From::get_view_ref_ptrs(ptrs) }
+            }
+        }
+
+        impl<From: #root::HasViewMutCol<$Ty, I>, I> #root::ExtractMutFromView<From, I> for $Ty {
+            #[inline(always)]
+            unsafe fn extract_mut_from_view(ptrs: From::Ptrs) -> Self::MutPtrs {
+                unsafe { From::get_view_mut_ptrs(ptrs) }
             }
         }
     }

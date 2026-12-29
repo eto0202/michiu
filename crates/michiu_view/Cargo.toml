@@ -12,12 +12,17 @@ description = "for michiu_ui"
 readme = "README.md"
 
 [features]
-default = ["view-30", "macros"]
+default = ["view-30", "macros", "args-4"]
 macros = ["dep:michiu_view_macros"]
 
 # ViewRef/ViewMut に Deref/DerefMut を実装する
 from_deref = []
 from_deref_mut = ["from_deref"]
+
+args-1 = []
+args-2 = ["args-1"]
+args-4 = ["args-2"]
+args-6 = ["args-4"]
 
 # Visitor 系トレイトの有無
 visitor = []

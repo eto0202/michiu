@@ -137,6 +137,20 @@ macro_rules! impl_view_target {
                     unsafe { <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::col_ptr(store) }
                 }
             }
+
+            impl<From: $crate::__private::HasViewRefCol<$Ty, I>, I> $crate::__private::ExtractRefFromView<From, I> for $Ty {
+                #[inline(always)]
+                unsafe fn extract_ref_from_view(ptrs: From::Ptrs) -> Self::ConstPtrs {
+                    unsafe { From::get_view_ref_ptrs(ptrs) }
+                }
+            }
+
+            impl<From: $crate::__private::HasViewMutCol<$Ty, I>, I> $crate::__private::ExtractMutFromView<From, I> for $Ty {
+                #[inline(always)]
+                unsafe fn extract_mut_from_view(ptrs: From::Ptrs) -> Self::MutPtrs {
+                    unsafe { From::get_view_mut_ptrs(ptrs) }
+                }
+            }
         )*
     };
 }

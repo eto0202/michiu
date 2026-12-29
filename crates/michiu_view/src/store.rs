@@ -1,5 +1,5 @@
 use crate::{
-    __private::{MutTarget, PhantomData, RefTarget},
+    __private::{AccessNode, MutTarget, PhantomData, RefTarget},
     ViewMut, ViewRef,
 };
 
@@ -78,7 +78,7 @@ pub enum RangeNode {
 /// コンパイル時競合チェック
 /// `Mut` 同士、または `Mut` と `Ref` の区間が重なっていたら panic
 #[doc(hidden)]
-pub const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]) {
+pub(crate) const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]) {
     // 同一グループ内（特に is_mut == true のグループ内の要素同士）の衝突チェック
     let mut i = 0;
     while i < entries.len() {
@@ -113,7 +113,7 @@ pub const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]
 ///
 /// 4: `ViewRef<(Pos, Pos)>` なら `mut_a = false` なので内部チェックはスキップされ問題なく通る
 #[doc(hidden)]
-const fn assert_group_internal_disjoint(nodes: &[RangeNode]) {
+pub const fn assert_group_internal_disjoint(nodes: &[RangeNode]) {
     let mut i = 0;
     while i < nodes.len() {
         match nodes[i] {
@@ -139,7 +139,7 @@ const fn assert_group_internal_disjoint(nodes: &[RangeNode]) {
 }
 
 #[doc(hidden)]
-const fn assert_groups_disjoint(a: &[RangeNode], b: &[RangeNode]) {
+pub const fn assert_groups_disjoint(a: &[RangeNode], b: &[RangeNode]) {
     let mut i = 0;
     while i < a.len() {
         let mut j = 0;
@@ -257,7 +257,7 @@ impl<Store, M, Path> BorrowAccessSpec<Store> for BorrowMutSpec<M, Path>
 where
     M: FetchMut<Store, Path>,
 {
-    const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[(M::RANGES, true)];
+    const ENTRIES: &'static [AccessNode] = &[AccessNode::Group(M::RANGES, true)];
 }
 
 // ============================================================================
@@ -266,14 +266,14 @@ where
 
 #[doc(hidden)]
 pub trait BorrowAccessSpec<Store> {
-    const ENTRIES: &'static [(&'static [RangeNode], bool)];
+    const ENTRIES: &'static [AccessNode];
 }
 
 #[doc(hidden)]
 pub struct AssertNoConflict<Store, Spec: ?Sized>(PhantomData<(Store, Spec)>);
 
 impl<Store, Spec: BorrowAccessSpec<Store> + ?Sized> AssertNoConflict<Store, Spec> {
-    pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
+    pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
 }
 
 pub trait Task<Store, Marker, Paths, Out> {

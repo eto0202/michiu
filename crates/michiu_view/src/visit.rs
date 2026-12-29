@@ -150,6 +150,28 @@ impl<V: ?Sized, B> TryVisitMutPtrs<V, B> for () {
     }
 }
 
+// `View<'_, (Mut<A>, Ref<B>)>` 用
+
+impl<T, V> VisitRefPtrs<V> for *mut T
+where
+    V: ViewRefVisitor<T> + ?Sized,
+{
+    #[inline(always)]
+    unsafe fn visit_ref_ptrs(ptr: Self, visitor: &mut V) {
+        visitor.visit(unsafe { &*ptr.cast_const() });
+    }
+}
+
+impl<T, V, B> TryVisitRefPtrs<V, B> for *mut T
+where
+    V: TryViewRefVisitor<T, B> + ?Sized,
+{
+    #[inline(always)]
+    unsafe fn try_visit_ref_ptrs(ptr: Self, visitor: &mut V) -> ControlFlow<B> {
+        visitor.try_visit(unsafe { &*ptr.cast_const() })
+    }
+}
+
 // ============================================================================
 // ViewRef / ViewMut のメソッド
 //

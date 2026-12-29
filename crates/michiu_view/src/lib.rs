@@ -429,6 +429,7 @@
 mod inner_macros;
 
 mod index;
+mod mixed_view;
 mod narrow;
 mod pair_split;
 mod split;
@@ -721,13 +722,19 @@ pub mod __private {
     pub use crate::{
         __if_visitor,
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
+        mixed_view::{
+            AccessNode, AssertViewNarrow, AssertViewNarrowValid, AssertViewPathValid,
+            ExtractMutFromView, ExtractRefFromView, ExtractView, FetchView, HasViewMutCol,
+            HasViewRefCol, PathNode, PathTree, ViewAnySplitOutput, ViewAnyTask,
+            ViewPath, ViewPathList, ViewSplitAccessSpec, ViewStep,
+        },
         pair_split::{MutRefPair, MutSource, RefSource},
         prelude::*,
         split::{
             AssertSplitValid, TagMut, TagRef, ViewRefSplitOutput, ViewRefTask, ViewSplitOutput,
             ViewTask, assert_no_split_conflicts,
         },
-        store::{AssertNoConflict, assert_no_borrow_conflicts},
+        store::AssertNoConflict,
     };
     pub use std::marker::PhantomData;
 
@@ -753,6 +760,7 @@ pub mod prelude {
         MutTarget, RefTarget, ViewMut, ViewRef, borrow_mut, borrow_ref, impl_view_store,
         impl_view_target,
         index::Idx,
+        mixed_view::{Mut, Ref, View, ViewTarget},
         muts,
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
         pair_split::{MutPair, RefPair, ViewGroupExt},
