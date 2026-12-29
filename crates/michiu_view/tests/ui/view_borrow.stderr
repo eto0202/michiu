@@ -1,0 +1,11 @@
+error: expected `mut`, `ref`, or `view` after `:`
+  --> tests/ui/view_borrow.rs:18:14
+   |
+18 |         bad: read TestVec,
+   |              ^^^^
+
+error: inside `view (...)`, expected `Mut<...>` or `Ref<...>`
+  --> tests/ui/view_borrow.rs:26:18
+   |
+26 |         v: view (Own<TestVec>, Ref<TestSecondaryMap>),
+   |                  ^^^

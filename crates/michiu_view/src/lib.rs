@@ -26,6 +26,9 @@
 //! - 同じ型のサブStore、フィールドを2つ持ちたい場合は `#[view(opaque)]` にするかNewTypeにする必要がある。
 //! - `#[derive(ViewStore)]` 等はジェネリクス非対応。ライフタイム付きのStore（例: `struct Store<'a>`）も作れない。
 //!   - ただし、`Vec<T>` のようなジェネリック型は、具体型として NewType 化すれば問題なく利用可能。
+//! - `#[dod_fn]` などのローカル構造体 + `impl` を展開するマクロでは、
+//!   関数内で `const` 等を宣言して使う場合も含め、`clippy::pedantic` 等を有効にしている環境では
+//!   `#[allow(clippy::items_after_statements)]` が必要になる場合がある。
 //!
 //! ## Todo
 //! - コンパイルエラーの可読性の改善（`#[diagnostic::on_unimplemented(...)]` 等）
@@ -718,28 +721,27 @@ pub use michiu_view_macros::*;
 
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::private::Sealed;
     pub use crate::{
         __if_visitor,
         index::{AssertUnique, FieldIdx, FieldIdxList, assert_unique_positions},
         mixed_view::{
-            AccessNode, AssertViewNarrow, AssertViewNarrowValid, AssertViewPathValid,
-            ExtractMutFromView, ExtractRefFromView, ExtractView, FetchView, HasViewMutCol,
-            HasViewRefCol, PathNode, PathTree, ViewAnySplitOutput, ViewAnyTask,
-            ViewPath, ViewPathList, ViewSplitAccessSpec, ViewStep,
+            AccessNode, AssertViewNarrow, AssertViewNarrowValid, IntoViewElem, PathAccessNode,
+            PathNode, PathTree, ViewNarrowAccess, ViewPath, ViewPathList,
+            assert_no_access_conflicts, assert_no_path_access_conflicts,
         },
-        pair_split::{MutRefPair, MutSource, RefSource},
+        pair_split::ViewPair,
         prelude::*,
+        private::Sealed,
         split::{
-            AssertSplitValid, TagMut, TagRef, ViewRefSplitOutput, ViewRefTask, ViewSplitOutput,
-            ViewTask, assert_no_split_conflicts,
+            AssertSplitValid, SplitAccessSpec, TagMut, TagRef, TagView, ViewSplitOutput, ViewTask,
         },
-        store::AssertNoConflict,
+        store::{AssertNoConflict, BorrowAccessSpec, BorrowOutput, Task},
     };
-    pub use std::marker::PhantomData;
 
     #[cfg(feature = "visitor")]
     pub use crate::visit::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs};
+
+    pub use core::marker::PhantomData;
 }
 
 #[doc(hidden)]
@@ -760,10 +762,13 @@ pub mod prelude {
         MutTarget, RefTarget, ViewMut, ViewRef, borrow_mut, borrow_ref, impl_view_store,
         impl_view_target,
         index::Idx,
-        mixed_view::{Mut, Ref, View, ViewTarget},
+        mixed_view::{
+            ExtractMutFromView, ExtractRefFromView, ExtractView, FetchView, HasViewMutCol,
+            HasViewRefCol, Mut, Ref, View, ViewStep, ViewTarget,
+        },
         muts,
         narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},
-        pair_split::{MutPair, RefPair, ViewGroupExt},
+        pair_split::ViewGroupExt,
         refs,
         store::{
             BorrowStoreCol, FetchMut, FetchRef, Leaf, RangeNode, Step, ViewStore, ViewStoreExt,
@@ -818,10 +823,6 @@ mod private {
     pub trait Sealed {}
 }
 impl private::Sealed for () {}
-impl<L, R> private::Sealed for pair_split::RefPair<L, R> {}
-impl<L, R> private::Sealed for pair_split::MutPair<L, R> {}
-impl<L, R> private::Sealed for pair_split::MutRefPair<L, R> {}
-impl<L, R> private::Sealed for pair_split::RefMutPair<L, R> {}
 
 /// `ViewRef` の型パラメータとして指定可能なターゲット。
 ///

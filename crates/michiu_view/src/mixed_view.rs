@@ -1,6 +1,9 @@
-use crate::__private::{
-    FetchMut, FetchRef, HasColMut, HasColRef, Idx, MutTarget, RangeNode, RefTarget, Sealed,
-    TryVisitMutPtrs, TryVisitRefPtrs, ViewMut, ViewRef, VisitMutPtrs, VisitRefPtrs,
+use crate::{
+    __private::{
+        FetchMut, FetchRef, HasColMut, HasColRef, Idx, MutTarget, RangeNode, RefTarget, Sealed,
+        TryVisitMutPtrs, TryVisitRefPtrs, ViewMut, ViewPair, ViewRef, VisitMutPtrs, VisitRefPtrs,
+    },
+    split::{AssertSplitValid, ViewSplitOutput, ViewTask},
 };
 use core::{
     marker::PhantomData,
@@ -287,6 +290,28 @@ impl<'a, T: RefTarget> From<View<'a, Ref<T>>> for ViewRef<'a, T> {
     }
 }
 
+// タプルの要素数が何個でも View::from((&mut a, &b)) の型推論が効くようにするためのトレイト
+pub trait IntoViewElem<'a> {
+    type Target: ViewTarget;
+    fn into_view_ptr(self) -> <Self::Target as ViewTarget>::Ptrs;
+}
+
+impl<'a, T: MutTarget<MutPtrs = *mut T>> IntoViewElem<'a> for &'a mut T {
+    type Target = Mut<T>;
+    #[inline(always)]
+    fn into_view_ptr(self) -> *mut T {
+        ::core::ptr::from_mut(self)
+    }
+}
+
+impl<'a, T: RefTarget<ConstPtrs = *const T>> IntoViewElem<'a> for &'a T {
+    type Target = Ref<T>;
+    #[inline(always)]
+    fn into_view_ptr(self) -> *const T {
+        ::core::ptr::from_ref(self)
+    }
+}
+
 // ============================================================================
 // 4. Visitor 連携（View 上での一括処理）
 // ============================================================================
@@ -346,7 +371,6 @@ pub enum AccessNode {
 
 /// `Store` 借用時のコンパイル時競合チェック（`Mut` 同士・`Mut` と `Ref` の交差を弾く）。
 #[doc(hidden)]
-#[expect(clippy::manual_assert, clippy::panic)]
 pub const fn assert_no_access_conflicts(entries: &[AccessNode]) {
     let mut i = 0;
     while i < entries.len() {
@@ -479,22 +503,71 @@ impl<const K: usize, Tail: ViewPath> ViewPathList for ViewStep<K, Tail> {
 }
 
 #[doc(hidden)]
-pub struct AssertViewPathValid<Spec: ?Sized>(PhantomData<Spec>);
-
-#[doc(hidden)]
-pub trait ViewSplitAccessSpec {
-    const ENTRIES: &'static [(&'static [PathTree], bool)];
-}
-
-impl<Spec: ViewSplitAccessSpec + ?Sized> AssertViewPathValid<Spec> {
-    pub const OK: () = assert_no_path_conflicts(Spec::ENTRIES);
-}
-
-#[doc(hidden)]
 pub struct AssertViewNarrowValid<Indices: ViewPathList + ?Sized>(PhantomData<Indices>);
 
 impl<Indices: ViewPathList + ?Sized> AssertViewNarrowValid<Indices> {
     pub const OK: () = assert_path_list_internal_disjoint(Indices::TREES);
+}
+
+/// ネストした `View`（タプル）での競合検証に使うアクセスツリー。
+#[derive(Copy, Clone)]
+pub enum PathAccessNode {
+    Group(&'static [PathTree], bool),
+    List(&'static [PathAccessNode]),
+}
+
+#[doc(hidden)]
+pub const fn assert_no_path_access_conflicts(entries: &[PathAccessNode]) {
+    let mut i = 0;
+    while i < entries.len() {
+        assert_path_access_internal(entries[i]);
+        let mut j = i + 1;
+        while j < entries.len() {
+            assert_path_access_disjoint(entries[i], entries[j]);
+            j += 1;
+        }
+        i += 1;
+    }
+}
+
+#[doc(hidden)]
+const fn assert_path_access_internal(node: PathAccessNode) {
+    match node {
+        PathAccessNode::Group(trees, is_mut) => {
+            if is_mut {
+                assert_path_list_internal_disjoint(trees);
+            }
+        }
+        PathAccessNode::List(list) => {
+            assert_no_path_access_conflicts(list);
+        }
+    }
+}
+
+#[doc(hidden)]
+const fn assert_path_access_disjoint(a: PathAccessNode, b: PathAccessNode) {
+    match (a, b) {
+        (PathAccessNode::Group(ta, ma), PathAccessNode::Group(tb, mb)) => {
+            if ma || mb {
+                let mut x = 0;
+                while x < ta.len() {
+                    let mut y = 0;
+                    while y < tb.len() {
+                        assert_path_trees_disjoint(ta[x], tb[y]);
+                        y += 1;
+                    }
+                    x += 1;
+                }
+            }
+        }
+        (PathAccessNode::List(list), other) | (other, PathAccessNode::List(list)) => {
+            let mut i = 0;
+            while i < list.len() {
+                assert_path_access_disjoint(list[i], other);
+                i += 1;
+            }
+        }
+    }
 }
 
 #[doc(hidden)]
@@ -537,34 +610,6 @@ const fn assert_path_list_internal_disjoint(trees: &[PathTree]) {
         let mut j = i + 1;
         while j < trees.len() {
             assert_path_trees_disjoint(trees[i], trees[j]);
-            j += 1;
-        }
-        i += 1;
-    }
-}
-
-#[doc(hidden)]
-pub const fn assert_no_path_conflicts(entries: &[(&'static [PathTree], bool)]) {
-    let mut i = 0;
-    while i < entries.len() {
-        let (trees_a, mut_a) = entries[i];
-        if mut_a {
-            assert_path_list_internal_disjoint(trees_a);
-        }
-        let mut j = i + 1;
-        while j < entries.len() {
-            let (trees_b, mut_b) = entries[j];
-            if mut_a || mut_b {
-                let mut x = 0;
-                while x < trees_a.len() {
-                    let mut y = 0;
-                    while y < trees_b.len() {
-                        assert_path_trees_disjoint(trees_a[x], trees_b[y]);
-                        y += 1;
-                    }
-                    x += 1;
-                }
-            }
             j += 1;
         }
         i += 1;
@@ -675,66 +720,38 @@ where
 
 // --- View 上での narrow / narrow_mut / narrow_ref / split_view / run ---
 
-/// `View` が `Mut`（可変）の要素を含む場合の `ViewPathList` フィルタ用マーカー。
-/// `View::narrow` の内部重複チェックに使用します（`Mut` 同士のみ重複禁止にしたい場合は `SplitView` と併用）。
-pub trait ViewNarrowCheck<Indices> {
-    const CHECK: ();
-}
-
-impl<Sub: ViewTarget, Indices: ViewPathList> ViewNarrowCheck<Indices> for Sub {
-    // 簡易安全版：Mut を含む narrow では同一パスの重複を弾く（Ref のみ重複許可したい場合は split_view を使う、
-    // あるいは ViewAccessSpec で Mut/Ref を分ける）
-    const CHECK: () = ();
-}
-
-/// `View` からの `narrow` 用アクセス仕様（`Mut` と `Ref` を区別してチェックするため）。
 pub trait ViewNarrowAccess<Indices> {
-    const ACCESS_ENTRIES: &'static [(&'static [PathTree], bool)];
+    const ACCESS: &'static [PathAccessNode];
 }
 
 impl<Sub, Indices: ViewPathList> ViewNarrowAccess<Indices> for Mut<Sub>
 where
     Sub: MutTarget,
 {
-    const ACCESS_ENTRIES: &'static [(&'static [PathTree], bool)] = &[(Indices::TREES, true)];
+    const ACCESS: &'static [PathAccessNode] = &[PathAccessNode::Group(Indices::TREES, true)];
 }
 
 impl<Sub, Indices: ViewPathList> ViewNarrowAccess<Indices> for Ref<Sub>
 where
     Sub: RefTarget,
 {
-    const ACCESS_ENTRIES: &'static [(&'static [PathTree], bool)] = &[(Indices::TREES, false)];
+    const ACCESS: &'static [PathAccessNode] = &[PathAccessNode::Group(Indices::TREES, false)];
 }
 
 impl<Indices> ViewNarrowAccess<Indices> for () {
-    const ACCESS_ENTRIES: &'static [(&'static [PathTree], bool)] = &[];
+    const ACCESS: &'static [PathAccessNode] = &[];
 }
 
 #[doc(hidden)]
-pub struct AssertViewNarrow<Sub: ViewNarrowAccess<Indices> + Sized, Indices>(
-    PhantomData<(Sub, Indices)>,
-);
+pub struct AssertViewNarrow<Sub: ViewNarrowAccess<Indices>, Indices>(PhantomData<(Sub, Indices)>);
 
-impl<Sub: ViewNarrowAccess<Indices> + Sized, Indices> AssertViewNarrow<Sub, Indices> {
-    pub const OK: () = assert_no_path_conflicts(Sub::ACCESS_ENTRIES);
+impl<Sub: ViewNarrowAccess<Indices>, Indices> AssertViewNarrow<Sub, Indices> {
+    pub const OK: () = assert_no_path_access_conflicts(Sub::ACCESS);
 }
 
-pub trait ViewAnySplitOutput<'a, From: ViewTarget, Indices>: Sized {
-    type Spec: ViewSplitAccessSpec;
-    /// # Safety
-    /// `ptrs` が `'a` の間有効であること。
-    unsafe fn split_from_view(ptrs: From::Ptrs) -> Self;
-}
-
-pub trait ViewAnyTask<From: ViewTarget, Marker, Indices, Out> {
-    type Spec: ViewSplitAccessSpec;
-    /// # Safety
-    /// `ptrs` が有効であること。
-    unsafe fn execute_from_view(&mut self, ptrs: From::Ptrs) -> Out;
-}
+// --- View<'a, T> のメソッド群（統一された ViewSplitOutput / ViewTask をそのまま呼ぶ） ---
 
 impl<'a, T: ViewTarget> View<'a, T> {
-    /// 親 `View` から別の `View`（`Mut`/`Ref` 混在可）を絞り込む。
     #[inline(always)]
     pub fn narrow<Sub, Indices>(&mut self) -> View<'_, Sub>
     where
@@ -744,7 +761,6 @@ impl<'a, T: ViewTarget> View<'a, T> {
         unsafe { View::from_ptrs(Sub::extract_view_ptrs(self.ptrs)) }
     }
 
-    /// 消費して元の寿命 `'a` のまま `View` を絞り込む。
     #[inline(always)]
     pub fn into_narrow<Sub, Indices>(self) -> View<'a, Sub>
     where
@@ -754,7 +770,6 @@ impl<'a, T: ViewTarget> View<'a, T> {
         unsafe { View::from_ptrs(Sub::extract_view_ptrs(self.ptrs)) }
     }
 
-    /// 親 `View` から可変要素だけの `ViewMut` を切り出す。
     #[inline(always)]
     #[must_use]
     pub fn narrow_mut<Sub, Indices>(&mut self) -> ViewMut<'_, Sub>
@@ -766,7 +781,6 @@ impl<'a, T: ViewTarget> View<'a, T> {
         unsafe { ViewMut::from_ptrs(Sub::extract_mut_from_view(self.ptrs)) }
     }
 
-    /// 親 `View` から読み取り要素だけの `ViewRef` を切り出す。
     #[inline(always)]
     #[must_use]
     pub fn narrow_ref<Sub, Indices>(&self) -> ViewRef<'_, Sub>
@@ -776,35 +790,53 @@ impl<'a, T: ViewTarget> View<'a, T> {
         unsafe { ViewRef::from_ptrs(Sub::extract_ref_from_view(self.ptrs)) }
     }
 
-    /// 親 `View` を複数の `ViewMut` / `ViewRef` / `View` へ安全に分割する。
     #[inline(always)]
     #[must_use]
     pub fn split_view<'b, Out, Indices>(&'b mut self) -> Out
     where
-        Out: ViewAnySplitOutput<'b, T, Indices>,
+        Out: ViewSplitOutput<'b, T, Indices>,
     {
-        let () = AssertViewPathValid::<Out::Spec>::OK;
-        unsafe { Out::split_from_view(self.ptrs) }
+        let () = AssertSplitValid::<Out::Spec>::OK;
+        unsafe { Out::split_output(self.ptrs) }
     }
 
-    /// 消費して元の寿命 `'a` のまま複数の `ViewMut` / `ViewRef` / `View` へ分割する。
     #[inline(always)]
     #[must_use]
     pub fn into_split_view<Out, Indices>(self) -> Out
     where
-        Out: ViewAnySplitOutput<'a, T, Indices>,
+        Out: ViewSplitOutput<'a, T, Indices>,
     {
-        let () = AssertViewPathValid::<Out::Spec>::OK;
-        unsafe { Out::split_from_view(self.ptrs) }
+        let () = AssertSplitValid::<Out::Spec>::OK;
+        unsafe { Out::split_output(self.ptrs) }
     }
 
-    /// 親 `View` からサブビューを切り出してクロージャや関数を実行する。
     #[inline(always)]
     pub fn run<F, Marker, Indices, Out>(&mut self, mut f: F) -> Out
     where
-        F: ViewAnyTask<T, Marker, Indices, Out>,
+        F: ViewTask<T, Marker, Indices, Out>,
     {
-        let () = AssertViewPathValid::<F::Spec>::OK;
-        unsafe { f.execute_from_view(self.ptrs) }
+        let () = AssertSplitValid::<F::Spec>::OK;
+        unsafe { f.execute_view(self.ptrs) }
+    }
+
+    #[inline(always)]
+    pub fn with_ref<R: RefTarget>(self, other: ViewRef<'a, R>) -> View<'a, ViewPair<T, Ref<R>>> {
+        unsafe { View::from_ptrs((self.ptrs, other.ptrs)) }
+    }
+
+    // other.ptrs 自体は Copy なので Clippy は参照渡しで十分と判定するが、
+    // 実際には意図的に other を値でムーブして排他所有権を新しい View<'a, ...> に移すことで、
+    // 元の寿命 'a を維持しつつ other の二重使用を防いでいる。
+    // 参照渡しに変えるとサウンドネスと API の使い勝手（一時値チェーン）の両方が崩れてしまうため警告を抑止する。
+    #[inline(always)]
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn with_mut<M: MutTarget>(self, other: ViewMut<'a, M>) -> View<'a, ViewPair<T, Mut<M>>> {
+        unsafe { View::from_ptrs((self.ptrs, other.ptrs)) }
+    }
+
+    #[inline(always)]
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn with_view<V2: ViewTarget>(self, other: View<'a, V2>) -> View<'a, ViewPair<T, V2>> {
+        unsafe { View::from_ptrs((self.ptrs, other.ptrs)) }
     }
 }

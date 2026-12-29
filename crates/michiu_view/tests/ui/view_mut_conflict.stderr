@@ -1,0 +1,228 @@
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::DeriveRootContext, ((michiu_view::__private::TagView<(michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>)>, michiu_view::__private::TagMut<common::TestVec>), ((michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>))>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_access_conflicts`
+ --> src/mixed_view.rs
+  |
+  |             assert_access_nodes_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_access_nodes_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_access_nodes_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 crate::store::assert_groups_disjoint(r1, r2);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_groups_disjoint`
+ --> src/store.rs
+  |
+  |             assert_node_vs_node(a[i], b[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/store.rs
+  |
+  |         let () = AssertNoConflict::<Self, F::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::run::<{closure@$DIR/tests/ui/view_mut_conflict.rs:16:12: 16:91}, (michiu_view::__private::TagView<(michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>)>, michiu_view::__private::TagMut<common::TestVec>), ((michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>), ()>`
+  --> tests/ui/view_mut_conflict.rs:16:5
+   |
+16 |     cx.run(|_v: View<'_, (Mut<TestVec>, Ref<TestSecondaryMap>)>, _m: ViewMut<'_, TestVec>| {});
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::DeriveRootContext, ((michiu_view::__private::TagView<(michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>))>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_access_conflicts`
+ --> src/mixed_view.rs
+  |
+  |             assert_access_nodes_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_access_nodes_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_access_nodes_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 crate::store::assert_groups_disjoint(r1, r2);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_groups_disjoint`
+ --> src/store.rs
+  |
+  |             assert_node_vs_node(a[i], b[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::run::<{closure@$DIR/tests/ui/view_mut_conflict.rs:23:9: 23:97}, (michiu_view::__private::TagView<(michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), ()>`
+  --> tests/ui/view_mut_conflict.rs:22:5
+   |
+22 | /     cx.run(
+23 | |         |_v: View<'_, (Mut<TestVec>, Ref<TestSecondaryMap>)>, _m: ViewMut<'_, TestSecondaryMap>| {},
+24 | |     );
+   | |_____^
+
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::DeriveRootContext, ((michiu_view::__private::TagView<(michiu_view::prelude::Mut<(common::TestVec, common::TestFxHashMap)>, michiu_view::prelude::Ref<common::TestSecondaryMap>)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), (((michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>), michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>))>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_access_conflicts`
+ --> src/mixed_view.rs
+  |
+  |             assert_access_nodes_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_access_nodes_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_access_nodes_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_nodes_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 crate::store::assert_groups_disjoint(r1, r2);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_groups_disjoint`
+ --> src/store.rs
+  |
+  |             assert_node_vs_node(a[i], b[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/store.rs
+  |
+  |         let () = AssertNoConflict::<Self, Out::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::borrow::<'_, (michiu_view::prelude::View<'_, (michiu_view::prelude::Mut<(common::TestVec, common::TestFxHashMap)>, michiu_view::prelude::Ref<common::TestSecondaryMap>)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), (((michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>), michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>), michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>)>`
+  --> tests/ui/view_mut_conflict.rs:33:9
+   |
+33 |     ) = cx.borrow();
+   |         ^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: Conflicting borrow detected in View::narrow() / View::split_view()!
+ --> src/split.rs
+  |
+  |     pub const OK: () = assert_no_path_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (michiu_view::prelude::ViewStep<0, michiu_view::prelude::Idx<0>>, (michiu_view::prelude::ViewStep<0, michiu_view::prelude::Idx<0>>, michiu_view::prelude::ViewStep<1, michiu_view::prelude::Idx<0>>)))>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_path_access_conflicts`
+ --> src/mixed_view.rs
+  |
+  |             assert_path_access_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                         assert_path_trees_disjoint(ta[x], tb[y]);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/mixed_view.rs
+  |
+  | /             assert!(
+  | |                 !paths_conflict(pa, pb),
+  | |                 "Conflicting borrow detected in View::narrow() / View::split_view()!"
+  | |             );
+  | |_____________- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/mixed_view.rs
+  |
+  |         let () = AssertSplitValid::<Out::Spec>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn michiu_view::prelude::View::<'_, (michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Mut<common::TestSecondaryMap>)>::split_view::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (ViewStep<0, Idx<0>>, (ViewStep<0, Idx<0>>, ViewStep<1, Idx<0>>))>`
+  --> tests/ui/view_mut_conflict.rs:44:9
+   |
+44 |     ) = v.split_view();
+   |         ^^^^^^^^^^^^^^

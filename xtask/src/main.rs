@@ -3,6 +3,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const TIERS: [usize; 10] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+const ARG_TIERS: [(usize, usize, usize); 4] = [
+    (1, 1, 1), // args-1: 1引数
+    (2, 2, 2), // args-2: 2引数
+    (4, 3, 4), // args-4: 3〜4引数
+    (6, 5, 6), // args-6: 5〜6引数
+];
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -27,7 +33,7 @@ fn main() {
     // 1. mod.rs
     files.push(("mod.rs".to_owned(), gen_mod_rs()));
 
-    // 2. Tier別ファイル (_10 ~ _100)
+    // 2. view-10 ~ view-100 ファイル
     for &tier in &TIERS {
         let start = tier - 9;
         let end = tier;
@@ -40,14 +46,40 @@ fn main() {
         files.push((format!("visit_{tier}.rs"), gen_visit_tier(start, end)));
     }
 
-    // 3. 単一ファイル
-    files.push(("view_ref_split.rs".to_owned(), gen_view_ref_split()));
-    files.push(("view_groups.rs".to_owned(), gen_view_groups()));
-    files.push(("view_splits.rs".to_owned(), gen_view_splits()));
-    files.push(("tasks.rs".to_owned(), gen_view_tasks()));
+    // 3. args-1 / args-2 / args-4 / args-6 ファイル（ViewMut / ViewRef / View 全組み合わせ）
+    for &(arg_tier, start, end) in &ARG_TIERS {
+        if arg_tier >= 2 {
+            files.push((
+                format!("view_groups_{arg_tier}.rs"),
+                gen_view_groups_tier(start, end),
+            ));
+        }
+        files.push((
+            format!("view_splits_{arg_tier}.rs"),
+            gen_view_splits_tier(start, end),
+        ));
+        files.push((
+            format!("tasks_{arg_tier}.rs"),
+            gen_view_tasks_tier(start, end),
+        ));
+    }
+
+    let legacy_files = [
+        "view_ref_split.rs",
+        "view_groups.rs",
+        "view_splits.rs",
+        "tasks.rs",
+    ];
 
     if check_only {
         let mut dirty = false;
+        for legacy in legacy_files {
+            let p = out_dir.join(legacy);
+            if p.exists() {
+                eprintln!("Obsolete generated file still exists: {}", p.display());
+                dirty = true;
+            }
+        }
         for (name, expected) in &files {
             let path = out_dir.join(name);
             let actual = fs::read_to_string(&path).unwrap_or_default();
@@ -63,6 +95,12 @@ fn main() {
         println!("All {} generated files are up to date.", files.len());
     } else {
         fs::create_dir_all(&out_dir).expect("failed to create generated dir");
+        for legacy in legacy_files {
+            let p = out_dir.join(legacy);
+            if p.exists() {
+                let _ = fs::remove_file(p);
+            }
+        }
         for (name, content) in &files {
             write_if_changed(&out_dir.join(name), content);
         }
@@ -123,30 +161,45 @@ fn gen_mod_rs() -> String {
         s.push('\n');
     }
 
-    for single in ["view_ref_split", "view_groups", "view_splits", "tasks"] {
+    for &(arg_tier, _, _) in &ARG_TIERS {
+        if arg_tier >= 2 {
+            writeln!(s, "#[cfg(feature = \"args-{arg_tier}\")]").unwrap();
+            writeln!(s, "#[rustfmt::skip]").unwrap();
+            writeln!(s, "mod view_groups_{arg_tier};").unwrap();
+        }
+        writeln!(s, "#[cfg(feature = \"args-{arg_tier}\")]").unwrap();
         writeln!(s, "#[rustfmt::skip]").unwrap();
-        writeln!(s, "mod {single};").unwrap();
+        writeln!(s, "mod view_splits_{arg_tier};").unwrap();
+
+        writeln!(s, "#[cfg(feature = \"args-{arg_tier}\")]").unwrap();
+        writeln!(s, "#[rustfmt::skip]").unwrap();
+        writeln!(s, "mod tasks_{arg_tier};").unwrap();
+        s.push('\n');
     }
     s
 }
 
 // ============================================================================
-// 1. impl_view_target_tuple -> view_target_{tier}.rs
+// 1. view_target_{tier}.rs (RefTarget / MutTarget / ViewTarget / From)
 // ============================================================================
 
 fn gen_view_target_tier(start: usize, end: usize) -> String {
-    let mut s = header("use crate::{MutTarget, RefTarget, ViewMut, ViewRef, __private::Sealed};\n");
+    let mut s = header(
+        "use crate::__private::{IntoViewElem, MutTarget, RefTarget, Sealed, View, ViewMut, ViewRef, ViewTarget};\n",
+    );
 
     for n in start..=end {
         let ps = idents("P", n);
         let ref_bounds: Vec<_> = ps.iter().map(|p| format!("{p}: RefTarget")).collect();
         let mut_bounds: Vec<_> = ps.iter().map(|p| format!("{p}: MutTarget")).collect();
+        let view_bounds: Vec<_> = ps.iter().map(|p| format!("{p}: ViewTarget")).collect();
         let tup_p = tuple(&ps);
 
         let const_ptrs: Vec<_> = ps.iter().map(|p| format!("{p}::ConstPtrs")).collect();
         let refs_lt: Vec<_> = ps.iter().map(|p| format!("{p}::Refs<'a>")).collect();
         let mut_ptrs: Vec<_> = ps.iter().map(|p| format!("{p}::MutPtrs")).collect();
         let mut_refs_lt: Vec<_> = ps.iter().map(|p| format!("{p}::MutRefs<'a>")).collect();
+        let view_ptrs: Vec<_> = ps.iter().map(|p| format!("{p}::Ptrs")).collect();
 
         let p2r: Vec<_> = (0..n)
             .map(|i| format!("P{i}::ptrs_to_refs(ptrs.{i})"))
@@ -179,6 +232,15 @@ fn gen_view_target_tier(start: usize, end: usize) -> String {
             .collect();
         let ptr_from_muts: Vec<_> = (0..n)
             .map(|i| format!("::core::ptr::from_mut::<P{i}>(refs.{i})"))
+            .collect();
+
+        let into_view_bounds: Vec<_> = ps
+            .iter()
+            .map(|p| format!("{p}: IntoViewElem<'a>"))
+            .collect();
+        let into_view_targets: Vec<_> = ps.iter().map(|p| format!("{p}::Target")).collect();
+        let into_view_ptrs: Vec<_> = (0..n)
+            .map(|i| format!("refs.{i}.into_view_ptr()"))
             .collect();
 
         writeln!(
@@ -221,6 +283,21 @@ unsafe impl<{mb}> MutTarget for {tup_p} {{
     }}
 }}
 
+unsafe impl<{vb}> ViewTarget for {tup_p} {{
+    type Ptrs = {view_ptrs};
+    type Refs<'a> = {refs_lt} where Self: 'a;
+
+    #[inline(always)]
+    unsafe fn ptrs_to_refs<'a>(ptrs: Self::Ptrs) -> Self::Refs<'a> {{
+        unsafe {{ {p2r} }}
+    }}
+
+    #[inline(always)]
+    fn refs_to_ptrs(refs: Self::Refs<'_>) -> Self::Ptrs {{
+        {r2p}
+    }}
+}}
+
 impl<'a, {frb}> From<{ref_args}> for ViewRef<'a, {tup_p}> {{
     #[inline(always)]
     fn from(refs: {ref_args}) -> Self {{
@@ -234,14 +311,23 @@ impl<'a, {fmb}> From<{mut_args}> for ViewMut<'a, {tup_p}> {{
         unsafe {{ Self::from_ptrs({ptr_from_muts}) }}
     }}
 }}
-            ",
+
+impl<'a, {ivb}> From<{tup_p}> for View<'a, {iv_targets}> {{
+    #[inline(always)]
+    fn from(refs: {tup_p}) -> Self {{
+        unsafe {{ Self::from_ptrs({iv_ptrs}) }}
+    }}
+}}
+",
             ps_list = ps.join(", "),
             rb = ref_bounds.join(", "),
             mb = mut_bounds.join(", "),
+            vb = view_bounds.join(", "),
             const_ptrs = tuple(&const_ptrs),
             refs_lt = tuple(&refs_lt),
             mut_ptrs = tuple(&mut_ptrs),
             mut_refs_lt = tuple(&mut_refs_lt),
+            view_ptrs = tuple(&view_ptrs),
             p2r = tuple(&p2r),
             r2p = tuple(&r2p),
             mp2mr = tuple(&mp2mr),
@@ -253,6 +339,9 @@ impl<'a, {fmb}> From<{mut_args}> for ViewMut<'a, {tup_p}> {{
             mut_args = tuple(&mut_args),
             ptr_from_refs = tuple(&ptr_from_refs),
             ptr_from_muts = tuple(&ptr_from_muts),
+            ivb = into_view_bounds.join(", "),
+            iv_targets = tuple(&into_view_targets),
+            iv_ptrs = tuple(&into_view_ptrs),
         )
         .unwrap();
     }
@@ -261,12 +350,12 @@ impl<'a, {fmb}> From<{mut_args}> for ViewMut<'a, {tup_p}> {{
 }
 
 // ============================================================================
-// 2. impl_narrow_tuple -> narrow_{tier}.rs
+// 2. narrow_{tier}.rs (ViewMut/ViewRef + View 用の抽出・パス解決)
 // ============================================================================
 
 fn gen_narrow_tier(start: usize, end: usize) -> String {
     let mut s = header(
-        "use crate::{\n    MutTarget, RefTarget,\n    index::{FieldIdx, FieldIdxList, Idx},\n    narrow::{ExtractMut, ExtractRef, HasColMut, HasColRef},\n};\n",
+        "use crate::__private::{\n    ExtractMut, ExtractMutFromView, ExtractRef, ExtractRefFromView, ExtractView, FieldIdx,\n    FieldIdxList, HasColMut, HasColRef, HasViewMutCol, HasViewRefCol, Idx, MutTarget,\n    PathAccessNode, PathTree, RefTarget, ViewNarrowAccess, ViewPathList, ViewStep, ViewTarget,\n};\n",
     );
 
     for n in start..=end {
@@ -279,8 +368,19 @@ fn gen_narrow_tier(start: usize, end: usize) -> String {
         let ref_bounds: Vec<_> = ps.iter().map(|p| format!("{p}: RefTarget")).collect();
         let mut_bounds: Vec<_> = ps.iter().map(|p| format!("{p}: MutTarget")).collect();
 
-        // HasColRef / HasColMut
         for k in 0..n {
+            let mut vref_p_bounds = Vec::new();
+            let mut vmut_p_bounds = Vec::new();
+            for j in 0..n {
+                if j == k {
+                    vref_p_bounds.push(format!("P{j}: HasViewRefCol<Col, I>"));
+                    vmut_p_bounds.push(format!("P{j}: HasViewMutCol<Col, I>"));
+                } else {
+                    vref_p_bounds.push(format!("P{j}: ViewTarget"));
+                    vmut_p_bounds.push(format!("P{j}: ViewTarget"));
+                }
+            }
+
             writeln!(
                 s,
                 "\
@@ -297,16 +397,45 @@ impl<{mb}> HasColMut<P{k}, Idx<{k}>> for {tup_p} {{
         ptrs.{k}
     }}
 }}
+
+impl<{p_list}, Col, I> HasViewRefCol<Col, ViewStep<{k}, I>> for {tup_p}
+where
+    {vrb},
+    Col: RefTarget,
+{{
+    #[inline(always)]
+    unsafe fn get_view_ref_ptrs(ptrs: Self::Ptrs) -> Col::ConstPtrs {{
+        unsafe {{ P{k}::get_view_ref_ptrs(ptrs.{k}) }}
+    }}
+}}
+
+impl<{p_list}, Col, I> HasViewMutCol<Col, ViewStep<{k}, I>> for {tup_p}
+where
+    {vmb},
+    Col: MutTarget,
+{{
+    #[inline(always)]
+    unsafe fn get_view_mut_ptrs(ptrs: Self::Ptrs) -> Col::MutPtrs {{
+        unsafe {{ P{k}::get_view_mut_ptrs(ptrs.{k}) }}
+    }}
+}}
 ",
                 rb = ref_bounds.join(", "),
                 mb = mut_bounds.join(", "),
+                p_list = ps.join(", "),
+                vrb = vref_p_bounds.join(", "),
+                vmb = vmut_p_bounds.join(", "),
             )
             .unwrap();
         }
 
-        // FieldIdxList / ExtractRef / ExtractMut
         let idx_bounds: Vec<_> = is.iter().map(|i| format!("{i}: FieldIdx")).collect();
         let positions: Vec<_> = is.iter().map(|i| format!("{i}::POS")).collect();
+        let vpath_bounds: Vec<_> = is.iter().map(|i| format!("{i}: ViewPathList")).collect();
+        let vpath_trees: Vec<_> = is
+            .iter()
+            .map(|i| format!("PathTree::List({i}::TREES)"))
+            .collect();
 
         let ext_ref_from: Vec<_> = (0..n).map(|k| format!("HasColRef<S{k}, I{k}>")).collect();
         let ext_ref_s: Vec<_> = ss.iter().map(|x| format!("{x}: RefTarget")).collect();
@@ -320,11 +449,42 @@ impl<{mb}> HasColMut<P{k}, Idx<{k}>> for {tup_p} {{
             .map(|k| format!("<From as HasColMut<S{k}, I{k}>>::get_mut_ptrs(ptrs)"))
             .collect();
 
+        let vext_ref_from: Vec<_> = (0..n)
+            .map(|k| format!("HasViewRefCol<S{k}, I{k}>"))
+            .collect();
+        let vext_ref_calls: Vec<_> = (0..n)
+            .map(|k| format!("<From as HasViewRefCol<S{k}, I{k}>>::get_view_ref_ptrs(ptrs)"))
+            .collect();
+
+        let vext_mut_from: Vec<_> = (0..n)
+            .map(|k| format!("HasViewMutCol<S{k}, I{k}>"))
+            .collect();
+        let vext_mut_calls: Vec<_> = (0..n)
+            .map(|k| format!("<From as HasViewMutCol<S{k}, I{k}>>::get_view_mut_ptrs(ptrs)"))
+            .collect();
+
+        let ext_view_bounds: Vec<_> = (0..n)
+            .map(|k| format!("S{k}: ExtractView<From, I{k}>"))
+            .collect();
+        let ext_view_calls: Vec<_> = (0..n)
+            .map(|k| format!("S{k}::extract_view_ptrs(ptrs)"))
+            .collect();
+        let narrow_acc_bounds: Vec<_> = (0..n)
+            .map(|k| format!("S{k}: ViewNarrowAccess<I{k}>"))
+            .collect();
+        let narrow_acc_nodes: Vec<_> = (0..n)
+            .map(|k| format!("PathAccessNode::List(S{k}::ACCESS)"))
+            .collect();
+
         writeln!(
             s,
             "\
 impl<{ib}> FieldIdxList for {tup_i} {{
     const POSITIONS: &'static [usize] = &[{pos}];
+}}
+
+impl<{vpb}> ViewPathList for {tup_i} {{
+    const TREES: &'static [PathTree] = &[{vpt}];
 }}
 
 impl<From, {s_params}, {i_params}> ExtractRef<From, {tup_i}> for {tup_s}
@@ -349,9 +509,52 @@ where
         unsafe {{ {emc} }}
     }}
 }}
+
+impl<From, {s_params}, {i_params}> ExtractRefFromView<From, {tup_i}> for {tup_s}
+where
+    From: ViewTarget + {verf},
+    {ers},
+{{
+    #[inline(always)]
+    unsafe fn extract_ref_from_view(ptrs: From::Ptrs) -> Self::ConstPtrs {{
+        unsafe {{ {verc} }}
+    }}
+}}
+
+impl<From, {s_params}, {i_params}> ExtractMutFromView<From, {tup_i}> for {tup_s}
+where
+    From: ViewTarget + {vemf},
+    {ems},
+    {vpb},
+{{
+    #[inline(always)]
+    unsafe fn extract_mut_from_view(ptrs: From::Ptrs) -> Self::MutPtrs {{
+        unsafe {{ {vemc} }}
+    }}
+}}
+
+impl<From, {s_params}, {i_params}> ExtractView<From, {tup_i}> for {tup_s}
+where
+    From: ViewTarget,
+    {evb},
+{{
+    #[inline(always)]
+    unsafe fn extract_view_ptrs(ptrs: From::Ptrs) -> Self::Ptrs {{
+        unsafe {{ {evc} }}
+    }}
+}}
+
+impl<{s_params}, {i_params}> ViewNarrowAccess<{tup_i}> for {tup_s}
+where
+    {nab},
+{{
+    const ACCESS: &'static [PathAccessNode] = &[{nan}];
+}}
 ",
             ib = idx_bounds.join(", "),
             pos = positions.join(", "),
+            vpb = vpath_bounds.join(", "),
+            vpt = vpath_trees.join(", "),
             s_params = ss.join(", "),
             i_params = is.join(", "),
             erf = ext_ref_from.join(" + "),
@@ -360,6 +563,14 @@ where
             emf = ext_mut_from.join(" + "),
             ems = ext_mut_s.join(", "),
             emc = tuple(&ext_mut_calls),
+            verf = vext_ref_from.join(" + "),
+            verc = tuple(&vext_ref_calls),
+            vemf = vext_mut_from.join(" + "),
+            vemc = tuple(&vext_mut_calls),
+            evb = ext_view_bounds.join(", "),
+            evc = tuple(&ext_view_calls),
+            nab = narrow_acc_bounds.join(", "),
+            nan = narrow_acc_nodes.join(", "),
         )
         .unwrap();
     }
@@ -368,11 +579,12 @@ where
 }
 
 // ============================================================================
-// 3. impl_fetch_tuple -> fetch_{tier}.rs
+// 3. fetch_{tier}.rs (FetchRef / FetchMut / FetchView)
 // ============================================================================
 
 fn gen_fetch_tier(start: usize, end: usize) -> String {
-    let mut s = header("use crate::store::{FetchMut, FetchRef, RangeNode};\n");
+    let mut s =
+        header("use crate::__private::{AccessNode, FetchMut, FetchRef, FetchView, RangeNode};\n");
 
     for n in start..=end {
         let ts = idents("T", n);
@@ -387,14 +599,25 @@ fn gen_fetch_tier(start: usize, end: usize) -> String {
         let mut_bounds: Vec<_> = (0..n)
             .map(|i| format!("T{i}: FetchMut<Store, P{i}>"))
             .collect();
+        let view_bounds: Vec<_> = (0..n)
+            .map(|i| format!("T{i}: FetchView<Store, P{i}>"))
+            .collect();
+
         let ranges: Vec<_> = (0..n)
             .map(|i| format!("RangeNode::Group(T{i}::RANGES)"))
             .collect();
+        let accesses: Vec<_> = (0..n)
+            .map(|i| format!("AccessNode::List(T{i}::ACCESSES)"))
+            .collect();
+
         let ref_calls: Vec<_> = (0..n)
             .map(|i| format!("T{i}::fetch_ref_ptrs(store)"))
             .collect();
         let mut_calls: Vec<_> = (0..n)
             .map(|i| format!("T{i}::fetch_mut_ptrs(store)"))
+            .collect();
+        let view_calls: Vec<_> = (0..n)
+            .map(|i| format!("T{i}::fetch_view_ptrs(store)"))
             .collect();
 
         writeln!(
@@ -423,13 +646,28 @@ where
         unsafe {{ {mc} }}
     }}
 }}
+
+impl<Store, {params}> FetchView<Store, {tup_p}> for {tup_t}
+where
+    {vb},
+{{
+    const ACCESSES: &'static [AccessNode] = &[{accesses}];
+
+    #[inline(always)]
+    unsafe fn fetch_view_ptrs(store: *mut Store) -> Self::Ptrs {{
+        unsafe {{ {vc} }}
+    }}
+}}
 ",
             params = params.join(", "),
             rb = ref_bounds.join(", "),
             mb = mut_bounds.join(", "),
+            vb = view_bounds.join(", "),
             ranges = ranges.join(", "),
+            accesses = accesses.join(", "),
             rc = tuple(&ref_calls),
             mc = tuple(&mut_calls),
+            vc = tuple(&view_calls),
         )
         .unwrap();
     }
@@ -438,12 +676,12 @@ where
 }
 
 // ============================================================================
-// 4. impl_visit_tuple -> visit_{tier}.rs
+// 4. visit_{tier}.rs
 // ============================================================================
 
 fn gen_visit_tier(start: usize, end: usize) -> String {
     let mut s = header(
-        "use core::ops::ControlFlow;\nuse crate::visit::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs};\n",
+        "use core::ops::ControlFlow;\nuse crate::__private::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs};\n",
     );
 
     for n in start..=end {
@@ -464,15 +702,11 @@ fn gen_visit_tier(start: usize, end: usize) -> String {
         let vref_calls: String = (0..n)
             .map(|i| format!("        unsafe {{ P{i}::visit_ref_ptrs(ptrs.{i}, visitor) }};\n"))
             .collect();
-        let tvref_calls: String = (0..n)
-            .map(|i| format!("        if let ControlFlow::Break(b) = unsafe {{ P{i}::try_visit_ref_ptrs(ptrs.{i}, visitor) }} {{\n            return ControlFlow::Break(b);\n        }}\n"))
-            .collect();
+        let tvref_calls: String = (0..n).map(|i| format!("        if let ControlFlow::Break(b) = unsafe {{ P{i}::try_visit_ref_ptrs(ptrs.{i}, visitor) }} {{\n            return ControlFlow::Break(b);\n        }}\n")).collect();
         let vmut_calls: String = (0..n)
             .map(|i| format!("        unsafe {{ P{i}::visit_mut_ptrs(ptrs.{i}, visitor) }};\n"))
             .collect();
-        let tvmut_calls: String = (0..n)
-            .map(|i| format!("        if let ControlFlow::Break(b) = unsafe {{ P{i}::try_visit_mut_ptrs(ptrs.{i}, visitor) }} {{\n            return ControlFlow::Break(b);\n        }}\n"))
-            .collect();
+        let tvmut_calls: String = (0..n).map(|i| format!("        if let ControlFlow::Break(b) = unsafe {{ P{i}::try_visit_mut_ptrs(ptrs.{i}, visitor) }} {{\n            return ControlFlow::Break(b);\n        }}\n")).collect();
 
         writeln!(
             s,
@@ -515,119 +749,66 @@ impl<{tvmut_b}, V: ?Sized, B> TryVisitMutPtrs<V, B> for {tup_p} {{
 }
 
 // ============================================================================
-// 5. impl_view_ref_split_and_task -> view_ref_split.rs
-// ============================================================================
-
-fn gen_view_ref_split() -> String {
-    let mut s = header(
-        "use crate::{\n    RefTarget, ViewRef,\n    narrow::ExtractRef,\n    split::{TagRef, ViewRefSplitOutput, ViewRefTask},\n};\n",
-    );
-
-    for n in 1..=4 {
-        let params: Vec<_> = (0..n).map(|i| format!("T{i}, I{i}")).collect();
-        let tags: Vec<_> = (0..n).map(|i| format!("TagRef<T{i}>")).collect();
-        let indices = idents("I", n);
-        let bounds: Vec<_> = (0..n)
-            .map(|i| format!("T{i}: ExtractRef<From, I{i}>"))
-            .collect();
-        let fetches: Vec<_> = (0..n)
-            .map(|i| format!("unsafe {{ ViewRef::from_ptrs(<T{i} as ExtractRef<From, I{i}>>::extract_ref_ptrs(ptrs)) }}"))
-            .collect();
-        let fn_args_lt: Vec<_> = (0..n).map(|i| format!("ViewRef<'a, T{i}>")).collect();
-
-        let out_ty = if n == 1 {
-            "ViewRef<'a, T0>".to_owned()
-        } else {
-            tuple(&fn_args_lt)
-        };
-        let fetch_expr = if n == 1 {
-            fetches[0].clone()
-        } else {
-            tuple(&fetches)
-        };
-
-        writeln!(
-            s,
-            "\
-impl<From, F, Out, {params}> ViewRefTask<From, {tup_tags}, {tup_idx}, Out> for F
-where
-    From: RefTarget,
-    F: for<'a> FnMut({fn_args}) -> Out,
-    {bounds},
-{{
-    #[inline(always)]
-    unsafe fn execute_ref_view(&mut self, ptrs: From::ConstPtrs) -> Out {{
-        self({calls})
-    }}
-}}
-
-impl<'a, From, {params}> ViewRefSplitOutput<'a, From, {tup_tags}, {tup_idx}> for {out_ty}
-where
-    From: RefTarget,
-    {bounds},
-{{
-    #[inline(always)]
-    unsafe fn split_ref_output(ptrs: From::ConstPtrs) -> Self {{
-        {fetch_expr}
-    }}
-}}
-",
-            params = params.join(", "),
-            tup_tags = tuple(&tags),
-            tup_idx = tuple(&indices),
-            fn_args = fn_args_lt.join(", "),
-            bounds = bounds.join(", "),
-            calls = fetches.join(", "),
-        )
-        .unwrap();
-    }
-
-    s
-}
-
-// ============================================================================
-// 6. generate_view_groups -> view_groups.rs
+// 引数種別 (Mut / Ref / View) の全組み合わせ列挙ヘルパー (3^n)
 // ============================================================================
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+enum ArgKind {
     Mut,
     Ref,
+    View,
 }
 
-fn gen_view_groups() -> String {
+fn all_arg_combos(n: usize) -> Vec<Vec<ArgKind>> {
+    let total = 3usize.pow(n as u32);
+    let mut res = Vec::with_capacity(total);
+    for mut m in 0..total {
+        let mut row = vec![ArgKind::Mut; n];
+        for i in (0..n).rev() {
+            row[i] = match m % 3 {
+                0 => ArgKind::Mut,
+                1 => ArgKind::Ref,
+                _ => ArgKind::View,
+            };
+            m /= 3;
+        }
+        res.push(row);
+    }
+    res
+}
+
+// ============================================================================
+// 5. view_groups_{2,4,6}.rs (ViewPair 統一版)
+// ============================================================================
+
+fn gen_view_groups_tier(start: usize, end: usize) -> String {
     let mut s = header(
-        "use crate::{\n    MutTarget, RefTarget, ViewMut, ViewRef,\n    pair_split::{\n        GroupSplitOutput, GroupTask, MutPair, MutRefPair, MutSource, RefMutPair, RefPair,\n        RefSource, ViewGroupExt,\n    },\n};\n",
+        "use crate::__private::{\n    Mut, MutTarget, Ref, RefTarget, View, ViewGroupExt, ViewMut, ViewPair, ViewRef,\n    ViewSplitOutput, ViewTarget, ViewTask, AssertSplitValid,\n};\n",
     );
 
-    for n in 2..=4 {
-        for mask in 0..(1usize << n) {
-            let kinds: Vec<Kind> = (0..n)
-                .map(|i| {
-                    if (mask >> (n - 1 - i)) & 1 == 0 {
-                        Kind::Mut
-                    } else {
-                        Kind::Ref
-                    }
-                })
-                .collect();
-
-            let mut cur_kind = kinds[0];
-            let mut src_ty = "T0".to_owned();
+    for n in start..=end {
+        for kinds in all_arg_combos(n) {
+            let mut src_ty = match kinds[0] {
+                ArgKind::Mut => "Mut<T0>".to_owned(),
+                ArgKind::Ref => "Ref<T0>".to_owned(),
+                ArgKind::View => "T0".to_owned(),
+            };
             let mut ptrs_expr = "v0.ptrs".to_owned();
 
             let mut lts = vec!["'l0".to_owned()];
             let mut generics = vec![match kinds[0] {
-                Kind::Mut => "T0: MutTarget".to_owned(),
-                Kind::Ref => "T0: RefTarget".to_owned(),
+                ArgKind::Mut => "T0: MutTarget".to_owned(),
+                ArgKind::Ref => "T0: RefTarget".to_owned(),
+                ArgKind::View => "T0: ViewTarget".to_owned(),
             }];
             let mut tuple_tys = vec![match kinds[0] {
-                Kind::Mut => "&'out mut ViewMut<'l0, T0>".to_owned(),
-                Kind::Ref => "ViewRef<'l0, T0>".to_owned(),
+                ArgKind::Mut => "&'out mut ViewMut<'l0, T0>".to_owned(),
+                ArgKind::Ref => "ViewRef<'l0, T0>".to_owned(),
+                ArgKind::View => "&'out mut View<'l0, T0>".to_owned(),
             }];
             let mut ref_bounds = match kinds[0] {
-                Kind::Mut => vec![],
-                Kind::Ref => vec!["'l0: 'out".to_owned()],
+                ArgKind::Ref => vec!["'l0: 'out".to_owned()],
+                _ => vec![],
             };
 
             for (i, &k) in kinds.iter().enumerate().skip(1) {
@@ -635,44 +816,32 @@ fn gen_view_groups() -> String {
                 let t = format!("T{i}");
                 let v = format!("v{i}");
 
-                src_ty = match (cur_kind, k) {
-                    (Kind::Mut, Kind::Mut) => {
-                        cur_kind = Kind::Mut;
-                        format!("MutPair<{src_ty}, {t}>")
-                    }
-                    (Kind::Mut, Kind::Ref) => {
-                        cur_kind = Kind::Mut;
-                        format!("MutRefPair<{src_ty}, {t}>")
-                    }
-                    (Kind::Ref, Kind::Mut) => {
-                        cur_kind = Kind::Mut;
-                        format!("RefMutPair<{src_ty}, {t}>")
-                    }
-                    (Kind::Ref, Kind::Ref) => {
-                        cur_kind = Kind::Ref;
-                        format!("RefPair<{src_ty}, {t}>")
-                    }
+                let next_ty = match k {
+                    ArgKind::Mut => format!("Mut<{t}>"),
+                    ArgKind::Ref => format!("Ref<{t}>"),
+                    ArgKind::View => t.clone(),
                 };
-
+                src_ty = format!("ViewPair<{src_ty}, {next_ty}>");
                 ptrs_expr = format!("({ptrs_expr}, {v}.ptrs)");
+
                 lts.push(lt.clone());
                 match k {
-                    Kind::Mut => {
+                    ArgKind::Mut => {
                         generics.push(format!("{t}: MutTarget"));
                         tuple_tys.push(format!("&'out mut ViewMut<{lt}, {t}>"));
                     }
-                    Kind::Ref => {
+                    ArgKind::Ref => {
                         generics.push(format!("{t}: RefTarget"));
                         tuple_tys.push(format!("ViewRef<{lt}, {t}>"));
                         ref_bounds.push(format!("{lt}: 'out"));
                     }
+                    ArgKind::View => {
+                        generics.push(format!("{t}: ViewTarget"));
+                        tuple_tys.push(format!("&'out mut View<{lt}, {t}>"));
+                    }
                 }
             }
 
-            let source_wrapper = match cur_kind {
-                Kind::Mut => format!("MutSource<{src_ty}>"),
-                Kind::Ref => format!("RefSource<{src_ty}>"),
-            };
             let vars = idents("v", n);
             let where_clause = if ref_bounds.is_empty() {
                 String::new()
@@ -683,24 +852,26 @@ fn gen_view_groups() -> String {
             writeln!(
                 s,
                 "\
-impl<'out, {lts}, {generics}> ViewGroupExt<'out, {source_wrapper}> for {for_ty}{where_clause}
+impl<'out, {lts}, {generics}> ViewGroupExt<'out, {src_ty}> for {for_ty}{where_clause}
 {{
     #[inline(always)]
-    fn split_view<Out, Marker, Indices>(self) -> Out
+    fn split_view<Out, Indices>(self) -> Out
     where
-        Out: GroupSplitOutput<'out, {source_wrapper}, Marker, Indices>,
+        Out: ViewSplitOutput<'out, {src_ty}, Indices>,
     {{
+        let () = AssertSplitValid::<Out::Spec>::OK;
         let {vars_pat} = self;
-        unsafe {{ Out::group_split({ptrs_expr}) }}
+        unsafe {{ Out::split_output({ptrs_expr}) }}
     }}
 
     #[inline(always)]
     fn run<F, Marker, Indices, Out>(self, mut f: F) -> Out
     where
-        F: GroupTask<{source_wrapper}, Marker, Indices, Out>,
+        F: ViewTask<{src_ty}, Marker, Indices, Out>,
     {{
+        let () = AssertSplitValid::<F::Spec>::OK;
         let {vars_pat} = self;
-        unsafe {{ f.group_execute({ptrs_expr}) }}
+        unsafe {{ f.execute_view({ptrs_expr}) }}
     }}
 }}
 ",
@@ -717,60 +888,69 @@ impl<'out, {lts}, {generics}> ViewGroupExt<'out, {source_wrapper}> for {for_ty}{
 }
 
 // ============================================================================
-// 7. generate_view_splits -> view_splits.rs
+// 6. view_splits_{1,2,4,6}.rs (統一 ViewSplitOutput / ViewTask)
 // ============================================================================
 
-fn gen_view_splits() -> String {
+fn gen_view_splits_tier(start: usize, end: usize) -> String {
     let mut s = header(
-        "use crate::{\n    MutTarget, ViewMut, ViewRef,\n    index::FieldIdxList,\n    narrow::{ExtractMut, ExtractRef},\n    split::{SplitAccessSpec, TagMut, TagRef, ViewSplitOutput, ViewTask},\n};\n",
+        "use crate::__private::{\n    ExtractMutFromView, ExtractRefFromView, ExtractView, PathAccessNode, SplitAccessSpec,\n    TagMut, TagRef, TagView, View, ViewMut, ViewNarrowAccess, ViewPathList, ViewRef,\n    ViewSplitOutput, ViewTarget, ViewTask,\n};\n",
     );
 
-    for n in 1..=4 {
-        for mask in 0..(1usize << n) {
-            let kinds: Vec<Kind> = (0..n)
-                .map(|i| {
-                    if (mask >> (n - 1 - i)) & 1 == 0 {
-                        Kind::Mut
-                    } else {
-                        Kind::Ref
-                    }
-                })
-                .collect();
-
+    for n in start..=end {
+        for kinds in all_arg_combos(n) {
             let params: Vec<_> = (0..n).map(|i| format!("T{i}, I{i}")).collect();
             let tags: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("TagMut<T{i}>"),
-                    Kind::Ref => format!("TagRef<T{i}>"),
+                    ArgKind::Mut => format!("TagMut<T{i}>"),
+                    ArgKind::Ref => format!("TagRef<T{i}>"),
+                    ArgKind::View => format!("TagView<T{i}>"),
                 })
                 .collect();
             let indices = idents("I", n);
-            let idx_bounds: Vec<_> = indices
-                .iter()
-                .map(|ix| format!("{ix}: FieldIdxList"))
+            let spec_bounds: Vec<_> = (0..n)
+                .map(|i| match kinds[i] {
+                    ArgKind::Mut | ArgKind::Ref => format!("I{i}: ViewPathList"),
+                    ArgKind::View => format!("T{i}: ViewNarrowAccess<I{i}>"),
+                })
                 .collect();
             let bounds: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("T{i}: ExtractMut<From, I{i}>, I{i}: FieldIdxList"),
-                    Kind::Ref => format!("T{i}: ExtractRef<From, I{i}>, I{i}: FieldIdxList"),
+                    ArgKind::Mut => {
+                        format!("T{i}: ExtractMutFromView<From, I{i}>, I{i}: ViewPathList")
+                    }
+                    ArgKind::Ref => {
+                        format!("T{i}: ExtractRefFromView<From, I{i}>, I{i}: ViewPathList")
+                    }
+                    ArgKind::View => {
+                        format!("T{i}: ExtractView<From, I{i}> + ViewNarrowAccess<I{i}>")
+                    }
                 })
                 .collect();
             let entries: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("(<I{i} as FieldIdxList>::POSITIONS, true)"),
-                    Kind::Ref => format!("(<I{i} as FieldIdxList>::POSITIONS, false)"),
+                    ArgKind::Mut => {
+                        format!("PathAccessNode::Group(<I{i} as ViewPathList>::TREES, true)")
+                    }
+                    ArgKind::Ref => {
+                        format!("PathAccessNode::Group(<I{i} as ViewPathList>::TREES, false)")
+                    }
+                    ArgKind::View => {
+                        format!("PathAccessNode::List(<T{i} as ViewNarrowAccess<I{i}>>::ACCESS)")
+                    }
                 })
                 .collect();
             let fetches: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("unsafe {{ ViewMut::from_ptrs(<T{i} as ExtractMut<From, I{i}>>::extract_mut_ptrs(ptrs)) }}"),
-                    Kind::Ref => format!("unsafe {{ ViewRef::from_ptrs(<T{i} as ExtractRef<From, I{i}>>::extract_ref_ptrs(From::mut_to_const_ptrs(ptrs))) }}"),
+                    ArgKind::Mut => format!("unsafe {{ ViewMut::from_ptrs(<T{i} as ExtractMutFromView<From, I{i}>>::extract_mut_from_view(ptrs)) }}"),
+                    ArgKind::Ref => format!("unsafe {{ ViewRef::from_ptrs(<T{i} as ExtractRefFromView<From, I{i}>>::extract_ref_from_view(ptrs)) }}"),
+                    ArgKind::View => format!("unsafe {{ View::from_ptrs(<T{i} as ExtractView<From, I{i}>>::extract_view_ptrs(ptrs)) }}"),
                 })
                 .collect();
             let fn_args_lt: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("ViewMut<'a, T{i}>"),
-                    Kind::Ref => format!("ViewRef<'a, T{i}>"),
+                    ArgKind::Mut => format!("ViewMut<'a, T{i}>"),
+                    ArgKind::Ref => format!("ViewRef<'a, T{i}>"),
+                    ArgKind::View => format!("View<'a, T{i}>"),
                 })
                 .collect();
 
@@ -791,40 +971,40 @@ fn gen_view_splits() -> String {
                 "\
 impl<{params}> SplitAccessSpec for {spec_ty}
 where
-    {idx_bounds},
+    {spec_bounds},
 {{
-    const ENTRIES: &'static [(&'static [usize], bool)] = &[{entries}];
+    const ENTRIES: &'static [PathAccessNode] = &[{entries}];
 }}
 
 impl<From, F, Out, {params}> ViewTask<From, {tup_tags}, {tup_idx}, Out> for F
 where
-    From: MutTarget,
+    From: ViewTarget,
     F: for<'a> FnMut({fn_args}) -> Out,
     {bounds},
 {{
     type Spec = {spec_ty};
 
     #[inline(always)]
-    unsafe fn execute_view(&mut self, ptrs: From::MutPtrs) -> Out {{
+    unsafe fn execute_view(&mut self, ptrs: From::Ptrs) -> Out {{
         self({calls})
     }}
 }}
 
-impl<'a, From, {params}> ViewSplitOutput<'a, From, {tup_tags}, {tup_idx}> for {out_ty}
+impl<'a, From, {params}> ViewSplitOutput<'a, From, {tup_idx}> for {out_ty}
 where
-    From: MutTarget,
+    From: ViewTarget,
     {bounds},
 {{
     type Spec = {spec_ty};
 
     #[inline(always)]
-    unsafe fn split_output(ptrs: From::MutPtrs) -> Self {{
+    unsafe fn split_output(ptrs: From::Ptrs) -> Self {{
         {fetch_expr}
     }}
 }}
 ",
                 params = params.join(", "),
-                idx_bounds = idx_bounds.join(", "),
+                spec_bounds = spec_bounds.join(", "),
                 entries = entries.join(", "),
                 tup_tags = tuple(&tags),
                 tup_idx = tuple(&indices),
@@ -840,56 +1020,57 @@ where
 }
 
 // ============================================================================
-// 8. generate_view_tasks -> view_tasks.rs
+// 7. tasks_{1,2,4,6}.rs (Store -> Task / BorrowOutput)
 // ============================================================================
 
-fn gen_view_tasks() -> String {
+fn gen_view_tasks_tier(start: usize, end: usize) -> String {
     let mut s = header(
-        "use crate::{\n    ViewMut, ViewRef,\n    split::{TagMut, TagRef},\n    store::{BorrowAccessSpec, BorrowOutput, Task, FetchMut, FetchRef, RangeNode},\n};\n",
+        "use crate::__private::{\n    AccessNode, BorrowAccessSpec, BorrowOutput, FetchMut, FetchRef, FetchView, TagMut, TagRef,\n    TagView, Task, View, ViewMut, ViewRef,\n};\n",
     );
 
-    for n in 1..=4 {
-        for mask in 0..(1usize << n) {
-            let kinds: Vec<Kind> = (0..n)
-                .map(|i| {
-                    if (mask >> (n - 1 - i)) & 1 == 0 {
-                        Kind::Mut
-                    } else {
-                        Kind::Ref
-                    }
-                })
-                .collect();
-
+    for n in start..=end {
+        for kinds in all_arg_combos(n) {
             let params: Vec<_> = (0..n).map(|i| format!("T{i}, P{i}")).collect();
             let tags: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("TagMut<T{i}>"),
-                    Kind::Ref => format!("TagRef<T{i}>"),
+                    ArgKind::Mut => format!("TagMut<T{i}>"),
+                    ArgKind::Ref => format!("TagRef<T{i}>"),
+                    ArgKind::View => format!("TagView<T{i}>"),
                 })
                 .collect();
             let paths = idents("P", n);
             let bounds: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("T{i}: FetchMut<Store, P{i}>"),
-                    Kind::Ref => format!("T{i}: FetchRef<Store, P{i}>"),
+                    ArgKind::Mut => format!("T{i}: FetchMut<Store, P{i}>"),
+                    ArgKind::Ref => format!("T{i}: FetchRef<Store, P{i}>"),
+                    ArgKind::View => format!("T{i}: FetchView<Store, P{i}>"),
                 })
                 .collect();
-            let ranges: Vec<_> = (0..n)
+            let entries: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("(<T{i} as FetchMut<Store, P{i}>>::RANGES, true)"),
-                    Kind::Ref => format!("(<T{i} as FetchRef<Store, P{i}>>::RANGES, false)"),
+                    ArgKind::Mut => {
+                        format!("AccessNode::Group(<T{i} as FetchMut<Store, P{i}>>::RANGES, true)")
+                    }
+                    ArgKind::Ref => {
+                        format!("AccessNode::Group(<T{i} as FetchRef<Store, P{i}>>::RANGES, false)")
+                    }
+                    ArgKind::View => {
+                        format!("AccessNode::List(<T{i} as FetchView<Store, P{i}>>::ACCESSES)")
+                    }
                 })
                 .collect();
             let fetches: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("unsafe {{ ViewMut::from_ptrs(<T{i} as FetchMut<Store, P{i}>>::fetch_mut_ptrs(ptr)) }}"),
-                    Kind::Ref => format!("unsafe {{ ViewRef::from_ptrs(<T{i} as FetchRef<Store, P{i}>>::fetch_ref_ptrs(ptr)) }}"),
+                    ArgKind::Mut => format!("unsafe {{ ViewMut::from_ptrs(<T{i} as FetchMut<Store, P{i}>>::fetch_mut_ptrs(ptr)) }}"),
+                    ArgKind::Ref => format!("unsafe {{ ViewRef::from_ptrs(<T{i} as FetchRef<Store, P{i}>>::fetch_ref_ptrs(ptr)) }}"),
+                    ArgKind::View => format!("unsafe {{ View::from_ptrs(<T{i} as FetchView<Store, P{i}>>::fetch_view_ptrs(ptr)) }}"),
                 })
                 .collect();
             let fn_args_lt: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
-                    Kind::Mut => format!("ViewMut<'a, T{i}>"),
-                    Kind::Ref => format!("ViewRef<'a, T{i}>"),
+                    ArgKind::Mut => format!("ViewMut<'a, T{i}>"),
+                    ArgKind::Ref => format!("ViewRef<'a, T{i}>"),
+                    ArgKind::View => format!("View<'a, T{i}>"),
                 })
                 .collect();
 
@@ -912,7 +1093,7 @@ impl<Store, {params}> BorrowAccessSpec<Store> for {spec_ty}
 where
     {bounds},
 {{
-    const ENTRIES: &'static [(&'static [RangeNode], bool)] = &[{ranges}];
+    const ENTRIES: &'static [AccessNode] = &[{entries}];
 }}
 
 impl<Store, F, Out, {params}> Task<Store, {tup_tags}, {tup_paths}, Out> for F
@@ -929,7 +1110,7 @@ where
     }}
 }}
 
-impl<'a, Store, {params}> BorrowOutput<'a, Store, {tup_tags}, {tup_paths}> for {out_ty}
+impl<'a, Store, {params}> BorrowOutput<'a, Store, {tup_paths}> for {out_ty}
 where
     {bounds},
 {{
@@ -943,7 +1124,7 @@ where
 ",
                 params = params.join(", "),
                 bounds = bounds.join(", "),
-                ranges = ranges.join(", "),
+                entries = entries.join(", "),
                 tup_tags = tuple(&tags),
                 tup_paths = tuple(&paths),
                 fn_args = fn_args_lt.join(", "),

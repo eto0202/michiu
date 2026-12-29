@@ -1,25 +1,35 @@
-error[E0080]: evaluation panicked: Conflicting borrow detected in ViewMut::split() / ViewMut::run()!
+error[E0080]: evaluation panicked: Conflicting borrow detected in View::narrow() / View::split_view()!
  --> src/split.rs
   |
-  |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (michiu_view::prelude::Idx<0>, (michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<1>)))>::OK` failed inside this call
+  |     pub const OK: () = assert_no_path_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (michiu_view::prelude::Idx<0>, (michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<1>)))>::OK` failed inside this call
   |
-note: inside `michiu_view::__private::assert_no_split_conflicts`
- --> src/split.rs
+note: inside `michiu_view::__private::assert_no_path_access_conflicts`
+ --> src/mixed_view.rs
   |
-  |                 assert_disjoint_positions(pos_a, pos_b);
-  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `michiu_view::split::assert_disjoint_positions`
+  |             assert_path_access_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                         assert_path_trees_disjoint(ta[x], tb[y]);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
  --> $RUST/core/src/panic.rs
   |
   |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
   |
- ::: src/split.rs
+ ::: src/mixed_view.rs
   |
   | /             assert!(
-  | |                 a[i] != b[j],
-  | |                 "Conflicting borrow detected in ViewMut::split() / ViewMut::run()!"
+  | |                 !paths_conflict(pa, pb),
+  | |                 "Conflicting borrow detected in View::narrow() / View::split_view()!"
   | |             );
   | |_____________- in this macro invocation
 
@@ -29,64 +39,97 @@ note: erroneous constant encountered
   |         let () = AssertSplitValid::<Out::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split_view::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (michiu_view::__private::TagMut<common::TestVec>, michiu_view::__private::TagRef<(common::TestVec, common::TestSecondaryMap)>), (Idx<0>, (Idx<0>, Idx<1>))>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split_view::<'_, (michiu_view::ViewMut<'_, common::TestVec>, michiu_view::ViewRef<'_, (common::TestVec, common::TestSecondaryMap)>), (Idx<0>, (Idx<0>, Idx<1>))>`
   --> tests/ui/split.rs:21:9
    |
 21 |     ) = view.split_view();
    |         ^^^^^^^^^^^^^^^^^
 
-error[E0080]: evaluation panicked: Conflicting borrow detected in ViewMut::split() / ViewMut::run()!
+error[E0080]: evaluation panicked: Conflicting borrow detected in View::narrow() / View::split_view()!
  --> src/split.rs
   |
-  |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<1>), michiu_view::prelude::Idx<1>))>::OK` failed inside this call
+  |     pub const OK: () = assert_no_path_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<1>), michiu_view::prelude::Idx<1>))>::OK` failed inside this call
   |
-note: inside `michiu_view::__private::assert_no_split_conflicts`
- --> src/split.rs
+note: inside `michiu_view::__private::assert_no_path_access_conflicts`
+ --> src/mixed_view.rs
   |
-  |                 assert_disjoint_positions(pos_a, pos_b);
-  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `michiu_view::split::assert_disjoint_positions`
+  |             assert_path_access_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                         assert_path_trees_disjoint(ta[x], tb[y]);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
  --> $RUST/core/src/panic.rs
   |
   |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
   |
- ::: src/split.rs
+ ::: src/mixed_view.rs
   |
   | /             assert!(
-  | |                 a[i] != b[j],
-  | |                 "Conflicting borrow detected in ViewMut::split() / ViewMut::run()!"
+  | |                 !paths_conflict(pa, pb),
+  | |                 "Conflicting borrow detected in View::narrow() / View::split_view()!"
   | |             );
   | |_____________- in this macro invocation
 
-note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split_view::<'_, (michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), (michiu_view::__private::TagMut<(common::TestVec, common::TestSecondaryMap)>, michiu_view::__private::TagMut<common::TestSecondaryMap>), ((Idx<0>, Idx<1>), Idx<1>)>`
+note: the above error was encountered while instantiating `fn michiu_view::split::<impl michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>>::split_view::<'_, (michiu_view::ViewMut<'_, (common::TestVec, common::TestSecondaryMap)>, michiu_view::ViewMut<'_, common::TestSecondaryMap>), ((Idx<0>, Idx<1>), Idx<1>)>`
   --> tests/ui/split.rs:32:9
    |
 32 |     ) = view.split_view();
    |         ^^^^^^^^^^^^^^^^^
 
-error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut::narrow()!
+error[E0080]: evaluation panicked: Conflicting borrow detected in View::narrow() / View::split_view()!
  --> src/split.rs
   |
-  |     pub const OK: () = assert_no_split_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<0>),))>::OK` failed inside this call
+  |     pub const OK: () = assert_no_path_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertSplitValid::<((michiu_view::__private::TagMut<(common::TestVec, common::TestVec)>,), ((michiu_view::prelude::Idx<0>, michiu_view::prelude::Idx<0>),))>::OK` failed inside this call
   |
-note: inside `michiu_view::__private::assert_no_split_conflicts`
- --> src/split.rs
+note: inside `michiu_view::__private::assert_no_path_access_conflicts`
+ --> src/mixed_view.rs
   |
-  |             assert_unique_positions(pos_a);
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `michiu_view::__private::assert_unique_positions`
+  |         assert_path_access_internal(entries[i]);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_internal`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_list_internal_disjoint(trees);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_list_internal_disjoint`
+ --> src/mixed_view.rs
+  |
+  |             assert_path_trees_disjoint(trees[i], trees[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
  --> $RUST/core/src/panic.rs
   |
-  |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
   |
- ::: src/index.rs
+ ::: src/mixed_view.rs
   |
-  |                 panic!("Duplicate mutable borrow detected in ViewMut::narrow()!");
-  |                 ----------------------------------------------------------------- in this macro invocation
+  | /             assert!(
+  | |                 !paths_conflict(pa, pb),
+  | |                 "Conflicting borrow detected in View::narrow() / View::split_view()!"
+  | |             );
+  | |_____________- in this macro invocation
 
 note: erroneous constant encountered
  --> src/split.rs

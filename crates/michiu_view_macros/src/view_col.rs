@@ -132,14 +132,14 @@ pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStrea
             }
         }
 
-        impl<From: #root::HasViewRefCol<$Ty, I>, I> #root::ExtractRefFromView<From, I> for $Ty {
+        impl<From: #root::HasViewRefCol<#ty, I>, I> #root::ExtractRefFromView<From, I> for #ty {
             #[inline(always)]
             unsafe fn extract_ref_from_view(ptrs: From::Ptrs) -> Self::ConstPtrs {
                 unsafe { From::get_view_ref_ptrs(ptrs) }
             }
         }
 
-        impl<From: #root::HasViewMutCol<$Ty, I>, I> #root::ExtractMutFromView<From, I> for $Ty {
+        impl<From: #root::HasViewMutCol<#ty, I>, I> #root::ExtractMutFromView<From, I> for #ty {
             #[inline(always)]
             unsafe fn extract_mut_from_view(ptrs: From::Ptrs) -> Self::MutPtrs {
                 unsafe { From::get_view_mut_ptrs(ptrs) }

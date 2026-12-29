@@ -1,0 +1,25 @@
+#![allow(unused, dead_code)]
+
+#[path = "../common/mod.rs"]
+mod common;
+
+use common::*;
+use michiu_view::prelude::*;
+use michiu_view::view_borrow;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
+use smallvec::SmallVec;
+use std::collections::{HashMap, HashSet};
+
+// view_borrow! で &Context（不変参照）から Mut を含む View を借りる
+fn err_view_borrow_mut_from_shared_cx() {
+    let cx = &DeriveRootContext::default();
+    view_borrow!(cx => {
+        v: view (Mut<TestVec>, Ref<TestSecondaryMap>),
+    });
+    let _ = v.test_vec.len();
+}
+
+fn main() {
+    err_view_borrow_mut_from_shared_cx();
+}

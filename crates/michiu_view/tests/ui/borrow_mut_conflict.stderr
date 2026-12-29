@@ -1,14 +1,19 @@
 error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
  --> src/store.rs
   |
-  |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
-  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::DeriveRootContext, michiu_view::store::BorrowMutSpec<(common::DeriveMidStore, common::TestSecondaryMap), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>)>>::OK` failed inside this call
+  |     pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::DeriveRootContext, michiu_view::store::BorrowMutSpec<(common::DeriveMidStore, common::TestSecondaryMap), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>)>>::OK` failed inside this call
   |
-note: inside `michiu_view::__private::assert_no_borrow_conflicts`
- --> src/store.rs
+note: inside `michiu_view::__private::assert_no_access_conflicts`
+ --> src/mixed_view.rs
   |
-  |             assert_group_internal_disjoint(nodes_a);
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |         assert_access_node_internal(entries[i]);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_access_node_internal`
+ --> src/mixed_view.rs
+  |
+  |                 crate::store::assert_group_internal_disjoint(ranges);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `michiu_view::store::assert_group_internal_disjoint`
  --> src/store.rs
   |

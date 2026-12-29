@@ -124,11 +124,39 @@ mod visit_90;
 #[rustfmt::skip]
 mod visit_100;
 
+#[cfg(feature = "args-1")]
 #[rustfmt::skip]
-mod view_ref_split;
+mod view_splits_1;
+#[cfg(feature = "args-1")]
 #[rustfmt::skip]
-mod view_groups;
+mod tasks_1;
+
+#[cfg(feature = "args-2")]
 #[rustfmt::skip]
-mod view_splits;
+mod view_groups_2;
+#[cfg(feature = "args-2")]
 #[rustfmt::skip]
-mod tasks;
+mod view_splits_2;
+#[cfg(feature = "args-2")]
+#[rustfmt::skip]
+mod tasks_2;
+
+#[cfg(feature = "args-4")]
+#[rustfmt::skip]
+mod view_groups_4;
+#[cfg(feature = "args-4")]
+#[rustfmt::skip]
+mod view_splits_4;
+#[cfg(feature = "args-4")]
+#[rustfmt::skip]
+mod tasks_4;
+
+#[cfg(feature = "args-6")]
+#[rustfmt::skip]
+mod view_groups_6;
+#[cfg(feature = "args-6")]
+#[rustfmt::skip]
+mod view_splits_6;
+#[cfg(feature = "args-6")]
+#[rustfmt::skip]
+mod tasks_6;

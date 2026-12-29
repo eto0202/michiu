@@ -1,4 +1,4 @@
-//#[path = "ui/narrow_temporary_chain.rs"]
+//#[path = "ui/view_group_conflict.rs"]
 //#[allow(dead_code)]
 //mod _edit_tmp;
 
@@ -24,4 +24,15 @@ fn ui() {
     t.compile_fail("tests/ui/visit_fail.rs");
     t.compile_fail("tests/ui/borrow_mut_conflict.rs");
     t.compile_fail("tests/ui/narrow_temporary_chain.rs");
+    t.compile_fail("tests/ui/view_borrow.rs");
+    t.compile_fail("tests/ui/view_borrow_conflict.rs");
+    t.compile_fail("tests/ui/view_borrow_mut_from_shared.rs");
+    t.compile_fail("tests/ui/view_fn_view.rs");
+    t.compile_fail("tests/ui/view_group_conflict.rs");
+    t.compile_fail("tests/ui/view_internal_conflict.rs");
+    t.compile_fail("tests/ui/view_macros.rs");
+    t.compile_fail("tests/ui/view_mut_conflict.rs");
+    t.compile_fail("tests/ui/view_narrow_conflict.rs");
+    t.compile_fail("tests/ui/view_narrow_mut_from_ref.rs");
+    t.compile_fail("tests/ui/view_nested_conflict.rs");
 }

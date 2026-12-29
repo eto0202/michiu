@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 
-use michiu_view::prelude::*;
+use michiu_view::{prelude::*, view_borrow, view_split, view_struct};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use smallvec::SmallVec;
@@ -733,4 +733,60 @@ fn test_col_vs_narrow() {
     let view_ref = target.narrow_ref::<(TestVec, TestSecondaryMap), _>();
     let val_ref: Option<&f32> = get_sec_value(view_ref, k);
     assert_eq!(val_ref, Some(&32.0));
+}
+
+#[michiu_view::view_fn]
+#[allow(clippy::type_complexity)]
+fn mixed_update(mut v: View<'_, (Mut<(TestVec, TestFxHashMap)>, Ref<TestSecondaryMap>)>, k: Key) {
+    v.test_vec.push(k);
+    if let Some(&val) = v.test_secondary_map.get(k) {
+        v.test_fx_hash_map.insert(k, val * 2.0);
+    }
+}
+
+#[test]
+fn test_view_macros_all() {
+    let mut cx = DeriveRootContext {
+        slots: TestSlotMap(SlotMap::with_key()),
+        mid: DeriveMidStore::default(),
+        flag: PlainBoolFlag(false),
+        debug: DeriveDebugStore {
+            frame: 10,
+            enabled: true,
+        },
+    };
+    let k = cx.borrow_mut::<TestSlotMap, _>().insert(());
+    cx.borrow_mut::<TestSecondaryMap, _>().insert(k, 10.0);
+
+    // view_borrow! で借用＋ローカル構造体展開を一発で行う
+    view_borrow!(cx => {
+        slots: ref TestSlotMap,
+        v: view (Mut<(TestVec, TestFxHashMap)>, Ref<TestSecondaryMap>),
+    });
+    assert!(slots.contains_key(k));
+
+    // view_split! で親ローカル構造体 v から分割＋展開
+    view_split!(v => {
+        m: mut (TestVec, TestFxHashMap),
+        r: ref TestSecondaryMap,
+    });
+    m.test_vec.push(k);
+    m.test_fx_hash_map.insert(k, r[k] * 3.0);
+
+    // view_struct! で手元の既存変数を展開
+    let raw_m: ViewMut<'_, (TestVec, TestFxHashMap)> = cx.borrow();
+    view_struct!(raw_m: mut (TestVec, TestFxHashMap));
+    assert_eq!(raw_m.test_fx_hash_map[&k], 30.0);
+
+    // View<> への変換
+    let (mut target, deps): (ViewMut<(TestVec, TestFxHashMap)>, ViewRef<TestSecondaryMap>) =
+        cx.borrow();
+    let view = (&mut target, deps).split_view();
+    mixed_update(view, k); // TestSecondaryMap: 10 * 2
+
+    // View から ViewRef / ViewMut への変換
+    let mut view: View<Mut<TestFxHashMap>> = cx.borrow();
+    let _view_ref: ViewRef<TestFxHashMap> = view.split_view();
+    let view_mut: ViewMut<TestFxHashMap> = view.as_view_mut();
+    assert_eq!(view_mut.unpack()[&k], 20.0);
 }

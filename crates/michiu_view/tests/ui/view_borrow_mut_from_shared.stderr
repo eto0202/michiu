@@ -1,0 +1,12 @@
+error[E0596]: cannot borrow `*cx` as mutable, as it is behind a `&` reference
+  --> tests/ui/view_borrow_mut_from_shared.rs:17:5
+   |
+17 | /     view_borrow!(cx => {
+18 | |         v: view (Mut<TestVec>, Ref<TestSecondaryMap>),
+19 | |     });
+   | |______^ `cx` is a `&` reference, so it cannot be borrowed as mutable
+   |
+help: consider changing this to be a mutable reference
+   |
+16 |     let cx = &mut DeriveRootContext::default();
+   |               +++

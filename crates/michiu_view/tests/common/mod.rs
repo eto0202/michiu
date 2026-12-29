@@ -244,6 +244,16 @@ pub struct DeriveRootContext {
     #[view(sub)]
     pub debug: DeriveDebugStore,
 }
+impl Default for DeriveRootContext {
+    fn default() -> Self {
+        Self {
+            slots: TestSlotMap::default(),
+            mid: DeriveMidStore::default(),
+            flag: PlainBoolFlag(false),
+            debug: DeriveDebugStore::default(),
+        }
+    }
+}
 
 // ====================================================================
 // view_fn 用

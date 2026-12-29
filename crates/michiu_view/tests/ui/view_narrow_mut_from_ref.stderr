@@ -1,0 +1,40 @@
+error[E0277]: the trait bound `(Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>): michiu_view::prelude::HasViewMutCol<common::TestSecondaryMap, _>` is not satisfied
+  --> tests/ui/view_narrow_mut_from_ref.rs:18:31
+   |
+18 |     let _bad = v.narrow_mut::<TestSecondaryMap, _>();
+   |                  ----------   ^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |                  |
+   |                  required by a bound introduced by this call
+   |
+   = help: the trait `michiu_view::prelude::HasViewMutCol<common::TestSecondaryMap, _>` is not implemented for `(Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>)`
+   = help: the following other types implement trait `michiu_view::prelude::HasViewMutCol<Col, Path>`:
+             `(P0,)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<0, I>>`
+             `(P0, P1)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<0, I>>`
+             `(P0, P1)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<1, I>>`
+             `(P0, P1, P2)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<0, I>>`
+             `(P0, P1, P2)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<1, I>>`
+             `(P0, P1, P2)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<2, I>>`
+             `(P0, P1, P2, P3)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<0, I>>`
+             `(P0, P1, P2, P3)` implements `michiu_view::prelude::HasViewMutCol<Col, ViewStep<1, I>>`
+           and $N others
+note: required for `common::TestSecondaryMap` to implement `ExtractMutFromView<(Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSecondaryMap>), _>`
+  --> tests/ui/../common/mod.rs
+   |
+   | / view_cols! {
+   | |     /// エンティティ生存管理マップ
+   | |     #[derive(Debug, Default)]
+   | |     pub TestSlotMap(pub SlotMap<Key, ()>);
+...  |
+   | |     pub(crate) IsDirty(bool);
+   | | }
+   | |_^ unsatisfied trait bound introduced here
+note: required by a bound in `michiu_view::prelude::View::<'a, T>::narrow_mut`
+  --> src/mixed_view.rs
+   |
+   | impl<'a, T: ViewTarget> View<'a, T> {
+...
+   |     pub fn narrow_mut<Sub, Indices>(&mut self) -> ViewMut<'_, Sub>
+   |     where
+   |         Sub: ExtractMutFromView<T, Indices>,
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `View::<'a, T>::narrow_mut`
+   = note: this error originates in the macro `$crate::__private::impl_view_target` which comes from the expansion of the macro `view_cols` (in Nightly builds, run with -Z macro-backtrace for more info)

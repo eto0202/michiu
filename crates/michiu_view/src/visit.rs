@@ -151,6 +151,7 @@ impl<V: ?Sized, B> TryVisitMutPtrs<V, B> for () {
 }
 
 // `View<'_, (Mut<A>, Ref<B>)>` 用
+// Mut と Ref が混ざった View で v.visit(...) を呼べるようにするため
 
 impl<T, V> VisitRefPtrs<V> for *mut T
 where

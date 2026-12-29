@@ -1,0 +1,98 @@
+error[E0080]: evaluation panicked: Conflicting borrow detected in View::narrow() / View::split_view()!
+ --> src/mixed_view.rs
+  |
+  |     pub const OK: () = assert_no_path_access_conflicts(Sub::ACCESS);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertViewNarrow::<(michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestVec>), (michiu_view::prelude::ViewStep<0, michiu_view::prelude::Idx<0>>, michiu_view::prelude::ViewStep<0, michiu_view::prelude::Idx<0>>)>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_path_access_conflicts`
+ --> src/mixed_view.rs
+  |
+  |             assert_path_access_disjoint(entries[i], entries[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_access_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_access_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_access_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                         assert_path_trees_disjoint(ta[x], tb[y]);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/mixed_view.rs
+  |
+  | /             assert!(
+  | |                 !paths_conflict(pa, pb),
+  | |                 "Conflicting borrow detected in View::narrow() / View::split_view()!"
+  | |             );
+  | |_____________- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/mixed_view.rs
+  |
+  |         let () = AssertViewNarrow::<Sub, Indices>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn michiu_view::prelude::View::<'_, (michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Mut<common::TestSecondaryMap>)>::narrow::<(michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestVec>), (ViewStep<0, Idx<0>>, ViewStep<0, Idx<0>>)>`
+  --> tests/ui/view_narrow_conflict.rs:18:16
+   |
+18 |     let _sub = v.narrow::<(Mut<TestVec>, Ref<TestVec>), _>();
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: Conflicting borrow detected in View::narrow() / View::split_view()!
+ --> src/mixed_view.rs
+  |
+  |     pub const OK: () = assert_path_list_internal_disjoint(Indices::TREES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertViewNarrowValid::<(michiu_view::prelude::ViewStep<0, michiu_view::prelude::Idx<0>>, michiu_view::prelude::ViewStep<0, michiu_view::prelude::Idx<0>>)>::OK` failed inside this call
+  |
+note: inside `michiu_view::mixed_view::assert_path_list_internal_disjoint`
+ --> src/mixed_view.rs
+  |
+  |             assert_path_trees_disjoint(trees[i], trees[j]);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> src/mixed_view.rs
+  |
+  |                 assert_path_trees_disjoint(list[i], other);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::mixed_view::assert_path_trees_disjoint`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/mixed_view.rs
+  |
+  | /             assert!(
+  | |                 !paths_conflict(pa, pb),
+  | |                 "Conflicting borrow detected in View::narrow() / View::split_view()!"
+  | |             );
+  | |_____________- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/mixed_view.rs
+  |
+  |         let () = AssertViewNarrowValid::<Indices>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn michiu_view::prelude::View::<'_, (michiu_view::prelude::Mut<common::TestVec>, michiu_view::prelude::Mut<common::TestSecondaryMap>)>::narrow_mut::<(common::TestVec, common::TestVec), (ViewStep<0, Idx<0>>, ViewStep<0, Idx<0>>)>`
+  --> tests/ui/view_narrow_conflict.rs:26:16
+   |
+26 |     let _sub = v.narrow_mut::<(TestVec, TestVec), _>();
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

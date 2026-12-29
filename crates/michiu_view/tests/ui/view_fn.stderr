@@ -1,26 +1,36 @@
-error: duplicate field name `dirty` in `#[view_fn]` view `_target`; specify a custom name via `#[view_fn(alias(mod_b :: Dirty = custom_name))]`
+error: duplicate field name `dirty` in view `_target`; specify a custom name via alias
   --> tests/ui/view_fn.rs:15:65
    |
 15 | fn err_duplicate_field_name(_target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {}
    |                                                                 ^^^^^^^^^^^^
 
-error: unknown attribute in `#[view_fn]`; expected `alias(...)`
+error: unknown attribute in `#[dod_fn]`; expected `alias(...)`
   --> tests/ui/view_fn.rs:18:24
    |
 18 | #[michiu_view::view_fn(foo(TestVec = v))]
    |                        ^^^
 
-error: cannot infer field name from non-path type; specify an alias via `#[view_fn(alias(...))]`
-  --> tests/ui/view_fn.rs:23:44
-   |
-23 | fn err_non_path_type(_target: ViewMut<'_, ((TestVec,), TestSlotMap)>) {}
-   |                                            ^^^^^^^^^^
-
-error: `#[view_fn]` requires a simple identifier pattern (e.g. `target: ViewMut<...>`) for View arguments.
+error: `#[dod_fn]` requires a simple identifier pattern for View arguments.
   --> tests/ui/view_fn.rs:27:22
    |
 27 | fn err_non_ident_pat(_: ViewMut<'_, (TestVec, TestSlotMap)>) {}
    |                      ^
+
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+  --> tests/ui/view_fn.rs:45:5
+   |
+45 |     err_non_path_type();
+   |     ^^^^^^^^^^^^^^^^^-- argument #1 of type `michiu_view::ViewMut<'_, ((common::TestVec,), common::TestSlotMap)>` is missing
+   |
+note: function defined here
+  --> tests/ui/view_fn.rs:23:4
+   |
+23 | fn err_non_path_type(_target: ViewMut<'_, ((TestVec,), TestSlotMap)>) {}
+   |    ^^^^^^^^^^^^^^^^^ -----------------------------------------------
+help: provide the argument
+   |
+45 |     err_non_path_type(/* ViewMut<'_, ((TestVec,), TestSlotMap)> */);
+   |                       ++++++++++++++++++++++++++++++++++++++++++++
 
 error[E0596]: cannot borrow `*deps.test_vec` as mutable, as it is behind a `&` reference
   --> tests/ui/view_fn.rs:32:5

@@ -1,7 +1,9 @@
 use proc_macro::TokenStream;
 
+mod local_view;
 mod view_col;
 mod view_fn;
+mod view_macros;
 mod view_store;
 
 /// 呼び出し元クレートの状況に応じて `michiu_view::__private` へのパスを解決する
@@ -86,6 +88,27 @@ pub fn derive_view_store(input: TokenStream) -> TokenStream {
 pub fn view_fn(attr: TokenStream, item: TokenStream) -> TokenStream {
     let item_fn = syn::parse_macro_input!(item as syn::ItemFn);
     view_fn::expand(attr.into(), item_fn)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+#[proc_macro]
+pub fn view_borrow(input: TokenStream) -> TokenStream {
+    view_macros::expand_borrow(input.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+#[proc_macro]
+pub fn view_split(input: TokenStream) -> TokenStream {
+    view_macros::expand_split(input.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+#[proc_macro]
+pub fn view_struct(input: TokenStream) -> TokenStream {
+    view_macros::expand_struct(input.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

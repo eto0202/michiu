@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}: michiu_view::pair_split::GroupTask<michiu_view::__private::MutSource<michiu_view::__private::MutRefPair<common::TestVec, common::TestSlotMap>>, _, _, _>` is not satisfied
+error[E0277]: the trait bound `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}: michiu_view::__private::ViewTask<michiu_view::__private::ViewPair<Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSlotMap>>, _, _, _>` is not satisfied
   --> tests/ui/pair_split.rs:19:21
    |
 19 |     (&mut m, r).run(|_: ViewMut<'_, TestSlotMap>| {});
@@ -6,44 +6,48 @@ error[E0277]: the trait bound `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50
    |                 |
    |                 required by a bound introduced by this call
    |
-   = help: the trait `michiu_view::__private::ViewTask<michiu_view::__private::MutRefPair<common::TestVec, common::TestSlotMap>, _, _, _>` is not implemented for closure `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}`
-   = note: required for `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}` to implement `michiu_view::pair_split::GroupTask<michiu_view::__private::MutSource<michiu_view::__private::MutRefPair<common::TestVec, common::TestSlotMap>>, _, _, _>`
+   = help: the trait `michiu_view::__private::ViewTask<michiu_view::__private::ViewPair<Mut<common::TestVec>, michiu_view::prelude::Ref<common::TestSlotMap>>, _, _, _>` is not implemented for closure `{closure@$DIR/tests/ui/pair_split.rs:19:21: 19:50}`
 note: required by a bound in `michiu_view::prelude::ViewGroupExt::run`
   --> src/pair_split.rs
    |
-   | pub trait ViewGroupExt<'out, Src: GroupSource> {
+   | pub trait ViewGroupExt<'out, Src: ViewTarget> {
 ...
    |     fn run<F, Marker, Indices, Out>(self, f: F) -> Out
    |     where
-   |         F: GroupTask<Src, Marker, Indices, Out>;
-   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ViewGroupExt::run`
+   |         F: ViewTask<Src, Marker, Indices, Out>;
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ViewGroupExt::run`
 
-error[E0277]: the trait bound `michiu_view::prelude::MutPair<michiu_view::__private::MutRefPair<michiu_view::pair_split::RefMutPair<(common::TestSecondaryMap, common::TestFxHashMap), (common::TestSlotMap, common::TestVec)>, common::TestHashMap>, common::TestSmallVec>: michiu_view::prelude::HasColMut<common::TestFxHashMap, _>` is not satisfied
+error[E0277]: the trait bound `michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::prelude::Ref<(common::TestSecondaryMap, common::TestFxHashMap)>, Mut<(common::TestSlotMap, common::TestVec)>>, michiu_view::prelude::Ref<common::TestHashMap>>, Mut<common::TestSmallVec>>: michiu_view::prelude::HasViewMutCol<common::TestFxHashMap, _>` is not satisfied
   --> tests/ui/pair_split.rs:40:36
    |
 40 |     ) = (r1, &mut m1, r2, &mut m2).split_view();
    |                                    ^^^^^^^^^^ unsatisfied trait bound
    |
-   = help: the trait `michiu_view::prelude::HasColMut<common::TestFxHashMap, _>` is not implemented for `michiu_view::prelude::MutPair<michiu_view::__private::MutRefPair<michiu_view::pair_split::RefMutPair<(common::TestSecondaryMap, common::TestFxHashMap), (common::TestSlotMap, common::TestVec)>, common::TestHashMap>, common::TestSmallVec>`
-help: `michiu_view::prelude::MutPair<L, R>` implements trait `michiu_view::prelude::HasColMut<Col, Idx>`
+   = help: the trait `michiu_view::prelude::HasViewMutCol<common::TestFxHashMap, _>` is not implemented for `michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::prelude::Ref<(common::TestSecondaryMap, common::TestFxHashMap)>, Mut<(common::TestSlotMap, common::TestVec)>>, michiu_view::prelude::Ref<common::TestHashMap>>, Mut<common::TestSmallVec>>`
+help: `michiu_view::__private::ViewPair<L, R>` implements trait `michiu_view::prelude::HasViewMutCol<Col, Path>`
   --> src/pair_split.rs
    |
-   | / impl<L: MutTarget + HasColMut<Col, I>, R: MutTarget, Col: MutTarget, I> HasColMut<Col, PairLeft<I>>
-   | |     for MutPair<L, R>
-   | |_____________________^ `michiu_view::prelude::HasColMut<Col, michiu_view::pair_split::PairLeft<I>>`
+   | / impl<L, R, Col, I> HasViewMutCol<Col, ViewStep<0, I>> for ViewPair<L, R>
+   | | where
+   | |     L: HasViewMutCol<Col, I>,
+   | |     R: ViewTarget,
+   | |     Col: MutTarget,
+   | |___________________^ `michiu_view::prelude::HasViewMutCol<Col, ViewStep<0, I>>`
 ...
-   | / impl<L: MutTarget, R: MutTarget + HasColMut<Col, I>, Col: MutTarget, I> HasColMut<Col, PairRight<I>>
-   | |     for MutPair<L, R>
-   | |_____________________^ `michiu_view::prelude::HasColMut<Col, michiu_view::pair_split::PairRight<I>>`
-   = note: required for `(common::TestVec, common::TestFxHashMap)` to implement `ExtractMut<michiu_view::prelude::MutPair<michiu_view::__private::MutRefPair<michiu_view::pair_split::RefMutPair<(common::TestSecondaryMap, common::TestFxHashMap), (common::TestSlotMap, common::TestVec)>, common::TestHashMap>, common::TestSmallVec>, (michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairRight<Idx<1>>>>, _)>`
-   = note: required for `(michiu_view::ViewMut<'_, (common::TestVec, common::TestFxHashMap)>, michiu_view::ViewRef<'_, common::TestSlotMap>, michiu_view::ViewRef<'_, (common::TestSecondaryMap, common::TestSmallVec)>)` to implement `michiu_view::__private::ViewSplitOutput<'_, michiu_view::prelude::MutPair<michiu_view::__private::MutRefPair<michiu_view::pair_split::RefMutPair<(common::TestSecondaryMap, common::TestFxHashMap), (common::TestSlotMap, common::TestVec)>, common::TestHashMap>, common::TestSmallVec>, (michiu_view::__private::TagMut<(common::TestVec, common::TestFxHashMap)>, michiu_view::__private::TagRef<common::TestSlotMap>, michiu_view::__private::TagRef<(common::TestSecondaryMap, common::TestSmallVec)>), ((michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairRight<Idx<1>>>>, _), michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairRight<Idx<0>>>>, (michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<Idx<0>>>>, michiu_view::pair_split::PairRight<Idx<0>>))>`
-   = note: required for `(michiu_view::ViewMut<'_, (common::TestVec, common::TestFxHashMap)>, michiu_view::ViewRef<'_, common::TestSlotMap>, michiu_view::ViewRef<'_, (common::TestSecondaryMap, common::TestSmallVec)>)` to implement `michiu_view::pair_split::GroupSplitOutput<'_, michiu_view::__private::MutSource<michiu_view::prelude::MutPair<michiu_view::__private::MutRefPair<michiu_view::pair_split::RefMutPair<(common::TestSecondaryMap, common::TestFxHashMap), (common::TestSlotMap, common::TestVec)>, common::TestHashMap>, common::TestSmallVec>>, (michiu_view::__private::TagMut<(common::TestVec, common::TestFxHashMap)>, michiu_view::__private::TagRef<common::TestSlotMap>, michiu_view::__private::TagRef<(common::TestSecondaryMap, common::TestSmallVec)>), ((michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairRight<Idx<1>>>>, _), michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairRight<Idx<0>>>>, (michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<michiu_view::pair_split::PairLeft<Idx<0>>>>, michiu_view::pair_split::PairRight<Idx<0>>))>`
+   | / impl<L, R, Col, I> HasViewMutCol<Col, ViewStep<1, I>> for ViewPair<L, R>
+   | | where
+   | |     L: ViewTarget,
+   | |     R: HasViewMutCol<Col, I>,
+   | |     Col: MutTarget,
+   | |___________________^ `michiu_view::prelude::HasViewMutCol<Col, ViewStep<1, I>>`
+   = note: required for `(common::TestVec, common::TestFxHashMap)` to implement `ExtractMutFromView<michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::prelude::Ref<(common::TestSecondaryMap, common::TestFxHashMap)>, Mut<(common::TestSlotMap, common::TestVec)>>, michiu_view::prelude::Ref<common::TestHashMap>>, Mut<common::TestSmallVec>>, (ViewStep<0, ViewStep<0, ViewStep<1, Idx<1>>>>, _)>`
+   = note: required for `(michiu_view::ViewMut<'_, (common::TestVec, common::TestFxHashMap)>, michiu_view::ViewRef<'_, common::TestSlotMap>, michiu_view::ViewRef<'_, (common::TestSecondaryMap, common::TestSmallVec)>)` to implement `michiu_view::__private::ViewSplitOutput<'_, michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::__private::ViewPair<michiu_view::prelude::Ref<(common::TestSecondaryMap, common::TestFxHashMap)>, Mut<(common::TestSlotMap, common::TestVec)>>, michiu_view::prelude::Ref<common::TestHashMap>>, Mut<common::TestSmallVec>>, ((ViewStep<0, ViewStep<0, ViewStep<1, Idx<1>>>>, _), ViewStep<0, ViewStep<0, ViewStep<1, Idx<0>>>>, (ViewStep<0, ViewStep<0, ViewStep<0, Idx<0>>>>, ViewStep<1, Idx<0>>))>`
 note: required by a bound in `split_view`
   --> src/pair_split.rs
    |
-   | pub trait ViewGroupExt<'out, Src: GroupSource> {
+   | pub trait ViewGroupExt<'out, Src: ViewTarget> {
    |     #[must_use]
-   |     fn split_view<Out, Marker, Indices>(self) -> Out
+   |     fn split_view<Out, Indices>(self) -> Out
    |     where
-   |         Out: GroupSplitOutput<'out, Src, Marker, Indices>;
-   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ViewGroupExt::split_view`
+   |         Out: ViewSplitOutput<'out, Src, Indices>;
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ViewGroupExt::split_view`

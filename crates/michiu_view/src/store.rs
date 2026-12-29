@@ -75,30 +75,6 @@ pub enum RangeNode {
     Group(&'static [RangeNode]),
 }
 
-/// コンパイル時競合チェック
-/// `Mut` 同士、または `Mut` と `Ref` の区間が重なっていたら panic
-#[doc(hidden)]
-pub(crate) const fn assert_no_borrow_conflicts(entries: &[(&'static [RangeNode], bool)]) {
-    // 同一グループ内（特に is_mut == true のグループ内の要素同士）の衝突チェック
-    let mut i = 0;
-    while i < entries.len() {
-        let (nodes_a, mut_a) = entries[i];
-        if mut_a {
-            assert_group_internal_disjoint(nodes_a);
-        }
-        // 異なるグループ間の衝突チェック
-        let mut j = i + 1;
-        while j < entries.len() {
-            let (nodes_b, mut_b) = entries[j];
-            if mut_a || mut_b {
-                assert_groups_disjoint(nodes_a, nodes_b);
-            }
-            j += 1;
-        }
-        i += 1;
-    }
-}
-
 /// `assert_group_internal_disjoint`:
 ///
 /// 同じグループ内の要素同士も再帰で衝突チェックする関数。
@@ -284,7 +260,7 @@ pub trait Task<Store, Marker, Paths, Out> {
     unsafe fn execute(&mut self, store: &mut Store) -> Out;
 }
 
-pub trait BorrowOutput<'a, Store, Marker, Paths>: Sized {
+pub trait BorrowOutput<'a, Store, Paths>: Sized {
     type Spec: BorrowAccessSpec<Store>;
 
     /// # Safety
@@ -310,12 +286,12 @@ pub trait ViewStoreExt: ViewStore {
     /// 戻り値の型推論を使って、分割借用した View（またはそのタプル）を直接取り出す。
     #[inline(always)]
     #[must_use]
-    fn borrow<'a, Out, Marker, Paths>(&'a mut self) -> Out
+    fn borrow<'a, Out, Paths>(&'a mut self) -> Out
     where
-        Out: BorrowOutput<'a, Self, Marker, Paths>,
+        Out: BorrowOutput<'a, Self, Paths>,
     {
         let () = AssertNoConflict::<Self, Out::Spec>::OK;
-        unsafe { Out::fetch_output(std::ptr::from_mut(self)) }
+        unsafe { Out::fetch_output(core::ptr::from_mut(self)) }
     }
 
     /// 単体カラム（またはタプル）を `ViewRef` として直接取得する。
