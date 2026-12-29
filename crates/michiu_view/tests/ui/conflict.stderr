@@ -1,4 +1,4 @@
-error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
  --> src/store.rs
   |
   |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
@@ -29,7 +29,7 @@ note: inside `michiu_view::store::assert_span_vs_node`
   |
   | / ...   assert!(
   | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
-  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
   | | ...   );
   | |_______- in this macro invocation
 
@@ -39,13 +39,13 @@ note: erroneous constant encountered
   |         let () = AssertNoConflict::<Self, F::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::DodStoreExt>::run::<{closure@$DIR/tests/ui/conflict.rs:30:12: 30:69}, (michiu_view::__private::TagMut<common::DeriveMidStore>, michiu_view::__private::TagRef<common::TestVec>), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>), ()>`
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::run::<{closure@$DIR/tests/ui/conflict.rs:30:12: 30:69}, (michiu_view::__private::TagMut<common::DeriveMidStore>, michiu_view::__private::TagRef<common::TestVec>), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>), ()>`
   --> tests/ui/conflict.rs:30:5
    |
 30 |     cx.run(|_: ViewMut<'_, DeriveMidStore>, _: ViewRef<'_, TestVec>| {});
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
  --> src/store.rs
   |
   |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
@@ -76,7 +76,7 @@ note: inside `michiu_view::store::assert_span_vs_node`
   |
   | / ...   assert!(
   | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
-  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
   | | ...   );
   | |_______- in this macro invocation
 
@@ -86,13 +86,13 @@ note: erroneous constant encountered
   |         let () = AssertNoConflict::<Self, Out::Spec>::OK;
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::DodStoreExt>::borrow::<'_, (michiu_view::ViewRef<'_, common::DeriveMidStore>, michiu_view::ViewMut<'_, common::DeriveLeafStore>), (michiu_view::__private::TagRef<common::DeriveMidStore>, michiu_view::__private::TagMut<common::DeriveLeafStore>), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>)>`
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::borrow::<'_, (michiu_view::ViewRef<'_, common::DeriveMidStore>, michiu_view::ViewMut<'_, common::DeriveLeafStore>), (michiu_view::__private::TagRef<common::DeriveMidStore>, michiu_view::__private::TagMut<common::DeriveLeafStore>), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>>)>`
   --> tests/ui/conflict.rs:36:74
    |
 36 |     let _: (ViewRef<'_, DeriveMidStore>, ViewMut<'_, DeriveLeafStore>) = cx.borrow();
    |                                                                          ^^^^^^^^^^^
 
-error[E0080]: evaluation panicked: Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
  --> src/store.rs
   |
   |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
@@ -123,11 +123,11 @@ note: inside `michiu_view::store::assert_span_vs_node`
   |
   | / ...   assert!(
   | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
-  | | ...       "Conflicting borrow detected in DodStore::run()! A field or sub-store is borrowed mutably twice or both mutably and imm...
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
   | | ...   );
   | |_______- in this macro invocation
 
-note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::DodStoreExt>::run::<{closure@$DIR/tests/ui/conflict.rs:43:12: 43:80}, (michiu_view::__private::TagMut<common::DeriveDebugStore>, michiu_view::__private::TagRef<common::DeriveDebugStore>), (michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>), ()>`
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::run::<{closure@$DIR/tests/ui/conflict.rs:43:12: 43:80}, (michiu_view::__private::TagMut<common::DeriveDebugStore>, michiu_view::__private::TagRef<common::DeriveDebugStore>), (michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<1, michiu_view::prelude::Leaf>), ()>`
   --> tests/ui/conflict.rs:43:5
    |
 43 |     cx.run(|_: ViewMut<'_, DeriveDebugStore>, _: ViewRef<'_, DeriveDebugStore>| {});

@@ -1,12 +1,14 @@
 use crate::{
-    ByteIndex, ComponentMask, Context, DEFAULT_BASIC, DEFAULT_FLEX, DebugStore, EffectCategory,
-    ElementState, Entity, ImeState, InputContents, InputOp, IntoProp, LayoutPoint, LayoutSize,
-    LayoutStore, MichiuSoA, MichiuString, Modifiers, MouseButton, Prop, ResolvedGeometry,
-    SelectedRectsSparse, SelectionStartIndexSparse, SystemStore, TextEngine, TextLayoutSize,
-    TextSelectionsSparse, TextSpan, UnderlineStyle, VirtualKey, with_context,
+    ByteIndex, ComponentMask, ContInputs, ContTextSpans, ContTexts, ContentStore, Context,
+    DEFAULT_FLEX, DebugStore, EditSelectedRects, EditSelectionStartIndices, EditTextSelections,
+    EffectCategory, ElementState, Entity, EventCurrentPointerPos, ImeState, InputContents, InputOp,
+    IntoProp, LayoutPoint, LayoutResolvedFlexes, MichiuSoA, MichiuString, Modifiers, MouseButton,
+    Prop, ResolvedGeometry, SysTextEngine, SystemStore, TextSpan, TopoMasks, UnderlineStyle,
+    VirtualKey, with_context,
 };
 use cosmic_text::Buffer;
-use std::{ops::Range, time::Instant};
+use michiu_view::{ViewMut, ViewRef, muts, prelude::ViewStoreExt, refs, view_fn};
+use std::ops::Range;
 
 impl Entity {
     /// Convert this container into an input field and bind the IME control and input logic to it.
@@ -76,42 +78,46 @@ impl Entity {
     /// キャレット位置を単一の点に設定する
     /// 範囲選択をリセットして解除する処理
     #[inline]
+    #[view_fn]
     fn set_caret_position(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         caret: ByteIndex,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        edit_selected_rects: Option<&mut SelectedRectsSparse>,
+        is_selection: bool,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
     ) {
         contents.selected_range = caret..caret;
         contents.selection_reversed = false;
 
-        edit_selections.insert(id, caret..caret);
-        edit_selection_start_index.insert(id, caret);
-        if let Some(rects) = edit_selected_rects {
-            rects.remove(id);
+        target.edit_text_selections.insert(e, caret..caret);
+        target.edit_selection_start_indices.insert(e, caret);
+        if is_selection {
+            target.edit_selected_rects.remove(e);
         }
     }
 
     /// 範囲選択を更新
     #[inline]
     fn set_selection_range(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         range: Range<ByteIndex>,
         selection_reversed: bool,
-        edit_selections: &mut TextSelectionsSparse,
+        mut target: ViewMut<EditTextSelections>,
     ) {
         contents.selected_range = range.clone();
         contents.selection_reversed = selection_reversed;
-        edit_selections.insert(id, range);
+        target.insert(e, range);
     }
 
     #[track_caller]
     fn handle_input_mouse_pressed(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         btn: MouseButton,
         mods: Modifiers,
         state: ElementState,
@@ -119,62 +125,30 @@ impl Entity {
         if btn != MouseButton::Left || state != ElementState::Pressed {
             return;
         }
-        let Some(pointer_pos) = cx.events.evt_current_pointer_position else {
+        let Some(pointer_pos) = refs!(cx, EventCurrentPointerPos).0 else {
             return;
         };
 
-        let flex = cx
-            .layouts
-            .lay_resolved_flex
-            .find_or(id, &DEFAULT_FLEX, &cx.debug);
+        let geom = ResolvedGeometry::resolved(e, cx.borrow());
 
-        let resolved_geom = ResolvedGeometry::resolved(
-            id,
-            &cx.states.scroll.sc_offsets,
-            &cx.layouts.lay_resolved_basic,
-            &cx.outputs.out_rects,
-            &cx.debug,
-        );
+        let (outer, inner_target, inner_deps) = cx.borrow();
+        let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
+            SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
+        });
+        let text_size = ContentStore::text_size(e, &buffer, cx.borrow_ref());
 
-        let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
-        let content_width = resolved_geom.content_width();
-        let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+        let flex = refs!(cx, LayoutResolvedFlexes).find_or(e, &DEFAULT_FLEX, &cx.debug);
 
-        let buffer = SystemStore::get_or_create_text_buffer(
-            id,
-            max_width_opt,
-            &cx.system.sys_text_buffers,
-            || {
-                let text = cx.contents.cont_text_contents.at(id);
-                let font = cx.renders.rnd_visual.font(id);
-                let spans = cx.contents.cont_text_spans.span(id);
-                cx.system.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            },
-        );
-        let text_size = if let Some(c) = &cx.contents.cont_input_contents.find(id) {
-            let size = c
-                .last_layout
-                .map_or(LayoutSize::ZERO, |r| LayoutSize::new(r.width, r.height));
-            TextLayoutSize::new(size.width, size.height, Some(c.is_multiline))
-        } else {
-            TextEngine::get_layout_size(&buffer).set_multiline(Some(false))
-        };
+        let local =
+            geom.pressed_local_point(pointer_pos, flex.text_align, flex.align_items, text_size);
 
-        let local = resolved_geom.pressed_local_point(
-            pointer_pos,
-            flex.text_align,
-            flex.align_items,
-            text_size,
-        );
+        let (mut inputs, texts, mut target): (
+            ViewMut<ContInputs>,
+            ViewRef<ContTexts>,
+            ViewMut<(_, _, _)>,
+        ) = cx.borrow();
 
-        let Some(contents) = cx.contents.cont_input_contents.find_mut(id) else {
+        let Some(contents) = inputs.find_mut(e) else {
             return;
         };
 
@@ -189,26 +163,15 @@ impl Entity {
 
         // プレースホルダー選択が不許可かつプレースホルダー表示中なら、ヒットテストをスキップして 0 をセット
         if is_placeholder && !contents.placeholder_select {
-            Entity::set_caret_position(
-                id,
-                contents,
-                ByteIndex(0),
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selection_start_index,
-                Some(&mut cx.states.edit.edit_selected_rects),
-            );
+            // `cx.borrow` はぶつかるので `state: StateStore` から取り出す
+            Entity::set_caret_position(e, contents, ByteIndex(0), true, target);
         } else {
             // 表示テキストを取得
-            let display_text = cx
-                .contents
-                .cont_text_contents
-                .find(id)
-                .cloned()
-                .unwrap_or_default();
+            let display_text = texts.find(e).cloned().unwrap_or_default();
 
             // 表示バッファ上でヒットテスト
             // 返ってくるのは表示テキスト上のバイト位置
-            let (display_caret, is_trailing) = TextEngine::hit_test_point(&buffer, local);
+            let (display_caret, is_trailing) = SysTextEngine::hit_test_point(&buffer, local);
 
             // 表示テキスト基準で次の文字境界へ進める
             let final_display_caret = if is_trailing {
@@ -232,11 +195,9 @@ impl Entity {
             let final_caret_clamped = final_caret.min(editable_len);
 
             if mods.shift {
-                let anchor = cx
-                    .states
-                    .edit
-                    .edit_selection_start_index
-                    .entry(id)
+                let anchor = target
+                    .view_mut::<EditSelectionStartIndices, _>()
+                    .entry(e)
                     .map_or(contents.selected_range.start, |e| {
                         *e.or_insert(contents.selected_range.start)
                     });
@@ -247,40 +208,28 @@ impl Entity {
                     (final_caret_clamped..anchor, true)
                 };
 
-                Entity::set_selection_range(
-                    id,
-                    contents,
-                    range,
-                    reversed,
-                    &mut cx.states.edit.edit_selections,
-                );
+                // `cx.borrow` はぶつかるので `state: StateStore` から取り出す
+                Entity::set_selection_range(e, contents, range, reversed, target.narrow());
             } else {
-                Entity::set_caret_position(
-                    id,
-                    contents,
-                    final_caret_clamped,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                    Some(&mut cx.states.edit.edit_selected_rects),
-                );
+                Entity::set_caret_position(e, contents, final_caret_clamped, true, target);
             }
         }
-        contents.last_interacted_time = Some(Instant::now());
+
         // キャレットの絶対座標と表示情報を一括更新
-        cx.apply_input_update(id, InputOp::MousePress);
+        cx.apply_input_update(e, InputOp::MousePress);
     }
 
-    fn handle_input_focus_gained(cx: &mut Context, id: Entity) {
-        if let Some(contents) = cx.contents.cont_input_contents.find_mut(id) {
+    fn handle_input_focus_gained(cx: &mut Context, e: Entity) {
+        if let Some(contents) = muts!(cx, ContInputs).find_mut(e) {
             contents.is_selecting = false;
-            // フォーカス獲得時も操作時刻を記録して即座にキャレットを表示
-            contents.last_interacted_time = Some(Instant::now());
         }
-        cx.mark_render_dirty(id);
+        cx.mark_render_dirty(e);
     }
 
-    fn handle_input_char_typed(cx: &mut Context, id: Entity, ch: &mut char) {
-        let Some(contents) = cx.contents.cont_input_contents.find_mut(id) else {
+    fn handle_input_char_typed(cx: &mut Context, e: Entity, ch: &mut char) {
+        let (mut inputs, target): (ViewMut<ContInputs>, ViewMut<(_, _, _)>) = cx.borrow();
+
+        let Some(contents) = inputs.find_mut(e) else {
             return;
         };
 
@@ -324,30 +273,26 @@ impl Entity {
 
         // 変更発生前に現在の状態をセーブ
         contents.record_undo(text_val, range.clone());
-        contents.last_interacted_time = Some(Instant::now());
 
         let mut buf = [0u8; 4];
         let ch_str = ch.encode_utf8(&mut buf);
         let new_caret = contents.update_michiu(|m| m.replace_range(range, ch_str));
 
-        Entity::set_caret_position(
-            id,
-            contents,
-            new_caret,
-            &mut cx.states.edit.edit_selections,
-            &mut cx.states.edit.edit_selection_start_index,
-            Some(&mut cx.states.edit.edit_selected_rects),
-        );
-        cx.apply_input_update(id, InputOp::CharTyped);
+        Entity::set_caret_position(e, contents, new_caret, true, target);
+        cx.apply_input_update(e, InputOp::CharTyped);
     }
 
+    #[view_fn]
     fn pressed_back(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         caret: ByteIndex,
         text_val: &MichiuString,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
     ) {
         let range = contents.selected_range.clone();
         contents.record_undo(text_val.clone(), range.clone());
@@ -359,24 +304,20 @@ impl Entity {
             contents.update_michiu(|m| m.backspace(caret))
         };
 
-        Entity::set_caret_position(
-            id,
-            contents,
-            new_caret,
-            edit_selections,
-            edit_selection_start_index,
-            None,
-        );
-        contents.last_interacted_time = Some(Instant::now());
+        Entity::set_caret_position(e, contents, new_caret, false, target.narrow());
     }
 
+    #[view_fn]
     fn pressed_delete(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         caret: ByteIndex,
         text_val: &MichiuString,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
     ) {
         let range = contents.selected_range.clone();
         contents.record_undo(text_val.clone(), range.clone());
@@ -388,26 +329,21 @@ impl Entity {
             contents.update_michiu(|m| m.delete(caret))
         };
 
-        Entity::set_caret_position(
-            id,
-            contents,
-            new_caret,
-            edit_selections,
-            edit_selection_start_index,
-            None,
-        );
-        contents.last_interacted_time = Some(Instant::now());
+        Entity::set_caret_position(e, contents, new_caret, false, target.narrow());
     }
 
+    #[view_fn]
     fn pressed_left(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         text_val: &MichiuString,
         caret: ByteIndex,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
     ) -> bool {
         let range = contents.selected_range.clone();
 
@@ -415,127 +351,105 @@ impl Entity {
         if range.start < range.end && !mods.shift {
             // 選択範囲をすべて解除し、キャレットを左端（start）に収束
             let new_caret = range.start;
-            Entity::set_caret_position(
-                id,
-                contents,
-                new_caret,
-                edit_selections,
-                edit_selection_start_index,
-                Some(edit_selected_rects),
-            );
-            contents.last_interacted_time = Some(Instant::now());
+            Entity::set_caret_position(e, contents, new_caret, true, target.narrow());
             return true;
         } else if caret.0 > 0 {
             let new_caret = text_val.prev_char_boundary(caret);
 
             if mods.shift {
                 // Shiftキー押下中：選択の拡張
-                let anchor = edit_selection_start_index
-                    .find(id)
+                let anchor = target
+                    .edit_selection_start_indices
+                    .find(e)
                     .copied()
                     .unwrap_or(new_caret);
-                if !edit_selection_start_index.contains_key(id) {
-                    edit_selection_start_index.insert(id, new_caret);
+                if !target.edit_selection_start_indices.contains_key(e) {
+                    target.edit_selection_start_indices.insert(e, new_caret);
                 }
                 let (range, reversed) = if anchor <= new_caret {
                     (anchor..new_caret, false)
                 } else {
                     (new_caret..anchor, true)
                 };
-                Entity::set_selection_range(id, contents, range, reversed, edit_selections);
+                Entity::set_selection_range(e, contents, range, reversed, target.narrow());
             } else {
                 // Shiftキー非押下：選択解除して単なる移動
-                Entity::set_caret_position(
-                    id,
-                    contents,
-                    new_caret,
-                    edit_selections,
-                    edit_selection_start_index,
-                    Some(edit_selected_rects),
-                );
+                Entity::set_caret_position(e, contents, new_caret, true, target.narrow());
             }
-            contents.last_interacted_time = Some(Instant::now());
             return true;
         }
         false
     }
 
+    #[view_fn]
     fn pressed_right(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         text_val: &MichiuString,
         caret: ByteIndex,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        edit_selected_rects: &mut SelectedRectsSparse,
-        debug: &DebugStore,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
+        debug: ViewRef<DebugStore>,
     ) -> bool {
         let range = contents.selected_range.clone();
         // 選択範囲が存在し、かつ Shiftキーが押されていない通常移動時（全選択中での右移動に完全対応）
         if range.start < range.end && !mods.shift {
-            Entity::set_caret_position(
-                id,
-                contents,
-                range.end,
-                edit_selections,
-                edit_selection_start_index,
-                Some(edit_selected_rects),
-            );
-            contents.last_interacted_time = Some(Instant::now());
+            Entity::set_caret_position(e, contents, range.end, true, target.narrow());
             return true;
         } else if caret < text_val.byte_len() {
             // 現在位置にある文字を取得し、その文字のバイト数分だけキャレットを進める
             let new_caret = text_val.next_char_boundary(caret);
 
             if mods.shift {
-                let anchor = *edit_selection_start_index.find_or(id, &caret, debug);
-                if !edit_selection_start_index.contains_key(id) {
-                    edit_selection_start_index.insert(id, caret);
+                let anchor = *target
+                    .edit_selection_start_indices
+                    .find_or(e, &caret, debug);
+                if !target.edit_selection_start_indices.contains_key(e) {
+                    target.edit_selection_start_indices.insert(e, caret);
                 }
                 let (range, reversed) = if anchor <= new_caret {
                     (anchor..new_caret, false)
                 } else {
                     (new_caret..anchor, true)
                 };
-                Entity::set_selection_range(id, contents, range, reversed, edit_selections);
+                Entity::set_selection_range(e, contents, range, reversed, target.narrow());
             } else {
-                Entity::set_caret_position(
-                    id,
-                    contents,
-                    new_caret,
-                    edit_selections,
-                    edit_selection_start_index,
-                    Some(edit_selected_rects),
-                );
+                Entity::set_caret_position(e, contents, new_caret, true, target.narrow());
             }
-            contents.last_interacted_time = Some(Instant::now());
             return true;
         }
         false
     }
 
+    #[view_fn]
     fn pressed_up(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         buffer: &Buffer,
         caret: ByteIndex,
         text_val: &MichiuString,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        debug: &DebugStore,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
+        debug: ViewRef<DebugStore>,
     ) -> bool {
         if !contents.is_multiline {
             return false;
         }
 
-        let (cx_offset, cy_offset, ch_height) = TextEngine::get_caret_position(buffer, caret);
+        let (cx_offset, cy_offset, ch_height) = SysTextEngine::get_caret_position(buffer, caret);
 
         let target_y = (cy_offset - ch_height * 0.5).max(0.0);
 
         let (new_caret, is_trailing) =
-            TextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
+            SysTextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
 
         let final_caret = if is_trailing {
             text_val.next_char_boundary(new_caret)
@@ -544,52 +458,50 @@ impl Entity {
         };
 
         if mods.shift {
-            let anchor = *edit_selection_start_index.find_or(id, &caret, debug);
-            if !edit_selection_start_index.contains_key(id) {
-                edit_selection_start_index.insert(id, caret);
+            let anchor = *target
+                .edit_selection_start_indices
+                .find_or(e, &caret, debug);
+            if !target.edit_selection_start_indices.contains_key(e) {
+                target.edit_selection_start_indices.insert(e, caret);
             }
             let (range, reversed) = if anchor <= final_caret {
                 (anchor..final_caret, false)
             } else {
                 (final_caret..anchor, true)
             };
-            Entity::set_selection_range(id, contents, range, reversed, edit_selections);
+            Entity::set_selection_range(e, contents, range, reversed, target.narrow());
         } else {
-            Entity::set_caret_position(
-                id,
-                contents,
-                final_caret,
-                edit_selections,
-                edit_selection_start_index,
-                None,
-            );
+            Entity::set_caret_position(e, contents, final_caret, false, target.narrow());
         }
 
-        contents.last_interacted_time = Some(Instant::now());
         true
     }
 
+    #[view_fn]
     fn pressed_down(
-        id: Entity,
+        e: Entity,
         contents: &mut InputContents,
         buffer: &Buffer,
         caret: ByteIndex,
         text_val: &MichiuString,
         mods: Modifiers,
-        edit_selections: &mut TextSelectionsSparse,
-        edit_selection_start_index: &mut SelectionStartIndexSparse,
-        debug: &DebugStore,
+        target: ViewMut<(
+            EditTextSelections,
+            EditSelectionStartIndices,
+            EditSelectedRects,
+        )>,
+        debug: ViewRef<DebugStore>,
     ) -> bool {
         if !contents.is_multiline {
             return false;
         }
 
-        let (cx_offset, cy_offset, ch_height) = TextEngine::get_caret_position(buffer, caret);
+        let (cx_offset, cy_offset, ch_height) = SysTextEngine::get_caret_position(buffer, caret);
 
         let target_y = cy_offset + ch_height * 1.5;
 
         let (new_caret, is_trailing) =
-            TextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
+            SysTextEngine::hit_test_point(buffer, LayoutPoint::new(cx_offset, target_y));
 
         let final_caret = if is_trailing {
             text_val.next_char_boundary(new_caret)
@@ -598,35 +510,29 @@ impl Entity {
         };
 
         if mods.shift {
-            let anchor = *edit_selection_start_index.find_or(id, &caret, debug);
-            if !edit_selection_start_index.contains_key(id) {
-                edit_selection_start_index.insert(id, caret);
+            let anchor = *target
+                .edit_selection_start_indices
+                .find_or(e, &caret, debug);
+            if !target.edit_selection_start_indices.contains_key(e) {
+                target.edit_selection_start_indices.insert(e, caret);
             }
             let (range, reversed) = if anchor <= final_caret {
                 (anchor..final_caret, false)
             } else {
                 (final_caret..anchor, true)
             };
-            Entity::set_selection_range(id, contents, range, reversed, edit_selections);
+            Entity::set_selection_range(e, contents, range, reversed, target.narrow());
         } else {
-            Entity::set_caret_position(
-                id,
-                contents,
-                final_caret,
-                edit_selections,
-                edit_selection_start_index,
-                None,
-            );
+            Entity::set_caret_position(e, contents, final_caret, false, target.narrow());
         }
 
-        contents.last_interacted_time = Some(Instant::now());
         true
     }
 
     #[track_caller]
     fn handle_input_key_pressed(
         cx: &mut Context,
-        id: Entity,
+        e: Entity,
         key: VirtualKey,
         mods: Modifiers,
         state: ElementState,
@@ -635,42 +541,16 @@ impl Entity {
             return;
         }
 
-        let basic = cx
-            .layouts
-            .lay_resolved_basic
-            .find_or(id, &DEFAULT_BASIC, &cx.debug);
-        let flex = cx
-            .layouts
-            .lay_resolved_flex
-            .find_or(id, &DEFAULT_FLEX, &cx.debug);
-        let rect = cx.outputs.out_rects.find_or_default(id, &cx.debug);
-        let (border, padding) =
-            LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
+        let geom = ResolvedGeometry::resolved(e, cx.borrow());
 
-        let auto_wrap = cx.renders.rnd_visual.auto_wrap(id);
-        let content_width = rect.width - border.right - border.left - padding.right - padding.left;
-        let max_width_opt = (auto_wrap && content_width > 0.0).then_some(content_width);
+        let (outer, inner_target, inner_deps) = cx.borrow();
+        let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
+            SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
+        });
 
-        let buffer = SystemStore::get_or_create_text_buffer(
-            id,
-            max_width_opt,
-            &cx.system.sys_text_buffers,
-            || {
-                let text = cx.contents.cont_text_contents.at(id);
-                let font = cx.renders.rnd_visual.font(id);
-                let spans = cx.contents.cont_text_spans.span(id);
-                cx.system.sys_text_engine.create_buffer(
-                    text,
-                    &font,
-                    flex.text_align,
-                    max_width_opt,
-                    auto_wrap,
-                    spans,
-                )
-            },
-        );
+        let (mut inputs, target, debug): (ViewMut<ContInputs>, _, _) = cx.borrow();
 
-        let Some(contents) = cx.contents.cont_input_contents.find_mut(id) else {
+        let Some(contents) = inputs.find_mut(e) else {
             return;
         };
 
@@ -690,92 +570,43 @@ impl Entity {
 
         match key {
             VirtualKey::BACK => {
-                Entity::pressed_back(
-                    id,
-                    contents,
-                    caret,
-                    &text_val,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                );
-                cx.apply_input_update(id, InputOp::Backspace);
+                Entity::pressed_back(e, contents, caret, &text_val, target);
+                cx.apply_input_update(e, InputOp::Backspace);
             }
             VirtualKey::DELETE => {
-                Entity::pressed_delete(
-                    id,
-                    contents,
-                    caret,
-                    &text_val,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                );
-                cx.apply_input_update(id, InputOp::Delete);
+                Entity::pressed_delete(e, contents, caret, &text_val, target);
+                cx.apply_input_update(e, InputOp::Delete);
             }
             VirtualKey::LEFT => {
-                changed = Entity::pressed_left(
-                    id,
-                    contents,
-                    &text_val,
-                    caret,
-                    mods,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                    &mut cx.states.edit.edit_selected_rects,
-                );
+                changed = Entity::pressed_left(e, contents, &text_val, caret, mods, target);
             }
             VirtualKey::RIGHT => {
-                changed = Entity::pressed_right(
-                    id,
-                    contents,
-                    &text_val,
-                    caret,
-                    mods,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                    &mut cx.states.edit.edit_selected_rects,
-                    &cx.debug,
-                );
+                changed = Entity::pressed_right(e, contents, &text_val, caret, mods, target, debug);
             }
             VirtualKey::UP => {
-                changed = Entity::pressed_up(
-                    id,
-                    contents,
-                    &buffer,
-                    caret,
-                    &text_val,
-                    mods,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                    &cx.debug,
-                );
+                changed =
+                    Entity::pressed_up(e, contents, &buffer, caret, &text_val, mods, target, debug);
             }
             VirtualKey::DOWN => {
                 changed = Entity::pressed_down(
-                    id,
-                    contents,
-                    &buffer,
-                    caret,
-                    &text_val,
-                    mods,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                    &cx.debug,
+                    e, contents, &buffer, caret, &text_val, mods, target, debug,
                 );
             }
             _ => {}
         }
 
         if changed {
-            cx.apply_input_update(id, InputOp::ArrowMove);
+            cx.apply_input_update(e, InputOp::ArrowMove);
         }
     }
 
-    fn handle_input_ime_updated(cx: &mut Context, id: Entity, ime: &ImeState) {
-        let Some(contents) = cx.contents.cont_input_contents.find_mut(id) else {
+    fn handle_input_ime_updated(cx: &mut Context, e: Entity, ime: &ImeState) {
+        let (mut inputs, mut target): (ViewMut<ContInputs>, ViewMut<(_, _, _)>) = cx.borrow();
+
+        let Some(contents) = inputs.find_mut(e) else {
             return;
         };
 
-        contents.last_interacted_time = Some(Instant::now());
         contents.ime_state = Some(ime.clone());
 
         let mut text_val = contents.to_michiu();
@@ -792,14 +623,7 @@ impl Entity {
             let caret = contents.update_michiu(|m| m.remove_range(range));
 
             // キャレット・選択範囲を消去開始位置に一度リセットして同期
-            Entity::set_caret_position(
-                id,
-                contents,
-                caret,
-                &mut cx.states.edit.edit_selections,
-                &mut cx.states.edit.edit_selection_start_index,
-                Some(&mut cx.states.edit.edit_selected_rects),
-            );
+            Entity::set_caret_position(e, contents, caret, true, target.narrow());
 
             // 後続の処理で使うため、最新の文字列を取得しておく
             text_val = contents.to_michiu();
@@ -837,20 +661,14 @@ impl Entity {
                 chars_added += 1;
             }
 
+            contents.marked_range = None;
+
             if !filtered.is_empty() {
                 let caret = contents.selected_range.start;
                 let new_caret = contents.update_michiu(|m| m.insert_str(caret, &filtered));
 
-                Entity::set_caret_position(
-                    id,
-                    contents,
-                    new_caret,
-                    &mut cx.states.edit.edit_selections,
-                    &mut cx.states.edit.edit_selection_start_index,
-                    Some(&mut cx.states.edit.edit_selected_rects),
-                );
+                Entity::set_caret_position(e, contents, new_caret, true, target);
             }
-            contents.marked_range = None;
         } else if !ime.composition_text.is_empty() {
             // IME 未変換中
             let caret = contents.selected_range.start;
@@ -862,10 +680,9 @@ impl Entity {
 
         // IME の未確定状態（未確定波線、変換フォーカス太線/細線）を TextSpan に自動マッピング
         if ime.composition_text.is_empty() {
-            cx.contents.cont_text_spans.remove(id);
-            cx.topology
-                .topo_active_masks
-                .at_mut(id)
+            muts!(cx, ContTextSpans).remove(e);
+            muts!(cx, TopoMasks)
+                .at_mut(e)
                 .unset(ComponentMask::STYLE_TEXT_SPANS);
         } else {
             let mut spans = Vec::new();
@@ -937,15 +754,14 @@ impl Entity {
                 }
             }
 
-            cx.contents.cont_text_spans.insert(id, spans);
-            cx.topology
-                .topo_active_masks
-                .at_mut(id)
+            muts!(cx, ContTextSpans).insert(e, spans);
+            muts!(cx, TopoMasks)
+                .at_mut(e)
                 .set(ComponentMask::STYLE_TEXT_SPANS);
         }
 
         // IMEイベント終了（または変換中）に表示テキストとキャレット位置を再計算・同期させる
-        cx.apply_input_update(id, InputOp::ImeUpdated);
+        cx.apply_input_update(e, InputOp::ImeUpdated);
     }
 
     /// 入力イベント（キー、IME、文字入力、フォーカス）を自動的にマッピングして代行するロジック
@@ -953,7 +769,7 @@ impl Entity {
         // シグナル更新やテーマ変更、親コンポーネントの再レンダリングによる
         // キャレット位置（selected_range）や Undo/Redo 履歴の末尾への強制初期化を防止
         // 既存の状態を検知した場合はデザイン設定のみを上書き
-        if let Some(existing) = cx.contents.cont_input_contents.find_mut(self) {
+        if let Some(existing) = muts!(cx, ContInputs).find_mut(self) {
             Entity::sync_existing_input_properties(existing, c);
             // 早期リターンを抜ける前に、最新の文字列状態を SoA / DWrite 側へ即座に同期・反映
             cx.apply_input_update(self, InputOp::Init);
@@ -966,9 +782,8 @@ impl Entity {
         let current_len = current_text.byte_len();
         c.selected_range = current_len..current_len;
 
-        cx.contents.cont_input_contents.insert(self, c);
-        cx.topology
-            .topo_active_masks
+        muts!(cx, ContInputs).insert(self, c);
+        muts!(cx, TopoMasks)
             .at_mut(self)
             .set(ComponentMask::COMP_INPUT_CONTENT | ComponentMask::COMP_TEXT_CONTENT);
 
@@ -1019,7 +834,7 @@ impl Entity {
         });
 
         cx.create_entity_effect(self, EffectCategory::Text, move |cx| {
-            if let Some(contents) = cx.contents.cont_input_contents.find(self) {
+            if let Some(contents) = muts!(cx, ContInputs).find(self) {
                 let _base_text_val = contents.text.0.get();
             }
             cx.apply_input_update(self, InputOp::TextEffect);

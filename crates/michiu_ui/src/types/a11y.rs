@@ -1,4 +1,4 @@
-use crate::{Context, MichiuTagRegistry};
+use crate::{Context, TopoTagRegistry};
 use accesskit::{Action, Role};
 
 pub(crate) type InferenceFn = fn(cx: &Context, id: accesskit::NodeId, &mut accesskit::Node);
@@ -42,8 +42,8 @@ macro_rules! define_inference_tags {
             }
         )*
 
-        // MichiuTagRegistry に登録するメソッド
-        impl MichiuTagRegistry {
+        // TopoTagRegistry に登録するメソッド
+        impl TopoTagRegistry {
             pub(crate) fn register_builtin_inferences(&mut self) {
                 $(
                     self.register_a11y_inference::<$name>();

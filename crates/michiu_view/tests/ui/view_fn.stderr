@@ -1,0 +1,29 @@
+error: duplicate field name `dirty` in `#[view_fn]` view `_target`; specify a custom name via `#[view_fn(alias(mod_b :: Dirty = custom_name))]`
+  --> tests/ui/view_fn.rs:15:65
+   |
+15 | fn err_duplicate_field_name(_target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {}
+   |                                                                 ^^^^^^^^^^^^
+
+error: unknown attribute in `#[view_fn]`; expected `alias(...)`
+  --> tests/ui/view_fn.rs:18:24
+   |
+18 | #[michiu_view::view_fn(foo(TestVec = v))]
+   |                        ^^^
+
+error: cannot infer field name from non-path type; specify an alias via `#[view_fn(alias(...))]`
+  --> tests/ui/view_fn.rs:23:44
+   |
+23 | fn err_non_path_type(_target: ViewMut<'_, ((TestVec,), TestSlotMap)>) {}
+   |                                            ^^^^^^^^^^
+
+error: `#[view_fn]` requires a simple identifier pattern (e.g. `target: ViewMut<...>`) for View arguments.
+  --> tests/ui/view_fn.rs:27:22
+   |
+27 | fn err_non_ident_pat(_: ViewMut<'_, (TestVec, TestSlotMap)>) {}
+   |                      ^
+
+error[E0596]: cannot borrow `*deps.test_vec` as mutable, as it is behind a `&` reference
+  --> tests/ui/view_fn.rs:32:5
+   |
+32 |     deps.test_vec.push(k);
+   |     ^^^^^^^^^^^^^ cannot borrow as mutable

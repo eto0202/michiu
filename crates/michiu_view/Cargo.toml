@@ -19,6 +19,9 @@ macros = ["dep:michiu_view_macros"]
 from_deref = []
 from_deref_mut = ["from_deref"]
 
+# Visitor 系トレイトの有無
+visitor = []
+
 view-10 = []
 view-20 = ["view-10"]
 view-30 = ["view-20"]
@@ -31,7 +34,7 @@ view-90 = ["view-80"]
 view-100 = ["view-90"]
 
 [dev-dependencies]
-michiu_view = { path = ".", features = ["from_deref_mut"] }
+michiu_view = { path = ".", features = ["from_deref_mut", "visitor"] }
 
 trybuild = "1.0.127"
 slotmap = "1.1.1"
@@ -46,4 +49,5 @@ michiu_view_macros = { path = "../michiu_view_macros", optional = true }
 workspace = true
 
 [package.metadata.docs.rs]
+features = ["macros", "visitor"]
 rustdoc-args = ["--cfg", "docsrs"]

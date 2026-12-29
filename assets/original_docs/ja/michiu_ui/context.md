@@ -66,7 +66,7 @@ UIアプリケーションの全状態を保持する中央データベースで
 | **計算・評価**         | `layouts`  | ベース、現在、解決済みのレイアウト情報                                       |
 | **レンダリング・出力** | `renders`  | レイアウトに影響しない描画情報やアニメーション情報                           |
 |                        | `outputs`  | 前フレームと現在の絶対座標のキャッシュ                                       |
-|                        | `acce`     | AccessKit との通信用ノードツリー                                             |
+|                        | `a11y`     | AccessKit との通信用ノードツリー                                             |
 | **開発支援**           | `debug`    | MichiuInspector 用のログやプロファイリング情報、`Context` のスナップショット |
 
 ---
@@ -108,8 +108,8 @@ let mut raw = context.raw_context_mut();
 
 // 2. 複数のストアを同時に分割借用して直接操作
 // 例: トポロジーとレイアウトの生SoAを同時に取得して低レイヤ処理を行う
-let entities: &mut EntitiesSlot = raw.topology.entities_mut();
-let basic: &mut BasicLayoutsSecondary = raw.layouts.basic_mut();
+let entities: &mut TopoEntities = raw.topology.entities_mut();
+let basic: &mut LayoutBasics = raw.layouts.basic_mut();
 
 custom_low_level_pass(entities, basic);
 ```

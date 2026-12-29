@@ -1875,6 +1875,7 @@ dependencies = [
  "cosmic-text",
  "derive_more",
  "dhat",
+ "michiu_ui",
  "michiu_view",
  "notify",
  "parking_lot 0.13.0",

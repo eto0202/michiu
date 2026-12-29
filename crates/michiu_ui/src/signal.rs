@@ -1,9 +1,10 @@
 #[cfg(feature = "trace-error")]
 use crate::trace_error;
 use crate::{
-    Context, DebugStore, Effects, Entity, MichiuTaskSender, MichiuTrace, MichiuUiError,
-    OptionTraceExt, with_context,
+    Context, DebugStore, Effects, Entity, MichiuTrace, MichiuUiError, OptionTraceExt, ReactEffects,
+    ReactSignals, ReactSubscribers, SysTaskSender, with_context,
 };
+use michiu_view::{ViewMut, ViewRef, muts, prelude::ViewStoreExt, refs};
 use slotmap::{KeyData, new_key_type};
 use smallvec::SmallVec;
 use std::{cell::Cell, marker::PhantomData};
@@ -93,14 +94,14 @@ impl<T: 'static> ReadSignal<T> {
         ACTIVE_EFFECT.with(|cell| {
             if let Some(active_effect_id) = cell.get() {
                 with_context(|cx| {
-                    if let Some(subs) = cx.reactive.react_subscribers.get_mut(self.id) {
+                    if let Some(subs) = muts!(cx, ReactSubscribers).get_mut(self.id) {
                         if !subs.contains(&active_effect_id) {
                             subs.push(active_effect_id);
                         }
                     } else {
                         let mut subs: SmallVec<[EffectId; 8]> = SmallVec::new();
                         subs.push(active_effect_id);
-                        cx.reactive.react_subscribers.insert(self.id, subs);
+                        muts!(cx, ReactSubscribers).insert(self.id, subs);
                     }
                 });
             }
@@ -115,8 +116,7 @@ impl<T: 'static> ReadSignal<T> {
 
         with_context(|cx| {
             let any_val =
-                cx.reactive
-                    .react_signals
+                refs!(cx, ReactSignals)
                     .get(self.id)
                     .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
                         id: self.id,
@@ -199,8 +199,7 @@ impl<T: Clone + 'static> ReadSignal<T> {
     pub fn get_untracked(&self) -> T {
         with_context(|cx| {
             let any_val =
-                cx.reactive
-                    .react_signals
+                refs!(cx, ReactSignals)
                     .get(self.id)
                     .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
                         id: self.id,
@@ -362,16 +361,14 @@ impl<T: Send + 'static> WriteSignal<T> {
         let mut effects_to_run = SmallVec::new();
 
         with_context(|cx| {
+            let (mut signals, debug): (ViewMut<ReactSignals>, ViewRef<DebugStore>) = cx.borrow();
             // 新しい値に差し替え
-            *cx.reactive
-                .react_signals
-                .get_mut(self.id)
-                .unwrap_or_trace(None, &cx.debug, || MichiuUiError::SignalNotFound {
-                    id: self.id,
-                }) = Box::new(new_value);
+            *signals.get_mut(self.id).unwrap_or_trace(None, &debug, || {
+                MichiuUiError::SignalNotFound { id: self.id }
+            }) = Box::new(new_value);
 
             // 依存しているエフェクトIDのリストをクローン
-            if let Some(subs) = cx.reactive.react_subscribers.get(self.id) {
+            if let Some(subs) = refs!(cx, ReactSubscribers).get(self.id) {
                 effects_to_run.clone_from(subs);
             }
         });
@@ -379,7 +376,7 @@ impl<T: Send + 'static> WriteSignal<T> {
         // 依存エフェクトを順次実行
         for effect_id in effects_to_run {
             // エフェクトがデスポーンされて消滅していない場合のみ実行する
-            let exists = with_context(|cx| cx.reactive.react_effects.contains_key(effect_id));
+            let exists = with_context(|cx| refs!(cx, ReactEffects).contains_key(effect_id));
             if exists {
                 execute_effect(effect_id);
             }
@@ -417,7 +414,7 @@ impl<T: Send + 'static> WriteSignal<T> {
 #[derive(Debug)]
 pub struct SignalSender<T> {
     pub(crate) id: SignalId,
-    pub(crate) sys_task_sender: MichiuTaskSender,
+    pub(crate) sys_task_sender: SysTaskSender,
     pub(crate) _marker: PhantomData<T>,
 }
 
@@ -461,11 +458,10 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
             });
         }));
 
-        let slot = cx
-            .reactive
-            .react_effects
+        let (mut effects, debug): (ViewMut<ReactEffects>, ViewRef<DebugStore>) = cx.borrow();
+        let slot = effects
             .get_mut(effect_id)
-            .unwrap_or_trace(None, &cx.debug, || MichiuUiError::EffectNotFound {
+            .unwrap_or_trace(None, &debug, || MichiuUiError::EffectNotFound {
                 id: effect_id,
             });
 
@@ -486,7 +482,7 @@ pub(crate) fn execute_effect(effect_id: EffectId) {
         ACTIVE_EFFECT.with(|cell| cell.set(prev_effect));
 
         // プレースホルダがあった場所に元のクロージャを書き戻す
-        if let Some(slot) = cx.reactive.react_effects.get_mut(effect_id) {
+        if let Some(slot) = muts!(cx, ReactEffects).get_mut(effect_id) {
             *slot = effect_closure;
         }
     });
@@ -500,7 +496,7 @@ where
     F: FnMut(&mut Context) + 'static,
 {
     // SoA にクロージャを登録
-    let id = with_context(|cx| cx.reactive.react_effects.insert(Effects(Box::new(f))));
+    let id = with_context(|cx| muts!(cx, ReactEffects).insert(Effects(Box::new(f))));
     // 初回評価を実行し、同時にシグナルとの依存関係マップを自動構築する
     execute_effect(id);
     id

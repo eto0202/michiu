@@ -1,0 +1,56 @@
+error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+ --> src/store.rs
+  |
+  |     pub const OK: () = assert_no_borrow_conflicts(Spec::ENTRIES);
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `michiu_view::__private::AssertNoConflict::<common::DeriveRootContext, michiu_view::store::BorrowMutSpec<(common::DeriveMidStore, common::TestSecondaryMap), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>)>>::OK` failed inside this call
+  |
+note: inside `michiu_view::__private::assert_no_borrow_conflicts`
+ --> src/store.rs
+  |
+  |             assert_group_internal_disjoint(nodes_a);
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_group_internal_disjoint`
+ --> src/store.rs
+  |
+  |                     assert_node_vs_node(nodes[i], nodes[j]);
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |                 assert_node_vs_node(list[i], b);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_node_vs_node`
+ --> src/store.rs
+  |
+  |         RangeNode::Span(s, l) => assert_span_vs_node(s, l, b),
+  |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> src/store.rs
+  |
+  |                 assert_span_vs_node(s1, l1, list[i]);
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `michiu_view::store::assert_span_vs_node`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/store.rs
+  |
+  | / ...   assert!(
+  | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
+  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
+  | | ...   );
+  | |_______- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/store.rs
+  |
+  |         let () = AssertNoConflict::<Self, BorrowMutSpec<M, Path>>::OK;
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn <common::DeriveRootContext as michiu_view::prelude::ViewStoreExt>::borrow_mut::<(common::DeriveMidStore, common::TestSecondaryMap), (michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>, michiu_view::prelude::Step<0, michiu_view::prelude::Leaf>)>`
+  --> tests/ui/borrow_mut_conflict.rs:23:13
+   |
+23 |     let _ = cx.borrow_mut::<(DeriveMidStore, TestSecondaryMap), _>();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,6296 @@
+use crate::{
+    AlignContent, AlignItems, AlignSelf, AnimationCurve, Backdrop, BasicLayout, BorderAlignment,
+    BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, Context,
+    CornerRadius, CursorIcon, Direction, Display, DndDragMode, DndDragPlaceholderParent,
+    DndDragProperties, DndDragProperty, DndDropProperties, DndDropProperty, DndDropTarget,
+    EdgeInsets, Entity, FlexDirection, FlexLayout, FlexWrap, FocusTrigger, Focusable, FontFamily,
+    FontStyle, FontWeight, GlobalCursorIcon, InteractionName, InteractionStyles, IntoMod,
+    JustifyContent, KeyframeAnimation, LayoutOverflow, LayoutPoint, Length, LetterSpacing,
+    LineHeight, LinearGradient, MichiuSoA, Overflow, Point, PointerEvents, Position, PropertyList,
+    Rect, RenderInteractions, ScrollbarDisplay, ScrollbarMode, ScrollbarStyle, ScrollbarStyles,
+    Size, TargetStyle, TextAlign, Transform, Transition, UserSelect, Val, VisualProperty, auto,
+    content_, fill, fit, max_content, min_content, pct,
+};
+use michiu_view::{muts, refs};
+use std::{sync::Arc, time::Duration};
+
+// スレッド安全な動的クロージャをサポートする `ModValue` の定義
+pub enum ModValue<T> {
+    Static(T),
+    Dynamic(Box<dyn Fn() -> T + Send + Sync + 'static>),
+}
+impl<T: std::fmt::Debug> std::fmt::Debug for ModValue<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Static(val) => f.debug_tuple("Static").field(val).finish(),
+            Self::Dynamic(_) => f
+                .debug_tuple("Dynamic")
+                .field(&format_args!("dyn Fn() -> {}", std::any::type_name::<T>()))
+                .finish(),
+        }
+    }
+}
+
+/// For detailed information on the behavior of each property and its correspondence with CSS,
+/// please refer to the documentation for [`taffy::Style`] used internally.
+#[derive(Debug, Clone, Default)]
+pub struct Modifier {
+    pub(crate) inner: Arc<ModInner>,
+}
+
+#[derive(Clone, Default)]
+pub struct ModInner {
+    pub mask: ComponentMask,
+    pub basic_layout: BasicLayout,
+    pub flex_layout: FlexLayout,
+    pub visual_property: VisualProperty,
+    pub interaction_styles: InteractionStyles,
+    pub scrollbar_style: Option<ScrollbarStyle>,
+    // 動的にスタイルプロパティを更新するためのクローン可能なセッターリスト
+    pub dynamic_setters: DynamicSettersType,
+
+    pub drag_property: Option<DndDragProperty>,
+    pub drop_property: Option<DndDropProperty>,
+}
+impl std::fmt::Debug for ModInner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModInner")
+            .field("mask", &self.mask)
+            .field("basic_layout", &self.basic_layout)
+            .field("flex_layout", &self.flex_layout)
+            .field("visual_property", &self.visual_property)
+            .field("interaction_styles", &self.interaction_styles)
+            .field("scrollbar_style", &self.scrollbar_style)
+            .field(
+                "dynamic_setters",
+                &format_args!("[{} callbacks]", self.dynamic_setters.len()),
+            )
+            .field("drag_property", &self.drag_property)
+            .field("drop_property", &self.drop_property)
+            .finish()
+    }
+}
+
+impl ModInner {
+    #[inline]
+    pub(crate) fn apply_visual_property(&self, target: &mut TargetStyle) {
+        self.visual_property
+            .apply_visual_property(target, self.mask);
+    }
+}
+
+type DynamicSettersType = Vec<Arc<dyn Fn(&mut Context, Entity, ModTarget) + Send + Sync>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModTarget {
+    Base,
+    Hovered,
+    Focused,
+    FocusedVisible,
+    Pressed,
+    Disabled,
+    Actived,
+    Selected,
+    Dragged,
+    DndDragging, // ドラッグ中の元の要素
+    DndDragIn,   // ドロップゾーン侵入時
+    DndDragOver, // プレースホルダー（ドラッグイメージ）
+
+    HoveredWithin,
+    FocusedWithin,
+    FocusedVisibleWithin,
+    PressedWithin,
+    DisabledWithin,
+    ActivedWithin,
+    SelectedWithin,
+    DraggedWithin,
+    AnyWithin,
+
+    HoveredParent,
+    FocusedParent,
+    FocusedVisibleParent,
+    PressedParent,
+    DisabledParent,
+    ActivedParent,
+    SelectedParent,
+    DraggedParent,
+    AnyParent,
+}
+
+// ComponentMask, BasicLayout, FlexLayout, GridLayout, VisualProperty はすべて単純なデータ構造でありスレッド安全
+// InteractionStyles が持つ Modifier も内部は Arc で管理
+// スレッド固有の生ポインタ、内部可変性コンテナ、非アトミックな参照カウントは一切含まれていない
+// 値の書き換えは常に Arc::make_mut を通じて排他参照が得られたときのみ行われるためデータ競合のリスクはない
+unsafe impl Send for ModInner {}
+unsafe impl Sync for ModInner {}
+
+impl Modifier {
+    /// Creates a new modifier.
+    ///
+    /// Prefer using [`crate::ii`] or [`crate::m!`] functions for a cleaner syntax.
+    #[inline]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the border to a width 1.0, solid and Red.
+    #[inline]
+    #[must_use]
+    pub fn debug_border_red(self) -> Self {
+        self.border_solid(1.0).border_color(Color::RED)
+    }
+
+    /// Set the border to a width 1.0, solid and Bule.
+    #[inline]
+    #[must_use]
+    pub fn debug_border_blue(self) -> Self {
+        self.border_solid(1.0).border_color(Color::BLUE)
+    }
+
+    /// Set the border to a width 1.0, solid and Green.
+    #[inline]
+    #[must_use]
+    pub fn debug_border_green(self) -> Self {
+        self.border_solid(1.0).border_color(Color::GREEN)
+    }
+
+    /// Set the border to a width 1.0, solid and Yellow.
+    #[inline]
+    #[must_use]
+    pub fn debug_border_yellow(self) -> Self {
+        self.border_solid(1.0).border_color(Color::YELLOW)
+    }
+
+    /// Set the outline to a width 1.0, solid and Red.
+    #[inline]
+    #[must_use]
+    pub fn debug_outline_red(self) -> Self {
+        self.outline_solid(1.0).outline_color(Color::RED)
+    }
+
+    /// Set the outline to a width 1.0, solid and Bule.
+    #[inline]
+    #[must_use]
+    pub fn debug_outline_blue(self) -> Self {
+        self.outline_solid(1.0).outline_color(Color::BLUE)
+    }
+
+    /// Set the outline to a width 1.0, solid and Green.
+    #[inline]
+    #[must_use]
+    pub fn debug_outline_green(self) -> Self {
+        self.outline_solid(1.0).outline_color(Color::GREEN)
+    }
+
+    /// Set the outline to a width 1.0, solid and Yellow.
+    #[inline]
+    #[must_use]
+    pub fn debug_outline_yellow(self) -> Self {
+        self.outline_solid(1.0).outline_color(Color::YELLOW)
+    }
+
+    /// Set the [`Display`] (Block, Flex, Grid, None).
+    ///
+    /// Default is [`Display::Flex`].
+    #[inline]
+    #[must_use]
+    pub fn display<M>(mut self, value: impl IntoMod<Display, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.display = v;
+                inner.mask.set(ComponentMask::STYLE_DISPLAY);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_DISPLAY);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).display = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the display to a hidden ([`Display::None`]).
+    #[inline]
+    #[must_use]
+    pub fn hidden(self) -> Self {
+        self.display(Display::None)
+    }
+
+    /// Set the display to a [`Display::Flex`].
+    #[inline]
+    #[must_use]
+    pub fn flex(self) -> Self {
+        self.display(Display::Flex)
+    }
+
+    /// Set the display to a [`Display::Grid`].
+    #[inline]
+    #[must_use]
+    pub fn grid(self) -> Self {
+        self.display(Display::Grid)
+    }
+
+    /// Set the display to a [`Display::Block`].
+    #[inline]
+    #[must_use]
+    pub fn block(self) -> Self {
+        self.display(Display::Block)
+    }
+
+    /// Sets the Entity's `content-visibility` (subtree visibility and computation skip).
+    ///
+    /// Default is [`ContentVisibility::Visible`].
+    #[inline]
+    #[must_use]
+    pub fn content_visibility<M>(mut self, value: impl IntoMod<ContentVisibility, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.content_visibility = v;
+                inner.mask.set(ComponentMask::STYLE_CONTENT_VISIBILITY);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_CONTENT_VISIBILITY);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).content_visibility = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the visibility to a [`ContentVisibility::Auto`].
+    #[inline]
+    #[must_use]
+    pub fn visibility_auto(self) -> Self {
+        self.content_visibility(ContentVisibility::Auto)
+    }
+
+    /// Set the visibility to a [`ContentVisibility::Visible`].
+    #[inline]
+    #[must_use]
+    pub fn visibility_visible(self) -> Self {
+        self.content_visibility(ContentVisibility::Visible)
+    }
+
+    /// Set the visibility to a [`ContentVisibility::Hidden`].
+    #[inline]
+    #[must_use]
+    pub fn visibility_hidden(self) -> Self {
+        self.content_visibility(ContentVisibility::Hidden)
+    }
+
+    /// Normally, you don't need to change this value.
+    ///
+    /// This is an internal flag that specifies whether a child entity of a block layout is a table entity.
+    ///
+    /// See the Taffy documentation for detailed specifications.
+    ///
+    /// [`taffy::Style::item_is_table`]
+    #[inline]
+    #[must_use]
+    pub fn item_is_table<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.item_is_table = v;
+                inner.mask.set(ComponentMask::STYLE_ITEM_IS_TABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ITEM_IS_TABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).item_is_table = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set whether it is a replacement entity.
+    ///
+    /// [`taffy::Style::item_is_replaced`]
+    #[inline]
+    #[must_use]
+    pub fn item_is_replaced<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.item_is_replaced = v;
+                inner.mask.set(ComponentMask::STYLE_ITEM_IS_REPLACED);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ITEM_IS_REPLACED);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).item_is_replaced = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// This sets the basis for calculating entity sizes ([`BoxSizing`]).
+    ///
+    /// Default is [`BoxSizing::BorderBox`].
+    #[inline]
+    #[must_use]
+    pub fn box_sizing<M>(mut self, value: impl IntoMod<BoxSizing, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.box_sizing = v;
+                inner.mask.set(ComponentMask::STYLE_BOX_SIZING);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BOX_SIZING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).box_sizing = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the box sizing to a [`BoxSizing::BorderBox`].
+    #[inline]
+    #[must_use]
+    pub fn box_border(self) -> Self {
+        self.box_sizing(BoxSizing::BorderBox)
+    }
+
+    /// Set the box sizing to a [`BoxSizing::ContentBox`].
+    #[inline]
+    #[must_use]
+    pub fn box_content(self) -> Self {
+        self.box_sizing(BoxSizing::ContentBox)
+    }
+
+    /// Sets the inline direction for text and entities.
+    ///
+    /// Default is [`Direction::Ltr`]
+    #[inline]
+    #[must_use]
+    pub fn direction<M>(mut self, value: impl IntoMod<Direction, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.direction = v;
+                inner.mask.set(ComponentMask::STYLE_DIRECTION);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_DIRECTION);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).direction = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the inline [`Direction::Rtl`] for text and entities.
+    #[inline]
+    #[must_use]
+    pub fn rtl(self) -> Self {
+        self.direction(Direction::Rtl)
+    }
+
+    /// Sets the inline [`Direction::Ltr`] for text and entities.
+    #[inline]
+    #[must_use]
+    pub fn ltr(self) -> Self {
+        self.direction(Direction::Ltr)
+    }
+
+    /// Register the scrollbar style ([`ScrollbarStyle`]).
+    #[inline]
+    #[must_use]
+    pub fn scrollbar<M>(mut self, style: impl IntoMod<ScrollbarStyle, M>) -> Self {
+        match style.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.scrollbar_style = Some(v);
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
+                            v.style = val;
+                        }
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Directly sets the width of the scrollbar.
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_width<M>(mut self, width: impl IntoMod<f32, M>) -> Self {
+        match width.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let sb = inner
+                    .scrollbar_style
+                    .get_or_insert_with(ScrollbarStyle::default);
+                sb.width = v;
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
+                            v.style.width = val;
+                        }
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Directly sets the display (None, Always, Auto, Transient) of the scroll bar.
+    ///
+    /// Default is [`ScrollbarDisplay::Auto`]
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_display<M>(mut self, display: impl IntoMod<ScrollbarDisplay, M>) -> Self {
+        match display.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let sb = inner
+                    .scrollbar_style
+                    .get_or_insert_with(ScrollbarStyle::default);
+                sb.display = v;
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
+                            v.style.display = val;
+                        }
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the scrollbar display to a [`ScrollbarDisplay::Auto`].
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_auto(self) -> Self {
+        self.scrollbar_display(ScrollbarDisplay::Auto)
+    }
+
+    /// Set the scrollbar display to a [`ScrollbarDisplay::None`].
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_none(self) -> Self {
+        self.scrollbar_display(ScrollbarDisplay::None)
+    }
+
+    /// Set the scrollbar display to a [`ScrollbarDisplay::Always`].
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_always(self) -> Self {
+        self.scrollbar_display(ScrollbarDisplay::Always)
+    }
+
+    /// Set the scrollbar display to a [`ScrollbarDisplay::Transient`].
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_transient(self) -> Self {
+        self.scrollbar_display(ScrollbarDisplay::Transient)
+    }
+
+    /// Directly sets the mode (Layout, Overlay) of the scrollbar.
+    ///
+    /// Default is [`ScrollbarMode::Overlay`]
+    #[inline]
+    #[must_use]
+    pub fn scrollbar_mode<M>(mut self, mode: impl IntoMod<ScrollbarMode, M>) -> Self {
+        match mode.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let sb = inner
+                    .scrollbar_style
+                    .get_or_insert_with(ScrollbarStyle::default);
+                sb.mode = v;
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SCROLLBAR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        if let Some(v) = muts!(cx, ScrollbarStyles).find_mut(id) {
+                            v.style.mode = val;
+                        }
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// This setting determines how child entities are displayed when they extend beyond the entity's boundaries.
+    ///
+    /// ```rust
+    /// use michiu_ui::Overflow;
+    ///
+    /// pub struct LayoutOverflow {
+    ///    pub x: Overflow,
+    ///    pub y: Overflow,
+    /// }
+    /// ```
+    ///
+    /// Default is [`Overflow::Visible`]
+    #[inline]
+    #[must_use]
+    pub fn overflow<M>(mut self, value: impl IntoMod<LayoutOverflow, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.overflow = v;
+                inner.mask.set(ComponentMask::STYLE_OVERFLOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OVERFLOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).overflow = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the overflow to a auto ([`Overflow::Visible`]).
+    #[inline]
+    #[must_use]
+    pub fn overflow_auto(self) -> Self {
+        self.overflow(LayoutOverflow {
+            x: Overflow::Visible,
+            y: Overflow::Visible,
+        })
+    }
+
+    /// Sets the overflow to a [`Overflow::Hidden`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_hidden(self) -> Self {
+        self.overflow(LayoutOverflow {
+            x: Overflow::Hidden,
+            y: Overflow::Hidden,
+        })
+    }
+
+    /// Sets the overflow to a [`Overflow::Scroll`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_scroll(self) -> Self {
+        self.overflow(LayoutOverflow {
+            x: Overflow::Scroll,
+            y: Overflow::Scroll,
+        })
+    }
+
+    /// Sets the overflow to a [`Overflow::Clip`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_clip(self) -> Self {
+        self.overflow(LayoutOverflow {
+            x: Overflow::Clip,
+            y: Overflow::Clip,
+        })
+    }
+
+    /// Set the X-axis overflow (Visible, Hidden, Scroll, Clip) individually ([`Overflow`]).
+    ///
+    /// Default is [`Overflow::Visible`]
+    #[inline]
+    #[must_use]
+    pub fn overflow_x<M>(mut self, value: impl IntoMod<Overflow, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.overflow.x = v;
+                inner.mask.set(ComponentMask::STYLE_OVERFLOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OVERFLOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).overflow.x = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the Y-axis overflow (Visible, Hidden, Scroll, Clip) individually ([`Overflow`]).
+    ///
+    /// Default is [`Overflow::Visible`]
+    #[inline]
+    #[must_use]
+    pub fn overflow_y<M>(mut self, value: impl IntoMod<Overflow, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.overflow.y = v;
+                inner.mask.set(ComponentMask::STYLE_OVERFLOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OVERFLOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).overflow.y = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the X-axis overflow to a auto ([`Overflow::Visible`]).
+    #[inline]
+    #[must_use]
+    pub fn overflow_x_auto(self) -> Self {
+        self.overflow_x(Overflow::Visible)
+    }
+
+    /// Set the X-axis overflow to a [`Overflow::Hidden`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_x_hidden(self) -> Self {
+        self.overflow_x(Overflow::Hidden)
+    }
+
+    /// Set the X-axis overflow to a [`Overflow::Scroll`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_x_scroll(self) -> Self {
+        self.overflow_x(Overflow::Scroll)
+    }
+
+    /// Set the X-axis overflow to a [`Overflow::Clip`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_x_clip(self) -> Self {
+        self.overflow_x(Overflow::Clip)
+    }
+
+    /// Set the Y-axis overflow to a auto ([`Overflow::Visible`]).
+    #[inline]
+    #[must_use]
+    pub fn overflow_y_auto(self) -> Self {
+        self.overflow_y(Overflow::Visible)
+    }
+
+    /// Set the Y-axis overflow to a [`Overflow::Hidden`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_y_hidden(self) -> Self {
+        self.overflow_y(Overflow::Hidden)
+    }
+
+    /// Set the Y-axis overflow to a [`Overflow::Scroll`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_y_scroll(self) -> Self {
+        self.overflow_y(Overflow::Scroll)
+    }
+
+    /// Set the Y-axis overflow to a [`Overflow::Clip`].
+    #[inline]
+    #[must_use]
+    pub fn overflow_y_clip(self) -> Self {
+        self.overflow_y(Overflow::Clip)
+    }
+
+    /// Sets the element's positioning mode.
+    ///
+    /// # Default
+    /// Unlike the default in web standards and Taffy (`Position::Static`),
+    /// this library sets `Position::Relative` as the default for the sake of intuitiveness.
+    ///
+    /// When developing application UIs,
+    /// it is more natural and intuitive for child elements with absolute positioning (`Position::Absolute`) to behave relative to the bounds of their immediate parent element.
+    ///
+    /// When the Web-compliant `Position::Static` is the default,
+    /// developers unfamiliar with the layout engine (Taffy) specifications are more likely to encounter layout breaks—such as elements extending beyond their parents—that are difficult to diagnose.
+    ///
+    /// - Default (`Relative`): Uses the immediate parent as the reference frame, providing a safe and intuitive layout.
+    /// - `Static`: Specify this explicitly when you want to avoid the computational overhead of the containing block and optimize performance.
+    #[inline]
+    #[must_use]
+    pub fn position<M>(mut self, value: impl IntoMod<Position, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.position = v;
+                inner.mask.set(ComponentMask::STYLE_POSITION);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_POSITION);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_basic_layout_mut(id, target).position = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the position to a [`Position::Absolute`].
+    #[inline]
+    #[must_use]
+    pub fn absolute(self) -> Self {
+        self.position(Position::Absolute)
+    }
+
+    /// Set the position to a [`Position::Relative`].
+    #[inline]
+    #[must_use]
+    pub fn relative(self) -> Self {
+        self.position(Position::Relative)
+    }
+
+    /// Set the position to a [`Position::Static`].
+    #[inline]
+    #[must_use]
+    pub fn static_(self) -> Self {
+        self.position(Position::Static)
+    }
+
+    /// Set the position to a [`Position::Fixed`].
+    #[inline]
+    #[must_use]
+    pub fn fixed(self) -> Self {
+        self.position(Position::Fixed)
+    }
+
+    /// Set the position to a [`Position::Sticky`].
+    ///
+    /// Not implement.
+    #[inline]
+    #[must_use]
+    pub fn sticky(self) -> Self {
+        self.position(Position::Sticky)
+    }
+
+    /// Sets the positioning inset (top, right, bottom, left).
+    #[inline]
+    #[must_use]
+    pub fn inset<M>(mut self, value: impl IntoMod<Rect<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.inset = v;
+                inner.mask.set(ComponentMask::STYLE_INSET);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).inset = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the entity to absolute positioning ([`Position::Absolute`]) and simultaneously set the position inset.
+    #[inline]
+    #[must_use]
+    pub fn absolute_inset<M>(self, value: impl IntoMod<Rect<Val>, M>) -> Self {
+        self.position(Position::Absolute).inset(value)
+    }
+
+    /// Sets the left and right alignment insets all at once.
+    #[inline]
+    #[must_use]
+    pub fn inset_x<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_top = self.inner.basic_layout.inset.top;
+                let current_bottom = self.inner.basic_layout.inset.bottom;
+                self.inset((current_top, v.width, current_bottom, v.height))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let size = getter();
+                    let v = cx.get_basic_layout_mut(id, target);
+                    v.inset.right = size.width;
+                    v.inset.left = size.height;
+
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the top and bottom alignment insets all at once.
+    #[inline]
+    #[must_use]
+    pub fn inset_y<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_left = self.inner.basic_layout.inset.left;
+                let current_right = self.inner.basic_layout.inset.right;
+                self.inset((v.width, current_right, v.height, current_left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let size = getter();
+                    let v = cx.get_basic_layout_mut(id, target);
+                    v.inset.top = size.width;
+                    v.inset.bottom = size.height;
+
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the top alignment insets.
+    #[inline]
+    #[must_use]
+    pub fn top<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.inset;
+                self.inset((v, current.right, current.bottom, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).inset.top = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the right alignment insets.
+    #[inline]
+    #[must_use]
+    pub fn right<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.inset;
+                self.inset((current.top, v, current.bottom, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).inset.right = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the bottom alignment insets.
+    #[inline]
+    #[must_use]
+    pub fn bottom<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.inset;
+                self.inset((current.top, current.right, v, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).inset.bottom = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the left alignment insets.
+    #[inline]
+    #[must_use]
+    pub fn left<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.inset;
+                self.inset((current.top, current.right, current.bottom, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_INSET);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).inset.left = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the basic size (width, height) of the entity.
+    #[inline]
+    #[must_use]
+    pub fn size<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.size = v;
+                inner.mask.set(ComponentMask::STYLE_SIZE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).size = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set both the width and height of the entity to 100% (the entire parent entity).
+    #[inline]
+    #[must_use]
+    pub fn size_full(self) -> Self {
+        self.size(pct(100.0))
+    }
+
+    /// Set both the width and height of the entity to 50% (half the size of its parent entity).
+    #[inline]
+    #[must_use]
+    pub fn size_half(self) -> Self {
+        self.size(pct(50.0))
+    }
+
+    /// Set both the width and height of the entity to Auto.
+    #[inline]
+    #[must_use]
+    pub fn size_auto(self) -> Self {
+        self.size(auto())
+    }
+
+    /// Set both the width and height of the entity to Stretch.
+    #[inline]
+    #[must_use]
+    pub fn size_fill(self) -> Self {
+        self.size(fill())
+    }
+
+    /// Set both the width and height of the entity to MinContent.
+    #[inline]
+    #[must_use]
+    pub fn size_min(self) -> Self {
+        self.size(min_content())
+    }
+
+    /// Set both the width and height of the entity to MaxContent.
+    #[inline]
+    #[must_use]
+    pub fn size_max(self) -> Self {
+        self.size(max_content())
+    }
+
+    /// Set both the width and height of the entity to FitContent.
+    #[inline]
+    #[must_use]
+    pub fn size_fit(self) -> Self {
+        self.size(fit())
+    }
+
+    /// Sets only the width of the entity (the height will retain its existing value).
+    #[inline]
+    #[must_use]
+    pub fn width<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_h = self.inner.basic_layout.size.height;
+                self.size((v, current_h))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).size.width = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets only the width of the entity (the height will retain its existing value).
+    #[inline]
+    #[must_use]
+    pub fn w<M>(self, value: impl IntoMod<Val, M>) -> Self {
+        self.width(value)
+    }
+
+    /// Set the width of the entity to 100% (the entire parent entity).
+    #[inline]
+    #[must_use]
+    pub fn w_full(self) -> Self {
+        self.width(pct(100.0))
+    }
+
+    /// Set the width of the entity to 50% (half the size of its parent entity).
+    #[inline]
+    #[must_use]
+    pub fn w_half(self) -> Self {
+        self.width(pct(50.0))
+    }
+
+    /// Set the width of the entity to Auto.
+    #[inline]
+    #[must_use]
+    pub fn w_auto(self) -> Self {
+        self.width(auto())
+    }
+
+    /// Set the width of the entity to Stretch.
+    #[inline]
+    #[must_use]
+    pub fn w_fill(self) -> Self {
+        self.width(fill())
+    }
+
+    /// Set the width of the entity to MinContent.
+    #[inline]
+    #[must_use]
+    pub fn w_min(self) -> Self {
+        self.width(min_content())
+    }
+
+    /// Set the width of the entity to MaxContent.
+    #[inline]
+    #[must_use]
+    pub fn w_max(self) -> Self {
+        self.width(max_content())
+    }
+
+    /// Set the width of the entity to FitContent.
+    #[inline]
+    #[must_use]
+    pub fn w_fit(self) -> Self {
+        self.width(fit())
+    }
+
+    /// Sets only the height of the entity (the width will retain its existing value).
+    #[inline]
+    #[must_use]
+    pub fn height<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_w = self.inner.basic_layout.size.width;
+                self.size((current_w, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).size.height = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets only the height of the entity (the width will retain its existing value).
+    #[inline]
+    #[must_use]
+    pub fn h<M>(self, value: impl IntoMod<Val, M>) -> Self {
+        self.height(value)
+    }
+
+    /// Set the height of the entity to 100% (the entire parent entity).
+    #[inline]
+    #[must_use]
+    pub fn h_full(self) -> Self {
+        self.height(pct(100.0))
+    }
+
+    /// Set the height of the entity to 50% (half the size of its parent entity).
+    #[inline]
+    #[must_use]
+    pub fn h_half(self) -> Self {
+        self.height(pct(50.0))
+    }
+
+    /// Set the height of the entity to Auto.
+    #[inline]
+    #[must_use]
+    pub fn h_auto(self) -> Self {
+        self.height(auto())
+    }
+
+    /// Set the height of the entity to Stretch.
+    #[inline]
+    #[must_use]
+    pub fn h_fill(self) -> Self {
+        self.height(fill())
+    }
+
+    /// Set the height of the entity to MinContent.
+    #[inline]
+    #[must_use]
+    pub fn h_min(self) -> Self {
+        self.height(min_content())
+    }
+
+    /// Set the height of the entity to MaxContent.
+    #[inline]
+    #[must_use]
+    pub fn h_max(self) -> Self {
+        self.height(max_content())
+    }
+
+    /// Set the height of the entity to FitContent.
+    #[inline]
+    #[must_use]
+    pub fn h_fit(self) -> Self {
+        self.height(fit())
+    }
+
+    /// Set the minimum size.
+    #[inline]
+    #[must_use]
+    pub fn min_size<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.min_size = v;
+                inner.mask.set(ComponentMask::STYLE_MIN_SIZE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MIN_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).min_size = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the maximum size.
+    #[inline]
+    #[must_use]
+    pub fn max_size<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.max_size = v;
+                inner.mask.set(ComponentMask::STYLE_MAX_SIZE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MAX_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).max_size = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Only the minimum width is set.
+    #[inline]
+    #[must_use]
+    pub fn min_width<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_h = self.inner.basic_layout.min_size.height;
+                self.min_size((v, current_h))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MIN_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).min_size.width = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Only the minimum height is set.
+    #[inline]
+    #[must_use]
+    pub fn min_height<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_w = self.inner.basic_layout.min_size.width;
+                self.min_size((current_w, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MIN_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).min_size.height = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Only the maximum width is set.
+    #[inline]
+    #[must_use]
+    pub fn max_width<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_h = self.inner.basic_layout.max_size.height;
+                self.max_size((v, current_h))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MAX_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).max_size.width = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Only the maximum height is set.
+    #[inline]
+    #[must_use]
+    pub fn max_height<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_w = self.inner.basic_layout.max_size.width;
+                self.max_size((current_w, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MAX_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).max_size.height = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the aspect ratio to any desired ratio (width, height).
+    #[inline]
+    #[must_use]
+    pub fn aspect_ratio<M1, M2>(
+        mut self,
+        width: impl IntoMod<f32, M1>,
+        height: impl IntoMod<f32, M2>,
+    ) -> Self {
+        let w_val = width.into_mod();
+        let h_val = height.into_mod();
+
+        match (w_val, h_val) {
+            (ModValue::Static(w), ModValue::Static(h)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                if h <= 0.0 {
+                    inner.basic_layout.aspect_ratio = None;
+                } else {
+                    inner.basic_layout.aspect_ratio = Some(w / h);
+                }
+                inner.mask.set(ComponentMask::STYLE_ASPECT_RATIO);
+            }
+            (w_getter, h_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ASPECT_RATIO);
+
+                let get_w = match w_getter {
+                    ModValue::Static(w) => {
+                        Box::new(move || w) as Box<dyn Fn() -> f32 + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_h = match h_getter {
+                    ModValue::Static(h) => {
+                        Box::new(move || h) as Box<dyn Fn() -> f32 + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let w = get_w();
+                        let h = get_h();
+
+                        let b = cx.get_basic_layout_mut(id, target);
+                        if h <= 0.0 {
+                            b.aspect_ratio = None;
+                        } else {
+                            b.aspect_ratio = Some(w / h);
+                        }
+
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the aspect ratio (16:9).
+    #[inline]
+    #[must_use]
+    pub fn ratio_16_9(self) -> Self {
+        self.aspect_ratio(16.0, 9.0)
+    }
+
+    /// Set the aspect ratio (9:16).
+    #[inline]
+    #[must_use]
+    pub fn ratio_9_16(self) -> Self {
+        self.aspect_ratio(9.0, 16.0)
+    }
+
+    /// Set the aspect ratio (4:3).
+    #[inline]
+    #[must_use]
+    pub fn ratio_4_3(self) -> Self {
+        self.aspect_ratio(4.0, 3.0)
+    }
+
+    /// Set the aspect ratio (3:4).
+    #[inline]
+    #[must_use]
+    pub fn ratio_3_4(self) -> Self {
+        self.aspect_ratio(3.0, 4.0)
+    }
+
+    /// Set the aspect ratio (1:1).
+    #[inline]
+    #[must_use]
+    pub fn ratio_1_1(self) -> Self {
+        self.aspect_ratio(1.0, 1.0)
+    }
+
+    /// Set the aspect ratio (21:9).
+    #[inline]
+    #[must_use]
+    pub fn ratio_21_9(self) -> Self {
+        self.aspect_ratio(21.0, 9.0)
+    }
+
+    /// Set the aspect ratio (9:21).
+    #[inline]
+    #[must_use]
+    pub fn ratio_9_21(self) -> Self {
+        self.aspect_ratio(9.0, 21.0)
+    }
+
+    /// Set the aspect ratio (0:0).
+    #[inline]
+    #[must_use]
+    pub fn clear_aspect_ratio(self) -> Self {
+        self.aspect_ratio(0.0, 0.0)
+    }
+
+    /// Sets the outer margin.
+    #[inline]
+    #[must_use]
+    pub fn margin<M>(mut self, value: impl IntoMod<Rect<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.margin = v;
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).margin = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the outer margin.
+    #[inline]
+    #[must_use]
+    pub fn m<M>(self, value: impl IntoMod<Rect<Val>, M>) -> Self {
+        self.margin(value)
+    }
+
+    /// Sets the outer margin 0.
+    #[inline]
+    #[must_use]
+    pub fn m_0(self) -> Self {
+        self.margin(0.0)
+    }
+
+    /// Sets the outer margin Auto
+    #[inline]
+    #[must_use]
+    pub fn m_auto(self) -> Self {
+        self.margin(auto())
+    }
+
+    /// Sets the left and right outer margins (margin-left, margin-right) all at once.
+    #[inline]
+    #[must_use]
+    pub fn m_x<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_top = self.inner.basic_layout.margin.top;
+                let current_bottom = self.inner.basic_layout.margin.bottom;
+                self.margin((current_top, v.width, current_bottom, v.height))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, e, target| {
+                    let size = getter();
+                    let b = cx.get_basic_layout_mut(e, target);
+                    b.margin.right = size.width;
+                    b.margin.left = size.height;
+
+                    cx.mark_layout_dirty(e);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the top and bottom outer margins (margin-top, margin-bottom) all at once.
+    #[inline]
+    #[must_use]
+    pub fn m_y<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_left = self.inner.basic_layout.margin.left;
+                let current_right = self.inner.basic_layout.margin.right;
+                self.margin((v.width, current_right, v.height, current_left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let size = getter();
+                    let b = cx.get_basic_layout_mut(id, target);
+                    b.margin.top = size.width;
+                    b.margin.bottom = size.height;
+
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the top outer margin.
+    #[inline]
+    #[must_use]
+    pub fn m_t<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.margin;
+                self.margin((v, current.right, current.bottom, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).margin.top = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the right outer margin.
+    #[inline]
+    #[must_use]
+    pub fn m_r<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.margin;
+                self.margin((current.top, v, current.bottom, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).margin.right = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the bottom outer margin.
+    #[inline]
+    #[must_use]
+    pub fn m_b<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.margin;
+                self.margin((current.top, current.right, v, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).margin.bottom = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the left outer margin.
+    #[inline]
+    #[must_use]
+    pub fn m_l<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.margin;
+                self.margin((current.top, current.right, current.bottom, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_MARGIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).margin.left = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the inner padding.
+    #[inline]
+    #[must_use]
+    pub fn padding<M>(mut self, value: impl IntoMod<Rect<Length>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.padding = v;
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).padding = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the inner padding.
+    #[inline]
+    #[must_use]
+    pub fn p<M>(self, value: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.padding(value)
+    }
+
+    /// Sets the inner padding 0.
+    #[inline]
+    #[must_use]
+    pub fn p_0(self) -> Self {
+        self.padding(0.0)
+    }
+
+    /// Sets the left and right inner padding (padding-left, padding-right) all at once.
+    #[inline]
+    #[must_use]
+    pub fn p_x<M>(mut self, value: impl IntoMod<Size<Length>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_top = self.inner.basic_layout.padding.top;
+                let current_bottom = self.inner.basic_layout.padding.bottom;
+                self.padding((current_top, v.width, current_bottom, v.height))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let size = getter();
+                    let b = cx.get_basic_layout_mut(id, target);
+                    b.padding.right = size.width;
+                    b.padding.left = size.height;
+
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the top and bottom inner padding (padding-top, padding-bottom) all at once.
+    #[inline]
+    #[must_use]
+    pub fn p_y<M>(mut self, value: impl IntoMod<Size<Length>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_left = self.inner.basic_layout.padding.left;
+                let current_right = self.inner.basic_layout.padding.right;
+                self.padding((v.height, current_left, v.height, current_right))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let size = getter();
+                    let b = cx.get_basic_layout_mut(id, target);
+                    b.padding.top = size.width;
+                    b.padding.bottom = size.height;
+
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the top inner padding.
+    #[inline]
+    #[must_use]
+    pub fn p_t<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.padding;
+                self.padding((v, current.right, current.bottom, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).padding.top = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the right inner padding.
+    #[inline]
+    #[must_use]
+    pub fn p_r<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.padding;
+                self.padding((current.top, v, current.bottom, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).padding.right = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the bottom inner padding.
+    #[inline]
+    #[must_use]
+    pub fn p_b<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.padding;
+                self.padding((current.top, current.right, v, current.left))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).padding.bottom = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Set the left inner padding.
+    #[inline]
+    #[must_use]
+    pub fn p_l<M>(mut self, value: impl IntoMod<Length, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current = self.inner.basic_layout.padding;
+                self.padding((current.top, current.right, current.bottom, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PADDING);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).padding.left = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the border style (Solid, Dotted, Dashed, Double) and width.
+    ///
+    /// Default style is [`BorderStyle::Solid`]
+    #[inline]
+    #[must_use]
+    pub fn border<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        width: impl IntoMod<Rect<Length>, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let w_val = width.into_mod();
+
+        match (s_val, w_val) {
+            (ModValue::Static(s), ModValue::Static(w)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.border = w;
+                inner.visual_property.border_styles = Some([s; 4]);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            (s_getter, w_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_w = match w_getter {
+                    ModValue::Static(w) => {
+                        Box::new(move || w) as Box<dyn Fn() -> Rect<Length> + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let w = get_w();
+                    cx.get_basic_layout_mut(id, target).border = w;
+                    cx.get_visual_property_mut(id, target).border_styles = Some([s; 4]);
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the border and width of solid lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn border_solid<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.border(BorderStyle::Solid, width)
+    }
+
+    /// Sets the border and width of dotted lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn border_dotted<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.border(BorderStyle::Dotted, width)
+    }
+
+    /// Sets the border and width of dashed lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn border_dashed<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.border(BorderStyle::Dashed, width)
+    }
+
+    /// Sets the border and width of double lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn border_double<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.border(BorderStyle::Double, width)
+    }
+
+    /// Sets the style and width of the top border individually.
+    #[inline]
+    #[must_use]
+    pub fn border_top<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.border.top = v;
+                let mut styles = inner
+                    .visual_property
+                    .border_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[0] = s;
+                inner.visual_property.border_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    cx.get_basic_layout_mut(id, target).border.top = v;
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut styles = vis.border_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[0] = s;
+                    vis.border_styles = Some(styles);
+
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the style and width of the right border individually.
+    #[inline]
+    #[must_use]
+    pub fn border_right<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.border.right = v;
+                let mut styles = inner
+                    .visual_property
+                    .border_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[1] = s;
+                inner.visual_property.border_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    cx.get_basic_layout_mut(id, target).border.right = v;
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut styles = vis.border_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[1] = s;
+                    vis.border_styles = Some(styles);
+
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the style and width of the bottom border individually.
+    #[inline]
+    #[must_use]
+    pub fn border_bottom<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.border.bottom = v;
+                let mut styles = inner
+                    .visual_property
+                    .border_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[2] = s;
+                inner.visual_property.border_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    cx.get_basic_layout_mut(id, target).border.bottom = v;
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut styles = vis.border_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[2] = s;
+                    vis.border_styles = Some(styles);
+
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the style and width of the left border individually.
+    #[inline]
+    #[must_use]
+    pub fn border_left<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.border.left = v;
+                let mut styles = inner
+                    .visual_property
+                    .border_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[3] = s;
+                inner.visual_property.border_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    cx.get_basic_layout_mut(id, target).border.left = v;
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut styles = vis.border_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[3] = s;
+                    vis.border_styles = Some(styles);
+
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the length ratio (0.0 to 1.0) for each of the four individual border lines.
+    #[inline]
+    #[must_use]
+    pub fn border_lengths<M>(mut self, value: impl IntoMod<Rect<f32>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.border_lengths = Some(EdgeInsets {
+                    top: v.top,
+                    right: v.right,
+                    bottom: v.bottom,
+                    left: v.left,
+                });
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let v = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.border_lengths = Some(EdgeInsets {
+                        top: v.top,
+                        right: v.right,
+                        bottom: v.bottom,
+                        left: v.left,
+                    });
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the length ratio (0.0 to 1.0) of the top border.
+    #[inline]
+    #[must_use]
+    pub fn border_top_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let mut lengths = inner
+                    .visual_property
+                    .border_lengths
+                    .unwrap_or(EdgeInsets::px_all(1.0));
+                lengths.top = v;
+                inner.visual_property.border_lengths = Some(lengths);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut lengths = vis.border_lengths.unwrap_or(EdgeInsets::px_all(1.0));
+                    lengths.top = val;
+                    vis.border_lengths = Some(lengths);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the length ratio (0.0 to 1.0) of the right border.
+    #[inline]
+    #[must_use]
+    pub fn border_right_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let mut lengths = inner
+                    .visual_property
+                    .border_lengths
+                    .unwrap_or(EdgeInsets::px_all(1.0));
+                lengths.right = v;
+                inner.visual_property.border_lengths = Some(lengths);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut lengths = vis.border_lengths.unwrap_or(EdgeInsets::px_all(1.0));
+                    lengths.right = val;
+                    vis.border_lengths = Some(lengths);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the length ratio (0.0 to 1.0) of the bottom border.
+    #[inline]
+    #[must_use]
+    pub fn border_bottom_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let mut lengths = inner
+                    .visual_property
+                    .border_lengths
+                    .unwrap_or(EdgeInsets::px_all(1.0));
+                lengths.bottom = v;
+                inner.visual_property.border_lengths = Some(lengths);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut lengths = vis.border_lengths.unwrap_or(EdgeInsets::px_all(1.0));
+                    lengths.bottom = val;
+                    vis.border_lengths = Some(lengths);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the length ratio (0.0 to 1.0) of the left border.
+    #[inline]
+    #[must_use]
+    pub fn border_left_length<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let mut lengths = inner
+                    .visual_property
+                    .border_lengths
+                    .unwrap_or(EdgeInsets::px_all(1.0));
+                lengths.left = v;
+                inner.visual_property.border_lengths = Some(lengths);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut lengths = vis.border_lengths.unwrap_or(EdgeInsets::px_all(1.0));
+                    lengths.left = val;
+                    vis.border_lengths = Some(lengths);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the alignment (for expansion/contraction direction) for the border lines on all four sides at once.
+    ///
+    /// Default is [`BorderAlignment::Start`]
+    #[inline]
+    #[must_use]
+    pub fn border_align<M>(mut self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.border_alignments = Some([v; 4]);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).border_alignments = Some([val; 4]);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set individual border alignment for each of the four sides `[Top, Right, Bottom, Left]`.
+    #[inline]
+    #[must_use]
+    pub fn border_aligns<M>(mut self, values: impl IntoMod<[BorderAlignment; 4], M>) -> Self {
+        match values.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.border_alignments = Some(v);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).border_alignments = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    fn set_border_align_idx<M>(
+        mut self,
+        idx: usize,
+        value: impl IntoMod<BorderAlignment, M>,
+    ) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let mut aligns = inner
+                    .visual_property
+                    .border_alignments
+                    .unwrap_or([BorderAlignment::Start; 4]);
+                aligns[idx] = v;
+                inner.visual_property.border_alignments = Some(aligns);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    let mut aligns = vis.border_alignments.unwrap_or([BorderAlignment::Start; 4]);
+                    aligns[idx] = val;
+                    vis.border_alignments = Some(aligns);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the alignment for the border line on top.
+    #[inline]
+    #[must_use]
+    pub fn border_top_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        self.set_border_align_idx(0, value)
+    }
+
+    /// Sets the alignment for the border line on right.
+    #[inline]
+    #[must_use]
+    pub fn border_right_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        self.set_border_align_idx(1, value)
+    }
+
+    /// Sets the alignment for the border line on bottom.
+    #[inline]
+    #[must_use]
+    pub fn border_bottom_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        self.set_border_align_idx(2, value)
+    }
+
+    /// Sets the alignment for the border line on left.
+    #[inline]
+    #[must_use]
+    pub fn border_left_align<M>(self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        self.set_border_align_idx(3, value)
+    }
+
+    /// Sets the outline style (Solid, Dotted, Dashed, Double) and width all at once.
+    ///
+    /// Default style [`BorderStyle::Solid`]
+    #[inline]
+    #[must_use]
+    pub fn outline<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        width: impl IntoMod<Rect<Length>, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let w_val = width.into_mod();
+
+        match (s_val, w_val) {
+            (ModValue::Static(s), ModValue::Static(w)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                // 基本レイアウトには影響しないため、basic_layout にはマウントせず visual_property にのみ設定
+                inner.visual_property.outline_width = Some(EdgeInsets {
+                    top: w.top.into(),
+                    right: w.right.into(),
+                    bottom: w.bottom.into(),
+                    left: w.left.into(),
+                });
+                inner.visual_property.outline_styles = Some([s; 4]);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            (s_getter, w_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_w = match w_getter {
+                    ModValue::Static(w) => {
+                        Box::new(move || w) as Box<dyn Fn() -> Rect<Length> + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let w = get_w();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.outline_width = Some(EdgeInsets {
+                        top: w.top.into(),
+                        right: w.right.into(),
+                        bottom: w.bottom.into(),
+                        left: w.left.into(),
+                    });
+                    vis.outline_styles = Some([s; 4]);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the border and width of solid lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn outline_solid<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.outline(BorderStyle::Solid, width)
+    }
+
+    /// Sets the border and width of dotted lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn outline_dotted<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.outline(BorderStyle::Dotted, width)
+    }
+
+    /// Sets the border and width of dashed lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn outline_dashed<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.outline(BorderStyle::Dashed, width)
+    }
+
+    /// Sets the border and width of double lines all at once.
+    #[inline]
+    #[must_use]
+    pub fn outline_double<M>(self, width: impl IntoMod<Rect<Length>, M>) -> Self {
+        self.outline(BorderStyle::Double, width)
+    }
+
+    /// Set the style and width of the top outline.
+    #[inline]
+    #[must_use]
+    pub fn outline_top<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner
+                    .visual_property
+                    .outline_width
+                    .get_or_insert_default()
+                    .top = v.into();
+                let mut styles = inner
+                    .visual_property
+                    .outline_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[0] = s;
+                inner.visual_property.outline_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.outline_width.get_or_insert_default().top = v.into();
+                    let mut styles = vis.outline_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[0] = s;
+                    vis.outline_styles = Some(styles);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the style and width of the right outline.
+    #[inline]
+    #[must_use]
+    pub fn outline_right<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner
+                    .visual_property
+                    .outline_width
+                    .get_or_insert_default()
+                    .right = v.into();
+                let mut styles = inner
+                    .visual_property
+                    .outline_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[1] = s;
+                inner.visual_property.outline_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.outline_width.get_or_insert_default().right = v.into();
+                    let mut styles = vis.outline_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[1] = s;
+                    vis.outline_styles = Some(styles);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the Style and width of the bottom outline.
+    #[inline]
+    #[must_use]
+    pub fn outline_bottom<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        value: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = value.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner
+                    .visual_property
+                    .outline_width
+                    .get_or_insert_default()
+                    .bottom = v.into();
+                let mut styles = inner
+                    .visual_property
+                    .outline_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[2] = s;
+                inner.visual_property.outline_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.outline_width.get_or_insert_default().bottom = v.into();
+                    let mut styles = vis.outline_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[2] = s;
+                    vis.outline_styles = Some(styles);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the Style and width of the left outline.
+    #[inline]
+    #[must_use]
+    pub fn outline_left<M1, M2>(
+        mut self,
+        style: impl IntoMod<BorderStyle, M1>,
+        width: impl IntoMod<Length, M2>,
+    ) -> Self {
+        let s_val = style.into_mod();
+        let v_val = width.into_mod();
+
+        match (s_val, v_val) {
+            (ModValue::Static(s), ModValue::Static(v)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner
+                    .visual_property
+                    .outline_width
+                    .get_or_insert_default()
+                    .left = v.into();
+                let mut styles = inner
+                    .visual_property
+                    .outline_styles
+                    .unwrap_or([BorderStyle::Solid; 4]);
+                styles[3] = s;
+                inner.visual_property.outline_styles = Some(styles);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            (s_getter, v_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+
+                let get_s = match s_getter {
+                    ModValue::Static(s) => {
+                        Box::new(move || s) as Box<dyn Fn() -> BorderStyle + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_v = match v_getter {
+                    ModValue::Static(v) => {
+                        Box::new(move || v) as Box<dyn Fn() -> Length + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let s = get_s();
+                    let v = get_v();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.outline_width.get_or_insert_default().left = v.into();
+                    let mut styles = vis.outline_styles.unwrap_or([BorderStyle::Solid; 4]);
+                    styles[3] = s;
+                    vis.outline_styles = Some(styles);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the outline color.
+    #[inline]
+    #[must_use]
+    pub fn outline_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.outline_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).outline_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the gap (offset) between the entity and its outline.
+    #[inline]
+    #[must_use]
+    pub fn outline_offset<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.outline_offset = Some(v);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).outline_offset = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the length of the outline of each of the four sides individually.
+    #[inline]
+    #[must_use]
+    pub fn outline_lengths<M>(mut self, value: impl IntoMod<Rect<f32>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.outline_lengths = Some(EdgeInsets {
+                    top: v.top,
+                    right: v.right,
+                    bottom: v.bottom,
+                    left: v.left,
+                });
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let v = getter();
+                    let vis = cx.get_visual_property_mut(id, target);
+                    vis.outline_lengths = Some(EdgeInsets {
+                        top: v.top,
+                        right: v.right,
+                        bottom: v.bottom,
+                        left: v.left,
+                    });
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// This sets the outline alignment (direction of layout and scaling) all at once.
+    #[inline]
+    #[must_use]
+    pub fn outline_align<M>(mut self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.outline_alignments = Some([v; 4]);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).outline_alignments = Some([val; 4]);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// これなんだっけ???
+    #[inline]
+    #[must_use]
+    pub fn outline_weight<M>(mut self, value: impl IntoMod<BorderAlignment, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.outline_alignments = Some([v; 4]);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OUTLINE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).outline_alignments = Some([val; 4]);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the arrangement of cross axes within the container.
+    ///
+    /// Default is [`AlignItems::Stretch`]
+    #[inline]
+    #[must_use]
+    pub fn align_items<M>(mut self, value: impl IntoMod<AlignItems, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.align_items = v;
+                inner.mask.set(ComponentMask::STYLE_ALIGN_ITEMS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ALIGN_ITEMS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).align_items = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::Normal`].
+    #[inline]
+    #[must_use]
+    pub fn items_normal(self) -> Self {
+        self.align_items(AlignItems::Normal)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::Start`].
+    #[inline]
+    #[must_use]
+    pub fn items_start(self) -> Self {
+        self.align_items(AlignItems::Start)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::End`].
+    #[inline]
+    #[must_use]
+    pub fn items_end(self) -> Self {
+        self.align_items(AlignItems::End)
+    }
+
+    /// Sets the arrangement of cross axes within the container to  [`AlignItems::FlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn items_flex_start(self) -> Self {
+        self.align_items(AlignItems::FlexStart)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::FlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn items_flex_end(self) -> Self {
+        self.align_items(AlignItems::FlexEnd)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::Center`].
+    #[inline]
+    #[must_use]
+    pub fn items_center(self) -> Self {
+        self.align_items(AlignItems::Center)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::Baseline`].
+    #[inline]
+    #[must_use]
+    pub fn items_baseline(self) -> Self {
+        self.align_items(AlignItems::Baseline)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::Stretch`].
+    #[inline]
+    #[must_use]
+    pub fn items_stretch(self) -> Self {
+        self.align_items(AlignItems::Stretch)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::SafeStart`].
+    #[inline]
+    #[must_use]
+    pub fn items_start_safe(self) -> Self {
+        self.align_items(AlignItems::SafeStart)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::SafeEnd`].
+    #[inline]
+    #[must_use]
+    pub fn items_end_safe(self) -> Self {
+        self.align_items(AlignItems::SafeEnd)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::SafeFlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn items_flex_start_safe(self) -> Self {
+        self.align_items(AlignItems::SafeFlexStart)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::SafeFlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn items_flex_end_safe(self) -> Self {
+        self.align_items(AlignItems::SafeFlexEnd)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::SafeCenter`].
+    #[inline]
+    #[must_use]
+    pub fn items_center_safe(self) -> Self {
+        self.align_items(AlignItems::SafeCenter)
+    }
+
+    /// Sets the arrangement of cross axes within the container to  [`AlignItems::SelfStart`].
+    #[inline]
+    #[must_use]
+    pub fn items_self_start(self) -> Self {
+        self.align_items(AlignItems::SelfStart)
+    }
+
+    /// Sets the arrangement of cross axes within the container to a [`AlignItems::SelfEnd`].
+    #[inline]
+    #[must_use]
+    pub fn items_self_end(self) -> Self {
+        self.align_items(AlignItems::SelfEnd)
+    }
+
+    /// Sets the cross axis alignment of individual entities.
+    ///
+    /// Default is [`AlignSelf::Stretch`]
+    #[inline]
+    #[must_use]
+    pub fn align_self<M>(mut self, value: impl IntoMod<Option<AlignSelf>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.align_self = v;
+                inner.mask.set(ComponentMask::STYLE_ALIGN_SELF);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ALIGN_SELF);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).align_self = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the cross axis alignment of individual entities to a auto ([`None`]).
+    #[inline]
+    #[must_use]
+    pub fn self_auto(self) -> Self {
+        self.align_self(None)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::Start`].
+    #[inline]
+    #[must_use]
+    pub fn self_start(self) -> Self {
+        self.align_self(AlignSelf::Start)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::End`].
+    #[inline]
+    #[must_use]
+    pub fn self_end(self) -> Self {
+        self.align_self(AlignSelf::End)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::FlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn self_flex_start(self) -> Self {
+        self.align_self(AlignSelf::FlexStart)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::FlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn self_flex_end(self) -> Self {
+        self.align_self(AlignSelf::FlexEnd)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::Center`].
+    #[inline]
+    #[must_use]
+    pub fn self_center(self) -> Self {
+        self.align_self(AlignSelf::Center)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::Baseline`].
+    #[inline]
+    #[must_use]
+    pub fn self_baseline(self) -> Self {
+        self.align_self(AlignSelf::Baseline)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::Stretch`].
+    #[inline]
+    #[must_use]
+    pub fn self_stretch(self) -> Self {
+        self.align_self(AlignSelf::Stretch)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SafeStart`].
+    #[inline]
+    #[must_use]
+    pub fn self_start_safe(self) -> Self {
+        self.align_self(AlignSelf::SafeStart)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SafeEnd`].
+    #[inline]
+    #[must_use]
+    pub fn self_end_safe(self) -> Self {
+        self.align_self(AlignSelf::SafeEnd)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SafeFlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn self_flex_start_safe(self) -> Self {
+        self.align_self(AlignSelf::SafeFlexStart)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SafeFlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn self_flex_end_safe(self) -> Self {
+        self.align_self(AlignSelf::SafeFlexEnd)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SafeCenter`].
+    #[inline]
+    #[must_use]
+    pub fn self_center_safe(self) -> Self {
+        self.align_self(AlignSelf::SafeCenter)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SelfStart`].
+    #[inline]
+    #[must_use]
+    pub fn self_self_start(self) -> Self {
+        self.align_self(AlignSelf::SelfStart)
+    }
+
+    /// Sets the cross axis alignment of individual entities to a [`AlignSelf::SelfEnd`].
+    #[inline]
+    #[must_use]
+    pub fn self_self_end(self) -> Self {
+        self.align_self(AlignSelf::SelfEnd)
+    }
+
+    /// Sets the central axis placement within the container.
+    ///
+    /// Default is [`AlignItems::Stretch`]
+    #[inline]
+    #[must_use]
+    pub fn justify_items<M>(mut self, value: impl IntoMod<AlignItems, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.justify_items = v;
+                inner.mask.set(ComponentMask::STYLE_JUSTIFY_ITEMS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_JUSTIFY_ITEMS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).justify_items = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::Normal`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_normal(self) -> Self {
+        self.justify_items(AlignItems::Normal)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::Center`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_center(self) -> Self {
+        self.justify_items(AlignItems::Center)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::SafeCenter`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_center_safe(self) -> Self {
+        self.justify_items(AlignItems::SafeCenter)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::End`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_end(self) -> Self {
+        self.justify_items(AlignItems::End)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::SafeEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_end_safe(self) -> Self {
+        self.justify_items(AlignItems::SafeEnd)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::Start`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_start(self) -> Self {
+        self.justify_items(AlignItems::Start)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::SafeStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_start_safe(self) -> Self {
+        self.justify_items(AlignItems::SafeStart)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::Stretch`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_stretch(self) -> Self {
+        self.justify_items(AlignItems::Stretch)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::FlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_flex_start(self) -> Self {
+        self.justify_items(AlignItems::FlexStart)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::FlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_flex_end(self) -> Self {
+        self.justify_items(AlignItems::FlexEnd)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::SafeFlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_flex_start_safe(self) -> Self {
+        self.justify_items(AlignItems::SafeFlexStart)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::SafeFlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_flex_end_safe(self) -> Self {
+        self.justify_items(AlignItems::SafeFlexEnd)
+    }
+
+    /// Sets the central axis placement within the container to a [`AlignItems::Baseline`].
+    #[inline]
+    #[must_use]
+    pub fn justify_items_baseline(self) -> Self {
+        self.justify_items(AlignItems::Baseline)
+    }
+
+    /// Sets the axis alignment of individual entities.
+    ///
+    /// Default is [`AlignSelf::Stretch`]
+    #[inline]
+    #[must_use]
+    pub fn justify_self<M>(mut self, value: impl IntoMod<Option<AlignSelf>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.justify_self = v;
+                inner.mask.set(ComponentMask::STYLE_JUSTIFY_SELF);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_JUSTIFY_SELF);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).justify_self = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the axis alignment of individual entities to auto ([`None`]).
+    #[inline]
+    #[must_use]
+    pub fn justify_self_auto(self) -> Self {
+        self.justify_self(None)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::Baseline`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_baseline(self) -> Self {
+        self.justify_self(AlignSelf::Baseline)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::Center`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_center(self) -> Self {
+        self.justify_self(AlignSelf::Center)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::SafeCenter`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_center_safe(self) -> Self {
+        self.justify_self(AlignSelf::SafeCenter)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::End`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_end(self) -> Self {
+        self.justify_self(AlignSelf::End)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::SafeEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_end_safe(self) -> Self {
+        self.justify_self(AlignSelf::SafeEnd)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::Start`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_start(self) -> Self {
+        self.justify_self(AlignSelf::Start)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::SafeStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_start_safe(self) -> Self {
+        self.justify_self(AlignSelf::SafeStart)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::Stretch`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_stretch(self) -> Self {
+        self.justify_self(AlignSelf::Stretch)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::FlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_flex_start(self) -> Self {
+        self.justify_self(AlignSelf::FlexStart)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::FlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_flex_end(self) -> Self {
+        self.justify_self(AlignSelf::FlexEnd)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::SafeFlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_flex_start_safe(self) -> Self {
+        self.justify_self(AlignSelf::SafeFlexStart)
+    }
+
+    /// Sets the axis alignment of individual entities to a [`AlignSelf::SafeFlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_self_flex_end_safe(self) -> Self {
+        self.justify_self(AlignSelf::SafeFlexEnd)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines.
+    ///
+    /// Default is [`AlignContent::Stretch`]
+    #[inline]
+    #[must_use]
+    pub fn align_content<M>(mut self, value: impl IntoMod<AlignContent, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.align_content = v;
+                inner.mask.set(ComponentMask::STYLE_ALIGN_CONTENT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ALIGN_CONTENT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).align_content = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::Normal`].
+    #[inline]
+    #[must_use]
+    pub fn content_normal(self) -> Self {
+        self.align_content(AlignContent::Normal)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SpaceAround`].
+    #[inline]
+    #[must_use]
+    pub fn content_around(self) -> Self {
+        self.align_content(AlignContent::SpaceAround)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SpaceBetween`].
+    #[inline]
+    #[must_use]
+    pub fn content_between(self) -> Self {
+        self.align_content(AlignContent::SpaceBetween)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::Center`].
+    #[inline]
+    #[must_use]
+    pub fn content_center(self) -> Self {
+        self.align_content(AlignContent::Center)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SafeCenter`].
+    #[inline]
+    #[must_use]
+    pub fn content_center_safe(self) -> Self {
+        self.align_content(AlignContent::SafeCenter)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::End`].
+    #[inline]
+    #[must_use]
+    pub fn content_end(self) -> Self {
+        self.align_content(AlignContent::End)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SafeEnd`].
+    #[inline]
+    #[must_use]
+    pub fn content_end_safe(self) -> Self {
+        self.align_content(AlignContent::SafeEnd)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SpaceEvenly`].
+    #[inline]
+    #[must_use]
+    pub fn content_evenly(self) -> Self {
+        self.align_content(AlignContent::SpaceEvenly)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::Start`].
+    #[inline]
+    #[must_use]
+    pub fn content_start(self) -> Self {
+        self.align_content(AlignContent::Start)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SafeStart`].
+    #[inline]
+    #[must_use]
+    pub fn content_start_safe(self) -> Self {
+        self.align_content(AlignContent::SafeStart)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::Stretch`].
+    #[inline]
+    #[must_use]
+    pub fn content_stretch(self) -> Self {
+        self.align_content(AlignContent::Stretch)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::FlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn content_flex_start(self) -> Self {
+        self.align_content(AlignContent::FlexStart)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::FlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn content_flex_end(self) -> Self {
+        self.align_content(AlignContent::FlexEnd)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SafeFlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn content_flex_start_safe(self) -> Self {
+        self.align_content(AlignContent::SafeFlexStart)
+    }
+
+    /// Sets the bulk placement of content spanning multiple lines to a [`AlignContent::SafeFlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn content_flex_end_safe(self) -> Self {
+        self.align_content(AlignContent::SafeFlexEnd)
+    }
+
+    /// Set the content placement along the main axis.
+    ///
+    /// Default is [`JustifyContent::Stretch`]
+    #[inline]
+    #[must_use]
+    pub fn justify_content<M>(mut self, value: impl IntoMod<JustifyContent, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.justify_content = v;
+                inner.mask.set(ComponentMask::STYLE_JUSTIFY_CONTENT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_JUSTIFY_CONTENT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).justify_content = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::Normal`].
+    #[inline]
+    #[must_use]
+    pub fn justify_normal(self) -> Self {
+        self.justify_content(JustifyContent::Normal)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SpaceAround`].
+    #[inline]
+    #[must_use]
+    pub fn justify_around(self) -> Self {
+        self.justify_content(JustifyContent::SpaceAround)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SpaceBetween`].
+    #[inline]
+    #[must_use]
+    pub fn justify_between(self) -> Self {
+        self.justify_content(JustifyContent::SpaceBetween)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::Center`].
+    #[inline]
+    #[must_use]
+    pub fn justify_center(self) -> Self {
+        self.justify_content(JustifyContent::Center)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SafeCenter`].
+    #[inline]
+    #[must_use]
+    pub fn justify_center_safe(self) -> Self {
+        self.justify_content(JustifyContent::SafeCenter)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::End`].
+    #[inline]
+    #[must_use]
+    pub fn justify_end(self) -> Self {
+        self.justify_content(JustifyContent::End)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SafeEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_end_safe(self) -> Self {
+        self.justify_content(JustifyContent::SafeEnd)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SpaceEvenly`].
+    #[inline]
+    #[must_use]
+    pub fn justify_evenly(self) -> Self {
+        self.justify_content(JustifyContent::SpaceEvenly)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::Start`].
+    #[inline]
+    #[must_use]
+    pub fn justify_start(self) -> Self {
+        self.justify_content(JustifyContent::Start)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SafeStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_start_safe(self) -> Self {
+        self.justify_content(JustifyContent::SafeStart)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::Stretch`].
+    #[inline]
+    #[must_use]
+    pub fn justify_stretch(self) -> Self {
+        self.justify_content(JustifyContent::Stretch)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::FlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_flex_start(self) -> Self {
+        self.justify_content(JustifyContent::FlexStart)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::FlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_flex_end(self) -> Self {
+        self.justify_content(JustifyContent::FlexEnd)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SafeFlexStart`].
+    #[inline]
+    #[must_use]
+    pub fn justify_flex_start_safe(self) -> Self {
+        self.justify_content(JustifyContent::SafeFlexStart)
+    }
+
+    /// Set the content placement along the main axis to a [`JustifyContent::SafeFlexEnd`].
+    #[inline]
+    #[must_use]
+    pub fn justify_flex_end_safe(self) -> Self {
+        self.justify_content(JustifyContent::SafeFlexEnd)
+    }
+
+    /// Sets the spacing between child entities in the row and column directions.
+    #[inline]
+    #[must_use]
+    pub fn gap<M>(mut self, value: impl IntoMod<Size<Val>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.gap = v;
+                inner.mask.set(ComponentMask::STYLE_GAP);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_GAP);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).gap = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the spacing between child entities in the row and column directions to 0.
+    #[inline]
+    #[must_use]
+    pub fn gap_0(self) -> Self {
+        self.gap(0.0)
+    }
+
+    /// Sets the row-gap (vertical) spacing between child entities.
+    #[inline]
+    #[must_use]
+    pub fn gap_row<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_column_gap = self.inner.flex_layout.gap.width;
+                self.gap((current_column_gap, v))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_GAP);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).gap.height = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the column-gap (horizontal) spacing between child entities.
+    #[inline]
+    #[must_use]
+    pub fn gap_col<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let current_row_gap = self.inner.flex_layout.gap.height;
+                self.gap((v, current_row_gap))
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_GAP);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).gap.width = val;
+                    cx.mark_layout_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the row-gap (vertical) spacing between child entities.
+    #[inline]
+    #[must_use]
+    pub fn gap_y<M>(self, value: impl IntoMod<Val, M>) -> Self {
+        self.gap_row(value)
+    }
+
+    /// Sets the column-gap (horizontal) spacing between child entities.
+    #[inline]
+    #[must_use]
+    pub fn gap_x<M>(self, value: impl IntoMod<Val, M>) -> Self {
+        self.gap_col(value)
+    }
+
+    /// Sets the text alignment direction.
+    ///
+    /// Default is [`TextAlign::Auto`]
+    ///
+    /// When multiple lines are entered, the default setting is top alignment; for single lines, it falls back to center alignment.
+    #[inline]
+    #[must_use]
+    pub fn text_align<M>(mut self, value: impl IntoMod<TextAlign, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.text_align = v;
+                inner.mask.set(ComponentMask::STYLE_TEXT_ALIGN);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_TEXT_ALIGN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).text_align = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the text alignment direction to a [`TextAlign::Center`].
+    #[inline]
+    #[must_use]
+    pub fn text_center(self) -> Self {
+        self.text_align(TextAlign::Center)
+    }
+
+    /// Sets the text alignment direction to a [`TextAlign::Auto`].
+    #[inline]
+    #[must_use]
+    pub fn text_auto(self) -> Self {
+        self.text_align(TextAlign::Auto)
+    }
+
+    /// Sets the text alignment direction to a [`TextAlign::Left`].
+    #[inline]
+    #[must_use]
+    pub fn text_left(self) -> Self {
+        self.text_align(TextAlign::Left)
+    }
+
+    /// Sets the text alignment direction to a [`TextAlign::Right`].
+    #[inline]
+    #[must_use]
+    pub fn text_right(self) -> Self {
+        self.text_align(TextAlign::Right)
+    }
+
+    /// Sets the direction of the main axis within the flex container.
+    ///
+    /// Default is [`FlexDirection::Row`].
+    ///
+    /// Prefer using [`crate::h_flex`] or [`crate::v_flex`] functions for a cleaner syntax.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run,ignore
+    /// use michiu_ui::prelude::*;
+    ///
+    /// // Recommended: Use the layout shortcuts directly
+    /// h_flex(ii());
+    /// v_flex(ii());
+    ///
+    /// // Equivalent low-level approach:
+    /// div(ii().flex().flex_direction(FlexDirection::Row));
+    /// div(ii().flex().flex_direction(FlexDirection::Column));
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn flex_direction<M>(mut self, value: impl IntoMod<FlexDirection, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.flex_direction = v;
+                inner.mask.set(ComponentMask::STYLE_FLEX_DIRECTION);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FLEX_DIRECTION);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_flex_layout_mut(id, target).flex_direction = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the direction of the main axis within the flex container to a [`FlexDirection::Column`].
+    #[inline]
+    #[must_use]
+    pub fn flex_col(self) -> Self {
+        self.flex_direction(FlexDirection::Column)
+    }
+
+    /// Sets the direction of the main axis within the flex container to a [`FlexDirection::ColumnReverse`].
+    #[inline]
+    #[must_use]
+    pub fn flex_col_reverse(self) -> Self {
+        self.flex_direction(FlexDirection::ColumnReverse)
+    }
+
+    /// Sets the direction of the main axis within the flex container to a [`FlexDirection::Row`].
+    #[inline]
+    #[must_use]
+    pub fn flex_row(self) -> Self {
+        self.flex_direction(FlexDirection::Row)
+    }
+
+    /// Sets the direction of the main axis within the flex container to a [`FlexDirection::RowReverse`].
+    #[inline]
+    #[must_use]
+    pub fn flex_row_reverse(self) -> Self {
+        self.flex_direction(FlexDirection::RowReverse)
+    }
+
+    /// Sets whether child entities are wrapped to multiple lines.
+    ///
+    /// Default is [`FlexWrap::NoWrap`]
+    #[inline]
+    #[must_use]
+    pub fn flex_wrap_internal<M>(mut self, value: impl IntoMod<FlexWrap, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.flex_wrap = v;
+                inner.mask.set(ComponentMask::STYLE_FLEX_WRAP);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FLEX_WRAP);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_flex_layout_mut(id, target).flex_wrap = val;
+                        cx.mark_layout_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets whether child entities are wrapped to multiple lines to  [`FlexWrap::Wrap`].
+    #[inline]
+    #[must_use]
+    pub fn flex_wrap(self) -> Self {
+        self.flex_wrap_internal(FlexWrap::Wrap)
+    }
+
+    /// Sets whether child entities are wrapped to multiple lines to  [`FlexWrap::NoWrap`].
+    #[inline]
+    #[must_use]
+    pub fn flex_nowrap(self) -> Self {
+        self.flex_wrap_internal(FlexWrap::NoWrap)
+    }
+
+    /// Sets whether child entities are wrapped to multiple lines to  [`FlexWrap::WrapReverse`].
+    #[inline]
+    #[must_use]
+    pub fn flex_wrap_reverse(self) -> Self {
+        self.flex_wrap_internal(FlexWrap::WrapReverse)
+    }
+
+    /// Sets whether child entities are wrapped to multiple lines to  [`FlexWrap::Balance`].
+    #[inline]
+    #[must_use]
+    pub fn flex_wrap_balance(self) -> Self {
+        self.flex_wrap_internal(FlexWrap::Balance)
+    }
+
+    /// Sets whether child entities are wrapped to multiple lines to  [`FlexWrap::BalanceReverse`].
+    #[inline]
+    #[must_use]
+    pub fn flex_wrap_balance_reverse(self) -> Self {
+        self.flex_wrap_internal(FlexWrap::BalanceReverse)
+    }
+
+    /// Sets the base dimensions that serve as the basis for the child entities.
+    #[inline]
+    #[must_use]
+    pub fn basis<M>(mut self, value: impl IntoMod<Val, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.flex_basis = v;
+                inner.mask.set(ComponentMask::STYLE_FLEX_BASIS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FLEX_BASIS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).flex_basis = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the base dimensions that serve as the basis for the child entities to 0.
+    #[inline]
+    #[must_use]
+    pub fn basis_0(self) -> Self {
+        self.basis(0.0)
+    }
+
+    /// Sets the base dimensions that serve as the basis for the child entities to auto.
+    #[inline]
+    #[must_use]
+    pub fn basis_auto(self) -> Self {
+        self.basis(auto())
+    }
+
+    /// Sets the base dimensions that serve as the basis for the child entities to stretch.
+    #[inline]
+    #[must_use]
+    pub fn basis_fill(self) -> Self {
+        self.basis(fill())
+    }
+
+    /// Sets the base dimensions that serve as the basis for the child entities to content.
+    #[inline]
+    #[must_use]
+    pub fn basis_content(self) -> Self {
+        self.basis(content_())
+    }
+
+    /// Sets the base dimensions that serve as the basis for the child entities to 100%.
+    #[inline]
+    #[must_use]
+    pub fn basis_full(self) -> Self {
+        self.basis(pct(100.0))
+    }
+
+    /// Sets the entity's flex-grow ratio.
+    ///
+    /// Accepts a boolean (true/false) or a number (f32/i32).
+    #[inline]
+    #[must_use]
+    pub fn flex_grow<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.flex_grow = v;
+                inner.mask.set(ComponentMask::STYLE_FLEX_GROW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FLEX_GROW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).flex_grow = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the entity to stretch (`flex_grow(1.0)`).
+    #[inline]
+    #[must_use]
+    pub fn grow(self) -> Self {
+        self.flex_grow(1.0)
+    }
+
+    /// Sets the entity not to stretch (`flex_grow(0.0)`).
+    #[inline]
+    #[must_use]
+    pub fn grow_0(self) -> Self {
+        self.flex_grow(0.0)
+    }
+
+    /// Sets the entity's shrinking ratio (flex-shrink).
+    /// Accepts a boolean (true/false) or a number (f32/i32).
+    #[inline]
+    #[must_use]
+    pub fn flex_shrink<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.flex_layout.flex_shrink = v;
+                inner.mask.set(ComponentMask::STYLE_FLEX_SHRINK);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FLEX_SHRINK);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_flex_layout_mut(id, target).flex_shrink = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Makes the entity shrinkable (`flex_shrink(1.0)`)
+    #[inline]
+    #[must_use]
+    pub fn shrink(self) -> Self {
+        self.flex_shrink(1.0)
+    }
+
+    /// Sets the entity is never scaled down (`flex_shrink(0.0)`).
+    #[inline]
+    #[must_use]
+    pub fn shrink_0(self) -> Self {
+        self.flex_shrink(0.0)
+    }
+
+    /// Sets the background color of the entity.
+    ///
+    /// Prefer using
+    /// [`crate::rgb`], [`crate::rgba`], [`crate::hex`], [`crate::hsl`], [`crate::hsla`] functions for a cleaner syntax.
+    #[inline]
+    #[must_use]
+    pub fn bg_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.bg_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_BG_COLOR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BG_COLOR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).bg_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the color of the entity's border.
+    ///
+    /// Prefer using
+    /// [`crate::rgb`], [`crate::rgba`], [`crate::hex`], [`crate::hsl`], [`crate::hsla`] functions for a cleaner syntax.
+    #[inline]
+    #[must_use]
+    pub fn border_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.border_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_BORDER_COLOR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BORDER_COLOR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).border_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the radius of the entity's corner rounding.
+    #[inline]
+    #[must_use]
+    pub fn corner_radius<M>(mut self, value: impl IntoMod<CornerRadius, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.corner_radius = Some(v);
+                inner.mask.set(ComponentMask::STYLE_CORNER_RADIUS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_CORNER_RADIUS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).corner_radius = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the radius of the entity's corner rounding.
+    #[inline]
+    #[must_use]
+    pub fn rounded<M>(self, value: impl IntoMod<CornerRadius, M>) -> Self {
+        self.corner_radius(value)
+    }
+
+    /// Sets the radius of the entity's corner rounding.
+    #[inline]
+    #[must_use]
+    pub fn r<M>(self, value: impl IntoMod<CornerRadius, M>) -> Self {
+        self.corner_radius(value)
+    }
+
+    /// Sets the radius of the entity's corner rounding to (`corner_radius(9999.0)`).
+    #[inline]
+    #[must_use]
+    pub fn r_full(self) -> Self {
+        self.corner_radius(9999.0)
+    }
+
+    /// Rounded corners are applied only to the top corners (top-left, top-right).
+    #[inline]
+    #[must_use]
+    pub fn r_top<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_left = v;
+            cr.top_right = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the bottom corners (bottom-left, bottom-right).
+    #[inline]
+    #[must_use]
+    pub fn r_bottom<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.bottom_right = v;
+            cr.bottom_left = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the left corners (top-left, bottom-left).
+    #[inline]
+    #[must_use]
+    pub fn r_left<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_left = v;
+            cr.bottom_left = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the right corners (top-right, bottom-right).
+    #[inline]
+    #[must_use]
+    pub fn r_right<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_right = v;
+            cr.bottom_right = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the top corners (top-left).
+    #[inline]
+    #[must_use]
+    pub fn r_tl<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_left = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the bottom corners (top-right).
+    #[inline]
+    #[must_use]
+    pub fn r_tr<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.top_right = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the left corners (bottom-left).
+    #[inline]
+    #[must_use]
+    pub fn r_bl<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.bottom_left = v;
+        })
+    }
+
+    /// Rounded corners are applied only to the right corners (bottom-right).
+    #[inline]
+    #[must_use]
+    pub fn r_br<M>(self, value: impl IntoMod<f32, M>) -> Self {
+        self.set_corner_radius(value, |cr, v| {
+            cr.bottom_right = v;
+        })
+    }
+
+    fn set_corner_radius<M>(
+        mut self,
+        value: impl IntoMod<f32, M>,
+        apply: impl Fn(&mut CornerRadius, f32) + Send + Sync + 'static,
+    ) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let mut cr = self.inner.visual_property.corner_radius.unwrap_or_default();
+                apply(&mut cr, v);
+                self.corner_radius(cr)
+            }
+            ModValue::Dynamic(getter) => {
+                let fallback = self.inner.visual_property.corner_radius.unwrap_or_default();
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_CORNER_RADIUS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let v = getter();
+                    let cr = cx
+                        .get_visual_property_mut(id, target)
+                        .corner_radius
+                        .get_or_insert(fallback);
+                    apply(cr, v);
+                    cx.mark_render_dirty(id);
+                }));
+                self
+            }
+        }
+    }
+
+    /// Sets the opacity (0 to 1) of the entire entity.
+    #[inline]
+    #[must_use]
+    pub fn opacity<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.opacity = Some(v);
+                inner.mask.set(ComponentMask::STYLE_OPACITY);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_OPACITY);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).opacity = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the opacityof the entire entity to 0%.
+    #[inline]
+    #[must_use]
+    pub fn opacity_0(self) -> Self {
+        self.opacity(0.0)
+    }
+
+    /// Sets the opacityof the entire entity to 50%.
+    #[inline]
+    #[must_use]
+    pub fn opacity_50(self) -> Self {
+        self.opacity(0.5)
+    }
+
+    /// Sets the opacityof the entire entity to 100%.
+    #[inline]
+    #[must_use]
+    pub fn opacity_100(self) -> Self {
+        self.opacity(1.0)
+    }
+
+    /// Sets a shadow ([`BoxShadow`]) to be placed outside the entity.
+    #[inline]
+    #[must_use]
+    pub fn box_shadow<M>(mut self, value: impl IntoMod<BoxShadow, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.shadow_params = Some(v);
+                inner.visual_property.shadow_color = Some(v.color);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let v = cx.get_visual_property_mut(id, target);
+                    v.shadow_params = Some(val);
+                    v.shadow_color = Some(val.color);
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets and overrides only the shadow color.
+    #[inline]
+    #[must_use]
+    pub fn shadow_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.shadow_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).shadow_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets and overrides only the shadow offset.
+    #[inline]
+    #[must_use]
+    pub fn shadow_offset<M>(mut self, value: impl IntoMod<Point<f32>, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let shadow = inner.visual_property.shadow_params.unwrap_or_default();
+                inner.visual_property.shadow_params = Some(BoxShadow {
+                    offset: LayoutPoint { x: v.x, y: v.y },
+                    blur: shadow.blur,
+                    spread: shadow.spread,
+                    color: shadow.color,
+                });
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let v = cx.get_visual_property_mut(id, target);
+                    let shadow = v.shadow_params.unwrap_or_default();
+                    v.shadow_params = Some(BoxShadow {
+                        offset: LayoutPoint { x: val.x, y: val.y },
+                        blur: shadow.blur,
+                        spread: shadow.spread,
+                        color: shadow.color,
+                    });
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets and overrides only the shadow blur.
+    #[inline]
+    #[must_use]
+    pub fn shadow_blur<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let shadow = inner.visual_property.shadow_params.unwrap_or_default();
+                inner.visual_property.shadow_params = Some(BoxShadow {
+                    offset: shadow.offset,
+                    blur: v,
+                    spread: shadow.spread,
+                    color: shadow.color,
+                });
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let v = cx.get_visual_property_mut(id, target);
+                    let shadow = v.shadow_params.unwrap_or_default();
+                    v.shadow_params = Some(BoxShadow {
+                        offset: shadow.offset,
+                        blur: val,
+                        spread: shadow.spread,
+                        color: shadow.color,
+                    });
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets and overrides only the shadow spread.
+    #[inline]
+    #[must_use]
+    pub fn shadow_spread<M>(mut self, value: impl IntoMod<f32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                let shadow = inner.visual_property.shadow_params.unwrap_or_default();
+                inner.visual_property.shadow_params = Some(BoxShadow {
+                    offset: shadow.offset,
+                    blur: shadow.blur,
+                    spread: v,
+                    color: shadow.color,
+                });
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BOX_SHADOW);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let v = cx.get_visual_property_mut(id, target);
+                    let shadow = v.shadow_params.unwrap_or_default();
+                    v.shadow_params = Some(BoxShadow {
+                        offset: shadow.offset,
+                        blur: shadow.blur,
+                        spread: val,
+                        color: shadow.color,
+                    });
+
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the stacking order (Z-Index) as an integer.
+    #[inline]
+    #[must_use]
+    pub fn z_index<M>(mut self, value: impl IntoMod<i32, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.z_index = Some(v);
+                inner.mask.set(ComponentMask::STYLE_Z_INDEX);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_Z_INDEX);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).z_index = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set the stacking order (Z-Index) as an integer.
+    #[inline]
+    #[must_use]
+    pub fn z<M>(self, value: impl IntoMod<i32, M>) -> Self {
+        self.z_index(value)
+    }
+
+    /// Set the stacking order to `z_index(-1)`.
+    #[inline]
+    #[must_use]
+    pub fn z_neg_1(self) -> Self {
+        self.z_index(-1)
+    }
+
+    /// Set the stacking order to `z_index(0)`.
+    #[inline]
+    #[must_use]
+    pub fn z_0(self) -> Self {
+        self.z_index(0)
+    }
+
+    /// Set the stacking order to `z_index(1)`.
+    #[inline]
+    #[must_use]
+    pub fn z_1(self) -> Self {
+        self.z_index(1)
+    }
+
+    /// Sets the cursor icon ([`CursorIcon`]) that appears when the cursor hovers over an entity.
+    #[inline]
+    #[must_use]
+    pub fn cursor<M>(mut self, value: impl IntoMod<CursorIcon, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.cursor = Some(v);
+                inner.mask.set(ComponentMask::STYLE_CURSOR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_CURSOR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).cursor = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the cursor icon that appears when the cursor hovers over an entity to `CursorIcon::Default(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_default(self) -> Self {
+        self.cursor(CursorIcon::Default(None))
+    }
+
+    /// Sets the cursor icon that appears when the cursor hovers over an entity to `CursorIcon::Grab(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_grab(self) -> Self {
+        self.cursor(CursorIcon::Grab(None))
+    }
+
+    /// Sets the cursor icon that appears when the cursor hovers over an entity to `CursorIcon::Grabbing(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_grabbing(self) -> Self {
+        self.cursor(CursorIcon::Grabbing(None))
+    }
+
+    /// Sets the cursor icon that appears when the cursor hovers over an entity to `CursorIcon::NotAllowed(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_not_allowed(self) -> Self {
+        self.cursor(CursorIcon::NotAllowed(None))
+    }
+
+    /// Sets the cursor icon that appears when the cursor hovers over an entity to `CursorIcon::Pointer(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_pointer(self) -> Self {
+        self.cursor(CursorIcon::Pointer(None))
+    }
+
+    /// Sets the cursor icon that appears when the cursor hovers over an entity to `CursorIcon::Text(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_text(self) -> Self {
+        self.cursor(CursorIcon::Text(None))
+    }
+
+    /// Sets a global cursor icon ([`GlobalCursorIcon`]) that is passed down to descendants.
+    #[inline]
+    #[must_use]
+    pub fn cursor_global<M>(self, value: impl IntoMod<GlobalCursorIcon, M>) -> Self {
+        let cursor_val = match value.into_mod() {
+            ModValue::Static(v) => ModValue::Static(CursorIcon::Global(v)),
+            ModValue::Dynamic(getter) => {
+                ModValue::Dynamic(Box::new(move || CursorIcon::Global(getter())))
+            }
+        };
+        self.cursor(cursor_val)
+    }
+
+    /// Sets a global cursor icon that is passed down to descendants to `GlobalCursorIcon::Default(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_global_default(self) -> Self {
+        self.cursor_global(GlobalCursorIcon::Default(None))
+    }
+
+    /// Sets a global cursor icon that is passed down to descendants to `GlobalCursorIcon::Pointer(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_global_pointer(self) -> Self {
+        self.cursor_global(GlobalCursorIcon::Pointer(None))
+    }
+
+    /// Sets a global cursor icon that is passed down to descendants to `GlobalCursorIcon::Text(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_global_text(self) -> Self {
+        self.cursor_global(GlobalCursorIcon::Text(None))
+    }
+
+    /// Sets a global cursor icon that is passed down to descendants to `GlobalCursorIcon::Grab(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_global_grab(self) -> Self {
+        self.cursor_global(GlobalCursorIcon::Grab(None))
+    }
+
+    /// Sets a global cursor icon that is passed down to descendants to `GlobalCursorIcon::Grabbing(None)`.
+    #[inline]
+    #[must_use]
+    pub fn cursor_global_grabbing(self) -> Self {
+        self.cursor_global(GlobalCursorIcon::Grabbing(None))
+    }
+
+    /// Applies a backdrop effect (such as an acrylic effect) to the entity.
+    ///
+    /// For this effect to work, transparency must be enabled in your OS settings,
+    /// and the background color of this entity must be set to semi-transparent (or transparent).
+    ///
+    /// Default is [`Backdrop::None`]
+    #[inline]
+    #[must_use]
+    pub fn backdrop<M>(mut self, backdrop: impl IntoMod<Backdrop, M>) -> Self {
+        match backdrop.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.backdrop = v;
+                inner.mask.set(ComponentMask::STYLE_BACKDROP);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_BACKDROP);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).backdrop = val;
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Applies a [`Backdrop::Acrylic`] effect to the entity.
+    #[inline]
+    #[must_use]
+    pub fn backdrop_acrylic(self) -> Self {
+        self.backdrop(Backdrop::Acrylic)
+    }
+
+    /// Applies a [`Backdrop::Mica`] effect to the entity.
+    #[inline]
+    #[must_use]
+    pub fn backdrop_mica(self) -> Self {
+        self.backdrop(Backdrop::Mica)
+    }
+
+    /// Applies a [`Backdrop::MicaAlt`] effect to the entity.
+    #[inline]
+    #[must_use]
+    pub fn backdrop_mica_alt(self) -> Self {
+        self.backdrop(Backdrop::MicaAlt)
+    }
+
+    /// Applies a [`Backdrop::None`] effect to the entity.
+    #[inline]
+    #[must_use]
+    pub fn backdrop_none(self) -> Self {
+        self.backdrop(Backdrop::None)
+    }
+
+    /// Sets the base color of the text rendered within the entity.
+    #[inline]
+    #[must_use]
+    pub fn text_color<M>(mut self, value: impl IntoMod<Color, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.text_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_TEXT_COLOR);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_TEXT_COLOR);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).text_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the style that is applied when the cursor hovers over an entity.
+    #[inline]
+    #[must_use]
+    pub fn hovered<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_HOVERED, ModTarget::Hovered)
+    }
+
+    /// Sets the m to be applied when an entity receives focus.
+    #[inline]
+    #[must_use]
+    pub fn focused<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_FOCUSED, ModTarget::Focused)
+    }
+
+    /// Sets a m that is applied only when the focus is accessed via the keyboard.
+    #[inline]
+    #[must_use]
+    pub fn focused_visible<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(
+            m,
+            ComponentMask::STATE_FOCUSED_VISIBLE,
+            ModTarget::FocusedVisible,
+        )
+    }
+
+    /// Sets the m to be applied when the left mouse button is pressed down over an entity.
+    #[inline]
+    #[must_use]
+    pub fn pressed<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_PRESSED, ModTarget::Pressed)
+    }
+
+    /// Sets the style to apply when an entity is disabled.
+    #[inline]
+    #[must_use]
+    pub fn disabled<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_DISABLED, ModTarget::Disabled)
+    }
+
+    /// Sets the style to be applied when the entity is active.
+    #[inline]
+    #[must_use]
+    pub fn actived<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_ACTIVED, ModTarget::Actived)
+    }
+
+    /// Sets the style to be applied when an entity is toggled and selected.
+    #[inline]
+    #[must_use]
+    pub fn selected<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_SELECTED, ModTarget::Selected)
+    }
+
+    /// Sets the style to apply when an entity is currently being dragged.
+    #[inline]
+    #[must_use]
+    pub fn dragged<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_DRAGGED, ModTarget::Dragged)
+    }
+
+    // 子孫要素のインタラクション状態に連動して自身のスタイルを変化させる伝播設定
+    #[inline]
+    fn interaction_within<M>(self, name: InteractionName, m: impl IntoMod<Modifier, M>) -> Self {
+        let (state_flag, target) = match name {
+            InteractionName::Hover => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::HoveredWithin,
+            ),
+            InteractionName::Focus => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::FocusedWithin,
+            ),
+            InteractionName::FocusVisible => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::FocusedVisibleWithin,
+            ),
+            InteractionName::Press => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::PressedWithin,
+            ),
+            InteractionName::Disable => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::DisabledWithin,
+            ),
+            InteractionName::Active => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::ActivedWithin,
+            ),
+            InteractionName::Select => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::SelectedWithin,
+            ),
+            InteractionName::Drag => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::DraggedWithin,
+            ),
+            InteractionName::All => (
+                ComponentMask::STYLE_INTERACTION_WITHIN,
+                ModTarget::AnyWithin,
+            ),
+        };
+        self.apply_interaction_mod(m, state_flag, target)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in hover state.
+    #[inline]
+    #[must_use]
+    pub fn hovered_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Hover, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in focus state.
+    #[inline]
+    #[must_use]
+    pub fn focused_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Focus, m)
+    }
+
+    /// Sets a style that is applied only when the descendant entity has keyboard focus.
+    #[inline]
+    #[must_use]
+    pub fn focused_visible_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::FocusVisible, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in press state.
+    #[inline]
+    #[must_use]
+    pub fn pressed_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Press, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in disable state.
+    #[inline]
+    #[must_use]
+    pub fn disabled_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Disable, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in active state.
+    #[inline]
+    #[must_use]
+    pub fn actived_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Active, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in select state.
+    #[inline]
+    #[must_use]
+    pub fn selected_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Select, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in drag state.
+    #[inline]
+    #[must_use]
+    pub fn dragged_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::Drag, m)
+    }
+
+    /// Sets the style that is applied when a descendant entity is in interactive state.
+    #[inline]
+    #[must_use]
+    pub fn all_within<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_within(InteractionName::All, m)
+    }
+
+    // 直近の親要素のインタラクション状態に連動して自身のスタイルを変化させる
+    #[inline]
+    #[must_use]
+    fn interaction_parent<M>(self, name: InteractionName, m: impl IntoMod<Modifier, M>) -> Self {
+        let (state_flag, target) = match name {
+            InteractionName::Hover => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::HoveredParent,
+            ),
+            InteractionName::Focus => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::FocusedParent,
+            ),
+            InteractionName::FocusVisible => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::FocusedVisibleParent,
+            ),
+            InteractionName::Press => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::PressedParent,
+            ),
+            InteractionName::Disable => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::DisabledParent,
+            ),
+            InteractionName::Active => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::ActivedParent,
+            ),
+            InteractionName::Select => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::SelectedParent,
+            ),
+            InteractionName::Drag => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::DraggedParent,
+            ),
+            InteractionName::All => (
+                ComponentMask::STYLE_INTERACTION_PARENT,
+                ModTarget::AnyParent,
+            ),
+        };
+        self.apply_interaction_mod(m, state_flag, target)
+    }
+
+    /// Sets the style that is applied when a most recent parent entity is in hover state.
+    #[inline]
+    #[must_use]
+    pub fn hovered_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Hover, m)
+    }
+
+    /// Sets the style that is applied when a most recent parent entity is in focus state.
+    #[inline]
+    #[must_use]
+    pub fn focused_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Focus, m)
+    }
+
+    /// Sets the style that is applied when a most recent parent entity is in keyboard focus state.
+    #[inline]
+    #[must_use]
+    pub fn focused_visible_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::FocusVisible, m)
+    }
+    /// Sets the style that is applied when a most recent parent entity is in press state.
+    #[inline]
+    #[must_use]
+    pub fn pressed_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Press, m)
+    }
+    /// Sets the style that is applied when a most recent parent entity is in disable state.
+    #[inline]
+    #[must_use]
+    pub fn disabled_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Disable, m)
+    }
+    /// Sets the style that is applied when a most recent parent entity is in active state.
+    #[inline]
+    #[must_use]
+    pub fn actived_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Active, m)
+    }
+    /// Sets the style that is applied when a most recent parent entity is in select state.
+    #[inline]
+    #[must_use]
+    pub fn selected_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Select, m)
+    }
+    /// Sets the style that is applied when a most recent parent entity is in drag state.
+    #[inline]
+    #[must_use]
+    pub fn dragged_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::Drag, m)
+    }
+    /// Sets the style that is applied when a most recent parent entity is in interactive state.
+    #[inline]
+    #[must_use]
+    pub fn all_parent<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.interaction_parent(InteractionName::All, m)
+    }
+
+    /// Sets the resizing permissions for the entity's top, right, bottom, and left
+    #[inline]
+    #[must_use]
+    pub fn resizable<M>(mut self, value: impl IntoMod<[bool; 4], M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.resizable = v;
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).resizable = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set resizing permissions for all four directions at once.
+    #[inline]
+    #[must_use]
+    pub fn resizable_all<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.resizable = [v; 4];
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).resizable = [val; 4];
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets whether resizing is possible left and right (X-axis direction) all at once.
+    #[inline]
+    #[must_use]
+    pub fn resizable_x<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.resizable[1] = v; // right
+                inner.basic_layout.resizable[3] = v; // left
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let v = cx.get_basic_layout_mut(id, target);
+                    v.resizable[1] = val;
+                    v.resizable[3] = val;
+
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets whether resizing is possible top and bottom (Y-axis direction) all at once.
+    #[inline]
+    #[must_use]
+    pub fn resizable_y<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.resizable[0] = v; // top
+                inner.basic_layout.resizable[2] = v; // bottom
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    let v = cx.get_basic_layout_mut(id, target);
+                    v.resizable[0] = val;
+                    v.resizable[2] = val;
+
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Individually configure whether the top section resized.
+    #[inline]
+    #[must_use]
+    pub fn resizable_top<M>(self, value: impl IntoMod<bool, M>) -> Self {
+        self.set_resizable_edge_idx(0, value)
+    }
+
+    /// Individually configure whether the right section resized.
+    #[inline]
+    #[must_use]
+    pub fn resizable_right<M>(self, value: impl IntoMod<bool, M>) -> Self {
+        self.set_resizable_edge_idx(1, value)
+    }
+
+    /// Individually configure whether the bottom section resized.
+    #[inline]
+    #[must_use]
+    pub fn resizable_bottom<M>(self, value: impl IntoMod<bool, M>) -> Self {
+        self.set_resizable_edge_idx(2, value)
+    }
+
+    /// Individually configure whether the left section resized.
+    #[inline]
+    #[must_use]
+    pub fn resizable_left<M>(self, value: impl IntoMod<bool, M>) -> Self {
+        self.set_resizable_edge_idx(3, value)
+    }
+
+    // 辺インデックス (0:top, 1:right, 2:bottom, 3:left) を指定した更新処理
+    fn set_resizable_edge_idx<M>(mut self, idx: usize, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.basic_layout.resizable[idx] = v;
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_basic_layout_mut(id, target).resizable[idx] = val;
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets custom cursors for each resize direction all at once. (Ns, Ew, Nesw, Nwse)
+    ///
+    /// If None is specified for each direction,
+    /// the library's automatic cursor mapping (OS standard resize cursor) will be applied.
+    #[inline]
+    #[must_use]
+    pub fn resizable_cursor(
+        mut self,
+        ns: Option<CursorIcon>,
+        ew: Option<CursorIcon>,
+        nesw: Option<CursorIcon>,
+        nwse: Option<CursorIcon>,
+    ) -> Self {
+        let inner = Arc::make_mut(&mut self.inner);
+        inner.visual_property.resizable_cursor = Some([ns, ew, nesw, nwse]);
+        inner.mask.set(ComponentMask::STYLE_RESIZABLE);
+        self
+    }
+
+    /// Sets custom cursors for each resize direction all at once to default.
+    ///
+    /// `resizable_cursor(None, None, None, None)`
+    #[inline]
+    #[must_use]
+    pub fn resizable_cursor_default(self) -> Self {
+        self.resizable_cursor(None, None, None, None)
+    }
+
+    /// During dnd dragging,
+    /// attach the placeholder as a child of the root entity and have it follow the cursor using absolute positioning.
+    ///
+    /// The second argument determines whether or not to perform coordinate updates.
+    #[inline]
+    #[must_use]
+    pub fn dnd_draggable_root<M1, M2>(
+        mut self,
+        mode: impl IntoMod<DndDragMode, M1>,
+        update_position: impl IntoMod<bool, M2>,
+    ) -> Self {
+        let m_val = mode.into_mod();
+        let u_val = update_position.into_mod();
+
+        match (m_val, u_val) {
+            (ModValue::Static(m), ModValue::Static(u)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.drag_property = Some(DndDragProperty {
+                    placeholder_parent: DndDragPlaceholderParent::Root,
+                    drag_mode: m,
+                    update_position: u,
+                });
+                inner.mask.set(ComponentMask::STYLE_DND_DRAGGABLE);
+            }
+            (m_getter, u_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_DND_DRAGGABLE);
+
+                let get_m = match m_getter {
+                    ModValue::Static(m) => {
+                        Box::new(move || m) as Box<dyn Fn() -> DndDragMode + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_u = match u_getter {
+                    ModValue::Static(u) => {
+                        Box::new(move || u) as Box<dyn Fn() -> bool + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let m = get_m();
+                        let u = get_u();
+                        muts!(cx, DndDragProperties).insert(
+                            id,
+                            DndDragProperty {
+                                placeholder_parent: DndDragPlaceholderParent::Root,
+                                drag_mode: m,
+                                update_position: u,
+                            },
+                        );
+                        cx.mark_render_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// During dnd dragging,
+    /// attach the placeholder as a child of a specific parent entity and have it follow using absolute positioning.
+    ///
+    /// The third argument determines whether or not to perform coordinate updates.
+    #[inline]
+    #[must_use]
+    pub fn dnd_draggable_parent<M1, M2, M3>(
+        mut self,
+        parent_id: impl IntoMod<Entity, M1>,
+        mode: impl IntoMod<DndDragMode, M2>,
+        update_position: impl IntoMod<bool, M3>,
+    ) -> Self {
+        let p_val = parent_id.into_mod();
+        let m_val = mode.into_mod();
+        let u_val = update_position.into_mod();
+
+        match (p_val, m_val, u_val) {
+            (ModValue::Static(p), ModValue::Static(m), ModValue::Static(u)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.drag_property = Some(DndDragProperty {
+                    placeholder_parent: DndDragPlaceholderParent::Custom(p),
+                    drag_mode: m,
+                    update_position: u,
+                });
+                inner.mask.set(ComponentMask::STYLE_DND_DRAGGABLE);
+            }
+            (p_getter, m_getter, u_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_DND_DRAGGABLE);
+
+                let get_p = match p_getter {
+                    ModValue::Static(p) => {
+                        Box::new(move || p) as Box<dyn Fn() -> Entity + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_m = match m_getter {
+                    ModValue::Static(m) => {
+                        Box::new(move || m) as Box<dyn Fn() -> DndDragMode + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_u = match u_getter {
+                    ModValue::Static(u) => {
+                        Box::new(move || u) as Box<dyn Fn() -> bool + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let p = get_p();
+                        let m = get_m();
+                        let u = get_u();
+                        muts!(cx, DndDragProperties).insert(
+                            id,
+                            DndDragProperty {
+                                placeholder_parent: DndDragPlaceholderParent::Custom(p),
+                                drag_mode: m,
+                                update_position: u,
+                            },
+                        );
+                        cx.mark_render_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Indicates that the entity is accepting drag-and-drop operations, and sets the ingestion method and behavior.
+    #[inline]
+    #[must_use]
+    pub fn dnd_droppable<M1, M2>(
+        mut self,
+        target: impl IntoMod<DndDropTarget, M1>,
+        mode: impl IntoMod<DndDragMode, M2>,
+    ) -> Self {
+        let t_val = target.into_mod();
+        let m_val = mode.into_mod();
+
+        match (t_val, m_val) {
+            (ModValue::Static(t), ModValue::Static(m)) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.drop_property = Some(DndDropProperty {
+                    target: t,
+                    drag_mode: m,
+                });
+                inner.mask.set(ComponentMask::STYLE_DND_DROPPABLE);
+            }
+            (t_getter, m_getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_DND_DROPPABLE);
+
+                let get_t = match t_getter {
+                    ModValue::Static(t) => {
+                        Box::new(move || t) as Box<dyn Fn() -> DndDropTarget + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+                let get_m = match m_getter {
+                    ModValue::Static(m) => {
+                        Box::new(move || m) as Box<dyn Fn() -> DndDragMode + Send + Sync>
+                    }
+                    ModValue::Dynamic(g) => g,
+                };
+
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let t = get_t();
+                        let m = get_m();
+                        muts!(cx, DndDropProperties).insert(
+                            id,
+                            DndDropProperty {
+                                target: t,
+                                drag_mode: m,
+                            },
+                        );
+                        cx.mark_render_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the style to apply to the original entity while it is being dnd dragged.
+    #[inline]
+    #[must_use]
+    pub fn dnd_draggable_original<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_DND_DRAGGING, ModTarget::DndDragging)
+    }
+
+    /// Sets the style to apply to the placeholder while it is being dnd dragged.
+    #[inline]
+    #[must_use]
+    pub fn dnd_draggable_placeholder<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(
+            m,
+            ComponentMask::STATE_DND_DRAG_OVER,
+            ModTarget::DndDragOver,
+        )
+    }
+
+    /// Sets the style to be applied to the dnd drop zone when a dnd dragged entity is hovering over it.
+    #[inline]
+    #[must_use]
+    pub fn dnd_drag_over<M>(self, m: impl IntoMod<Modifier, M>) -> Self {
+        self.apply_interaction_mod(m, ComponentMask::STATE_DND_DRAG_IN, ModTarget::DndDragIn)
+    }
+
+    /// Sets the transparency of pointer events (such as mouse interactions).
+    ///
+    /// Default is [`PointerEvents::Auto`]
+    #[inline]
+    #[must_use]
+    pub fn pointer_events<M>(mut self, value: impl IntoMod<PointerEvents, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.pointer_events = Some(v);
+                inner.mask.set(ComponentMask::STYLE_POINTER_EVENTS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_POINTER_EVENTS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_visual_property_mut(id, target).pointer_events = Some(val);
+                        cx.mark_render_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the transparency of pointer events to a [`PointerEvents::None`].
+    #[inline]
+    #[must_use]
+    pub fn pointer_events_none(self) -> Self {
+        self.pointer_events(PointerEvents::None)
+    }
+
+    /// Sets the transparency of pointer events to a [`PointerEvents::Auto`].
+    #[inline]
+    #[must_use]
+    pub fn pointer_events_auto(self) -> Self {
+        self.pointer_events(PointerEvents::Auto)
+    }
+
+    /// Apply an affine transformation (translation, scaling, rotation) to the entity.
+    #[inline]
+    #[must_use]
+    pub fn transform<M>(mut self, value: impl IntoMod<Transform, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.transform = Some(v.matrix);
+                inner.mask.set(ComponentMask::STYLE_TRANSFORM);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_TRANSFORM);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).transform = Some(val.matrix);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the reference point for when an entity transforms.
+    #[inline]
+    #[must_use]
+    pub fn transform_origin<M>(mut self, point: impl IntoMod<Point<f32>, M>) -> Self {
+        match point.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.transform_origin = Some(v);
+                inner.mask.set(ComponentMask::STYLE_TRANSFORM);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_TRANSFORM);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).transform_origin = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Apply an affine transformation to the entity to a scale.
+    #[inline]
+    #[must_use]
+    pub fn transform_scale(self, x: f32, y: f32) -> Self {
+        let current = self
+            .inner
+            .visual_property
+            .transform
+            .map_or_default(|m| Transform { matrix: m });
+        self.transform(current.scale(x, y))
+    }
+
+    /// Apply an affine transformation to the entity to a translate.
+    #[inline]
+    #[must_use]
+    pub fn transform_translate(self, x: f32, y: f32) -> Self {
+        let current = self
+            .inner
+            .visual_property
+            .transform
+            .map_or_default(|m| Transform { matrix: m });
+        self.transform(current.translate(x, y))
+    }
+
+    /// Apply an affine transformation to the entity to a rotate.
+    #[inline]
+    #[must_use]
+    pub fn transform_rotate(self, radians: f32) -> Self {
+        let current = self
+            .inner
+            .visual_property
+            .transform
+            .map_or_default(|m| Transform { matrix: m });
+        self.transform(current.rotate(radians))
+    }
+
+    /// Sets whether to inherit the parent's transform.
+    #[inline]
+    #[must_use]
+    pub fn transform_inherit<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.transform_inherit = Some(v);
+                inner.mask.set(ComponentMask::STYLE_TRANSFORM_INHERIT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_TRANSFORM_INHERIT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).transform_inherit = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the transitions that occur when the state changes.
+    #[inline]
+    #[must_use]
+    pub fn transition<M>(mut self, transition: impl IntoMod<Transition, M>) -> Self {
+        match transition.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.transitions.push(v);
+                inner.mask.set(ComponentMask::STYLE_TRANSITIONS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_TRANSITIONS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_visual_property_mut(id, target).transitions.push(val);
+                        cx.mark_render_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the transitions that occur when the background color state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_bg_color(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(
+            PropertyList::BackgroundColor,
+            duration,
+            curve,
+        ))
+    }
+
+    /// Sets the transitions that occur when the border color state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_border_color(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::BorderColor, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the box shadow state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_box_shadow(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::BoxShadow, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the corner radius state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_corner_radius(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::CornerRadius, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the opacity state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_opacity(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::Opacity, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the transform state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_transform(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::Transform, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the size state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_size(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::Size, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the width state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_width(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::Width, duration, curve))
+    }
+
+    /// Sets the transitions that occur when the height state changes.
+    #[inline]
+    #[must_use]
+    pub fn trans_height(self, duration: Duration, curve: AnimationCurve) -> Self {
+        self.transition(Transition::new(PropertyList::Height, duration, curve))
+    }
+
+    /// Set up keyframe animation.
+    #[inline]
+    #[must_use]
+    pub fn animation<M>(mut self, animation: impl IntoMod<KeyframeAnimation, M>) -> Self {
+        match animation.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.keyframe_animations.push(v);
+                inner.mask.set(ComponentMask::STYLE_ANIMATIONS);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_ANIMATIONS);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    if target == ModTarget::Base {
+                        let val = getter();
+                        cx.get_visual_property_mut(id, target)
+                            .keyframe_animations
+                            .push(val);
+                        cx.mark_render_dirty(id);
+                    }
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set a linear gradient as the background.
+    #[inline]
+    #[must_use]
+    pub fn bg_gradient<M>(mut self, gradient: impl IntoMod<LinearGradient, M>) -> Self {
+        match gradient.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.bg_gradient = Some(v);
+                inner.mask.set(ComponentMask::STYLE_GRADIENT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_GRADIENT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).bg_gradient = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the font family for the text.
+    ///
+    /// Default is [`cosmic_text::Family::SansSerif`]
+    #[inline]
+    #[must_use]
+    pub fn font_family<M>(mut self, family: impl IntoMod<FontFamily, M>) -> Self {
+        match family.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.font.family = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FONT_STYLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FONT_STYLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).font.family = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the font weight.
+    ///
+    /// Default is 400
+    #[inline]
+    #[must_use]
+    pub fn font_weight<M>(mut self, weight: impl IntoMod<FontWeight, M>) -> Self {
+        match weight.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.font.weight = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FONT_STYLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FONT_STYLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).font.weight = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the font size.
+    ///
+    /// Default is 16.0
+    #[inline]
+    #[must_use]
+    pub fn font_size<M>(mut self, size: impl IntoMod<f32, M>) -> Self {
+        match size.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.font.size = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FONT_SIZE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FONT_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).font.size = Some(val);
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the line height.
+    ///
+    /// Default is `Factor(1.4)`
+    #[inline]
+    #[must_use]
+    pub fn line_height<M>(mut self, height: impl IntoMod<LineHeight, M>) -> Self {
+        match height.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.font.line_height = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FONT_SIZE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FONT_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).font.line_height = Some(val);
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the font style.
+    ///
+    /// Default: [`FontStyle::Normal`]
+    #[inline]
+    #[must_use]
+    pub fn font_style<M>(mut self, style: impl IntoMod<FontStyle, M>) -> Self {
+        match style.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.font.style = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FONT_STYLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FONT_STYLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).font.style = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the letter spacing.
+    ///
+    /// This is a relative value that scales with the font size.
+    /// For example, when the font size is 16px, 0.1 equals a width of 1.6px.
+    ///
+    /// Default is 0.0
+    #[inline]
+    #[must_use]
+    pub fn letter_spacing<M>(mut self, spacing: impl IntoMod<LetterSpacing, M>) -> Self {
+        match spacing.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.font.spacing = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FONT_SIZE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FONT_SIZE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).font.spacing = Some(val);
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Set up automatic wrapping.
+    #[inline]
+    #[must_use]
+    pub fn auto_wrap<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.auto_wrap = Some(v);
+                inner.mask.set(ComponentMask::STYLE_AUTO_WRAP);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_AUTO_WRAP);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).auto_wrap = Some(val);
+                    cx.mark_layout_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the behavior of text selection by the user.
+    ///
+    /// Default is [`UserSelect::None`]
+    #[inline]
+    #[must_use]
+    pub fn user_select<M>(mut self, value: impl IntoMod<UserSelect, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.user_select = Some(v);
+                inner.mask.set(ComponentMask::STYLE_USER_SELECT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_USER_SELECT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).user_select = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Sets the behavior of text selection by the user to a [`UserSelect::Text`].
+    #[inline]
+    #[must_use]
+    pub fn select_text(self) -> Self {
+        self.user_select(UserSelect::Text)
+    }
+
+    /// Sets the behavior of text selection by the user to a [`UserSelect::All`].
+    #[inline]
+    #[must_use]
+    pub fn select_all(self) -> Self {
+        self.user_select(UserSelect::All)
+    }
+
+    /// Sets the behavior of text selection by the user to a [`UserSelect::None`].
+    #[inline]
+    #[must_use]
+    pub fn select_none(self) -> Self {
+        self.user_select(UserSelect::None)
+    }
+
+    /// Sets the highlight color when text is selected.
+    #[inline]
+    #[must_use]
+    pub fn select_bg_color<M>(mut self, color: impl IntoMod<Color, M>) -> Self {
+        match color.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.select_bg_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_USER_SELECT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_USER_SELECT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).select_bg_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// This sets the text color when text is selected.
+    #[inline]
+    #[must_use]
+    pub fn select_text_color<M>(mut self, color: impl IntoMod<Color, M>) -> Self {
+        match color.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.select_text_color = Some(v);
+                inner.mask.set(ComponentMask::STYLE_USER_SELECT);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_USER_SELECT);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).select_text_color = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Allow focus on the entity and set the behavior of style inheritance.
+    ///
+    /// Default is [`Focusable::None`]
+    ///
+    /// Default is [`FocusTrigger::Both`]
+    #[inline]
+    #[must_use]
+    pub fn focusable<M>(mut self, value: impl IntoMod<Focusable, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.focusable = Some(v);
+                inner.mask.set(ComponentMask::STYLE_FOCUSABLE);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_FOCUSABLE);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).focusable = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// Makes the entity focusable and inherits the focus style of its parent.
+    ///
+    /// Default is [`FocusTrigger::Both`]
+    #[inline]
+    #[must_use]
+    pub fn focusable_inherit(self, trigger: FocusTrigger) -> Self {
+        self.focusable(Focusable::Inherit(trigger))
+    }
+
+    /// Makes the entity focusable and inherits the focus style of its parent.
+    #[inline]
+    #[must_use]
+    pub fn focusable_inherit_both(self) -> Self {
+        self.focusable(Focusable::Inherit(FocusTrigger::Both))
+    }
+
+    /// Makes the entity mouse focusable and inherits the focus style of its parent.
+    #[inline]
+    #[must_use]
+    pub fn focusable_inherit_mouse(self) -> Self {
+        self.focusable(Focusable::Inherit(FocusTrigger::Mouse))
+    }
+
+    /// Makes the entity keyboard focusable and inherits the focus style of its parent.
+    #[inline]
+    #[must_use]
+    pub fn focusable_inherit_keyboard(self) -> Self {
+        self.focusable(Focusable::Inherit(FocusTrigger::Keyboard))
+    }
+
+    /// Makes the entity focusable and uses its own focus style.
+    ///
+    /// /// Default is [`FocusTrigger::Both`]
+    #[inline]
+    #[must_use]
+    pub fn focusable_self(self, trigger: FocusTrigger) -> Self {
+        self.focusable(Focusable::SelfStyle(trigger))
+    }
+
+    /// Makes the entity focusable and uses its own focus style.
+    #[inline]
+    #[must_use]
+    pub fn focusable_self_both(self) -> Self {
+        self.focusable(Focusable::SelfStyle(FocusTrigger::Both))
+    }
+
+    /// Makes the entity mouse focusable and uses its own focus style.
+    #[inline]
+    #[must_use]
+    pub fn focusable_self_mouse(self) -> Self {
+        self.focusable(Focusable::SelfStyle(FocusTrigger::Mouse))
+    }
+
+    /// Makes the entity keyboard focusable and uses its own focus style.
+    #[inline]
+    #[must_use]
+    pub fn focusable_self_keyboard(self) -> Self {
+        self.focusable(Focusable::SelfStyle(FocusTrigger::Keyboard))
+    }
+
+    /// Makes the entity unfocusable.
+    #[inline]
+    #[must_use]
+    pub fn focusable_none(self) -> Self {
+        self.focusable(Focusable::None)
+    }
+
+    /// This setting prevents the entity from taking focus from the currently active entity when it is clicked.
+    #[inline]
+    #[must_use]
+    pub fn prevent_focus_steal<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.prevent_focus_steal = Some(v);
+                inner.mask.set(ComponentMask::STYLE_PREVENT_FOCUS_STEAL);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(ComponentMask::STYLE_PREVENT_FOCUS_STEAL);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target).prevent_focus_steal = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    /// This setting prevents a descendant entity from stealing focus
+    /// from the currently active entity when it is clicked.
+    #[inline]
+    #[must_use]
+    pub fn prevent_focus_steal_within<M>(mut self, value: impl IntoMod<bool, M>) -> Self {
+        match value.into_mod() {
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.visual_property.prevent_focus_steal_within = Some(v);
+                inner
+                    .mask
+                    .set(ComponentMask::STYLE_PREVENT_FOCUS_STEAL_WITHIN);
+            }
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner
+                    .mask
+                    .set(ComponentMask::STYLE_PREVENT_FOCUS_STEAL_WITHIN);
+                inner.dynamic_setters.push(Arc::new(move |cx, id, target| {
+                    let val = getter();
+                    cx.get_visual_property_mut(id, target)
+                        .prevent_focus_steal_within = Some(val);
+                    cx.mark_render_dirty(id);
+                }));
+            }
+        }
+        self
+    }
+
+    // すべての疑似クラスおよび within 伝播系のスタイルと動的セッターを統合する共通ヘルパー
+    #[track_caller]
+    #[expect(clippy::too_many_lines, clippy::unreachable)]
+    fn apply_interaction_mod<M>(
+        mut self,
+        m: impl IntoMod<Modifier, M>,
+        state_flag: u128,
+        target: ModTarget,
+    ) -> Self {
+        match m.into_mod() {
+            // 静的に構築されたスタイルが渡された場合
+            ModValue::Static(v) => {
+                let inner = Arc::make_mut(&mut self.inner);
+
+                // ネストされた子スタイルが持つ動的セッター群を引き上げ、
+                // 実行時に親ターゲットに補正して転送するセッターを登録。
+                if !v.inner.dynamic_setters.is_empty() {
+                    let v_setters = v.inner.dynamic_setters.clone();
+                    inner
+                        .dynamic_setters
+                        .push(Arc::new(move |cx, id, _parent_target| {
+                            for setter in &v_setters {
+                                setter(cx, id, target);
+                            }
+                        }));
+                }
+
+                // interaction_styles の該当疑似クラススロットへアタッチ
+                let interaction = &mut inner.interaction_styles;
+                match target {
+                    ModTarget::Hovered => interaction.hovered = Some(v),
+                    ModTarget::Focused => interaction.focused = Some(v),
+                    ModTarget::FocusedVisible => interaction.focused_visible = Some(v),
+                    ModTarget::Pressed => interaction.pressed = Some(v),
+                    ModTarget::Disabled => interaction.disabled = Some(v),
+                    ModTarget::Actived => interaction.actived = Some(v),
+                    ModTarget::Selected => interaction.selected = Some(v),
+                    ModTarget::Dragged => interaction.dragged = Some(v),
+                    ModTarget::DndDragging => interaction.dragging = Some(v),
+                    ModTarget::DndDragIn => interaction.drag_in = Some(v),
+                    ModTarget::DndDragOver => interaction.drag_over = Some(v),
+
+                    ModTarget::HoveredWithin => interaction.hovered_within = Some(v),
+                    ModTarget::FocusedWithin => interaction.focused_within = Some(v),
+                    ModTarget::FocusedVisibleWithin => {
+                        interaction.focused_visible_within = Some(v);
+                    }
+                    ModTarget::PressedWithin => interaction.pressed_within = Some(v),
+                    ModTarget::DisabledWithin => interaction.disabled_within = Some(v),
+                    ModTarget::ActivedWithin => interaction.actived_within = Some(v),
+                    ModTarget::SelectedWithin => interaction.selected_within = Some(v),
+                    ModTarget::DraggedWithin => interaction.dragged_within = Some(v),
+                    ModTarget::AnyWithin => interaction.any_within = Some(v),
+                    ModTarget::Base => {
+                        unreachable!(
+                            "\n\
+                            Internal invariant violated. This is a bug in michiu_ui.\n\
+                            Please report this issue at https://github.com/eto0202/michiu/issues\n\
+                             [ModValue Static]\n\
+                             [Style]       : {v:?}\n\
+                             [flag]        : {state_flag},\n\
+                             [target]      : {target:?},\n\
+                             [interaction] : {interaction:?}\n\
+                             [loc]         : {}\n\
+                            ",
+                            std::panic::Location::caller()
+                        )
+                    }
+
+                    ModTarget::HoveredParent => interaction.hovered_parent = Some(v),
+                    ModTarget::FocusedParent => interaction.focused_parent = Some(v),
+                    ModTarget::FocusedVisibleParent => {
+                        interaction.focused_visible_parent = Some(v);
+                    }
+                    ModTarget::PressedParent => interaction.pressed_parent = Some(v),
+                    ModTarget::DisabledParent => interaction.disabled_parent = Some(v),
+                    ModTarget::ActivedParent => interaction.actived_parent = Some(v),
+                    ModTarget::SelectedParent => interaction.selected_parent = Some(v),
+                    ModTarget::DraggedParent => interaction.dragged_parent = Some(v),
+                    ModTarget::AnyParent => interaction.any_parent = Some(v),
+                }
+                inner.mask.set(state_flag);
+            }
+
+            // 疑似クラス自体が consume 等の遅延ゲッターで上書きされた場合
+            ModValue::Dynamic(getter) => {
+                let inner = Arc::make_mut(&mut self.inner);
+                inner.mask.set(state_flag);
+                inner
+                    .dynamic_setters
+                    .push(Arc::new(move |cx, id, _parent_target| {
+                        let val = getter();
+
+                        if !refs!(cx,RenderInteractions).contains_key(id) {
+                            muts!(cx,RenderInteractions)
+                                .insert(id, InteractionStyles::default());
+                        }
+                        // 上で入れたばっかなので Some のはず
+                        let styles = muts!(cx,RenderInteractions).at_mut(id);
+
+                        // 動的に解決されたスタイルを対応する疑似フィールドへ上書きマウント
+                        match target {
+                            ModTarget::Hovered => styles.hovered = Some(val.clone()),
+                            ModTarget::Focused => styles.focused = Some(val.clone()),
+                            ModTarget::FocusedVisible => {
+                                styles.focused_visible = Some(val.clone());
+                            }
+                            ModTarget::Pressed => styles.pressed = Some(val.clone()),
+                            ModTarget::Disabled => styles.disabled = Some(val.clone()),
+                            ModTarget::Actived => styles.actived = Some(val.clone()),
+                            ModTarget::Selected => styles.selected = Some(val.clone()),
+                            ModTarget::Dragged => styles.dragged = Some(val.clone()),
+                            ModTarget::DndDragging => styles.dragging = Some(val.clone()),
+                            ModTarget::DndDragIn => styles.drag_in = Some(val.clone()),
+                            ModTarget::DndDragOver => styles.drag_over = Some(val.clone()),
+
+                            ModTarget::HoveredWithin => styles.hovered_within = Some(val.clone()),
+                            ModTarget::FocusedWithin => styles.focused_within = Some(val.clone()),
+                            ModTarget::FocusedVisibleWithin => {
+                                styles.focused_visible_within = Some(val.clone());
+                            }
+                            ModTarget::PressedWithin => styles.pressed_within = Some(val.clone()),
+                            ModTarget::DisabledWithin => {
+                                styles.disabled_within = Some(val.clone());
+                            }
+                            ModTarget::ActivedWithin => styles.actived_within = Some(val.clone()),
+                            ModTarget::SelectedWithin => {
+                                styles.selected_within = Some(val.clone());
+                            }
+                            ModTarget::DraggedWithin => styles.dragged_within = Some(val.clone()),
+                            ModTarget::AnyWithin => styles.any_within = Some(val.clone()),
+                            ModTarget::Base => {
+                                unreachable!(
+                                    "\n\
+                                    Internal invariant violated. This is a bug in michiu_ui.\n\
+                                    Please report this issue at https://github.com/eto0202/michiu/issues\n\
+                                     [ModValue Dynamic]\n\
+                                     [style]       : {val:?}\n\
+                                     [flag]        : {state_flag},\n\
+                                     [target]      : {target:?},\n\
+                                     [interaction] : {styles:?}\n\
+                                     [loc]         : {}\n\
+                                    ",
+                                    std::panic::Location::caller()
+                                )
+                            }
+
+                            ModTarget::HoveredParent => styles.hovered_parent = Some(val.clone()),
+                            ModTarget::FocusedParent => styles.focused_parent = Some(val.clone()),
+                            ModTarget::FocusedVisibleParent => {
+                                styles.focused_visible_parent = Some(val.clone());
+                            }
+                            ModTarget::PressedParent => styles.pressed_parent = Some(val.clone()),
+                            ModTarget::DisabledParent => {
+                                styles.disabled_parent = Some(val.clone());
+                            }
+                            ModTarget::ActivedParent => styles.actived_parent = Some(val.clone()),
+                            ModTarget::SelectedParent => {
+                                styles.selected_parent = Some(val.clone());
+                            }
+                            ModTarget::DraggedParent => styles.dragged_parent = Some(val.clone()),
+                            ModTarget::AnyParent => styles.any_parent = Some(val.clone()),
+                        }
+
+                        // 動的スタイルの内部に存在するセッターも、その場で即時にターゲット解決を実行
+                        for setter in &val.inner.dynamic_setters {
+                            setter(cx, id, target);
+                        }
+
+                        cx.mark_render_dirty(id);
+                    }));
+            }
+        }
+        self
+    }
+
+    /// Creates and returns a new [`Modifier`] that merges the other styles.
+    #[must_use]
+    pub fn merge(&self, other: &Self) -> Self {
+        let mut merged = self.clone();
+        let inner_mut = Arc::make_mut(&mut merged.inner);
+        let other_inner = &other.inner;
+
+        // ビットマスクのマージ
+        inner_mut.mask.merge(other_inner.mask);
+
+        // 基本レイアウトプロパティの上書き
+        if other_inner.mask.has_basic_layout() {
+            inner_mut
+                .basic_layout
+                .override_with(&other_inner.basic_layout, other_inner.mask);
+        }
+
+        // Flexレイアウトプロパティの上書き
+        if other_inner.mask.has_flex_layout() {
+            inner_mut
+                .flex_layout
+                .override_with(&other_inner.flex_layout, other_inner.mask);
+        }
+
+        // ビジュアルプロパティの上書き
+        if other_inner.mask.has_visual_property() {
+            inner_mut
+                .visual_property
+                .override_with(&other_inner.visual_property, other_inner.mask);
+        }
+
+        // 疑似クラスの上書き
+        if other_inner.mask.has_interaction_property()
+            || other_inner
+                .mask
+                .has(ComponentMask::STYLE_INTERACTION_WITHIN)
+            || other_inner
+                .mask
+                .has(ComponentMask::STYLE_INTERACTION_PARENT)
+        {
+            inner_mut
+                .interaction_styles
+                .override_with(&other_inner.interaction_styles, other_inner.mask);
+        }
+
+        // コールドデータのコピー
+        if let Some(ref sb) = other_inner.scrollbar_style {
+            inner_mut.scrollbar_style = Some(sb.clone());
+        }
+
+        // 動的セッターの結合
+        inner_mut
+            .dynamic_setters
+            .extend(other_inner.dynamic_setters.clone());
+
+        // D&D設定
+        if other_inner.drag_property.is_some() {
+            inner_mut.drag_property = other_inner.drag_property;
+        }
+        if other_inner.drop_property.is_some() {
+            inner_mut.drop_property = other_inner.drop_property;
+        }
+
+        merged
+    }
+}
+
+#[cfg(test)]
+mod tests;

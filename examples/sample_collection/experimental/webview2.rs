@@ -1,7 +1,7 @@
 use michiu::ui::{
     Color, ExternalTexture, ExternalTextureAlphaMode, ExternalTextureCompositingMode,
     ExternalTextureMetadata, ExternalVisual, ExternalVisualMetadata, LayoutRect, LayoutSize,
-    MichiuTaskSender, MichiuUiError, StaticExternalTexture, VisualUpdateContext, wgpu,
+    MichiuUiError, StaticExternalTexture, SysTaskSender, VisualUpdateContext, wgpu,
 };
 use std::{
     borrow::Cow,
@@ -402,7 +402,7 @@ impl WebView2Visual {
         hwnd: HWND,
         contents: WebView2Contents,
         scale_factor: f32,
-        task_sender: &MichiuTaskSender,
+        task_sender: &SysTaskSender,
     ) -> michiu::ui::MichiuUiResult<Self> {
         let visual: IDCompositionVisual2 = unsafe { dcomp_device.CreateVisual()?.cast()? };
         let controller = Rc::new(RefCell::new(None));
@@ -467,7 +467,7 @@ impl WebView2Visual {
         controller_slot: &Rc<RefCell<Option<ICoreWebView2Controller>>>,
         settings: &WebView2Contents,
         env_slot: Option<ICoreWebView2Environment3>,
-        sys_task_sender: &MichiuTaskSender,
+        sys_task_sender: &SysTaskSender,
     ) -> michiu::ui::MichiuUiResult<()> {
         let webview_visual_clone = webview_visual.clone();
         let controller_slot_clone = controller_slot.clone();

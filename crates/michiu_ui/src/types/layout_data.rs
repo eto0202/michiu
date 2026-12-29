@@ -1,10 +1,10 @@
 use crate::{
-    AlignContent, AlignItems, AlignSelf, Backdrop, BaseVisualPropertiesSecondary, BorderAlignment,
-    BorderStyle, BoxShadow, BoxSizing, Color, ComponentMask, ContentVisibility, CornerRadius,
-    CursorIcon, Direction, Display, EdgeInsets, Entity, FlexDirection, FlexWrap, Focusable,
-    FontDate, FontFamily, FontStyle, FontWeight, JustifyContent, KeyframeAnimation, LayoutOverflow,
-    Length, LetterSpacing, LinearGradient, MichiuSoA, ModTarget, Modifier, Point, PointerEvents,
-    Position, Rect, Size, TextAlign, Transition, UserSelect, Val, VisualPropertiesSecondary,
+    AlignContent, AlignItems, AlignSelf, Backdrop, BorderAlignment, BorderStyle, BoxShadow,
+    BoxSizing, Color, ComponentMask, ContentVisibility, CornerRadius, CursorIcon, Direction,
+    Display, EdgeInsets, Entity, FlexDirection, FlexWrap, Focusable, FontDate, FontFamily,
+    FontStyle, FontWeight, JustifyContent, KeyframeAnimation, LayoutOverflow, Length,
+    LetterSpacing, LinearGradient, MichiuSoA, ModTarget, Modifier, Point, PointerEvents, Position,
+    Rect, RenderBaseVisuals, RenderVisuals, Size, TextAlign, Transition, UserSelect, Val,
 };
 use std::sync::{Arc, LazyLock};
 
@@ -441,10 +441,7 @@ impl VisualProperty {
 
     /// 現在の描画用データを取得 (Copy可能なプリミティブのみ)
     #[inline]
-    pub(crate) fn get_current_style(
-        id: Entity,
-        rnd_visual: &VisualPropertiesSecondary,
-    ) -> CurrentStyle {
+    pub(crate) fn get_current_style(id: Entity, rnd_visual: &RenderVisuals) -> CurrentStyle {
         rnd_visual.find(id).map_or_default(|v| CurrentStyle {
             bg_color: v.bg_color.unwrap_or_default(),
             border_color: v.border_color.unwrap_or_default(),
@@ -469,10 +466,7 @@ impl VisualProperty {
 
     /// 目標値を参照経由で構築
     #[inline]
-    pub(crate) fn get_target_style(
-        id: Entity,
-        rnd_base_visual: &BaseVisualPropertiesSecondary,
-    ) -> TargetStyle {
+    pub(crate) fn get_target_style(id: Entity, rnd_base_visual: &RenderBaseVisuals) -> TargetStyle {
         rnd_base_visual.find(id).map_or_default(|v| TargetStyle {
             pointer_events: v.pointer_events,
             cursor: v.cursor,

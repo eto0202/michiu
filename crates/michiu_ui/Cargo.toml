@@ -15,7 +15,7 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-michiu_view = { workspace = true }
+michiu_view = { workspace = true, features = ["from_deref_mut"] }
 accesskit = "=0.25.2"
 accesskit_windows = "0.35.2"
 bytemuck = { version = "1.25.0", features = ["derive"] }
@@ -33,6 +33,9 @@ thiserror = "2.0.20"
 derive_more = { version = "2.1.1", features = ["debug", "deref", "deref_mut", "into_iterator"] }
 parking_lot = "0.13.0"
 dhat = { version = "0.3.3", optional = true }
+
+[dev-dependencies]
+michiu_ui = { path = ".", features = ["trace-entity", "snapshot"] }
 
 [dependencies.windows]
 version = "0.62.2"

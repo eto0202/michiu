@@ -13,7 +13,7 @@ new_key_type! {
     pub struct Key;
 }
 
-dod_cols! {
+view_cols! {
     /// エンティティ生存管理マップ
     #[derive(Debug, Default)]
     pub TestSlotMap(pub SlotMap<Key, ()>);
@@ -40,19 +40,19 @@ dod_cols! {
 // ====================================================================
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
 pub struct TestHashMap(pub HashMap<Key, f32>);
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
 pub struct TestHashSet(pub HashSet<Key>);
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
 pub struct TestFxHashMap(pub FxHashMap<Key, f32>);
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::DodCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
 pub struct TestFxHashSet(pub FxHashSet<Key>);
 
 // 3階層ネスト構造: RootContext -> MidStore -> LeafStore
@@ -69,10 +69,10 @@ pub struct RootContext {
     pub mid: MidStore,
 }
 
-impl_dod_target!(LeafStore, MidStore);
+impl_view_target!(LeafStore, MidStore);
 
-// LeafStore の DodStore 実装
-impl DodStore for LeafStore {
+// LeafStore の ViewStore 実装
+impl ViewStore for LeafStore {
     const SLOT_COUNT: usize = 2;
 }
 unsafe impl BorrowStoreCol<LeafStore, Leaf> for LeafStore {
@@ -97,8 +97,8 @@ unsafe impl BorrowStoreCol<TestFxHashMap, Leaf> for LeafStore {
     }
 }
 
-// MidStore の DodStore 実装（LeafStore の中身を知らなくても SLOT_COUNT だけで計算できる）
-impl DodStore for MidStore {
+// MidStore の ViewStore 実装（LeafStore の中身を知らなくても SLOT_COUNT だけで計算できる）
+impl ViewStore for MidStore {
     const SLOT_COUNT: usize = LeafStore::SLOT_COUNT + 1;
 }
 unsafe impl BorrowStoreCol<MidStore, Leaf> for MidStore {
@@ -127,8 +127,8 @@ unsafe impl BorrowStoreCol<TestSecondaryMap, Leaf> for MidStore {
     }
 }
 
-// RootContext の DodStore 実装（MidStore の中だけ見れば LeafStore へ自動貫通する）
-impl DodStore for RootContext {
+// RootContext の ViewStore 実装（MidStore の中だけ見れば LeafStore へ自動貫通する）
+impl ViewStore for RootContext {
     const SLOT_COUNT: usize = 1 + MidStore::SLOT_COUNT;
 }
 unsafe impl BorrowStoreCol<TestSlotMap, Leaf> for RootContext {
@@ -155,7 +155,7 @@ where
 // ===========================================================================
 
 // NewType生成 + Store定義を一貫して記述（in mod 隔離あり）
-dod_store! {
+view_store! {
     /// ドキュメント0-1
     #[derive(Debug, Default)]
     pub struct AutoLeafStore in mod leaf_cols {
@@ -169,7 +169,7 @@ dod_store! {
 }
 
 // opaque のみを持つ Store（DebugStore 相当）
-dod_store! {
+view_store! {
     /// ドキュメント1-1
     #[derive(Debug, Default)]
     pub struct OpaqueDebugStore {
@@ -180,7 +180,7 @@ dod_store! {
 }
 
 // 既存の型（TestSecondaryMap）とサブStoreをまとめる
-dod_store! {
+view_store! {
     /// ドキュメント2-1
     #[derive(Default)]
     pub struct AutoMidStore {
@@ -192,7 +192,7 @@ dod_store! {
 }
 
 // 3階層目のルート（#[new] も混在可能）
-dod_store! {
+view_store! {
     /// ドキュメント3-1
     pub struct AutoRootContext in mod root_cols {
         /// ドキュメント3-2 (slots に付く)
@@ -211,61 +211,61 @@ dod_store! {
 // proc-macro 版
 // ====================================================================
 
-#[derive(michiu_view::DodCol, Default)]
+#[derive(michiu_view::ViewCol, Default)]
 pub struct PlainBoolFlag(pub bool);
 
-#[derive(michiu_view::DodStore, Default)]
+#[derive(michiu_view::ViewStore, Default)]
 pub struct DeriveDebugStore {
-    #[dod(opaque)]
+    #[view(opaque)]
     pub frame: u64,
-    #[dod(opaque)]
+    #[view(opaque)]
     pub enabled: bool,
 }
 
-#[derive(michiu_view::DodStore, Default)]
+#[derive(michiu_view::ViewStore, Default)]
 pub struct DeriveLeafStore {
     pub vec: TestVec,
     pub fx: TestFxHashMap,
 }
 
-#[derive(michiu_view::DodStore, Default)]
+#[derive(michiu_view::ViewStore, Default)]
 pub struct DeriveMidStore {
-    #[dod(sub)]
+    #[view(sub)]
     pub leaf: DeriveLeafStore,
     pub sec: TestSecondaryMap,
 }
 
-#[derive(michiu_view::DodStore)]
+#[derive(michiu_view::ViewStore)]
 pub struct DeriveRootContext {
     pub slots: TestSlotMap,
-    #[dod(sub)]
+    #[view(sub)]
     pub mid: DeriveMidStore,
     pub flag: PlainBoolFlag,
-    #[dod(sub)]
+    #[view(sub)]
     pub debug: DeriveDebugStore,
 }
 
 // ====================================================================
-// dod_fn 用
+// view_fn 用
 // ====================================================================
 
 pub mod mod_a {
-    #[derive(michiu_view::DodCol, Default)]
+    #[derive(michiu_view::ViewCol, Default)]
     pub struct Dirty(pub bool);
 }
 pub mod mod_b {
-    #[derive(michiu_view::DodCol, Default)]
+    #[derive(michiu_view::ViewCol, Default)]
     pub struct Dirty(pub bool);
 }
 
-#[derive(michiu_view::DodStore, Default)]
+#[derive(michiu_view::ViewStore, Default)]
 pub struct FnTestStore {
     pub slots: TestSlotMap,
     pub vec: TestVec,
     pub sec: TestSecondaryMap,
     pub fx: TestFxHashMap,
     pub small: TestSmallVec,
-    #[dod(sub)]
+    #[view(sub)]
     pub debug: DeriveDebugStore,
     pub dirty_a: mod_a::Dirty,
     pub dirty_b: mod_b::Dirty,

@@ -1,10 +1,9 @@
 use crate::{
-    AtlasTypes, ByteIndex, DebugStore, FontDate, FontStyle, LayoutPoint, LayoutRect, MichiuString,
-    MichiuUiError, OptionTraceExt, RendererView, TextAlign, TextSpan,
+    AtlasTypes, ByteIndex, DebugStore, LayoutPoint, LayoutRect, MichiuUiError, OptionTraceExt,
+    RendererView, TextAlign,
 };
-use cosmic_text::{
-    Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, Style, SwashCache, Weight, Wrap,
-};
+use cosmic_text::{Buffer, CacheKey, FontSystem, SwashCache};
+use michiu_view::ViewCol;
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut, Range};
 
@@ -38,18 +37,19 @@ impl TextLayoutSize {
     }
 }
 
-pub struct TextEngine {
+#[derive(ViewCol)]
+pub struct SysTextEngine {
     pub font_system: FontSystem,
     pub swash_cache: SwashCache,
 }
 
-impl Deref for TextEngine {
+impl Deref for SysTextEngine {
     type Target = FontSystem;
     fn deref(&self) -> &Self::Target {
         &self.font_system
     }
 }
-impl DerefMut for TextEngine {
+impl DerefMut for SysTextEngine {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.font_system
     }
@@ -83,7 +83,7 @@ impl TextCacheValue {
     };
 }
 
-impl TextEngine {
+impl SysTextEngine {
     #[inline]
     pub(crate) fn new() -> Self {
         Self {
@@ -92,141 +92,12 @@ impl TextEngine {
         }
     }
 
-    pub(crate) fn create_buffer(
-        &mut self,
-        text: &MichiuString,
-        font: &FontDate,
-        text_align: TextAlign,
-        max_width: Option<f32>,
-        auto_wrap: bool,
-        spans: &[TextSpan],
-    ) -> Buffer {
-        let font_size = font.size.unwrap_or_default();
-        let line_height = font.line_height();
-
-        let metrics = Metrics::new(font_size, line_height);
-        let mut buffer = Buffer::new(&mut self.font_system, metrics);
-        let mut default_attrs = Attrs::new();
-
-        if let Some(ref family) = font.family {
-            default_attrs = default_attrs.family(family.as_family());
-        }
-        if let Some(weight) = font.weight {
-            default_attrs = default_attrs.weight(weight.as_weight());
-        }
-        if let Some(style) = font.style {
-            default_attrs = default_attrs.style(match style {
-                FontStyle::Italic => Style::Italic,
-                FontStyle::Oblique => Style::Oblique,
-                FontStyle::Normal => Style::Normal,
-            });
-        }
-        if let Some(spacing) = font.spacing {
-            default_attrs = default_attrs.letter_spacing(spacing.0);
-        }
-
-        let align = Self::map_to_align(text_align);
-
-        buffer.set_size(max_width, None);
-        if auto_wrap && max_width.is_some() {
-            buffer.set_wrap(Wrap::WordOrGlyph);
-        } else {
-            buffer.set_wrap(Wrap::None);
-        }
-
-        if spans.is_empty() {
-            buffer.set_text(text, &default_attrs, Shaping::Advanced, align);
-        } else {
-            let text_len = text.byte_len();
-            let mut boundaries = vec![ByteIndex(0), text_len];
-            for span in spans {
-                if span.range.start < text_len && text.is_char_boundary(span.range.start.0) {
-                    boundaries.push(span.range.start);
-                }
-                if span.range.end < text_len && text.is_char_boundary(span.range.end.0) {
-                    boundaries.push(span.range.end);
-                }
-            }
-            boundaries.sort_unstable();
-            boundaries.dedup();
-
-            let mut rich_spans = Vec::with_capacity(boundaries.len().saturating_sub(1));
-
-            for window in boundaries.windows(2) {
-                let start = window[0];
-                let end = window[1];
-                let slice_str = text.slice(start..end);
-
-                let mut attrs = default_attrs.clone();
-
-                for span in spans {
-                    if span.range.start <= start && span.range.end >= end {
-                        if let Some(size) = span.font_size {
-                            let line_height =
-                                span.line_height.unwrap_or_default().clac_height(font_size);
-                            attrs = attrs.metrics(Metrics::new(size, line_height));
-                        }
-                        if let Some(color) = span.color {
-                            #[expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
-                            let f32_to_u8 = |c: f32| (c * 255.0).clamp(0.0, 255.0).round() as u8;
-
-                            attrs = attrs.color(cosmic_text::Color::rgba(
-                                f32_to_u8(color.r),
-                                f32_to_u8(color.g),
-                                f32_to_u8(color.b),
-                                f32_to_u8(color.a),
-                            ));
-                        }
-                        if let Some(ref family) = span.font_family {
-                            attrs = attrs.family(Family::Name(family));
-                        }
-                        if let Some(weight) = span.font_weight {
-                            attrs = attrs.weight(Weight(weight));
-                        }
-                        if let Some(style) = span.font_style {
-                            attrs = attrs.style(match style {
-                                FontStyle::Italic => Style::Italic,
-                                FontStyle::Oblique => Style::Oblique,
-                                FontStyle::Normal => Style::Normal,
-                            });
-                        }
-                    }
-                }
-                rich_spans.push((slice_str, attrs));
-            }
-
-            buffer.set_rich_text(rich_spans, &default_attrs, Shaping::Advanced, align);
-        }
-
-        buffer.shape_until_scroll(&mut self.font_system, false);
-        buffer
-    }
-
-    fn map_to_align(align: TextAlign) -> Option<cosmic_text::Align> {
+    pub(crate) fn map_to_align(align: TextAlign) -> Option<cosmic_text::Align> {
         match align {
             TextAlign::Center => Some(cosmic_text::Align::Center),
             TextAlign::Right => Some(cosmic_text::Align::Right),
             _ => None, // TextAlign::Left や Auto は None（Left）
         }
-    }
-
-    #[inline]
-    pub(crate) fn measure_text(
-        &mut self,
-        text: &MichiuString,
-        font: &FontDate,
-        text_align: TextAlign,
-        max_width: Option<f32>,
-        auto_wrap: bool,
-        spans: &[TextSpan],
-    ) -> TextLayoutSize {
-        if text.is_empty() {
-            return TextLayoutSize::DEFAULT;
-        }
-
-        let buffer = self.create_buffer(text, font, text_align, max_width, auto_wrap, spans);
-
-        Self::get_layout_size(&buffer)
     }
 
     #[inline]
@@ -246,6 +117,7 @@ impl TextEngine {
         }
     }
 
+    /// cx_offset, cy_offset, ch_height
     pub(crate) fn get_caret_position(buffer: &Buffer, index: ByteIndex) -> (f32, f32, f32) {
         let mut x = 0.0f32;
         let mut y = 0.0f32;
@@ -372,6 +244,7 @@ impl TextEngine {
         ByteIndex(flat_idx + cursor.index)
     }
 
+    /// new_caret, is_trailing
     #[inline]
     pub(crate) fn hit_test_point(buffer: &Buffer, point: LayoutPoint) -> (ByteIndex, bool) {
         if let Some(cursor) = buffer.hit(point.x, point.y) {

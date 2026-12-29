@@ -36,7 +36,7 @@ fn test_parent_substore_vs_child_substore_conflict() {
     let _: (ViewRef<'_, DeriveMidStore>, ViewMut<'_, DeriveLeafStore>) = cx.borrow();
 }
 
-// 全フィールド #[dod(opaque)] の Store (DeriveDebugStore) の二重借用
+// 全フィールド #[view(opaque)] の Store (DeriveDebugStore) の二重借用
 // SLOT_COUNT = 1 保証が効いていることの確認
 fn test_opaque_only_store_conflict() {
     let mut cx = make_cx();
