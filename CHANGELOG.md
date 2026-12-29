@@ -1,3 +1,31 @@
+## [unreleased]
+
+### BREAKING_CHANGE:
+
+- _(michiu_ui)_ [**breaking**] Integrate `michiu_view` (#77)
+  - As a result, nearly all fields within `Context` have been converted to NewType and their type names have been changed.
+  - Change the folder structure.
+  - Rename a folder.
+  - Rename a file.
+
+### 🚀 Features
+
+- _(michiu_view)_ Add crate `michiu_view`
+- _(michiu_view_macros)_ Add crate `michiu_view_macros`
+
+### 📚 Documentation
+
+- _(michiu_view)_ Add docs
+
+### 🚜 Refactor
+
+- _(michiu_ui)_ [**breaking**] Integrate `michiu_view` (#77)
+
+### ⚙️ Miscellaneous Tasks
+
+- Update README.md
+- Add `xtask`
+
 ## [0.4.1] - 2026-12-11
 
 ### 🐛 Bug Fixes
