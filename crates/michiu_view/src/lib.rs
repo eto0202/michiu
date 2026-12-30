@@ -493,6 +493,128 @@
 //!
 //! ---
 //!
+//! ## さらに簡単に
+//!
+//! ### 1. 型と Store を定義する
+//! ユーザーがマクロ（`view_cols!` / `#[derive(ViewCol)]` / `#[derive(ViewStore)]` / `view_store!` 等）を貼ると、裏で以下が一斉に生える。
+//!
+//! - ビューの部品になる資格（ターゲット系）
+//!   - `RefTarget` / `MutTarget` / `ViewTarget`
+//!     -> それぞれ `ViewRef` / `ViewMut` / `View` に入れられる印。
+//!   - `Mut<T>` / `Ref<T>` / `IntoViewElem`
+//!     -> 混在 `View` を作るとき用のラベルと変換。
+//! - 倉庫の設計図（Store 系）
+//!   - `ViewStore`（倉庫全体の定義）
+//!   - `BorrowStoreCol`（`Leaf` / `Step`）：各カラムの番地・サイズ情報（`BIT_OFFSET` / `SLOT_COUNT` / `RangeNode` / 生ポインタ取得メソッド）を持つ。
+//!   - `FetchRef` / `FetchMut` / `FetchView`：実際に倉庫から生ポインタを引っ張り出す係。
+//!   - `#[derive(ViewStore)]` は、サブ Store 丸ごと借用のため、上記のターゲット系・抽出系もセットで生やす。
+//!
+//! ### 2. Store から View を作る
+//! ユーザー操作：`store.run(fn)` / `store.borrow()` / `store.borrow_ref()` / `store.borrow_mut()`
+//!
+//! ```text
+//! [1. 入口]     ViewStoreExt
+//!      ↓
+//! [2. 受付]     Task (run用) / BorrowOutput (borrow用)
+//!      ↓
+//! [3. 申請書]    BorrowAccessSpec<Store> (const ENTRIES: &[AccessNode])
+//!               Note: borrow_mut() だけは BorrowMutSpec<M, Path> という仮の申請書で合流
+//!      ↓
+//! [4. 検証データ] AccessNode (中身は Store の区間データ RangeNode::Span / Group)
+//!      ↓
+//! [5. 検査装置]  AssertNoConflict<Store, Spec> (const OK: () で衝突チェック)
+//!      ↓
+//! [6. 取得]     FetchRef / FetchMut / FetchView -> ViewRef / ViewMut / View が完成
+//! ```
+//!
+//! Note:
+//! - 普通の参照から `ViewRef::new` / `ViewMut::new` / `View::from` する場合は、ここを丸ごとスキップして一気に完成品が手に入る。
+//! - `#[view_fn]` は関数の中身でフィールド名を展開するだけなので、外から見ると普通の関数としてそのまま `run(fn)` に渡せる。
+//!
+//! ### 3. そのまま使う
+//!
+//! - `Deref` / `DerefMut`（単体ビューかつ feature 有効時）
+//! - `unpack()` / `reborrow()` / `as_view_ref()`
+//! - `DumpFields`（`ViewRef` / `ViewMut` を `Debug` 表示する用）
+//! - `into_view()` / `as_view()` / `into_view_mut()` / `into_view_ref()`（型変換）
+//!
+//! ### 4. 絞り込み：`narrow` / `into_narrow` / `narrow_mut` / `narrow_ref`
+//! ここから先は Store ではなく、すでにある View からの切り出しになる。フラットなビューか混在 `View` かで2ルートに分かれる。
+//!
+//! #### ルートA: `ViewRef` / `ViewMut` から抜く（フラット抽出）
+//! ```text
+//! [1. 位置マーカー] Idx<N>（単体） / FieldIdxList（複数）: ユーザーの `_` に自動推論
+//!      ↓
+//! [2. 抽出トレイト] HasColRef / HasColMut -> ExtractRef / ExtractMut
+//!      ↓
+//! [3. 検査装置]    AssertUnique（ViewMut 系で重複を弾く）
+//! ```
+//!
+//! #### ルートB: 混在 `View` から抜く（階層パス抽出）
+//! ```text
+//! [1. 道順マーカー] ViewStep<K, Tail>（単体） / ViewPathList（複数・中身は PathTree）
+//!      ↓
+//! [2. 抽出トレイト] HasViewRefCol / HasViewMutCol -> Extract*FromView / ExtractView
+//!      ↓
+//! [3. 申請書]      ViewNarrowAccess<Indices>（const ACCESS: &[PathAccessNode]）
+//!      ↓
+//! [4. 検査装置]    AssertViewNarrow<Sub, Indices>
+//!                  全部 Mut の narrow_mut() だけは申請書を挟まず、
+//!                  AssertViewNarrowValid<Indices> を直接叩くショートカット
+//! ```
+//!
+//! ### 5. 分割・実行：`split_view` / `into_split_view` / `run`
+//! 1つのビューを、ここは `Mut`、ここは `Ref`、ここは `View`と再配分する。
+//! 
+//! ```text
+//! [1. 要求マーカー] TagMut / TagRef / TagView（どれを要求しているかの印）
+//! [2. 道順マーカー] ViewPathList（ViewStep の集まり / 中身は PathTree）
+//!      ↓
+//! [3. 受付]       ViewSplitOutput (split_view用) / ViewTask (run用)
+//!      ↓
+//! [4. 申請書]     SplitAccessSpec（中身は PathAccessNode）
+//!      ↓
+//! [5. 検査装置]   AssertSplitValid<Spec>
+//! ```
+//! 
+//! ### 6. 合体：`ViewGroupExt` / `with_ref` / `with_mut` / `with_view`
+//! 別々の場所から来たビューを束ねて、5の仕組みに流し込むための前処理。
+//! 
+//! ```text
+//! [1. 入口]       ViewGroupExt（2〜6個のタプル） / with_*（値チェーン）
+//!      ↓
+//! [2. 二分木化]    ViewPair<L, R>（左結合の二分木にまとめる）
+//!      ↓
+//! [3. 衝突回避印]  ViewStep<0, I>（左の子） / ViewStep<1, I>（右の子）
+//!      ↓
+//! [4. 合流]       5の SplitAccessSpec -> AssertSplitValid へ
+//! ```
+//! 
+//! ### 7. 一括走査：`visit` / `try_visit` / `visit_mut` / `try_visit_mut`
+//! （`visitor` feature 有効時）
+//! 
+//! ```text
+//! [ユーザーが実装] ViewRefVisitor / ViewMutVisitor / TryViewRefVisitor / TryViewMutVisitor
+//!      ↓
+//! [裏で再帰実行]   VisitRefPtrs / VisitMutPtrs
+//!               （Orphan Rule 回避のため、元の型ではなく *const T / *mut T とタプルに実装）
+//! ```
+//! 
+//! ### 各種トレイトとマーカー型
+//! 
+//! | 役割 | Store から抜くとき（番地・区間） | View から切るとき（枝の道順） |
+//! | :--- | :--- | :--- |
+//! | 住所・位置 | `RangeNode` (`BIT_OFFSET`) | `PathTree` / `Idx` / `ViewStep` |
+//! | アクセス一覧データ | `AccessNode` | `PathAccessNode` |
+//! | 申請書トレイト | `BorrowAccessSpec` / `BorrowMutSpec` | `ViewNarrowAccess` / `SplitAccessSpec` |
+//! | 検査装置 (`const OK`) | `AssertNoConflict` | `AssertViewNarrow` / `AssertViewNarrowValid` / `AssertSplitValid` |
+//! 
+//! 1. **`*Target`**: ビューの中に入れる資格。
+//! 2. **`Idx` / `ViewStep` / `Tag*`**: コンパイラが `_` に自動推論する場所と種類のマーカー（基本、手で書かなくてOK）。
+//! 3. **`*Spec` / `*Access`**: 誰を `Mut` で誰を `Ref` で借りるかの申請書。
+//! 4. **`Assert*`**: コンパイル時に `const OK: ()` を発火させて衝突を止めるゲートキーパー。
+//! ---
+//!
 //! ## 事前生成:
 //! [generated モジュール](crate::generated)
 
