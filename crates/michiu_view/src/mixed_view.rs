@@ -1,14 +1,19 @@
 use crate::{
     __private::{
         FetchMut, FetchRef, HasColMut, HasColRef, Idx, MutTarget, RangeNode, RefTarget, Sealed,
-        TryVisitMutPtrs, TryVisitRefPtrs, ViewMut, ViewPair, ViewRef, VisitMutPtrs, VisitRefPtrs,
+        ViewMut, ViewPair, ViewRef,
     },
     split::{AssertSplitValid, ViewSplitOutput, ViewTask},
 };
 use core::{
     marker::PhantomData,
-    ops::{ControlFlow, Deref, DerefMut},
+    ops::{Deref, DerefMut},
 };
+
+#[cfg(feature = "visitor")]
+use crate::__private::{TryVisitMutPtrs, TryVisitRefPtrs, VisitMutPtrs, VisitRefPtrs};
+#[cfg(feature = "visitor")]
+use core::ops::ControlFlow;
 
 // ============================================================================
 // マーカー型 & ViewTarget トレイト
@@ -334,6 +339,7 @@ impl<'a, T: RefTarget<ConstPtrs = *const T>> IntoViewElem<'a> for &'a T {
 // Visitor 連携（View 上での一括処理）
 // ============================================================================
 
+#[cfg(feature = "visitor")]
 impl<T: ViewTarget> View<'_, T> {
     /// `View` 内の全要素（`Mut`・`Ref` 問わず）に対して読み取りビジターを適用する。
     #[inline(always)]

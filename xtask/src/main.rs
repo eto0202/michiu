@@ -10,6 +10,12 @@ const ARG_TIERS: [(usize, usize, usize); 4] = [
     (6, 5, 6), // args-6: 5〜6引数
 ];
 
+// カラム数用 (view-10 〜 view-100):
+// タプル長 1〜100 までの view_target, narrow, fetch, visit を 10 個刻みで分割生成。
+//
+// 引数、分割数用 (args-1, args-2, args-4, args-6):
+// TagMut / TagRef / TagView の 3N 展開を行うview_groups, view_splits, tasks を、引数数ごとに切り離して有効化できるように。
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let check_only = args.iter().any(|a| a == "--check");

@@ -10,11 +10,10 @@
 //!
 //! 古典的な Data-Oriented Design を採用するGUIライブラリ（主に michiu_ui）向けの、分割借用・ビュー管理クレート。
 //!
-//! `SlotMap`・`SecondaryMap`・`Vec`・`bool` フラグ・外部ツリー（`TaffyTree` 等）などの
-//! 異種データが混在する階層的な `Store` から、関数が必要とするフィールドだけを `ViewMut`（可変） と `ViewRef`（読み取り専用） に分けて安全に取り出す。
+//! `SlotMap`・`SecondaryMap`・`Vec`・`bool` フラグ・外部ツリー（`TaffyTree` 等）などの異種データが混在する階層的な `Store` から、関数が必要とするフィールドだけを[`ViewMut`]（可変）・[`ViewRef`]（読み取り専用）・[`View`](crate::mixed_view::View)（`Mut<T>`/`Ref<T>` 混在）に分けて安全に取り出す。
 //!
 //! ## 特徴
-//! - **副作用の明示**: `ViewMut` と `ViewRef` を意図的に分離し、シグネチャから変更対象を一目で判別できるようにする。
+//! - **副作用の明示**: `ViewMut`・`ViewRef`・`View<(Mut<A>, Ref<B>)>` により、シグネチャから変更対象を一目で判別できるようにする。
 //! - **コンパイル時安全性**: `Store` や親ビューからの複数ビュー同時切り出し時に、`Mut` 同士および `Mut` と `Ref` の競合を `const` 評価によってコンパイルエラーとして弾く（`Ref` 同士の重複は許可）。
 //! - **任意階層の Store 貫通**: `#[view(sub)]` でネストされたサブ Store の最深部までフラットに借用でき、サブ Store 丸ごとの借用との競合も自動で検証される。
 //! - **IDE フレンドリー**: `#[view_fn]` は関数シグネチャを書き換えず、内部にローカル構造体を展開して通常のフィールド分割借用を可能にする。
@@ -41,14 +40,14 @@
 //! ### Store からの取り出し（[`ViewStoreExt`](crate::store::ViewStoreExt)）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
-//! | `store.run(fn)` | Store から関数の引数（`ViewMut` / `ViewRef` 1〜4個）を静的検証付きで解決して実行 |
-//! | `store.borrow()` | 戻り値の型推論を用いて `ViewMut` / `ViewRef`（またはそのタプル）を直接取得 |
+//! | `store.run(fn)` | Store から関数の引数（`ViewMut` / `ViewRef` / `View` 1〜6個、`args-*` feature 依存）を静的検証付きで解決して実行 |
+//! | `store.borrow()` | 戻り値の型推論を用いて `ViewMut` / `ViewRef` / `View`（またはそのタプル）を直接取得 |
 //! | `store.borrow_ref::<R, _>()` | `&self` のまま単体（またはタプル）を [`ViewRef`] として直接取得 |
-//! | `borrow_ref!(store, R)` | 同上 |
-//! | `refs!(store, R)` | `borrow_ref` 後、 `unpack` を行なって `ViewRef` の中身を直接取得 |
+//! | `borrow_ref!(&store, R)` | 同上（マクロ版） |
+//! | `refs!(&store, R)` | `borrow_ref` 後、`unpack` を行って `ViewRef` の中身を直接取得 |
 //! | `store.borrow_mut::<M, _>()` | 単体（またはタプル）を [`ViewMut`] として直接取得（競合時は静的エラー） |
-//! | `borrow_mut!(store, M)` | 同上 |
-//! | `muts!(store, M)` | `borrow_mut` 後、 `unpack` を行なって `ViewMut` の中身を直接取得 |
+//! | `borrow_mut!(&mut store, M)` | 同上（マクロ版） |
+//! | `muts!(&mut store, M)` | `borrow_mut` 後、`unpack` を行って `ViewMut` の中身を直接取得 |
 //!
 //! #### `borrow_ref / borrow_mut` と `refs / muts`
 //! - `borrow_ref!` / `borrow_mut!`（`ViewRef` / `ViewMut` を返す）
@@ -56,52 +55,52 @@
 //!
 //! - `refs!` / `muts!`（直接 `&T` / `&mut T` または参照タプルを返す）
 //!   - `from_deref` / `from_deref_mut` 有効時の View 側メソッドとの名前衝突を避けたいとき。
-//!   - `let val = refs!(cx, Map).get(k);` のように、一時値 View に縛られず要素の参照を外へ持ち出したいとき。
-//!   - `let (a, b) = muts!(cx, (A, B));` のように複数要素をそのまま展開して受け取りたいとき
-//!     （毎回 `.unpack()` を書く手間を省略）
+//!   - `let val = refs!(&cx, Map).get(k);` のように、一時値 View に縛られず要素の参照を外へ持ち出したいとき。
+//!   - `let (a, b) = muts!(&mut cx, (A, B));` のように複数要素をそのまま展開して受け取りたいとき
+//!     （毎回 `.unpack()` を書く手間を省略）。
 //!
-//!
-//! ### ビューの操作（[`ViewMut`] / [`ViewRef`]）
+//! ### ビューの操作（[`ViewMut`] / [`ViewRef`] / [`View`](crate::mixed_view::View)）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
-//! | `Deref` / `DerefMut` | 単体ビュー時、`unpack()` なしで中身のフィールド・メソッドへ直接アクセス |
+//! | `Deref` / `DerefMut` | 単体ビュー時、`unpack()` なしで中身のフィールド・メソッドへ直接アクセス（feature 制御） |
 //! | `view.unpack()` | 通常の Rust 参照（`&T` / `&mut T` またはそのタプル）へ消費して展開 |
-//! | `view_mut.reborrow()` | ループやコールバック内で消費せず短いライフタイムの `ViewMut` として再借用 |
-//! | `view_mut.as_view_ref()` | `ViewMut` から一時的な読み取り専用 [`ViewRef`] を取得 |
+//! | `view.reborrow()` | ループやコールバック内で消費せず短いライフタイムの `ViewMut` / `View` として再借用 |
+//! | `view.as_view_ref()` | `ViewMut` / `View<Mut<T>>` / `View<Ref<T>>` から読み取り専用 [`ViewRef`] を取得 |
+//! | `into_view()` / `as_view()` / `into_view_mut()` / `into_view_ref()` | `ViewMut` / `ViewRef` と `View<Mut<T>>` / `View<Ref<T>>` 間の相互変換 |
 //!
 //! ### 絞り込み・分割・合成（`narrow` / `split_view` / `view` / [`ViewGroupExt`](crate::pair_split::ViewGroupExt)）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
-//! | `view.narrow()` | 親ビューから必要なカラム群だけへ型推論で絞り込み（任意順・重複はエラー） |
-//! | `view_mut.narrow_ref()` | `ViewMut` から読み取り専用サブビュー [`ViewRef`] を切り出し |
-//! | `view.split_view()` | 1つのビュー、または複数ビューのタプル（2〜4個・`Mut`/`Ref` 順不同）を別の `ViewMut` / `ViewRef` 群へ再配分 |
-//! | `view.run(fn)` | `ViewMut` / `ViewRef` / 複数ビューのタプルから直接サブビューを切り出して関数を実行 |
-//! | `view_mut.with_ref(r)` / `with_mut(m)` | 値消費チェーンで別ビューを合成（`into_split_view()` / `into_narrow()` と併用して一時値エラーを回避） |
-//! | `view.view()` / view_mut() | 親ビューから必要なカラムだけを絞り込む |
+//! | `view.narrow()` / `into_narrow()` | 親ビューから必要なカラム群だけへ型推論で絞り込み（任意順・競合時はコンパイルエラー） |
+//! | `view.narrow_mut()` / `narrow_ref()` | `View` / `ViewMut` から読み取り専用 [`ViewRef`] または可変 [`ViewMut`] を一時的に切り出し |
+//! | `view.split_view()` / `into_split_view()` | 1つのビュー、または複数ビューのタプル（2〜6個、`ViewMut`/`ViewRef`/`View` 順不同）を別のビュー群へ再配分 |
+//! | `view.run(fn)` | `ViewMut` / `ViewRef` / `View` / 複数ビューのタプルから直接サブビューを切り出して関数を実行 |
+//! | `view.with_ref(r)` / `with_mut(m)` / `with_view(v)` | 値消費チェーンで別ビューを `View<'a, ViewPair<...>>` へ合成（`into_split_view()` / `into_narrow()` 等と併用） |
+//! | `view.view()` / `view_mut()` | `ViewRef` / `ViewMut` から単体カラム1個を直接 `&C` / `&mut C` として取得 |
 //!
-//! #### view() / view_mut() と narrow() / narrow_ref() の違い
+//! #### `view()` / `view_mut()` と `narrow()` / `narrow_ref()` の違い
 //!
 //! | 比較軸 | `view()` / `view_mut()` | `narrow()` / `narrow_ref()` |
 //! | :--- | :--- | :--- |
-//! | 返り値 | 直接 `&C` / `&mut C` | ラッパー `ViewRef<'_, C>` / `ViewMut<'_, C>` |
-//! | 対象 | 単体カラム1個のみ | 単体でも複数タプル `(A, B)`でも可 |
-//! | チェーンして変数束縛 | 可。一時値を作らないため `let x = v.view_mut::<...>().get_mut(k);` がそのまま通る | 不可。`ViewMut::narrow` が一時値になるため、中の参照を変数に持ち出せない |
-//! | 主な用途 | その場でコンテナの中身（`get_mut` 等）を触る / 親を消費せず引き直す | サブ関数へ `ViewMut` / `ViewRef` として渡す |
+//! | 返り値 | 直接 `&C` / `&mut C` | ラッパー `ViewRef<'_, C>` / `ViewMut<'_, C>` / `View<'_, ...>` |
+//! | 対象 | 単体カラム1個のみ | 単体でも複数タプル `(A, B)` でも可 |
+//! | チェーンして変数束縛 | 可。一時値を作らないため `let x = v.view_mut::<...>().get_mut(k);` がそのまま通る | 不可。一時値 View になるため、中の参照を変数に持ち出せない（`into_narrow` 等を除く） |
+//! | 主な用途 | その場でコンテナの中身（`get_mut` 等）を触る / 親を消費せず引き直す | サブ関数へビューのまま渡す |
 //!
 //! ### 一括処理（Visitor）
-//! **Note**: 要 `visitor` フラグ（`features = ["visitor"] }`）
+//! **Note**: 要 `visitor` フラグ（`features = ["visitor"]`）
 //! | メソッド | 概要 |
 //! | :--- | :--- |
-//! | `view.visit(&mut v)` / `visit_mut(&mut v)` | [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) を実装した共通トレイト経由で全要素へ一括適用 |
+//! | `view.visit(&mut v)` / `visit_mut(&mut v)` | [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) 経由で全要素へ一括適用（`View` の `visit_mut` は全要素が `Mut` のときのみ許可） |
 //! | `view.try_visit(&mut v)` / `try_visit_mut(&mut v)` | [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor) を使い `ControlFlow::Break` で早期中断可能な一括適用 |
 //!
 //! ---
 //!
 //! ## 主要トレイト一覧
-//! - [`RefTarget`] / [`MutTarget`]: `ViewRef` / `ViewMut` のターゲットとなる単体カラム・タプル用トレイト
-//! - [`ViewStore`] / [`ViewStoreExt`](crate::store::ViewStoreExt): Store 構造体のスロット定義と `run` / `borrow` 提供
-//! - [`ViewGroupExt`](crate::pair_split::ViewGroupExt): 複数ビューのタプル（`(&mut m, r)`, `(r1, r2, &mut m)` 等 2〜4個・順不同）に対する `split_view` / `run` 提供
-//! - [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) / [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor): 異種型タプルへの一括ディスパッチ用ビジター。要 `visitor` フラグ（`features = ["visitor"] }`）。
+//! - [`RefTarget`] / [`MutTarget`] / [`ViewTarget`](crate::mixed_view::ViewTarget): `ViewRef` / `ViewMut` / `View` のターゲットとなる単体カラム・タプル・`Mut`/`Ref` 用トレイト
+//! - [`ViewStore`] / [`ViewStoreExt`](crate::store::ViewStoreExt): Store 構造体のスロット定義と `run` / `borrow` / `borrow_ref` / `borrow_mut` 提供
+//! - [`ViewGroupExt`](crate::pair_split::ViewGroupExt): 複数ビューのタプル（`(&mut m, r)`, `(r1, &mut v, &mut m)` 等 2〜6個・順不同）に対する `split_view` / `run` 提供
+//! - [`ViewRefVisitor`](crate::visit::ViewRefVisitor) / [`ViewMutVisitor`](crate::visit::ViewMutVisitor) / [`TryViewRefVisitor`](crate::visit::TryViewRefVisitor) / [`TryViewMutVisitor`](crate::visit::TryViewMutVisitor): 異種型タプルへの一括ディスパッチ用ビジター。要 `visitor` フラグ（`features = ["visitor"]`）。
 //!
 //! ---
 //!
@@ -160,14 +159,19 @@
 //!
 //! #[view_fn]
 //! fn update(
-//!     mut target: ViewMut<'_, (Positions, Velocities)>,
-//!     deps: ViewRef<'_, (Entities, DebugInfo)>,
+//!     mut target: ViewMut<(Positions, Velocities)>,
+//!     deps: ViewRef<(Entities, DebugInfo)>,
 //! ) {
 //!     if deps.entities.is_empty() && deps.debug_info.frame == 0 {
 //!         target.positions.push(1.0);
 //!         target.velocities.push(1.0);
 //!     }
 //! }
+//!
+//! // View 版
+//! // fn update(view: View<Mut<(Positions, Velocities)>, Ref<(Entities, DebugInfo)>>) {
+//!     // 処理...
+//! // }
 //!
 //! fn main() {
 //!     let mut cx = Context::default();
@@ -181,7 +185,8 @@
 //! ## Feature Flags
 //! - `macros`（デフォルト有効）: `ViewCol`, `ViewStore`, `view_fn` の proc-macro を有効化
 //! - `view-10` 〜 `view-100`（デフォルト `view-30`）: タプルの最大要素数を 10 個刻みで段階的に有効化
-//! - `from_deref` / `from_deref_mut`: `ViewRef` / `ViewMut` への `DerefMut` / `Deref` の実装を有効化
+//! - `args-1` / `args-2` / `args-4` / `args-6`: `run` / `borrow` / `split_view` / `ViewGroupExt` の対応引数数・分割数を段階的に有効化
+//! - `from_deref` / `from_deref_mut`: `ViewRef` / `ViewMut` / View への `Deref` / `DerefMut` の実装を有効化
 //! - `visitor`: Visitor 系トレイトを有効化
 //!
 //! ---
@@ -189,43 +194,42 @@
 //! ## 全体像
 //!
 //! #### 1. 基本ビューと型変換:
-//! `ViewRef` / `ViewMut` と `RefTarget` / `MutTarget`
+//! `ViewRef` / `ViewMut` / `View` と `RefTarget` / `MutTarget` / `ViewTarget`
 //!
-//! 中身を生ポインタタプルに分離し、`PhantomData` で変性と寿命を偽装。`reborrow`、単体時限定 `Deref`、`DumpFields` による `Debug` 表示を提供
+//! 中身を生ポインタタプルに分離し、`PhantomData` で変性と寿命を偽装。`reborrow`、単体時限定 `Deref`、`DumpFields` による `Debug` 表示（`ViewRef`/`ViewMut`）、`Mut<T>`/`Ref<T>` による混在ビューと `IntoViewElem` 変換を提供。
 //!
 //! #### 2. 抽出:
-//! `HasColRef` / `HasColMut`・`ExtractRef` / `ExtractMut` と `Idx<N>`
-//!
-//! `_` 推論でタプル内位置を探し、`FieldIdxList` -> `AssertUnique` の `const fn` で可変の重複取得をコンパイル時禁止
+//! - フラット抽出（`ViewRef` / `ViewMut`）: `HasColRef` / `HasColMut`・`ExtractRef` / `ExtractMut` と `Idx<N>`、`FieldIdxList` -> `AssertUnique`
+//! - 階層パス抽出（`View`）: `HasViewRefCol` / `HasViewMutCol`・`Extract*FromView` / `ExtractView` と `ViewStep<K, Tail>` / `ViewPathList`、`ViewNarrowAccess` -> `AssertViewNarrow` / `AssertViewNarrowValid`
 //!
 //! #### 3. 分割、実行:
-//! `ViewSplitOutput` / `ViewTask` (Ref版は `ViewRef*`)・`TagMut` / `TagRef` と `AssertSplitValid`
+//! `ViewSplitOutput` / `ViewTask`・`TagMut` / `TagRef` / `TagView` と `AssertSplitValid`
 //!
-//! `&[(&[usize], bool)]` で Rust の共有/排他ルールを再現しつつ、2のN乗事前生成と `for<'a> FnMut` で型推論を自動解決
+//! `PathAccessNode` で Rust の共有/排他ルールを再現しつつ、事前生成と `for<'a> FnMut` で型推論を自動解決。
 //!
 //! #### 4. 複数ビューの結合:
-//! `MutPair` / `MutRefPair` / `RefMutPair` / `RefPair` の4種と `PairLeft` / `PairRight`
+//! `ViewPair<L, R>` と `ViewStep<0, I>` / `ViewStep<1, I>`
 //!
-//! `2n` / `2n+1` の全単射で別ソースの位置番号衝突を回避し、`ViewGroupExt` の順不同タプルや `with_ref` / `with_mut` で安全に束ねる
+//! 任意の `ViewTarget` を左結合二分木 `ViewPair` で束ね、`ViewStep` で別ソース間の衝突を回避しながら `ViewGroupExt`（2〜6個・順不同）や `with_ref` / `with_mut` / `with_view` で安全に統合。
 //!
 //! #### 5. 一括走査:
 //! `View*Visitor` / `TryView*Visitor` と `Visit*Ptrs`
 //!
-//! Orphan Rule / Coherence 回避のため生ポインタ `*const T` / `*mut T` とタプル側に実装し、異種タプルや入れ子ペアを `ControlFlow` の早期中断付きで再帰走査
+//! Orphan Rule / Coherence 回避のため生ポインタ `*const T` / `*mut T` とタプル側に実装し、異種タプルや入れ子ペア・`View` を `ControlFlow` の早期中断付きで再帰走査（`*mut T` にも `VisitRefPtrs` を実装）。
 //!
 //! #### 6. Store & 区間交差判定:
-//! `ViewStore` / `BorrowStoreCol`（`Leaf`・`Step`）・`FetchRef` / `FetchMut`・`Task` / `BorrowOutput` と `AssertNoConflict`
+//! `ViewStore` / `BorrowStoreCol`（`Leaf`・`Step`）・`FetchRef` / `FetchMut` / `FetchView`・`Task` / `BorrowOutput` と `AssertNoConflict`
 //!
-//! `RangeNode::Span` と `Group` の区間交差判定で任意階層Storeの親子衝突を防ぎ、親ポインタ1回変換 + `addr_of_mut!` で健全性を維持
+//! `RangeNode::Span` と `Group` / `AccessNode` の区間交差判定で任意階層 Store の親子衝突を防ぎ、親ポインタ1回変換 + `col_ptr`（`addr_of_mut!`）/ `col_const_ptr`（`addr_of!`）で Stacked Borrows 健全性を維持。
 //!
 //! #### 7. ユーザー向けマクロ:
 //! `view_cols!` / `impl_view_target!` / `impl_view_store!` / `view_store!`
 //!
-//! NewType 生成・構造体定義・`BIT_OFFSET` 計算・全コアトレイト実装を一括生成
+//! NewType 生成・構造体定義・`BIT_OFFSET` 計算・全コアトレイト実装を一括生成。
 //!
 //! ##### proc-macro 版
 //!
-//! `#[derive(ViewCol)]` / `#[derive(ViewStore)]` / `[view_fn]`
+//! `#[derive(ViewCol)]` / `#[derive(ViewStore)]` / `#[view_fn]`
 //!
 //! ---
 //!
@@ -251,7 +255,7 @@
 //! impl_view_store!(MyStore { ... });             // 既存StoreにView実装付与
 //! ```
 //!
-//! `RefTarget` / `MutTarget` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) / `FetchRef` / `FetchMut` が実装される。
+//! `RefTarget` / `MutTarget` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` / `addr_of!` で計算) / `FetchRef` / `FetchMut` 等が実装される。
 //!
 //! ### proc-macro 版
 //!
@@ -275,7 +279,7 @@
 //! }
 //! ```
 //!
-//! `#[derive(ViewStore)]` は `ViewStore` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` で計算) に加え、Store 自身を丸ごと借用可能にする `RefTarget` 〜 `FetchMut` も同時に実装する。
+//! `#[derive(ViewStore)]` は `ViewStore` / `BorrowStoreCol` に加え、Store 自身を丸ごと借用可能にする `RefTarget` 〜 `FetchMut` / `Extract*` 系も同時に実装する。
 //!
 //! また、同一 Store 内での通常カラム型の重複はマクロ展開時に検知され、`ViewCol` 化や `#[view(opaque)]` の案内付きでエラーになる。
 //!
@@ -312,22 +316,33 @@
 //! ### 1: Store から直接取り出す (`ViewStoreExt`)
 //!
 //! ```ignore
-//! // A: クロージャや関数をそのまま渡して実行
+//! // A: クロージャや関数をそのまま渡して実行（ViewMut / ViewRef / View を混在可）
 //! world.run(|mut pos: ViewMut<Positions>, vel: ViewRef<Velocities>| {
 //!     // 処理
 //! });
 //!
-//! // B: 複数のビューを変数として取り出す
+//! // 関数の引数から推論可能な場合は <_> でも問題ない。
+//! // ただし、Deref/DerefMut が実装されているとき、上手く推論出来ないケースもあるため、
+//! // その場合は `ViewMut(_, _)` のようにタプル数だけ指定すると推論が綺麗に通る。
+//! world.run(|mut pos: ViewMut<_>, vel: ViewRef<_>| {
+//!     // 処理
+//! });
+//!
+//!
+//! // B: 複数のビュー（または混在 View）を変数として取り出す
+//! // A と同様、タプルも `(mut pos, vel): (_, _)` と記述可能。
 //! let (mut pos, vel): (ViewMut<Positions>, ViewRef<Velocities>) = world.borrow();
+//! let mixed: View<(Mut<Positions>, Ref<Velocities>)> = world.borrow();
 //! ```
 //!
-//! コンパイル時に `Task` / `BorrowOutput` が `BorrowAccessSpec` を作り、`AssertNoConflict` が `RangeNode` の区間交差判定で親サブStoreと子カラムの同時借用などの衝突をチェックする。
+//! コンパイル時に `Task` / `BorrowOutput` が `BorrowAccessSpec` を作り、`AssertNoConflict` が `AccessNode` / `RangeNode` の区間交差判定で親サブStoreと子カラムの同時借用などの衝突をチェックする。
 //!
 //! ### 2: 手持ちの普通の参照から作る (Storeを使わない単体利用)
 //!
 //! ```ignore
-//! let v_ref = ViewRef::new((&pos, &vel));       // または (&pos, &vel).into()
+//! let v_ref = ViewRef::new((&pos, &vel));            // または (&pos, &vel).into()
 //! let mut v_mut = ViewMut::new((&mut pos, &mut vel)); // または (&mut pos, &mut vel).into()
+//! let mut v_mix = View::from((&mut pos, &vel));       // Mut/Ref 混在ビュー（IntoViewElem 推論）
 //! ```
 //!
 //! 中身は寿命を持たない生ポインタタプル `ptrs` に変換し、寿命は `PhantomData` に預ける。
@@ -338,23 +353,25 @@
 //! // 本物の参照 (または参照タプル) に戻して取り出す
 //! let (pos_ref, vel_ref) = v_ref.unpack();   // ViewRef は Copy なので消えない
 //! let (pos_mut, vel_mut) = v_mut.unpack();   // ViewMut は所有権ごと消費される
+//! let (pos_m, vel_r) = v_mix.unpack();       // View は所有権ごと消費され (&mut Positions, &Velocities) を返す
 //!
-//! // 単体カラムビューなら直接参照のように使える (feature = "from_deref" 等が有効時)
+//! // 単体カラムビューなら直接参照のように使える (`from_deref` / `from_deref_mut` 有効時)
 //! let len = pos_view.len(); // ViewRef<Positions> -> Positions -> Vec<f32> へ自動Deref
 //!
-//! // ViewMut を消費せずにループ内などで一時的に使い回す
+//! // ViewMut / View を消費せずにループ内などで一時的に使い回す
 //! for _ in 0..10 {
 //!     let tmp_mut = v_mut.reborrow();        // 短い寿命で可変再借用
 //!     let tmp_ref = v_mut.as_view_ref();     // 短い寿命で読み取り専用借用
+//!     let tmp_mix = v_mix.reborrow();        // View の再借用
 //! }
 //!
-//! // 中身を構造体風にログ出力 (DumpFields)
+//! // 中身を構造体風にログ出力 (DumpFields: ViewRef / ViewMut)
 //! println!("{:?}", v_ref);
 //! ```
 //!
 //! ## 4: 必要な一部だけを抜き出す (narrow)
 //!
-//! 大きなビュー (例: `ViewMut<(Positions, Velocities, Healths)>`）を、子関数に渡すために小さく切り出す。
+//! 大きなビュー（例: `ViewMut<(Positions, Velocities, Healths)>` や `View<...>`）を、子関数に渡すために小さく切り出す。
 //!
 //! ```ignore
 //! // ViewRef から (Copy なので元の寿命 'a のまま)
@@ -366,45 +383,48 @@
 //!
 //! // ViewMut を消費して元の長い寿命 'a を維持したまま抜き出す
 //! let owned_sub = v_mut.into_narrow::<(Healths, Positions), _>();
+//!
+//! // 混在 View からも narrow / into_narrow / narrow_mut / narrow_ref が可能
+//! let sub_mix = v_mix.narrow::<(Mut<Positions>, Ref<Velocities>), _>();
 //! ```
 //!
-//! 2つ目の `_` に位置 `Idx<N>` が自動推論され、`ViewMut` 系では `AssertUnique` が同じ要素の二重取り出しをコンパイルエラーにする。
+//! 2つ目の `_` に位置（`Idx<N>` または `ViewStep<K, Tail>`）が自動推論され、`ViewMut` 系では `AssertUnique`、`View` 系では `AssertViewNarrow` / `AssertViewNarrowValid` が不正な重複・親子衝突をコンパイルエラーにする。
 //!
 //! ## 5: 1つのビューを可変と不変複数に分割、実行する (`split_view` / `run`)
 //!
-//! 1つの大きな `ViewMut` の中身を、ここは可変、ここは読み取り専用と混ぜて同時に複数取り出したいときに使う。
+//! 1つの大きな `ViewMut` / `View` の中身を、ここは可変、ここは読み取り専用と混ぜて同時に複数取り出したいときに使う。
 //!
 //! ```ignore
 //! // 変数として分割して受け取る (一時借り / 消費版は into_split_view)
 //! let (mut pos, vel, hp_ro): (ViewMut<Positions>, ViewRef<Velocities>, ViewRef<Healths>)
 //!     = big_view_mut.split_view();
 //!
-//! // クロージャや子関数を直接流して実行する (ViewRef にも同じ .split_view() / .run() あり)
-//! big_view_mut.run(|mut pos: ViewMut<Positions>, vel: ViewRef<Velocities>| {
+//! // クロージャや子関数を直接流して実行する (`ViewRef` / `View` にも同じ .split_view() / .run() あり)
+//! big_view_mut.run(|mut pos: ViewMut<Positions>, vel: View<(Ref<Velocities>, Ref<Healths>)>| {
 //!     ...
 //! });
 //! ```
 //!
-//! `TagMut` / `TagRef` (`Marker`) と `Indices` が推論され、`AssertSplitValid` が不変同士の重複はOK、可変が絡む重複はコンパイルエラーと判定する。
+//! `TagMut` / `TagRef` / `TagView` (`Marker`) と `Indices`（`ViewPathList`）が推論され、`AssertSplitValid` が不変同士の重複はOK、可変が絡む重複・親子包含はコンパイルエラーと判定する。
 //!
 //! ## 6: 別々のビューを合体させてまとめて処理する (`ViewGroupExt` / `with_*`)
 //!
 //! 異なる Store や場所から借りてきた複数のビューを合体させて、5のように分割、実行する。
 //!
 //! ```ignore
-//! // A: タプルに束ねてそのまま実行/分割 (2〜4個、MutとRefの順不同)
-//! (&mut view_mut_1, view_ref_2, &mut view_mut_3).run(
+//! // A: タプルに束ねてそのまま実行/分割 (2〜6個、`ViewMut` / `ViewRef` / `View` 順不同)
+//! (&mut view_mut_1, view_ref_2, &mut view_3).run(
 //!     |mut p: ViewMut<Positions>, c: ViewRef<Config>, mut h: ViewMut<Healths>| {
 //!         ...
 //!     }
 //! );
 //!
 //! // B: 元のビューを消費して値チェーンで合成し、あとで使う
-//! let merged = view_mut_1.with_ref(view_ref_2).with_mut(view_mut_3);
+//! let merged = view_mut_1.with_ref(view_ref_2).with_view(view_3);
 //! let (p, c, h) = merged.into_split_view();
 //! ```
 //!
-//! `MutPair` / `MutRefPair` / `RefMutPair` / `RefPair` で木構造を作り、`PairLeft (2n)` / `PairRight (2n+1)` の全単射によって、別ソースの要素同士が衝突せずに同じ重複チェックを通過する。
+//! 内部では `ViewPair<L, R>` による左結合の二分木を構築し、`ViewStep<0, I>`（左）と `ViewStep<1, I>`（右）で別ソースのパス衝突を回避しながら、統一された `AssertSplitValid` で競合検証を行う。
 //!
 //! ## 7: 型の違う全要素に同じ処理を一括適用する (`visit`)
 //!
@@ -415,6 +435,7 @@
 //! v_ref.visit(&mut my_visitor);          // 全要素を読み取り走査
 //! v_mut.visit(&mut my_visitor);          // ViewMut からも読み取り走査できる
 //! v_mut.visit_mut(&mut my_mut_visitor);  // 全要素を可変走査
+//! v_mix.visit(&mut my_visitor);          // 混在 View の読み取り走査（visit_mut は全要素が Mut 時のみ通過）
 //!
 //! // ControlFlow::Break で途中中断できる版
 //! let flow = v_mut.try_visit_mut(&mut my_try_visitor);
@@ -458,7 +479,7 @@
 //!
 //! #### `BorrowMutSpec` と `AssertViewNarrowValid` は少しアプローチが違う
 //!
-//! この2つはどちらも返り値が `ViewMut` オンリーの単発メソッド用という点で目的は同じだけど、借用チェッカーへの流し方が異なる。
+//! この2つはどちらも返り値が `ViewMut` オンリーの単発メソッド用という点で目的は同じだが、チェッカーへの流し方が異なる。
 //!
 //! - `BorrowMutSpec<M, Path>`（`store.borrow_mut()` 用）= アダプター方式
 //!   - `borrow_mut` は `FetchMut` を直接呼ぶが、`FetchMut` 自体は `M::RANGES`（`true`/`false` ラベルのない範囲の配列）しか持っていない。
@@ -466,9 +487,9 @@
 //! - `AssertViewNarrowValid<Indices>`（`view.narrow_mut()` 用）= ショートカット方式
 //!   - 一方 `narrow_mut` は、`PathAccessNode::Group(Indices::TREES, true)` のような仮の申請書を作って `AssertViewNarrow` に合流させるのではなく、専用の起動装置 `AssertViewNarrowValid` を使って直接 `assert_path_list_internal_disjoint(Indices::TREES)` を叩いている。
 //!
-//! `BorrowMutSpec` も内部的には `assert_access_node_internal` を通って `assert_group_internal_disjoint(M::RANGES)` 1回だけを呼ぶため、やっていることは `AssertViewNarrowValid` と同じ。
+//! `BorrowMutSpec` も内部的には `assert_access_node_internal` を通って `assert_group_internal_disjoint(M::RANGES)` 1回だけを呼ぶため、実質的にやっていることは `AssertViewNarrowValid` と同じ。
 //!
-//! 開発の経緯で、最初は `store.rs` では Store のチェックは全部 `AssertNoConflict` 1本に集約するという方針でアダプター型（`BorrowMutSpec`）を作り、後から追加された `mixed_view.rs` では `narrow_mut` は全部可変確定なのだから、直接 `disjoint` 呼べば型が1個減るためショートカットした。
+//! 開発の経緯上、`store.rs` では Store のチェックは全部 `AssertNoConflict` 1本に集約するという方針でアダプター型（`BorrowMutSpec`）を作り、後から追加された `mixed_view.rs` では `narrow_mut` は全部可変確定なのだから直接 `disjoint` を呼べば型が1個減るためショートカットしている。
 //!
 //! ---
 //!
@@ -492,20 +513,62 @@ mod visit;
 
 // cargo xtask codegen で全ファイルを生成
 // cargo xtask codegen --check で差分がないかのチェック
-/// `view-N` feature フラグで N 連タプルまでの実装を有効化。
+/// `view-N` feature フラグで N 連タプルまで、`args-N` feature フラグで N 引数・分割までの事前生成実装を有効化。
 ///
 /// ## `view_target_*.rs`
 ///
-/// - タプルへの [`RefTarget`], [`MutTarget`] の実装。
-/// - [`RefTarget`], [`MutTarget`] は入れ子可。
-/// - [`ViewRef::new`], [`ViewMut::new`] は逆推論が失敗しやすいため `From` を実装する。ただし、`From` は入れ子は許可せず、フラットなタプルから作る専用ルートとする。
+/// - タプルへの [`RefTarget`], [`MutTarget`], [`ViewTarget`](crate::mixed_view::ViewTarget) の実装。
+/// - 入れ子可。
+///   - `impl<P0: ViewTarget, P1: ViewTarget> ViewTarget for (P0, P1)` により、
+///     `((Mut<A>, Ref<B>), Ref<C>)` のような任意の深さのネストもそのまま `ViewTarget` になる。
+/// - `IntoViewElem<'a>`
+///   - 各タプルサイズに1個の `From` 実装で `(&mut, &)` 混在の型推論を解決。
+/// - [`ViewRef::new`], [`ViewMut::new`], [`View::new`](crate::mixed_view::View::new) は逆推論が失敗しやすいため `From` を実装する。
+///   ただし、`From` は入れ子は許可せず、フラットなタプルから作る専用ルートとする。
+///   - `IntoViewElem<'a>` は `MutPtrs = *mut T` / `ConstPtrs = *const T`（単体カラム）にしか実装されていないため、
+///     `ViewRef` / `ViewMut` と同じく `View::from(...)` も入れ子不可のフラット専用。
+///     呼び出し時点で `&mut` と `&` の非重複を借用チェッカーが保証しているため、`Self::from_ptrs` は安全。
 /// - `unsafe { Self::from_ptrs(...) }`
-///   - トレイト境界で `ConstPtrs = *const P0` とは縛っているものの、`P0::Refs<'a> が &'a P0` であることまではトレイト境界で縛っていない。もし `new` を呼ぶと型が一致するか保証できないと怒られる。
-///   - [`ViewMut`] の方で `From<(&'a mut P0, &'a mut P1)>` を受け取るとき、`refs.0` と `refs.1` が同じ変数への可変参照ではないことは、関数に渡される時点で借用チェッカーがすでに保証済みなので、この unsafe は安全が保証されている。
+///   - トレイト境界で `ConstPtrs = *const P0` とは縛っているものの、
+///     `P0::Refs<'a>` が `&'a P0` であることまではトレイト境界で縛っていない。
+///     もし `new` を呼ぶと型が一致するか保証できないと怒られる。
+///   - [`ViewMut`] の方で `From<(&'a mut P0, &'a mut P1)>` を受け取るとき、
+///     `refs.0` と `refs.1` が同じ変数への可変参照ではないことは、関数に渡される時点で借用チェッカーがすでに保証済みなので、
+///     この `unsafe` は安全が保証されている。
 ///
 /// ---
 ///
 /// ## `narrow_*.rs`
+///
+/// ### `View` の階層パス抽出（`HasView*Col` / `ExtractView` / `ViewNarrowAccess`）
+///
+/// - 親が `View<'_, Mut<Pos>>`（タプル外）のとき
+///   - `Mut<Pos>` の中の `Pos` は `HasColRef<Pos, Idx<0>>` を持つため、
+///     パスはそのまま `Idx<0>`（`PathNode::Leaf(0)`）になる。
+/// - 親が `View<'_, (Mut<Pos>, Ref<Vel>)>`（タプル内）のとき
+///   - `(P0, P1)` に対して生成された `HasViewRefCol<Col, ViewStep<0, I>>` が反応するため、
+///     パスは `ViewStep<0, Idx<0>>`（`Step(0, &Leaf(0))`）になる。
+/// - 親が `View<'_, ((Mut<Pos>, Ref<Vel>), Mut<(Hp, Mp)>)>`（任意の深さのネスト）のとき
+///   - `Pos` -> `ViewStep<0, ViewStep<0, Idx<0>>>`
+///   - `Vel` -> `ViewStep<0, ViewStep<1, Idx<0>>>`
+///   - `Mp` -> `ViewStep<1, Idx<1>>`
+///     （`Mut<(Hp, Mp)>` 自身が `(Hp, Mp)` 内で `Idx<1>` を解決し、外側タプルが `ViewStep<1, ...>` を被せる）
+///
+/// #### `ExtractView` と `ViewNarrowAccess` の対称性
+///
+/// - 実行時:
+///   ```ignore
+///   impl<From, S0, S1, I0, I1> ExtractView<From, (I0, I1)> for (S0, S1)
+///   ```
+///   `S0` と `S1` のそれぞれに対して `ExtractView` を再帰呼び出しし、ポインタタプル `(ptr0, ptr1)` を組み立てる。
+///
+/// - コンパイル時チェック:
+///   ```ignore
+///   impl<S0, S1, I0, I1> ViewNarrowAccess<(I0, I1)> for (S0, S1)
+///   ```
+///   `S0` と `S1` の `ACCESS` をそれぞれ `PathAccessNode::List` で包んでネスト木を作る。
+///
+/// ### `ViewRef` / `ViewMut` のフラット抽出（`HasCol*` / `Extract*` / `FieldIdxList`）
 ///
 /// 親の可変ビューが `ViewMut<'a, (Pos, Vel, Hp)>` だとして、そこから `narrow::<(Hp, Pos), _>()` を呼んだとする。
 ///
@@ -533,7 +596,6 @@ mod visit;
 /// - `(Pos, Vel, Hp)` は `Idx<0>` に `Pos` を持っている -> `I1` = `Idx<0>`
 ///
 /// **Note**:
-///
 /// もし親に `Pos` が含まれていなければ、該当する `HasColMut` が見つからずコンパイルエラー。
 /// また、親が `(Pos, Pos, Hp)` のように同じ型が2個あると、`Idx<0>` か `Idx<1>` か一意に決まらないためコンパイルエラー。
 ///
@@ -550,7 +612,7 @@ mod visit;
 /// `POSITIONS` = `&[2, 0]` が出来上がり、
 /// [`AssertUnique`](crate::index::AssertUnique) がコンパイル時に走って重複をチェック。
 ///
-/// 4: ポインタを取り出して合体
+/// 4: ポインタを取り出して合体。
 ///
 /// 最後に `extract_mut_ptrs` が呼ばれる。
 ///
@@ -564,104 +626,74 @@ mod visit;
 /// 結果、`(ptrs.2, ptrs.0)` だけが入った新しい `ViewMut<'_, (Hp, Pos)>` が完成する。
 ///
 /// **Note**:
-///
-/// `From::get_ref_ptrs(ptrs)`:
-///
-/// 将来、`From` が別のトレイトで同名のメソッドを持っていても衝突しないようにするため、完全修飾構文で `<From as HasColRef<S0, I0>>::get_ref_ptrs(ptrs)` と書く。
-///
-/// 入れ子タプルが入っていても安全が保たれる理由:
-///
-/// `HasColMut<P0, Idx<0>>` は、親タプルの1階層目の要素だけを見ている (`P0` の内側までは潜らない) 。
-///
-/// `((A, B), C)` のような入れ子から `A` 単体を抜き出すことはできず、抜き出せるのはトップレベルの `(A, B)` 塊か `C` だけ。
-///
-/// これにより、外側の `(A, B)` と内側の `A` を同時に抜き出してしまい、 `usize` の位置比較をすり抜けるといった抜け道も構造上防がれている。
+/// - 完全修飾構文: 将来 `From` が別トレイトで同名メソッドを持っていても衝突しないよう `<From as HasColRef<S0, I0>>::get_ref_ptrs(ptrs)` と書く。
+/// - 入れ子タプルが入っていても安全が保たれる理由:
+///   `HasColMut<P0, Idx<0>>` は親タプルの1階層目の要素だけを見ている（`P0` の内側までは潜らない）。
+///   `((A, B), C)` のような入れ子から `A` 単体を抜き出すことはできず、抜き出せるのはトップレベルの `(A, B)` 塊か `C` だけ。
+///   これにより、外側の `(A, B)` と内側の `A` を同時に抜き出して `usize` の位置比較をすり抜ける抜け道も構造上防がれている。
+///   （階層貫通したい場合は `View` の `ViewStep` + `PathAccessNode` を使う）
 ///
 /// ---
 ///
-/// `view_split.rs`
+/// ## `view_splits_*.rs`
 ///
-/// 1要素は2パターン、、2要素は4パターン、3要素は8パターン... と、すべての組み合わせを総当たりで事前生成。
+/// `ViewMut` / `ViewRef` / `View` すべてに共通して使われる統一分割・実行エンジン（`args-1`, `args-2`, `args-4`, `args-6` ごとに生成）。
 ///
-/// もし間に共通のジェネリックトレイトを挟むと、利用者が `view.run(|pos: ViewMut<Pos>, vel: ViewRef<Vel>| { ... })` と書いたとき、コンパイラが `pos` や `vel` から `T0` や `T1` を逆算出来ない可能性がある (型注釈が必要になる)。
+/// `TagMut` / `TagRef` / `TagView` のすべての組み合わせを総当たりで事前生成（3のN乗通り）。
+/// もし間に共通のジェネリックトレイトを挟むと、利用者が `view.run(|a: ViewMut<Pos>, b: View<(Mut<Vel>, Ref<Hp>)>| { ... })` と書いたとき、コンパイラがクロージャ引数から `T0` や `T1` を逆算できない可能性があるため、具体型シグネチャで展開している。
 ///
-/// `SplitAccessSpec` はコンパイル時定数 (`const ENTRIES: &'static [...]`)。
-/// 事前生成してしまえば、1つ1つに直接 `&[(I0::POSITIONS, true), (I1::POSITIONS, false)]` とリテラル配列をベタ書きできるので楽。
+/// `SplitAccessSpec` はコンパイル時定数（`const ENTRIES: &'static [PathAccessNode]`）であり、1パターンごとにリテラル配列で定義される：
 ///
-/// どのブロックも必ず次の3つが1セットになっている (`(Mut, Ref)` のパターンの場合) 。
+/// ```ignore
+/// // TagMut / TagRef の場合: I0 のパス群に true / false を貼る
+/// PathAccessNode::Group(<I0 as ViewPathList>::TREES, true),
+/// PathAccessNode::Group(<I0 as ViewPathList>::TREES, false),
+///
+/// // TagView の場合: ViewNarrowAccess に構築済みのツリーをそのまま List で包む
+/// PathAccessNode::List(<T0 as ViewNarrowAccess<I0>>::ACCESS),
+/// ```
+///
+/// `TagView<T0>` が受け取る `View<'a, T0>` は、内部自体に `Mut` と `Ref` が混在している可能性がある（例: `View<(Mut<A>, Mut<A>)>` のような不正な型や `View<(Mut<A>, Ref<B>)>`）。
+/// `ViewNarrowAccess` の木を丸ごと `PathAccessNode::List` として差し込むことで、1つの `View` 引数内部の重複チェックと、他の `ViewMut`/`ViewRef`/`View` 引数との間の衝突チェックの両方を同じ1回の [`AssertSplitValid`](crate::split::AssertSplitValid) で検証する。
+///
+/// どのパターンも必ず次の3つが1セットになっている：
 ///
 /// 1: `SplitAccessSpec`
+/// - `((TagMut<T0>, TagView<T1>), (I0, I1))` のようなタグタプルとインデックスタプルのペア型に対して実装。
 ///
-/// ```ignore
-/// const ENTRIES: &'static [(&'static [usize], bool)] = &[
-///     (<I0 as FieldIdxList>::POSITIONS, true),  // TagMut なので true
-///     (<I1 as FieldIdxList>::POSITIONS, false), // TagRef なので false
-/// ];
-/// ```
-/// `TagMut` なら `true`、`TagRef` なら `false` を並べた配列を作る。
+/// 2: `ViewTask` (`run` 用)
+/// - クロージャ引数のパターン（`Marker`）から同じ `Spec` 型を指定して紐づけ、`ptrs` から各引数を切り出して `self(arg0, arg1, ...)` を呼ぶ。
 ///
-/// 2: `ViewTask` (run 用)
-///
-/// `ptrs` から 0番目を `ViewMut` として、1番目を `ViewRef` として切り出し、渡されたクロージャ `self(arg0, arg1)` を呼ぶ。
-///
-/// 3: `ViewSplitOutput` (split_view 用)
-///
-/// 同じように `ptrs` から切り出した `(ViewMut, ViewRef)` をタプルに詰めて返す。
+/// 3: `ViewSplitOutput` (`split_view` / `into_split_view` 用)
+/// - 戻り値型（`(ViewMut<'a, T0>, View<'a, T1>)` 等）から同じ `Spec` 型を指定して紐づけ、切り出したタプルを返す。
 ///
 /// **Note**:
-///
-/// 1要素版だけは `for (ViewMut<'a, T0>,)` (1要素タプル) ではなく `for ViewMut<'a, T0>` (素のビュー単体) に対して実装しているので、`let pos: ViewMut<Pos> = view_mut.split_view();` のようにタプルなしでも受け取れる。
-///
-/// `ViewTask` の `where` について:
-///
-/// ```ignore
-/// F: for<'a> FnMut(ViewMut<'a, T0>, ViewRef<'a, T1>) -> Out
-/// ```
-///
-/// 渡される関数 `F` は、どんなに短いライフタイム `'a` の `ViewMut<'a, T0>` と `ViewRef<'a, T1>` を渡されても動く関数でなければならない。
-///
-/// - クロージャの中で受け取った `ViewMut<'a, T0>` を、クロージャの外の変数にこっそり保存して持ち逃げしようとすると、`'a` は一瞬しか生きない可能性があるから外に出せないとコンパイラが止めてくれる。
-/// - `fn update(pos: ViewMut<Pos>, vel: ViewRef<Vel>)` のようにライフタイムを一切書かずに定義した関数でも、そのまま `view_mut.run(update)` に渡せる。
-///
-/// `TagMut<T0>` の中に T0 が入っている理由:
-///
-/// `SplitAccessSpec` の中では `T0` や `T1` を使っていない（使っているのは `I0` と `I1` だけ）。
-///
-/// `TagMut<T0>` に `T0` が入っているのは必須。
-///
-/// `ViewTask<From, (TagMut<T0>,), (I0,), Out>` の `impl` 宣言において、`T0` がトレイトの引数リストの中に登場していないと、使われていない型パラメータ `T0` があるとしてコンパイルエラーになる。
-///
-/// `Marker` の中に `(TagMut<T0>, TagRef<T1>)` として `T0`, `T1` を入れることでこの制約をクリアしている。
+/// - **1要素版**: `(ViewMut<'a, T0>,)`（1要素タプル）ではなく素の `ViewMut<'a, T0>` / `ViewRef<'a, T0>` / `View<'a, T0>` に対して実装しているため、`let pos: ViewMut<Pos> = view_mut.split_view();` のようにタプルなしでも受け取れる。
+/// - **`ViewRef` の分割**: 不変参照同士の重複は `false` 同士になるため `AssertSplitValid` を問題なく通過し、`ViewMut` と同じ `.split_view()` / `.run()` の操作感で統一されている（誤って `ViewRef` から `ViewMut` を抜こうとした場合は `Ref<T>` が `HasViewMutCol` を持たないため型エラーになる）。
+/// - **`ViewTask` の `for<'a> FnMut(...) -> Out`（HRTB）**:
+///   渡される関数 `F` はどんなに短いライフタイム `'a` を渡されても動く必要があるため、クロージャ内で受け取ったビューを外の変数へ保存して持ち逃げする行為がコンパイル時に防止される。また、`fn update(pos: ViewMut<Pos>, vel: ViewRef<Vel>)` のようにライフタイム省略した関数もそのまま渡せる。
+/// - **`TagMut<T0>` 等に `T0` が入っている理由**:
+///   `SplitAccessSpec` の中では `T0` を使わないが、`ViewTask<From, (TagMut<T0>,), (I0,), Out>` の `impl` 宣言において、型パラメータ `T0` がトレイトの引数リスト内に登場しないと、使われていない型パラメータとしてコンパイルエラーになるため、`Marker` 内に保持している。
 ///
 /// ---
 ///
-/// `view_ref_split.rs`
+/// ## `view_groups_*.rs`
 ///
-/// 読み取り専用（不変参照）同士は、同じデータを何度借りても100%安全。
+/// `ViewMut` / `ViewRef` / `View` を2〜6個・順不同で束ねたタプルに対する [`ViewGroupExt`](crate::pair_split::ViewGroupExt) 実装（3のN乗通り）。
+/// 3個以上のタプル `(v0, v1, v2)` は左結合の二分木 `ViewPair<ViewPair<T0, T1>, T2>` として組み立てられる。
 ///
-/// `ViewRef` から切り出すものはすべて `ViewRef` なので、重複チェック (`FieldIdxList` や `assert_no_split_conflicts`) をする必要がない。
+/// | 要素の種類 | タプル内の受け取り方 | `where` 句の寿命制約 | 理由 |
+/// | :--- | :--- | :--- | :--- |
+/// | `ViewMut` | `&'out mut ViewMut<'l, T>` | なし | `&'out mut` を書いた時点で、Rust が中身の寿命 `'l` は参照自身の寿命 `'out` より長い（`'l: 'out`）と自動保証するため |
+/// | `View` | `&'out mut View<'l, T>` | なし | 同上（`View` も `!Copy` で可変要素を含み得るため `&mut` でロックする） |
+/// | `ViewRef` | `ViewRef<'l, T>` | `'l: 'out` 必須 | `Copy` のため `&` なしで渡せて書きやすい反面、明示的に `'l: 'out` と縛らないと、元の参照が死んだ後も `'out` が生きる危険があるため |
 ///
-/// そのため、`(ViewRef<Pos>, ViewRef<Pos>)` のように同じ型を2回受け取ってもコンパイルが通る。
-///
-/// また `TagMut` と混ぜる必要がないので、要素数Nに対して2のN乗通り展開しなくて済み、1個, 2個, 3個, 4個... と1パターンずつしかない。
-///
-/// **Note**:
-///
-/// `TagRef<T0>` は `ViewMut` 版と同じ理由。
-///
-/// 実は `ViewRef` は `Copy` なので、`narrow` を2回呼ぶだけでも同じことができる。わざわざ `ViewRef` に同じ `split_view` と `run` を用意しているのは、`ViewMut` と操作感を揃えるため。
-///
-/// `view_mut.run(my_readonly_fn)` と書いていた処理の元データを `ViewRef` に変えても、呼び出し側の `view_ref.run(my_readonly_fn)` を書き直さずにそのまま動かせるようになる。
-///
-/// ---
-///
-/// `view_groups.rs`
-///
-/// 実際の呼び出し方
+/// - `&'out mut ViewMut` と `&'out mut View` を渡すことで、`split_view()` の返り値が生きている `'out` の期間中、元の変数は借用チェッカーによって凍結され、使い終わった後にまた再利用できる。また同じ `ViewMut` を2回タプルに入れるミスも借用チェッカーが即座に止める。
+/// - `ViewGroupExt::run` が呼ぶ `ViewTask` は `F: for<'a> FnMut(...) -> Out`（HRTB）を要求するため、戻り値 `Out` に `'a` を含むビューを逃がすことはできない。一方 `split_view` は `ViewSplitOutput<'out, ...>` を返し、`'out` が元のビューの借用寿命と完全に紐づいているため安全に外へ持ち出せる。
+/// - `&mut` で一時借りするのではなく、元のビューを消費して元の寿命のまま合体させたいときは `view_mut_a.with_ref(view_ref_b).into_split_view()` を使う。
 ///
 /// ```ignore
-/// // ViewMut には &mut を付ける（消費しないので終わった後も使い回せる）
-/// // ViewRef は Copy なのでそのまま渡せる
+/// // ViewMut / View には &mut を付け、ViewRef はそのまま渡す
 /// (&mut view_mut_a, view_ref_b).run(|mut a, b| {
 ///     ...
 /// });
@@ -670,95 +702,70 @@ mod visit;
 /// let (x, y): (ViewMut<Pos>, ViewRef<Vel>) = (&mut view_mut_a, view_ref_b).split_view();
 /// ```
 ///
-/// **Note**:
-///
-/// もし `ViewMut` まで値渡しにしてしまうと、1回 `.run()` を呼んだだけで `view_mut_a` が消滅してしまう。
-///
-/// かといって `ViewRef` にまで毎回 `&` を付けさせるのも面倒。
-///
-/// だから `ViewMut` は借用で `ViewRef` はコピーで受け取れるようにして書きやすくしている。
-///
-/// また、間違って `(&mut view_mut_a, &mut view_mut_a)` と同じ変数を2回タプルに入れようとしても、借用チェッカーが即座に止めてくれる。
-///
-/// `'out`, `'l0`, `'l1` について:
-///
-/// - `'l0`: 1番目のビュー（`v0`）がもともと持っている寿命
-/// - `'l1`: 2番目のビュー（`v1`）がもともと持っている寿命
-///   - 別々のストアから借りてきた場合、寿命が違う可能性があるので `'l0` と `'l1` に分けている。
-/// - `'out`: `.split_view()` で新しく切り出されて返ってくるビューの寿命
-///
-/// | パターン | タプルの型 | `where` 句の寿命制約 | 理由 |
-/// | :--- | :--- | :--- | :--- |
-/// | `(Mut, Mut)` | `(&'out mut ViewMut<'l0, T0>, &'out mut ViewMut<'l1, T1>)` | なし | `&'out mut ViewMut<'l0, ...>` と書いた時点で、Rustが自動で `'l0: 'out`（元の方が長生き）を保証してくれるから |
-/// | `(Mut, Ref)` | `(&'out mut ViewMut<'l0, T0>, ViewRef<'l1, T1>)` | `'l1: 'out` | `ViewRef` は `&'out` が付いてないので、明示的に`'l1` は `'out` より長生きと書かないと、返り値が寿命切れの参照になる危険がある |
-/// | `(Ref, Mut)` | `(ViewRef<'l0, T0>, &'out mut ViewMut<'l1, T1>)` | `'l0: 'out` | 同上（左側が `ViewRef` なので `'l0: 'out` が必要） |
-/// | `(Ref, Ref)` | `(ViewRef<'l0, T0>, ViewRef<'l1, T1>)` | `'l0: 'out, 'l1: 'out` | 両方 `ViewRef` なので、切り出した結果 `'out` は `'l0` と `'l1` の短い方までに制限される |
-///
-/// もし `&mut` で一時借りするのではなく、元の `ViewMut` を消費して元の寿命のまま合体させたいときは、
-/// `view_mut_a.with_ref(view_ref_b).into_split_view()` を使う。
-///
 /// ---
 ///
-/// `task.rs`
+/// ## `tasks_*.rs`
 ///
-/// `view_split.rs` と同じ構造。
+/// `view_splits_*.rs` と完全に鏡合わせの構造を持つ、Store 用の実行・借用エンジン（$3^N$ 展開）。
 ///
-/// | 役割 | `ViewMut::split_view` / `run` 版 | `ViewStore::borrow` / `run` 版（`ViewStore`） |
+/// - `SplitAccessSpec` (`PathAccessNode`) <-> `BorrowAccessSpec<Store>` (`AccessNode`)
+/// - `ViewTask` / `ViewSplitOutput` <-> `Task` / `BorrowOutput`
+/// - `TagView<T>` では `AccessNode::List(<T as FetchView<Store, P>>::ACCESSES)` を差し込むことで、`store.run()` / `store.borrow()` でも `View<(Mut<A>, Ref<B>)>` をシームレスに扱える。
+/// - 1引数版では `(View<'a, T0>,)` ではなく素の `View<'a, T0>` / `ViewMut<'a, T0>` / `ViewRef<'a, T0>` に対して `BorrowOutput` を実装しているため、`let v: View<(Mut<Pos>, Ref<Vel>)> = store.borrow();` がタプルなしでそのまま書ける。
+///
+/// | 役割 | `View::split_view` / `run` 版 | `ViewStore::borrow` / `run` 版（`ViewStore`） |
 /// | :--- | :--- | :--- |
-/// | 取り出す道具 | `ExtractMut` / `ExtractRef` | `FetchMut` / `FetchRef` |
-/// | 場所の型 | `I0`（`Idx<N>` など） | `P0`（`Leaf` / `Step<FIELD_IDX, Tail>`） |
-/// | 申請書 | `SplitAccessSpec`（`usize`配列） | `BorrowAccessSpec<Store>`（`RangeNode`配列） |
+/// | 取り出す道具 | `ExtractMutFromView` / `ExtractRefFromView` / `ExtractView` | `FetchMut` / `FetchRef` / `FetchView` |
+/// | 場所の型 | `I0`（`Idx<N>` / `ViewStep<K, Tail>`） | `P0`（`Leaf` / `Step<FIELD_IDX, Tail>`） |
+/// | 申請書 | `SplitAccessSpec`（`PathAccessNode` 配列） | `BorrowAccessSpec<Store>`（`AccessNode` 配列） |
 ///
 /// **Note**:
-///
 /// ```ignore
 /// let ptr = ::core::ptr::from_mut(store);
 /// self(
 ///     unsafe { ViewMut::from_ptrs(<T0 as FetchMut<Store, P0>>::fetch_mut_ptrs(ptr)) },
-///     unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) }
+///     unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) },
 /// )
 /// ```
-///
-/// もし引数の位置で毎回 `from_mut(store)` を2回呼んでしまうと、2回目の `from_mut(store)` のタイミングで `store: &mut Store` がもう一度使われたとみなされ、1回目に作ったポインタのアクセス権が取り消されて未定義動作になる。
+/// もし引数の位置で毎回 `from_mut(store)` を2回呼んでしまうと、2回目の `from_mut(store)` のタイミングで `store: &mut Store` がもう一度使われたとみなされ、1回目に作ったポインタのアクセス権が取り消されて未定義動作になる。最初に1回だけ `let ptr` に変換してから配ることで健全性を維持している。
 ///
 /// ---
 ///
-/// `fetch_*.rs`
+/// ## `fetch_*.rs`
+///
+/// - `FetchRef` (`*const Store`): `RangeNode::Group(T0::RANGES)` で範囲をネスト（`ViewRef<((A, B), C)>` 対応）
+/// - `FetchMut` (`*mut Store`): 同じく `RangeNode::Group(T0::RANGES)` で範囲をネスト（`ViewMut<((A, B), C)>` 対応）
+/// - `FetchView` (`*mut Store`): `AccessNode::List(T0::ACCESSES)` で `Mut`/`Ref` 混在のツリーをネスト（`View<((Mut<A>, Ref<B>), C)>` 対応）
 ///
 /// `RangeNode::Group` がどう繋がっているか:
-///
-/// 以下のように、`FetchMut` / `FetchRef` のタプル版では、各要素が持っている `RANGES` をそのまま `RangeNode::Group(...)` で包んで並べるだけにしている。
-///
 /// ```ignore
 /// const RANGES: &'static [RangeNode] = &[
 ///     RangeNode::Group(T0::RANGES),
 ///     RangeNode::Group(T1::RANGES),
 /// ];
 /// ```
+/// - `T0` が単体カラム `Pos` なら `Group(&[Span(0, 1)])`
+/// - `T0` がさらにタプル `(Pos, Vel)` なら `Group(&[Group(&[Span(0, 1)]), Group(&[Span(1, 1)])])`
 ///
-/// - もし `T0` が単体カラム `Pos` なら `Group(&[Span(0, 1)])`
-/// - もし `T0` がさらにタプル `(Pos, Vel)` なら `Group(&[Group(&[Span(0, 1)]), Group(&[Span(1, 1)])])`
-///
-/// `Group` で包んで木構造にしてそのまま渡すことで、深くネストしたタプル `ViewMut<((Pos, Vel), Hp)>` でも `store.borrow()` / `store.run()` できるようしている。
+/// `Group` で包んで木構造にしてそのまま渡すことで、深くネストしたタプル `ViewMut<((Pos, Vel), Hp)>` でも `store.borrow()` / `store.run()` できるようになっている。
 ///
 /// ---
 ///
-/// `visit_*.rs` ("visitor" フラグ有効時)
+/// ## `visit_*.rs`（`visitor` フラグ有効時）
 ///
-/// 入れ子のタプル (`MutPair` やネストビュー) も自動で潜る。
+/// 入れ子のタプル（`ViewPair` やネストビュー）も自動で潜る。
 ///
 /// ```ignore
 /// impl<P0: VisitRefPtrs<V>, P1: VisitRefPtrs<V>, V: ?Sized> VisitRefPtrs<V> for (P0, P1)
 /// ```
 ///
-/// `P0: *const ...` ではなく `P0: VisitRefPtrs<V>` (再帰的) になっているため、以下のどれに対しても深さ優先 (左から順番) ですべての末端ポインタを自動走査する。
-/// - フラットなタプル `(*const A, *const B)`
+/// `P0: *const ...` ではなく `P0: VisitRefPtrs<V>`（再帰的）になっているため、以下のどれに対しても深さ優先（左から順番）ですべての末端ポインタを自動走査する。
+/// - フラットなタプル `(*const A, *const B)` や混在タプル `(*mut A, *const B)`
 /// - 入れ子のタプル `((*const A, *const B), *const C)`
 /// - 空タプルを含む `(*const A, ())`
 ///
 /// `try_visit_*` の方では、`P0` で `Break(b)` が返ってきた瞬間に `P1` 以降を一切実行せずに即 `return` している。
-///
-/// `?` 演算子と同じ動作だが、自動生成コードのためトレイト解決を省いて明示的に `if let` で展開している。
+/// `?` 演算子と同じ動作だが、自動生成コードのため `Try` トレイト解決を省いて明示的に `if let ControlFlow::Break(b)` で展開している。
 pub mod generated;
 
 extern crate self as michiu_view;
@@ -835,7 +842,7 @@ use std::{fmt, marker::PhantomData};
 /// 長いライフタイムの `ViewRef<'long, T>` を、
 /// 短いライフタイムの `ViewRef<'short, T>` が欲しい場所にそのまま渡せる（普通の `&'a T` と同じ）
 ///
-///` ViewRef<'a, (A, B, C)>` ＝ 実質 `(&'a A, &'a B, &'a C)` のこと
+/// `ViewRef<'a, (A, B, C)>` ＝ 実質 `(&'a A, &'a B, &'a C)` のこと
 pub struct ViewRef<'a, T: RefTarget> {
     pub(crate) ptrs: T::ConstPtrs,
     // あたかも `&'a T` を実際に持っているかのように扱う。
