@@ -65,7 +65,9 @@ pub const fn assert_unique_positions(positions: &[usize]) {
         let mut j = i + 1;
         while j < positions.len() {
             if positions[i] == positions[j] {
-                panic!("Duplicate mutable borrow detected in narrow operation!");
+                panic!(
+                    "Duplicate mutable borrow detected in ViewMut::narrow() / into_narrow(): the same element cannot be borrowed mutably twice."
+                );
             }
             j += 1;
         }

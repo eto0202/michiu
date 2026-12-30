@@ -1,27 +1,32 @@
-// 宣言マクロには変数を +1 するような計算機能は無いため、足し算の式そのものをトークン列として継ぎ足していく。
+// ============================================================================
+// Store 構築用宣言マクロ（impl_view_store! / view_store!）
 //
-// ```
+// 宣言マクロには変数を +1 するような計算機能は無いため、足し算の式そのものをトークン列として蓄積していく。
+//
+// ```ignore
 // step: [0usize],
 // offset: [0usize],
 // ```
 //
-// と初期状態を用意して、フィールドを1つ読むたびに後ろに + ... をくっつけていく。
-//
+// と初期状態を用意し、フィールドを1つ読むたびに後ろへ `+ ...` を継ぎ足す。
 // - 通常カラムを読んだら `offset` に `+ 1usize` を継ぎ足す
-// - サブStore（sub）を読んだら `step` に `+ 1usize`、`offset` に `+ <SubTy as ViewStore>::SLOT_COUNT` を継ぎ足す
+// - サブ Store（sub）を読んだら `step` に `+ 1usize`、`offset` に `+ <SubTy as ViewStore>::SLOT_COUNT` を継ぎ足す
+//   （通常カラムは `Leaf`、サブ Store 配下は `Step<N, Tail>` となり型が衝突しないため、`step` はサブ Store 専用連番でよい）
 //
-// 最終的に、`BIT_OFFSET` は以下のようになる。
+// 最終的に `BIT_OFFSET` は以下のような定数式になる。
 //
-// ```
+// ```ignore
 // const BIT_OFFSET: usize = 0usize + 1usize + <PhysicsStore as ViewStore>::SLOT_COUNT + 1usize;
 // ```
 //
-// `Step<{ $($step)* }, Tail>` のように囲んでいるのも Const Generics の引数に計算式をそのまま突っ込むため。
-//
-// 通常カラムはパスが Leaf、サブ Store の奥は Step<N, Tail> になっており、そもそもパス型の構造が衝突しないため、
-// Step の番号はサブ Store 同士を区別する連番（sub のときだけ + 1usize）だけで十分。
-//
-/// 既存のStore構造体に `ViewStore` / `BorrowStoreCol` / `impl_view_target!` を実装するマクロ。
+// `Step<{ $($step)* }, Tail>` のように波括弧で囲むことで、Const Generics 引数に計算式をそのまま渡している。
+// ============================================================================
+
+/// 既存の Store 構造体に [`ViewStore`](crate::store::ViewStore) / [`BorrowStoreCol`](crate::store::BorrowStoreCol) /
+/// ターゲットトレイト群（[`impl_view_target!`](crate::impl_view_target) 相当）を一括実装するマクロ。
+///
+/// フィールド数が非常に多い Store（目安 50〜60 フィールド超）ではマクロの再帰制限に達する場合があるため、
+/// その場合は proc-macro 版の [`#[derive(ViewStore)]`](crate::ViewStore) の利用を推奨。
 #[macro_export]
 macro_rules! impl_view_store {
     (
@@ -206,7 +211,7 @@ macro_rules! impl_view_store {
 //   - : new Positions(Vec<Pos>) のように親スコープの型 Pos を参照してもモジュール境界で名前解決が壊れないよう、#[allow(unused_imports)] use super::*; を自動挿入
 // 6. 末尾カンマの吸収
 
-/// View Store トレイト実装を一括生成するマクロ
+/// NewType 生成（`view_cols!`）・Store 構造体定義・`impl_view_store!` を一括生成する統合マクロ。
 ///
 /// # Examples
 ///
@@ -224,43 +229,39 @@ macro_rules! impl_view_store {
 /// }
 /// ```
 ///
-/// ## フィールド: 通常 / `sub` / `opaque`:
+/// ## フィールド種別: 通常 / `sub` / `opaque`
 ///
-/// 1: 通常カラム (`hp: Healths`)
-///   - `BorrowStoreCol<Healths, Leaf>` を実装
-///   - 自分の位置 (`offset`) に 幅 1 (`BIT_LEN = 1`) の区間を確保
-///   - ポインタ取得には `::core::ptr::addr_of_mut!((*store).$fname)` (`=&raw mut` と同等) を使い、
-///     途中に `&mut` 参照を作らない
+/// 1. 通常カラム (`hp: Healths`)
+///    - `BorrowStoreCol<Healths, Leaf>` を実装。
+///    - 自分の位置 (`offset`) に幅 1 (`BIT_LEN = 1`) の区間を確保。
+///    - ポインタ取得には `addr_of_mut!((*store).$fname)` / `addr_of!((*store).$fname)` を使い、
+///      途中に `&mut` / `&` 参照を作らない。
 ///
-/// 2: サブStore (`physics: sub PhysicsStore`)
-///   - `BorrowStoreCol<Col, Step<N, Tail>>` を実装し、探索を下位の `PhysicsStore` にバケツリレー
-///   - `PhysicsStore` 自身も終端で `BorrowStoreCol<PhysicsStore, Leaf>` (幅 = `SLOT_COUNT`) を実装しているため、親の `WorldStore` からは自動的に:
-///     - `WorldStore` から `PhysicsStore` 丸ごとを借りることもできる
-///       (`Path = Step<0, Leaf>`、区間 `[offset, offset + SLOT_COUNT)`)
-///     - `PhysicsStore` の中身のカラムをピンポイントで借りることもできる
-///       (`Path = Step<0, Leaf>` や `Step<0, Step<0, Leaf>>`)
-///     - 両方同時に借りようとすると、区間が被っているのをコンパイル時に検知してコンパイルエラー
+/// 2. サブ Store (`physics: sub PhysicsStore`)
+///    - `BorrowStoreCol<Col, Step<N, Tail>>` を実装し、探索を下位の `PhysicsStore` にバケツリレーする。
+///    - `PhysicsStore` 自身も終端で `BorrowStoreCol<PhysicsStore, Leaf>`（幅 = `SLOT_COUNT`）を実装しているため、
+///      親の `WorldStore` からは以下の両方が可能になり、かつ両者の同時借用は区間重複としてコンパイルエラーになる：
+///      - `PhysicsStore` 丸ごとの借用（`Col = PhysicsStore`, `Path = Step<0, Leaf>`, 区間 `[offset, offset + SLOT_COUNT)`）
+///      - `PhysicsStore` 内の直下カラムの借用（`Col = Pos`, `Path = Step<0, Leaf>` — 第1型パラメータ `Col` が異なるため衝突しない）
+///      - さらに深い階層なら `Step<0, Step<0, Leaf>>`
 ///
-/// 3: 不透明フィールド (`cache: opaque HashMap<...>`)
-///   - 個別の `run` / `borrow` には一切公開しないフィールド用 (`step` も `offset` も増やさない)
-///   - もしフィールド全部が `opaque` の Store だった場合、合計 SUM が 0 になってしまうが、終端で `if SUM == 0 { 1 } else { SUM }` として幅を最低 1 確保しているため、空の Store なのに幅 0 で衝突判定をすり抜けるという抜け道は塞いでいる。
+/// 3. 不透明フィールド (`cache: opaque HashMap<...>`)
+///    - 個別の `run` / `borrow` には一切公開しないフィールド用（`step` も `offset` も増やさない）。
+///    - もし全フィールドが `opaque` の Store だった場合でも、終端で `if SUM == 0 { 1 } else { SUM }` として
+///      幅を最低 1 確保しているため、幅 0 により衝突判定をすり抜ける抜け道を塞いでいる。
 ///
-/// ## 流れ:
+/// ## 展開の流れ
 ///
-/// 1: `view_cols!` で `: new ...` の NewType を一括生成 (`in mod cols` を付ければ専用モジュールに隔離)
+/// 1. `view_cols!` で `: new ...` の NewType を一括生成（`in mod cols` を付ければ専用モジュールに隔離＋ `use super::*;`）
+/// 2. `struct $Store` の本体を生成
+/// 3. `impl_view_store!` を呼び出してコアトレイトを実装
 ///
-/// 2: `struct $Store` の本体を生成
-///
-/// 3: `impl_view_store!` を呼び出してコアトレイトを実装
-///
-/// ## **Note**:
-///
-/// `: new NewTy(...)` のフィールドに `#[derive(Default)]` や `/// ドキュメント` を書いた場合、
-/// それは構造体のフィールド側ではなく、生成される `NewType` (cols::NewTy) 側につく。
-///
-/// また、`impl_view_store!` の通常カラムは型だけをキーに `Leaf` で登録するため、
-/// 同じ Store の直下に同じ型 (たとえば `a: Vec<f32>, b: Vec<f32>`) を並べることはできない。
-/// そのために `: new` で別々の NewType を作る。
+/// ## Note
+/// - `: new NewTy(...)` のフィールドに `#[derive(Default)]` や `/// ドキュメント` を書いた場合、
+///   構造体のフィールド側ではなく生成される `NewType`（`cols::NewTy` 等）側に付与される。
+/// - `impl_view_store!` の通常カラムは型だけをキーに `Leaf` で登録するため、
+///   同じ Store の直下に同じ型（例: `a: Vec<f32>, b: Vec<f32>`）を並べることはできない。
+///   その場合は `: new` で別々の NewType を作るか `opaque` にする。
 #[macro_export]
 macro_rules! view_store {
     // エントリ1: `in mod <cols_mod>` あり（生成した NewType を専用モジュールに隔離）

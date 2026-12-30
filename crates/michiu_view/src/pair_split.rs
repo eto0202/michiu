@@ -48,10 +48,16 @@ use crate::__private::{
 //
 // ============================================================================
 
-/// 2つの `ViewTarget` を結合する唯一のペア型。
+/// 2つの `ViewTarget` を結合する統一ペアノード型（`with_*` チェーンおよび `ViewGroupExt` 用）。
 ///
-/// `L` が `ViewStep<0, Tail>`、`R` が `ViewStep<1, Tail>` になるため、
-/// 何段ネストしても位置パスが衝突せず、`Ref` 側から `Mut` を抜くことも型レベルで禁止される。
+/// 素の2要素タプル `(L, R)` ではなく専用型として切り出すことで、ユーザー定義のタプル型と
+/// 意味的・エラー表示上で明確に分離し、余計な `Deref` / `From` 等が生えるのを防いでいる。
+///
+/// - 左の枝 `L` は [`ViewStep<0, Tail>`]、右の枝 `R` は [`ViewStep<1, Tail>`] に解決されるため、
+///   3個以上の連結で左結合の二分木 `ViewPair<ViewPair<A, B>, C>` になっても位置パスが衝突しない。
+/// - `HasViewMutCol` は `L` / `R` が `HasViewMutCol` を実装するときのみ実装されるため、
+///   `Ref<T>` 側から可変ビューを抜くことは型レベルで禁止される。
+/// - `PhantomData<(L, R)>` により、`L` と `R` の `Send` / `Sync` 条件がそのまま自動合成される。
 #[doc(hidden)]
 pub struct ViewPair<L, R>(PhantomData<(L, R)>);
 
@@ -123,13 +129,36 @@ where
     }
 }
 
-/// 複数の `ViewMut` / `ViewRef` / `View` タプル（2〜6個・順不同）に対する統合 `.split_view()` / `.run()` トレイト
+/// 複数の [`ViewMut`](crate::ViewMut) / [`ViewRef`](crate::ViewRef) / [`View`](crate::mixed_view::View) タプル
+/// （2〜6個・順不同、`args-2`/`args-4`/`args-6` feature 依存）に対する統合 `.split_view()` / `.run()` トレイト。
+///
+/// 異なる Store や場所から取得した複数ビューを消費せずに束ねて再配分できる。
+/// タプル内では可変性・所有権維持のため以下のように渡す：
+/// - `ViewMut` / `View`: `&mut view_mut` / `&mut view`（借用ロックし、終了後も再利用可能）
+/// - `ViewRef`: `view_ref`（`Copy` のため値渡し）
+///
+/// 内部では左結合の [`ViewPair`] 木へ畳み込まれ、[`AssertSplitValid`](crate::split::AssertSplitValid) による
+/// コンパイル時競合チェックを通過した上で切り出される。
+///
+/// # Examples
+///
+/// ```ignore
+/// (&mut view_mut_1, view_ref_2, &mut view_3).run(
+///     |mut p: ViewMut<Positions>, c: ViewRef<Config>, h: ViewMut<Healths>| {
+///         // 処理
+///     },
+/// );
+///
+/// let (p, c): (ViewMut<Positions>, ViewRef<Config>) = (&mut view_mut_1, view_ref_2).split_view();
+/// ```
 pub trait ViewGroupExt<'out, Src: ViewTarget> {
+    /// タプルで束ねた複数ビューを、別の `ViewMut` / `ViewRef` / `View` 群へ安全に分割・再配分する。
     #[must_use]
     fn split_view<Out, Indices>(self) -> Out
     where
         Out: ViewSplitOutput<'out, Src, Indices>;
 
+    /// タプルで束ねた複数ビューからサブビュー群を切り出し、クロージャまたは関数 `f` を実行する。
     fn run<F, Marker, Indices, Out>(self, f: F) -> Out
     where
         F: ViewTask<Src, Marker, Indices, Out>;

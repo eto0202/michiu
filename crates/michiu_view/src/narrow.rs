@@ -3,6 +3,9 @@ use crate::__private::{AssertUnique, FieldIdxList, MutTarget, RefTarget, ViewMut
 // ============================================================================
 // 要素抽出・サブビュー構築トレイト
 //
+// `View`（`Mut<T>`/`Ref<T>` 混在・ネスト階層貫通）向けのパス抽出は
+// `mixed_view.rs`（`HasView*Col` / `Extract*FromView` / `ExtractView`）が担当。
+//
 // - `HasColRef<Col, Idx>` / `HasColMut<Col, Idx>`:1要素を取り出す
 //   - 主語 (Self) = 親 (タプル全体)
 //   - 意味: 親 Self は、Idx 番目にカラム Col を持っている
@@ -22,6 +25,11 @@ use crate::__private::{AssertUnique, FieldIdxList, MutTarget, RefTarget, ViewMut
 // 1個だけ抜く（親側: N 個）と、抜いたものを束ねる（子側: M 個）に分解することで、実装量を O(N + M) に圧縮する。
 //
 // HasColRef / HasColMut の Idx はコヒーレンス回避用。
+//
+// `HasColRef<Col, Idx>` の第2型パラメータに `Idx<0>`, `Idx<1>`, ... を入れることで、
+// `(Pos, Pos)` のように同じ型が並ぶタプルでもトレイト実装自体が衝突しないようにしている。
+// 実際に `(Pos, Pos)` から `Pos` を抜こうとすると候補が複数見つかって曖昧エラーとなり弾かれる。
+//
 // ```
 // // これはコンパイルエラー。
 // // T0 と T1 が同じ型の可能性がある。
@@ -38,6 +46,11 @@ use crate::__private::{AssertUnique, FieldIdxList, MutTarget, RefTarget, ViewMut
 //
 // もし親が (Pos, Pos) なのに narrow::<Pos, _>() を呼ぶと、
 // コンパイラは HasColRef<Pos, I0> に対して I0 = Idx<0> と I0 = Idx<1> の 2つの候補を見つけて一意に決められずコンパイルエラーで弾いてくれる。
+//
+// コンパイラの推論イメージ (`view.narrow::<(Hp, Pos), _>()`):
+// 1. 親は `(Pos, Vel, Hp)`、欲しい Sub は `(Hp, Pos)`
+// 2. `Hp` は 2番目 `Idx<2>`、`Pos` は 0番目 `Idx<0>`
+// 3. `Indices` は `(Idx<2>, Idx<0>)` に決定し、`AssertUnique::<Indices>::OK` で重複検証
 // ============================================================================
 
 /// 親ターゲット `Self` のポインタ群の `Idx` 番目から、カラム `Col` のポインタを取り出す
@@ -47,6 +60,7 @@ pub trait HasColRef<Col: RefTarget, Idx>: RefTarget {
     unsafe fn get_ref_ptrs(ptrs: Self::ConstPtrs) -> Col::ConstPtrs;
 }
 
+/// 親ターゲット `Self` のポインタ群の `Idx` 番目から、カラム `Col` の可変ポインタを取り出す。
 pub trait HasColMut<Col: MutTarget, Idx>: MutTarget + HasColRef<Col, Idx> {
     /// # Safety
     /// 渡された `ptrs` が有効であること。
@@ -96,7 +110,8 @@ impl<From: MutTarget> ExtractMut<From, ()> for () {
 impl<'a, T: RefTarget> ViewRef<'a, T> {
     /// 親 [`ViewRef`] から、必要な部分だけの `ViewRef` を切り出す（元の寿命 `'a` を維持）。
     ///
-    /// `ViewRef` は `Copy` なので消費しても元の変数が消えない。返り値も元の長いライフタイム `'a` を維持するため、重複チェックは不要で同じ要素の複数取得も許可される。
+    /// `ViewRef` は `Copy` であり読み取り専用のため、消費しても元の変数は消えず、
+    /// 同じ要素を複数回抜き出しても安全にコンパイルが通る。
     #[inline(always)]
     #[must_use]
     pub fn narrow<Sub, Indices>(self) -> ViewRef<'a, Sub>
@@ -112,12 +127,13 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
 // ============================================================================
 
 impl<'a, T: MutTarget> ViewMut<'a, T> {
-    /// 消費すると親の残りの要素が使えなくなるため、親 [`ViewMut`] から必要な部分だけの `ViewMut` を一時的に切り出す。
-    /// 同じ要素を2回指定するとコンパイルエラーになる。
+    /// 親 [`ViewMut`] を消費せず、必要な部分だけの `ViewMut` を一時的に切り出す。
     ///
-    /// `narrow` vs `into_narrow`
-    /// - `narrow(&mut self)`: `self` を消費せず一時的に貸し出す (戻り値の寿命は短い `'_`) 。使い終わったら元の `self` がまた使える
-    /// - `into_narrow(self)`: 元の `self` を消費して消滅させる代わりに、元の長いライフタイム `'a` のまま分割して返せる
+    /// 同じ要素を2回指定すると [`AssertUnique`] のコンパイル時チェックによりエラーになる。
+    ///
+    /// # `narrow` vs `into_narrow`
+    /// - `narrow(&mut self)`: `self` を消費せず一時的に貸し出す（戻り値の寿命は短い `'_`）。使い終わったら元の `self` がまた使える
+    /// - `into_narrow(self)`: 元の `self` を消費して消滅させる代わりに、元の長いライフタイム `'a` のまま切り出して返せる
     #[inline(always)]
     #[must_use]
     pub fn narrow<Sub, Indices>(&mut self) -> ViewMut<'_, Sub>
@@ -132,6 +148,9 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
         unsafe { ViewMut::from_ptrs(Sub::extract_mut_ptrs(self.ptrs)) }
     }
 
+    /// 親 [`ViewMut`] を消費して、元の長いライフタイム `'a` を維持したまま必要な部分だけを切り出す。
+    ///
+    /// 同じ要素を2回指定すると [`AssertUnique`] のコンパイル時チェックによりエラーになる。
     #[inline(always)]
     #[must_use]
     pub fn into_narrow<Sub, Indices>(self) -> ViewMut<'a, Sub>
@@ -143,10 +162,9 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
         unsafe { ViewMut::from_ptrs(Sub::extract_mut_ptrs(self.ptrs)) }
     }
 
-    /// 親 [`ViewMut`] から、必要な部分だけの読み取り専用 `ViewRef` を一時的に切り出す。
+    /// 親 [`ViewMut`] から、必要な部分だけの読み取り専用 [`ViewRef`] を一時的に切り出す。
     ///
-    /// `&self` なので、同じ要素を2回指定しても安全。重複チェックも走らない。
-    /// 返り値の `ViewRef<'_, Sub>` が生きている間は元の `ViewMut` を可変操作できない。
+    /// 読み取り専用のため同じ要素を複数回抜き出しても安全であり、戻り値が生きている間は元の `ViewMut` は操作できない。
     #[inline(always)]
     #[must_use]
     pub fn narrow_ref<Sub, Indices>(&self) -> ViewRef<'_, Sub>

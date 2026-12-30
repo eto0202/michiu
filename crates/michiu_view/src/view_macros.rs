@@ -1,39 +1,29 @@
-/// 既存の型（NewTypeや丸ごと借用したいサブStore等）に、
-/// `ViewRef` / `ViewMut` / `narrow` / `Fetch` に必要なコアトレイトを一括実装するマクロ。
+/// 既存の型（NewType や丸ごと借用したいサブ Store 等）に、
+/// `ViewRef` / `ViewMut` / `View` / `narrow` / `Fetch` に必要なコアトレイトを一括実装するマクロ。
 ///
 /// 実装内容:
 ///
 /// 1: `RefTarget` / `MutTarget`
-///
-/// `ConstPtrs = *const $Ty`, `MutPtrs = *mut $Ty` に設定。
+/// - `ConstPtrs = *const $Ty`, `MutPtrs = *mut $Ty` に設定。
 ///
 /// 2: `From<&'a $Ty>` / `From<&'a mut $Ty>`
-///
-/// 普通の参照 `&pos` から `ViewRef::from(&pos)` でビューを作れるようにする。
+/// - 普通の参照 `&pos` から `ViewRef::from(&pos)` でビューを作れるようにする。
 ///
 /// 3: 自分自身に対する `HasColRef<$Ty, Idx<0>>` / `HasColMut<$Ty, Idx<0>>`
-///
-/// 単体の `ViewMut<Pos>` でも、
-/// タプルのときと同じように `.narrow::<Pos, _>()` や `.run(|p: ViewMut<Pos>| ...)` が動くようにするため。
-///
-/// 自分自身を長さ1のビューの0番目とみなす。
+/// - 単体の `ViewMut<Pos>` でも、タプルのときと同じように `.narrow::<Pos, _>()` や
+///   `.run(|p: ViewMut<Pos>| ...)` が動くようにするため、自分自身を長さ 1 のビューの 0 番目とみなす。
 ///
 /// 4: 単体用の `ExtractRef<From, I>` / `ExtractMut<From, I>`
-///
-/// 親 `From` が `$Ty` を位置 `I` に持っていれば、単体 `$Ty` として切り出せるようになる。
+/// - 親 `From`（タプル等）が `$Ty` を位置 `I` に持っていれば、単体 `$Ty` として切り出せるようになる。
 ///
 /// 5: `FetchRef<Store, Path>` / `FetchMut<Store, Path>`
+/// - `Store` の中の `Path` の位置にある `$Ty` について、
+///   `BIT_OFFSET` と `BIT_LEN` から `RangeNode::Span(offset, len)` を作り、
+///   `col_const_ptr` / `col_ptr` でポインタを取り出す実装。
+/// - サブ Store 自身にも `impl_view_target!` を当てれば、サブ Store 丸ごとも 1 つの `Span` として安全に借りられる。
 ///
-/// `Store` の中の `Path` の位置にある `$Ty` について、
-/// `BIT_OFFSET` と `BIT_LEN` から `RangeNode::Span(offset, len)` を作り、ポインタ `col_ptr` で引っ張ってくる実装。
-///
-/// 6: `ExtractRefFromView` / `ExtractMutFromView`
-///
-/// 単体カラムを新しい View<'a, T> から引き抜く。
-///
-/// ---
-///
-/// サブStore自身にも `impl_view_target!` を当てれば、サブStore丸ごとも 1つの `Span` として安全に借りられる。
+/// 6: `ExtractRefFromView<From, I>` / `ExtractMutFromView<From, I>`
+/// - 複合ビュー `View`（タプル・`ViewPair` 含む）から単体 `$Ty` を引き抜けるようにする。
 #[macro_export]
 macro_rules! impl_view_target {
     ($($Ty:ty),* $(,)?) => {
@@ -161,7 +151,7 @@ macro_rules! impl_view_target {
     };
 }
 
-/// NewType定義、干渉しない最小限のトレイト、Viewコアトレイト実装を一括生成するマクロ
+/// NewType 定義、干渉しない最小限のトレイト、View コアトレイト実装を一括生成するマクロ。
 ///
 /// # Examples
 ///
@@ -174,17 +164,15 @@ macro_rules! impl_view_target {
 /// ```
 ///
 /// 実装内容:
-///
-/// 1: `Deref` / `DerefMut`
-///
-/// 2: `From<Inner>`
-///
-/// 3: [`impl_view_target!($Ty)`](crate::impl_view_target)
+/// 1. `Deref` / `DerefMut`
+/// 2. `From<Inner>`
+/// 3. [`impl_view_target!($Ty)`](crate::impl_view_target)
 #[macro_export]
 macro_rules! view_cols {
     () => {};
 
-    // 内部フィールドの可視性を省略した場合（構造体と同じ $vis を使う）
+    // 内部フィールドの可視性を省略した場合（構造体と同じ $vis を使う）。
+        // `:vis` は空にもマッチするため、このアームを先に置いて可視性省略時に優先させる。
     (
         $(#[$meta:meta])*
         $vis:vis $Ty:ident ( $Inner:ty ) ;
@@ -239,6 +227,14 @@ macro_rules! view_cols {
     };
 }
 
+/// Store 参照から単体カラム（またはタプル）を [`ViewRef`](crate::ViewRef) として取得するマクロ。
+///
+/// 完全修飾構文のため、第1引数には `store: &Store` のように参照を渡す。
+///
+/// # Examples
+/// ```ignore
+/// let r = borrow_ref!(&cx, (Positions, Velocities));
+/// ```
 #[macro_export]
 macro_rules! borrow_ref {
     ($store:expr, $T:ty) => {
@@ -246,6 +242,15 @@ macro_rules! borrow_ref {
     };
 }
 
+/// Store 可変参照から単体カラム（またはタプル）を [`ViewMut`](crate::ViewMut) として取得するマクロ。
+///
+/// 競合するカラムや親子 Store の重複がある場合はコンパイルエラーになる。
+/// 完全修飾構文のため、第1引数には `store: &mut Store` のように可変参照を渡す。
+///
+/// # Examples
+/// ```ignore
+/// let mut m = borrow_mut!(&mut cx, (Positions, Velocities));
+/// ```
 #[macro_export]
 macro_rules! borrow_mut {
     ($store:expr, $T:ty) => {
@@ -262,6 +267,10 @@ macro_rules! borrow_mut {
 // 一時値 ViewRef がセミコロンの前に破棄されても、取り出された参照 &'a Map は &cx が生きている限り問題なく使い続けらる。
 // ============================================================================
 
+/// `borrow_ref!` 後に即座に `.unpack()` し、中身の `&T`（または参照タプル）を直接取り出すマクロ。
+///
+/// `ViewRef` の一時値を作らず Store 参照のライフタイムをそのまま引き継げるため、
+/// `let val = refs!(&cx, Map).get(k);` のように要素参照を外へ持ち出したい場合に便利。
 #[macro_export]
 macro_rules! refs {
     ($store:expr, $T:ty) => {
@@ -269,6 +278,10 @@ macro_rules! refs {
     };
 }
 
+/// `borrow_mut!` 後に即座に `.unpack()` し、中身の `&mut T`（または可変参照タプル）を直接取り出すマクロ。
+///
+/// `let (a, b) = muts!(&mut cx, (A, B));` のように `.unpack()` を省略しつつ、
+/// 元の `&mut store` のライフタイムで要素参照を直接受け取れる。
 #[macro_export]
 macro_rules! muts {
     ($store:expr, $T:ty) => {
