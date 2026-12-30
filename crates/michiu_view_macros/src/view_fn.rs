@@ -9,6 +9,11 @@ use syn::{
     parse::Parser,
 };
 
+// ユーザーが fn update(mut view: ViewMut<(Positions, Velocities)>) と書いたとき、
+// そのままシグネチャに mut を残すと、先頭で即 .unpack() されてシャドーイングされるため、
+// コンパイラが unused_mut 警告を出してしまう。
+// 
+// そこで引数側の mut を外し、シャドーイング側（local_view.rs）で #[allow(unused_mut)] let mut view = ... に付け替えることで警告を抑止する。
 pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     let aliases = parse_aliases(attr)?;
     let root = crate::private_root();
@@ -26,7 +31,7 @@ pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
         let Pat::Ident(pat_ident) = pat_type.pat.as_mut() else {
             return Err(Error::new_spanned(
                 &pat_type.pat,
-                "`#[dod_fn]` requires a simple identifier pattern for View arguments.",
+                "`#[view_fn]` requires a simple identifier pattern for View arguments.",
             ));
         };
 
@@ -70,7 +75,7 @@ fn parse_aliases(attr: TokenStream) -> Result<HashMap<String, Ident>> {
             }
             Ok(())
         } else {
-            Err(meta.error("unknown attribute in `#[dod_fn]`; expected `alias(...)`"))
+            Err(meta.error("unknown attribute in `#[view_fn]`; expected `alias(...)`"))
         }
     });
 

@@ -279,6 +279,19 @@ pub fn register_unique_field(
     Ok(())
 }
 
+// Leaf（単体）や (T,)（1要素タプル）のときは構造体でラップせず、let view = source.unpack(); として直接 &T / &mut T に展開。
+//
+// 中身がすべて不変参照のときは構造体自体に Copy を付け、as_view(&self) や narrow(&self) も消費なし・元の寿命 '__view のまま呼べるように分岐する。
+//
+// 一度 .unpack() してバラバラの参照フィールドにしてしまった後でも、__LocalViewStruct のメソッドはその場で各フィールドの参照（self.positions, self.velocities）から生ポインタタプルを再組み立てする。
+//
+// - view.positions と view.velocities を同時に触るとき
+//   - 通常の Rust 構造体のフィールドとして保持しているため、コンパイラのフィールド単位の分割借用がそのまま可能。
+//
+// - view.run(...) や view.narrow(...) を呼ぶとき
+//  - メソッドが &mut self（または &self）を取るため、
+//    どこかのフィールドを借用している最中なら借用チェッカーが自動で止めてくれる。
+//    何も借りていない状態なら構造体全体がロックされた上で、互いに素なフィールド群から安全にポインタを再生成してサブビューを作る。
 /// 既にスコープに存在するビュー変数 `source_expr` を `target_ident` へ展開（シャドーイング）する文を生成する。
 #[allow(clippy::unreachable)]
 pub fn gen_unpack_binding_stmt(
@@ -620,6 +633,18 @@ fn gen_local_methods(
                     unsafe { #root::ViewMut::from_ptrs(Sub::extract_mut_from_view(ptrs)) }
                 }
 
+                // View<'_, (Mut<Pos>, Ref<Vel>)> が展開された __LocalViewStruct では、
+                // pos フィールドの型は &'__view mut Pos
+                //
+                // narrow_ref(&self) は &self（不変参照） で呼びたいため、self.pos から取り出せるのは &Pos（*const Pos）だけで、*mut Pos は作れない。
+                //
+                // そこで、
+                //
+                // 1. すべてのリーフを from_ref で *const にした式 #const_ptrs_expr を作る。
+                // 2. 同時に、型の方もすべて #root::Ref<#ty> に差し替えた擬似ターゲット型 #all_ref_ty（(Ref<Pos>, Ref<Vel>)）を生成して ExtractRefFromView<#all_ref_ty, Indices> を呼ぶ。
+                //
+                // これによって、&mut フィールドを含む構造体からでも、
+                // &self のまま型安全かつサウンドに ViewRef を切り出せる。
                 #[inline(always)]
                 pub fn narrow_ref<Sub, Indices>(&self) -> #root::ViewRef<'_, Sub>
                 where

@@ -116,11 +116,14 @@
 //!   - `#[view(opaque)]`: 個別借用対象外（Store 丸ごと借用時のみアクセス。スロット消費 0、最小合計 1 保証）
 //! - [`impl_view_store!`] / [`view_store!`]: 宣言マクロ版の Store 構築（`in mod cols` による NewType 一貫生成対応）
 //!
-//! ### 3. 関数内展開
-//! - [`#[view_fn]`](crate::view_fn): 引数シグネチャ（`ViewMut` / `ViewRef`）は保ったまま、関数先頭にローカル構造体を展開
-//!   - タプル引数: `target.field_name` で通常のフィールド分割借用が可能（`as_view` / `narrow` / `split_view` / `run` / `with_ref` / `visit` も実装）
-//!   - 単体引数: 自動的に `unpack()` され直接アクセス可能
+//! ### 3. 関数内・ローカル展開（proc-macro）
+//! - [`#[view_fn]`](crate::view_fn): 引数シグネチャ（`ViewMut` / `ViewRef` / `View`）は保ったまま、関数先頭にローカル構造体を展開
+//!   - タプル引数: `target.field_name` で通常のフィールド分割借用が可能（`as_view` / `narrow` / `split_view` / `run` / `with_*` / `visit` 等も実装）
+//!   - 単体・1要素タプル引数: 自動的に `unpack()` され直接 `&T` / `&mut T` としてアクセス可能
 //!   - `#[view_fn(alias(mod_a::Dirty = a_dirty, ...))]`: 同名型衝突時の別名指定
+//! - [`view_borrow!`](crate::view_borrow): Store から `borrow` / `borrow_ref` しつつ即座にローカル構造体（単体は直接参照）へ展開（`as alias` 対応）
+//! - [`view_split!`](crate::view_split): 既存ビューや `ViewGroupExt` タプルを `split_view` しつつ即座にローカル構造体へ展開
+//! - [`view_struct!`](crate::view_struct): 既存の `ViewMut` / `ViewRef` / `View` 変数をその場でローカル構造体へシャドーイング展開（クロージャ内等に有用）
 //!
 //! ---
 //!
@@ -565,7 +568,7 @@
 //!
 //! ### 5. 分割・実行：`split_view` / `into_split_view` / `run`
 //! 1つのビューを、ここは `Mut`、ここは `Ref`、ここは `View`と再配分する。
-//! 
+//!
 //! ```text
 //! [1. 要求マーカー] TagMut / TagRef / TagView（どれを要求しているかの印）
 //! [2. 道順マーカー] ViewPathList（ViewStep の集まり / 中身は PathTree）
@@ -576,10 +579,10 @@
 //!      ↓
 //! [5. 検査装置]   AssertSplitValid<Spec>
 //! ```
-//! 
+//!
 //! ### 6. 合体：`ViewGroupExt` / `with_ref` / `with_mut` / `with_view`
 //! 別々の場所から来たビューを束ねて、5の仕組みに流し込むための前処理。
-//! 
+//!
 //! ```text
 //! [1. 入口]       ViewGroupExt（2〜6個のタプル） / with_*（値チェーン）
 //!      ↓
@@ -589,26 +592,26 @@
 //!      ↓
 //! [4. 合流]       5の SplitAccessSpec -> AssertSplitValid へ
 //! ```
-//! 
+//!
 //! ### 7. 一括走査：`visit` / `try_visit` / `visit_mut` / `try_visit_mut`
 //! （`visitor` feature 有効時）
-//! 
+//!
 //! ```text
 //! [ユーザーが実装] ViewRefVisitor / ViewMutVisitor / TryViewRefVisitor / TryViewMutVisitor
 //!      ↓
 //! [裏で再帰実行]   VisitRefPtrs / VisitMutPtrs
 //!               （Orphan Rule 回避のため、元の型ではなく *const T / *mut T とタプルに実装）
 //! ```
-//! 
+//!
 //! ### 各種トレイトとマーカー型
-//! 
+//!
 //! | 役割 | Store から抜くとき（番地・区間） | View から切るとき（枝の道順） |
 //! | :--- | :--- | :--- |
 //! | 住所・位置 | `RangeNode` (`BIT_OFFSET`) | `PathTree` / `Idx` / `ViewStep` |
 //! | アクセス一覧データ | `AccessNode` | `PathAccessNode` |
 //! | 申請書トレイト | `BorrowAccessSpec` / `BorrowMutSpec` | `ViewNarrowAccess` / `SplitAccessSpec` |
 //! | 検査装置 (`const OK`) | `AssertNoConflict` | `AssertViewNarrow` / `AssertViewNarrowValid` / `AssertSplitValid` |
-//! 
+//!
 //! 1. **`*Target`**: ビューの中に入れる資格。
 //! 2. **`Idx` / `ViewStep` / `Tag*`**: コンパイラが `_` に自動推論する場所と種類のマーカー（基本、手で書かなくてOK）。
 //! 3. **`*Spec` / `*Access`**: 誰を `Mut` で誰を `Ref` で借りるかの申請書。

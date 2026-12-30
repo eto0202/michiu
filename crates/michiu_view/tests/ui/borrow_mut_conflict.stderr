@@ -1,4 +1,4 @@
-error[E0080]: evaluation panicked: Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and immutably.
+error[E0080]: evaluation panicked: Conflicting borrow detected in `run() / borrow() / borrow_mut()` ! A field or sub-store is borrowed mutably twice or both mutably and immutably.
  --> src/store.rs
   |
   |     pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
@@ -44,7 +44,7 @@ note: inside `michiu_view::store::assert_span_vs_node`
   |
   | / ...   assert!(
   | | ...       !(s1 < s2 + l2 && s2 < s1 + l1),
-  | | ...       "Conflicting borrow detected in ViewStore::run()! A field or sub-store is borrowed mutably twice or both mutably and im...
+  | | ...       "Conflicting borrow detected in `run() / borrow() / borrow_mut()` ! A field or sub-store is borrowed mutably twice or b...
   | | ...   );
   | |_______- in this macro invocation
 

@@ -22,7 +22,7 @@ enum FieldKind {
 //
 // 型の重複は生成前に `HashSet` で型名 (空白を除去して正規化) をチェックしエラー表示。
 //
-// `crate::view_col::gen_view_target_impls(&quote!(#store_ident), &root)` を呼んで、`WorldStore` 自身にも RefTarget 〜 FetchMut の10トレイトを自動付与。
+// `crate::view_col::gen_view_target_impls(&quote!(#store_ident), &root)` を呼んで、`WorldStore` 自身にも RefTarget 〜 Extract*FromView の10トレイトを自動付与。
 // これにより、他のさらに大きな Store から `#[view(sub)]` として丸ごと借りられるようになる。
 #[expect(clippy::expect_used, clippy::too_many_lines)]
 pub fn expand(input: &DeriveInput) -> Result<TokenStream> {

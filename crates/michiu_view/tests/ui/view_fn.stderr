@@ -4,13 +4,13 @@ error: duplicate field name `dirty` in view `_target`; specify a custom name via
 15 | fn err_duplicate_field_name(_target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {}
    |                                                                 ^^^^^^^^^^^^
 
-error: unknown attribute in `#[dod_fn]`; expected `alias(...)`
+error: unknown attribute in `#[view_fn]`; expected `alias(...)`
   --> tests/ui/view_fn.rs:18:24
    |
 18 | #[michiu_view::view_fn(foo(TestVec = v))]
    |                        ^^^
 
-error: `#[dod_fn]` requires a simple identifier pattern for View arguments.
+error: `#[view_fn]` requires a simple identifier pattern for View arguments.
   --> tests/ui/view_fn.rs:27:22
    |
 27 | fn err_non_ident_pat(_: ViewMut<'_, (TestVec, TestSlotMap)>) {}

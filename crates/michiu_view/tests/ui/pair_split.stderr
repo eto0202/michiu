@@ -46,7 +46,7 @@ note: required by a bound in `split_view`
   --> src/pair_split.rs
    |
    | pub trait ViewGroupExt<'out, Src: ViewTarget> {
-   |     #[must_use]
+...
    |     fn split_view<Out, Indices>(self) -> Out
    |     where
    |         Out: ViewSplitOutput<'out, Src, Indices>;

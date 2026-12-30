@@ -9,6 +9,45 @@ use syn::{
     parse::{Parse, ParseStream, Parser},
 };
 
+// =================================================================
+// | マクロ | 用途 | 展開される元コード |
+// | :--- | :--- | :--- |
+// | `view_borrow!` | Store から直接借用して即座に構造体化 | 1つかつ `ref` のとき: `(#src).borrow_ref::<#inner, _>()` それ以外: `(#src).borrow()` |
+// | `view_split!` | 既存の `View*` や `ViewGroup` タプルを分割して構造体化 | `(#src).split_view()` |
+// | `view_struct!` | すでに手元にある `View*` 変数をその場でシャドーイングして構造体化 | 既存変数 `#var` をそのまま `.unpack()` |
+//
+// ## 実際の記述イメージ
+//
+// ```
+// // 1. Store から（単体 ref なら不変参照のまま通る）
+// view_borrow!(cx => deps: ref (Entities, DebugInfo));
+//
+// // 2. Store から複数同時借用 + フィールド別名 (as)
+// view_borrow!(cx => {
+//     mut target: mut (mod_a::Dirty as a_dirty, mod_b::Dirty as b_dirty),
+//     mixed: view (Mut<Positions>, Ref<Velocities>),
+// });
+//
+// // 3. 既存ビューやグループタプルから分割
+// view_split!((&mut v1, v2) => {
+//     p: mut Positions,
+//     v: ref Velocities,
+// });
+//
+// // 4. 手元のビュー変数をクロージャ内などで構造体化（#[view_fn] のローカル版）
+// view_struct!(target: mut (Positions, Velocities));
+// ```
+//
+// ---
+//
+// `mod_a::Dirty as a_dirty` と書かれたとき、パーサーは `as` を取り除いた純正の型 `mod_a::Dirty` だけで `clean_target_ty` を再構築して `.borrow()` や `.split_view()` の型注釈に渡し、一方で `FlattenNode` のフィールド名には `a_dirty` を保存する。
+//
+// 本体の `borrow_ref!` マクロと違い、こちらは `(#src).borrow()` とメソッド形式で展開するため、`cx`（値変数）でも `&mut cx` でもそのまま書ける。
+//
+// `view_borrow!(cx => deps: ref ...)` のように1バインディングかつ `Ref` のときだけ `borrow_ref` に切り替えることで、不変の `&Context` しかない関数内でもそのまま呼べるよう配慮。
+//
+// TODO: 複数バインディングで全部 `Ref` の場合（`{ a: ref A, b: ref B }`）は `borrow()` 経由になるため、`&mut Context` が必要になる、という点をドキュメントに記載する。
+
 struct BindingItem {
     var_ident: Ident,
     kind: ViewKind,
@@ -111,7 +150,7 @@ fn parse_item_plain(
     };
     register_unique_field(&field_ident, &ty, arg_ident, used_names)?;
 
-    let var_ident = format_ident!("__dod_{arg_ident}_{counter}");
+    let var_ident = format_ident!("__view_{arg_ident}_{counter}");
     *counter += 1;
 
     Ok((
@@ -224,7 +263,7 @@ pub fn expand_borrow(input: TokenStream) -> Result<TokenStream> {
     let root = crate::private_root();
 
     let raw_vars: Vec<_> = (0..items.len())
-        .map(|i| format_ident!("__dod_borrow_raw_{i}"))
+        .map(|i| format_ident!("__view_borrow_raw_{i}"))
         .collect();
     let view_tys: Vec<_> = items.iter().map(|it| view_ty_tokens(it, &root)).collect();
 
@@ -270,7 +309,7 @@ pub fn expand_split(input: TokenStream) -> Result<TokenStream> {
     let root = crate::private_root();
 
     let raw_vars: Vec<_> = (0..items.len())
-        .map(|i| format_ident!("__dod_split_raw_{i}"))
+        .map(|i| format_ident!("__view_split_raw_{i}"))
         .collect();
     let view_tys: Vec<_> = items.iter().map(|it| view_ty_tokens(it, &root)).collect();
 
