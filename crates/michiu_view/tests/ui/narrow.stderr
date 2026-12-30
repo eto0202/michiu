@@ -1,4 +1,4 @@
-error[E0080]: evaluation panicked: Duplicate mutable borrow detected in ViewMut::narrow()!
+error[E0080]: evaluation panicked: Duplicate mutable borrow detected in narrow operation!
  --> src/index.rs
   |
   |     pub const OK: () = assert_unique_positions(Indices::POSITIONS);
@@ -12,8 +12,8 @@ note: inside `michiu_view::__private::assert_unique_positions`
   |
  ::: src/index.rs
   |
-  |                 panic!("Duplicate mutable borrow detected in ViewMut::narrow()!");
-  |                 ----------------------------------------------------------------- in this macro invocation
+  |                 panic!("Duplicate mutable borrow detected in narrow operation!");
+  |                 ---------------------------------------------------------------- in this macro invocation
 
 note: erroneous constant encountered
  --> src/narrow.rs

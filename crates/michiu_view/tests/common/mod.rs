@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use michiu_view::prelude::*;
+use michiu_view::{ViewCol, ViewStore, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap, new_key_type};
 use smallvec::SmallVec;
@@ -40,19 +40,19 @@ view_cols! {
 // ====================================================================
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, ViewCol)]
 pub struct TestHashMap(pub HashMap<Key, f32>);
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, ViewCol)]
 pub struct TestHashSet(pub HashSet<Key>);
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, ViewCol)]
 pub struct TestFxHashMap(pub FxHashMap<Key, f32>);
 
 /// ドキュメント
-#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, michiu_view::ViewCol)]
+#[derive(Debug, Default, derive_more::Deref, derive_more::DerefMut, ViewCol)]
 pub struct TestFxHashSet(pub FxHashSet<Key>);
 
 // 3階層ネスト構造: RootContext -> MidStore -> LeafStore
@@ -81,6 +81,9 @@ unsafe impl BorrowStoreCol<LeafStore, Leaf> for LeafStore {
     unsafe fn col_ptr(store: *mut Self) -> *mut LeafStore {
         store
     }
+    unsafe fn col_const_ptr(store: *const Self) -> *const LeafStore {
+        store
+    }
 }
 unsafe impl BorrowStoreCol<TestVec, Leaf> for LeafStore {
     const BIT_OFFSET: usize = 0;
@@ -88,12 +91,18 @@ unsafe impl BorrowStoreCol<TestVec, Leaf> for LeafStore {
     unsafe fn col_ptr(store: *mut Self) -> *mut TestVec {
         unsafe { core::ptr::addr_of_mut!((*store).vec) }
     }
+    unsafe fn col_const_ptr(store: *const Self) -> *const TestVec {
+        unsafe { core::ptr::addr_of!((*store).vec) }
+    }
 }
 unsafe impl BorrowStoreCol<TestFxHashMap, Leaf> for LeafStore {
     const BIT_OFFSET: usize = 1;
     const BIT_LEN: usize = 1;
     unsafe fn col_ptr(store: *mut Self) -> *mut TestFxHashMap {
         unsafe { core::ptr::addr_of_mut!((*store).fx) }
+    }
+    unsafe fn col_const_ptr(store: *const Self) -> *const TestFxHashMap {
+        unsafe { core::ptr::addr_of!((*store).fx) }
     }
 }
 
@@ -107,6 +116,9 @@ unsafe impl BorrowStoreCol<MidStore, Leaf> for MidStore {
     unsafe fn col_ptr(store: *mut Self) -> *mut MidStore {
         store
     }
+    unsafe fn col_const_ptr(store: *const Self) -> *const MidStore {
+        store
+    }
 }
 unsafe impl<Col, Tail> BorrowStoreCol<Col, Step<0, Tail>> for MidStore
 where
@@ -118,12 +130,19 @@ where
         let sub = unsafe { core::ptr::addr_of_mut!((*store).leaf) };
         unsafe { LeafStore::col_ptr(sub) }
     }
+    unsafe fn col_const_ptr(store: *const Self) -> *const Col {
+        let sub = unsafe { core::ptr::addr_of!((*store).leaf) };
+        unsafe { LeafStore::col_const_ptr(sub) }
+    }
 }
 unsafe impl BorrowStoreCol<TestSecondaryMap, Leaf> for MidStore {
     const BIT_OFFSET: usize = LeafStore::SLOT_COUNT;
     const BIT_LEN: usize = 1;
     unsafe fn col_ptr(store: *mut Self) -> *mut TestSecondaryMap {
         unsafe { core::ptr::addr_of_mut!((*store).sec) }
+    }
+    unsafe fn col_const_ptr(store: *const Self) -> *const TestSecondaryMap {
+        unsafe { core::ptr::addr_of!((*store).sec) }
     }
 }
 
@@ -137,6 +156,9 @@ unsafe impl BorrowStoreCol<TestSlotMap, Leaf> for RootContext {
     unsafe fn col_ptr(store: *mut Self) -> *mut TestSlotMap {
         unsafe { core::ptr::addr_of_mut!((*store).slots) }
     }
+    unsafe fn col_const_ptr(store: *const Self) -> *const TestSlotMap {
+        unsafe { core::ptr::addr_of!((*store).slots) }
+    }
 }
 unsafe impl<Col, Tail> BorrowStoreCol<Col, Step<0, Tail>> for RootContext
 where
@@ -147,6 +169,10 @@ where
     unsafe fn col_ptr(store: *mut Self) -> *mut Col {
         let sub = unsafe { core::ptr::addr_of_mut!((*store).mid) };
         unsafe { MidStore::col_ptr(sub) }
+    }
+    unsafe fn col_const_ptr(store: *const Self) -> *const Col {
+        let sub = unsafe { core::ptr::addr_of!((*store).mid) };
+        unsafe { MidStore::col_const_ptr(sub) }
     }
 }
 
@@ -211,10 +237,10 @@ view_store! {
 // proc-macro 版
 // ====================================================================
 
-#[derive(michiu_view::ViewCol, Default)]
+#[derive(ViewCol, Default)]
 pub struct PlainBoolFlag(pub bool);
 
-#[derive(michiu_view::ViewStore, Default)]
+#[derive(ViewStore, Default)]
 pub struct DeriveDebugStore {
     #[view(opaque)]
     pub frame: u64,
@@ -222,20 +248,20 @@ pub struct DeriveDebugStore {
     pub enabled: bool,
 }
 
-#[derive(michiu_view::ViewStore, Default)]
+#[derive(ViewStore, Default)]
 pub struct DeriveLeafStore {
     pub vec: TestVec,
     pub fx: TestFxHashMap,
 }
 
-#[derive(michiu_view::ViewStore, Default)]
+#[derive(ViewStore, Default)]
 pub struct DeriveMidStore {
     #[view(sub)]
     pub leaf: DeriveLeafStore,
     pub sec: TestSecondaryMap,
 }
 
-#[derive(michiu_view::ViewStore)]
+#[derive(ViewStore)]
 pub struct DeriveRootContext {
     pub slots: TestSlotMap,
     #[view(sub)]
@@ -268,7 +294,7 @@ pub mod mod_b {
     pub struct Dirty(pub bool);
 }
 
-#[derive(michiu_view::ViewStore, Default)]
+#[derive(ViewStore, Default)]
 pub struct FnTestStore {
     pub slots: TestSlotMap,
     pub vec: TestVec,

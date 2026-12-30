@@ -18,6 +18,9 @@
 //
 // `Step<{ $($step)* }, Tail>` のように囲んでいるのも Const Generics の引数に計算式をそのまま突っ込むため。
 //
+// 通常カラムはパスが Leaf、サブ Store の奥は Step<N, Tail> になっており、そもそもパス型の構造が衝突しないため、
+// Step の番号はサブ Store 同士を区別する連番（sub のときだけ + 1usize）だけで十分。
+//
 /// 既存のStore構造体に `ViewStore` / `BorrowStoreCol` / `impl_view_target!` を実装するマクロ。
 #[macro_export]
 macro_rules! impl_view_store {
@@ -84,6 +87,12 @@ macro_rules! impl_view_store {
                         let sub = unsafe { ::core::ptr::addr_of_mut!((*store).$fname) };
                         unsafe { <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::col_ptr(sub) }
                     }
+
+                    #[inline(always)]
+                    unsafe fn col_const_ptr(store: *const Self) -> *const Col {
+                        let sub = unsafe { ::core::ptr::addr_of!((*store).$fname) };
+                        unsafe { <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::col_const_ptr(sub) }
+                    }
                 }
             ],
             rest: [$($rest)*]
@@ -134,6 +143,11 @@ macro_rules! impl_view_store {
                     unsafe fn col_ptr(store: *mut Self) -> *mut $ColTy {
                         unsafe { ::core::ptr::addr_of_mut!((*store).$fname) }
                     }
+
+                    #[inline(always)]
+                    unsafe fn col_const_ptr(store: *const Self) -> *const $ColTy {
+                        unsafe { ::core::ptr::addr_of!((*store).$fname) }
+                    }
                 }
             ],
             rest: [$($rest)*]
@@ -164,6 +178,11 @@ macro_rules! impl_view_store {
             unsafe fn col_ptr(store: *mut Self) -> *mut $Store {
                 store
             }
+
+            #[inline(always)]
+            unsafe fn col_const_ptr(store: *const Self) -> *const $Store {
+                store
+            }
         }
 
         $crate::__private::impl_view_target!($Store);
@@ -177,6 +196,16 @@ macro_rules! impl_view_store {
 // `$(#[$fmeta:meta])*` は構造体のフィールドではなく `view_cols!` 側にだけ渡しているので、
 // #[derive(...)] を付けてもコンパイルエラーにならない。
 // 一方、もし `: new` フィールドに `///` ドキュメント を書いた場合はNewType側にドキュメントが付く。
+//
+// 1. col_defs（: new 用 → view_cols! へ）
+// 2. struct_fields（struct 本体生成用）
+// 3. impl_fields（impl_view_store! へ）
+// 4. $(#[$fmeta:meta])* の振り分け
+//   - : new のフィールドに付けた #[derive(Default)] や /// doc は col_defs 側にだけ渡される
+// 5. in mod $cols_mod の use super::*;
+//   - : new Positions(Vec<Pos>) のように親スコープの型 Pos を参照してもモジュール境界で名前解決が壊れないよう、#[allow(unused_imports)] use super::*; を自動挿入
+// 6. 末尾カンマの吸収
+
 /// View Store トレイト実装を一括生成するマクロ
 ///
 /// # Examples

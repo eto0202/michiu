@@ -24,7 +24,7 @@ enum FieldKind {
 //
 // `crate::view_col::gen_view_target_impls(&quote!(#store_ident), &root)` を呼んで、`WorldStore` 自身にも RefTarget 〜 FetchMut の10トレイトを自動付与。
 // これにより、他のさらに大きな Store から `#[view(sub)]` として丸ごと借りられるようになる。
-#[expect(clippy::expect_used)]
+#[expect(clippy::expect_used, clippy::too_many_lines)]
 pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
     // view_col と同じくジェネリクス禁止
     if !input.generics.params.is_empty() {
@@ -84,6 +84,12 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
                             let sub = unsafe { ::core::ptr::addr_of_mut!((*store).#fname) };
                             unsafe { <#fty as #root::BorrowStoreCol<Col, Tail>>::col_ptr(sub) }
                         }
+
+                        #[inline(always)]
+                        unsafe fn col_const_ptr(store: *const Self) -> *const Col {
+                            let sub = unsafe { ::core::ptr::addr_of!((*store).#fname) };
+                            unsafe { <#fty as #root::BorrowStoreCol<Col, Tail>>::col_const_ptr(sub) }
+                        }
                     }
                 });
 
@@ -111,6 +117,11 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
                         #[inline(always)]
                         unsafe fn col_ptr(store: *mut Self) -> *mut #fty {
                             unsafe { ::core::ptr::addr_of_mut!((*store).#fname) }
+                        }
+
+                        #[inline(always)]
+                        unsafe fn col_const_ptr(store: *const Self) -> *const #fty {
+                            unsafe { ::core::ptr::addr_of!((*store).#fname) }
                         }
                     }
                 });
@@ -140,6 +151,11 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
             #[inline(always)]
             unsafe fn col_ptr(store: *mut Self) -> *mut Self {
+                store
+            }
+
+            #[inline(always)]
+            unsafe fn col_const_ptr(store: *const Self) -> *const Self {
                 store
             }
         }

@@ -21,7 +21,7 @@ use crate::{
 // }
 //
 // struct WorldStore {
-//     physics: PhysicsStore, // tore の中に Store がある
+//     physics: PhysicsStore, // Store の中に Store がある
 //     hp: Vec<Hp>,
 // }
 // ```
@@ -60,11 +60,20 @@ use crate::{
 // そして `BorrowStoreCol` が、そのパスを辿った先の `BIT_OFFSET`（開始位置）と `BIT_LEN`（幅）をコンパイル時に足し算で計算する。
 // ============================================================================
 
+// narrow や mixed_view の Idx<N> / ViewStep<K, Tail> と同じ役割の Store の構造体階層版
+// 第2パラメータに Path 型を入れることで、直下に Pos があり、サブ Store 内にも別の Pos があるような Store でも、
+// トレイト実装の重複を起こさず曖昧な参照を型推論エラーで弾ける。
 /// 末端（そのStore自身、または直下のカラムフィールド）を指すパス
 pub struct Leaf;
 /// `FIELD_IDX` 番目のサブStoreをさらに辿るパス
 pub struct Step<const FIELD_IDX: usize, Tail>(PhantomData<Tail>);
 
+// Store から ViewMut<((Pos, Vel), Hp)> のようなネストタプルや View<(Mut<Pos>, Ref<Vel>)> を借りるとき、
+// 各要素の区間を配列連結してフラットにするのは Stable Rust の const 評価では困難。
+//
+// そこで Group(&'static [RangeNode]) として配列のまま入れ子にしておき、
+// 検証側の const fn が再帰で潜るという回避策（mixed_view.rs の AccessNode / PathTree と完全に同じ）。
+//
 /// 区間表現のツリー
 /// Stable Rust で配列長を固定せずにネストタプルや () を扱うため
 ///
@@ -73,6 +82,28 @@ pub struct Step<const FIELD_IDX: usize, Tail>(PhantomData<Tail>);
 pub enum RangeNode {
     Span(usize, usize),
     Group(&'static [RangeNode]),
+}
+
+#[doc(hidden)]
+pub trait BorrowAccessSpec<Store> {
+    const ENTRIES: &'static [AccessNode];
+}
+
+#[doc(hidden)]
+pub struct AssertNoConflict<Store, Spec: ?Sized>(PhantomData<(Store, Spec)>);
+
+impl<Store, Spec: BorrowAccessSpec<Store> + ?Sized> AssertNoConflict<Store, Spec> {
+    pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
+}
+
+#[doc(hidden)]
+pub struct BorrowMutSpec<M, Path>(PhantomData<(M, Path)>);
+
+impl<Store, M, Path> BorrowAccessSpec<Store> for BorrowMutSpec<M, Path>
+where
+    M: FetchMut<Store, Path>,
+{
+    const ENTRIES: &'static [AccessNode] = &[AccessNode::Group(M::RANGES, true)];
 }
 
 /// `assert_group_internal_disjoint`:
@@ -179,6 +210,10 @@ pub unsafe trait BorrowStoreCol<Col, Path> {
     const BIT_LEN: usize;
 
     /// # Safety
+    /// `store` は有効な `*const Self` であること。中間フィールドに `&` / `&mut` を作らずポインタのみ計算すること。
+    unsafe fn col_const_ptr(store: *const Self) -> *const Col;
+
+    /// # Safety
     /// `store` は有効な `*mut Self` であること。中間フィールドに `&mut` を作らずポインタのみ計算すること。
     unsafe fn col_ptr(store: *mut Self) -> *mut Col;
     // たとえば `world` から `world.physics.pos` のポインタを取るとき、以下のようなコードを書くと未定義動作になる。
@@ -201,8 +236,8 @@ pub trait FetchRef<Store, Paths>: RefTarget {
     const RANGES: &'static [RangeNode];
 
     /// # Safety
-    /// `store` は有効な `*mut Store` であること。
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs;
+    /// `store` は有効な `*const Store` であること。
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs;
 }
 
 pub trait FetchMut<Store, Paths>: MutTarget {
@@ -217,7 +252,7 @@ pub trait FetchMut<Store, Paths>: MutTarget {
 impl<Store> FetchRef<Store, ()> for () {
     const RANGES: &'static [RangeNode] = &[];
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(_: *mut Store) -> Self::ConstPtrs {}
+    unsafe fn fetch_ref_ptrs(_: *const Store) -> Self::ConstPtrs {}
 }
 
 impl<Store> FetchMut<Store, ()> for () {
@@ -226,37 +261,15 @@ impl<Store> FetchMut<Store, ()> for () {
     unsafe fn fetch_mut_ptrs(_: *mut Store) -> Self::MutPtrs {}
 }
 
-#[doc(hidden)]
-pub struct BorrowMutSpec<M, Path>(PhantomData<(M, Path)>);
-
-impl<Store, M, Path> BorrowAccessSpec<Store> for BorrowMutSpec<M, Path>
-where
-    M: FetchMut<Store, Path>,
-{
-    const ENTRIES: &'static [AccessNode] = &[AccessNode::Group(M::RANGES, true)];
-}
-
 // ============================================================================
 // run() 用タスク実行トレイト（複数 ViewMut / ViewRef 同時受け取り）
 // ============================================================================
-
-#[doc(hidden)]
-pub trait BorrowAccessSpec<Store> {
-    const ENTRIES: &'static [AccessNode];
-}
-
-#[doc(hidden)]
-pub struct AssertNoConflict<Store, Spec: ?Sized>(PhantomData<(Store, Spec)>);
-
-impl<Store, Spec: BorrowAccessSpec<Store> + ?Sized> AssertNoConflict<Store, Spec> {
-    pub const OK: () = crate::mixed_view::assert_no_access_conflicts(Spec::ENTRIES);
-}
 
 pub trait Task<Store, Marker, Paths, Out> {
     type Spec: BorrowAccessSpec<Store>;
 
     /// # Safety
-    /// 呼び出し元（`ViewStoreRun::run`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
+    /// 呼び出し元（`ViewStoreExt::run`）で `AssertNoConflict::<Store, Self::Spec>::OK` が評価されていること。
     unsafe fn execute(&mut self, store: &mut Store) -> Out;
 }
 
@@ -302,7 +315,7 @@ pub trait ViewStoreExt: ViewStore {
     where
         R: FetchRef<Self, Path>,
     {
-        unsafe { ViewRef::from_ptrs(R::fetch_ref_ptrs(core::ptr::from_ref(self).cast_mut())) }
+        unsafe { ViewRef::from_ptrs(R::fetch_ref_ptrs(core::ptr::from_ref(self))) }
     }
 
     /// 単体カラム（またはタプル）を `ViewMut` として直接取得する。

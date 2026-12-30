@@ -41,7 +41,23 @@ pub trait ViewTask<From: ViewTarget, Marker, Indices, Out> {
 }
 
 // ============================================================================
+// ## with_mut / with_ref は寿命 'a 1つだけ
+//
+// ViewMut<'a, T>、ViewRef<'a, T>、View<'a, T> はすべて 'a に対して共変 （PhantomData<&'a T> / PhantomData<&'a mut T> の 'a 部分）。
+//
+// そのため、'long なビューと 'short なビューを with_mut で合体させると、
+// コンパイラが自動的にサブタイピングで長い方を 'short に縮め、 共通の 'a = 'short として結合してくれる。
+// ============================================================================
+
+// ============================================================================
 // ViewRef のメソッド (From = Ref<T>)
+//
+// ## ViewRef で AssertSplitValid を呼ぶ意味
+//
+// 誤って view_ref.split_view::<(ViewMut<Pos>, ViewRef<Vel>), _>() を呼ぼうとしても、
+// そもそも Ref<T> には HasViewMutCol が実装されていないためトレイト境界で弾かれる。
+//
+// ViewRef 同士の分割では Spec::ENTRIES 内の bool がすべて false になるため AssertSplitValid は衝突しない。
 // ============================================================================
 
 impl<'a, T: RefTarget> ViewRef<'a, T> {
@@ -100,6 +116,8 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
     #[inline(always)]
     #[must_use]
     pub fn split_view<'b, Out, Indices>(&'b mut self) -> Out
+    // split_view(&'b mut self) は元の ViewMut を消費せず一時的に貸し出すため、
+    // 返り値 Out に含まれるサブビュー群のライフタイムは &'b mut self の短い借用期間 'b に厳密に縛られる必要がある。
     where
         Out: ViewSplitOutput<'b, Mut<T>, Indices>,
     {
@@ -118,18 +136,9 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
 
     #[inline(always)]
     #[must_use]
-    pub fn into_narrow<Sub, Indices>(self) -> ViewMut<'a, Sub>
-    where
-        Indices: crate::__private::FieldIdxList,
-        Sub: crate::__private::ExtractMut<T, Indices>,
-    {
-        let () = crate::__private::AssertUnique::<Indices>::OK;
-        unsafe { ViewMut::from_ptrs(Sub::extract_mut_ptrs(self.ptrs)) }
-    }
-
-    #[inline(always)]
-    #[must_use]
     pub fn into_split_view<Out, Indices>(self) -> Out
+    // into_split_view(self) は self の所有権ごと消費するため、
+    // 元の長いライフタイム 'a をそのまま ViewSplitOutput<'a, Mut<T>, Indices> に渡して返すことができる。
     where
         Out: ViewSplitOutput<'a, Mut<T>, Indices>,
     {

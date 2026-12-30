@@ -55,7 +55,7 @@ where
     #[inline(always)]
     unsafe fn execute(&mut self, store: &mut Store) -> Out {
         let ptr = ::core::ptr::from_mut(store);
-        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) })
+        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
@@ -67,7 +67,7 @@ where
 
     #[inline(always)]
     unsafe fn fetch_output(ptr: *mut Store) -> Self {
-        unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }
+        unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }
     }
 }
 

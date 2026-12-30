@@ -26,9 +26,8 @@
 //! - 同じ型のサブStore、フィールドを2つ持ちたい場合は `#[view(opaque)]` にするかNewTypeにする必要がある。
 //! - `#[derive(ViewStore)]` 等はジェネリクス非対応。ライフタイム付きのStore（例: `struct Store<'a>`）も作れない。
 //!   - ただし、`Vec<T>` のようなジェネリック型は、具体型として NewType 化すれば問題なく利用可能。
-//! - `#[dod_fn]` などのローカル構造体 + `impl` を展開するマクロでは、
-//!   関数内で `const` 等を宣言して使う場合も含め、`clippy::pedantic` 等を有効にしている環境では
-//!   `#[allow(clippy::items_after_statements)]` が必要になる場合がある。
+//! - `#[view_fn]` などのローカル構造体 + `impl` を展開するマクロは、
+//!   `clippy::pedantic` 等を有効にしている環境では `#[allow(clippy::items_after_statements)]` が必要になる場合がある。
 //!
 //! ## Todo
 //! - コンパイルエラーの可読性の改善（`#[diagnostic::on_unimplemented(...)]` 等）
@@ -425,6 +424,54 @@
 //!
 //! ---
 //!
+//! ## コンパイル時チェック
+//!
+//! ### 対比表
+//!
+//! | 役割 | Store から取り出す (`store.rs`) | View から絞り込む (`mixed_view.rs`) | View を分割・実行する (`split.rs`) |
+//! | :--- | :--- | :--- | :--- |
+//! | 申請書（アクセス一覧の型） | `BorrowAccessSpec<Store>` | `ViewNarrowAccess<Indices>` | `SplitAccessSpec` |
+//! | 起動装置（`const OK: ()`） | `AssertNoConflict<Store, Spec>` | `AssertViewNarrow<Sub, Indices>` | `AssertSplitValid<Spec>` |
+//! | 中身が使う検証データ | `AccessNode`（Store の区間 `RangeNode`） | `PathAccessNode`（View のパス `PathTree`） | `PathAccessNode`（View のパス `PathTree`） |
+//! | 全部 `Mut` の単発メソッド用 | `BorrowMutSpec<M, Path>`<br>（`store.borrow_mut()` 用） | `AssertViewNarrowValid<Indices>`<br>（`view.narrow_mut()` 用） | （なし） |
+//!
+//! - Store から抜くとき: `BorrowAccessSpec`（or `BorrowMutSpec`） -> `AssertNoConflict::OK`
+//! - View から `narrow`（`Mut`/`Ref` 混在可）するとき: `ViewNarrowAccess` -> `AssertViewNarrow::OK`
+//! - View から `narrow_mut`（全部 `Mut`）するとき: `ViewPathList` -> `AssertViewNarrowValid::OK`
+//! - View から `split_view` / `run` するとき: `SplitAccessSpec` -> `AssertSplitValid::OK`
+//!
+//! ### それぞれの役割
+//!
+//! #### `BorrowAccessSpec` ≒ `ViewNarrowAccess`（申請書トレイト）
+//!
+//! どちらも、これから誰を `Mut`（`true`）で、誰を `Ref`（`false`）で借りるのか、という定数配列をコンパイラに渡すための窓口トレイト。
+//!
+//! - `BorrowAccessSpec`: `const ENTRIES: &'static [AccessNode]` を持つ（`Task` や `BorrowOutput` が `type Spec` としてこれを実装した型を返す）。
+//! - `ViewNarrowAccess`: `const ACCESS: &'static [PathAccessNode]` を持つ（`Sub` 自身が `Mut<...>` / `Ref<...>` なので直接実装される）。
+//!
+//! #### `AssertNoConflict` ≒ `AssertViewNarrow`（チェックの起動装置）
+//!
+//! どちらも `PhantomData` を持った空構造体で、`pub const OK: () = ...` の中で `const fn` の衝突チェックを走らせる同じ仕組み。
+//!
+//! - `AssertNoConflict`: `assert_no_access_conflicts(Spec::ENTRIES)` を評価する。
+//! - `AssertViewNarrow`: `assert_no_path_access_conflicts(Sub::ACCESS)` を評価する。
+//!
+//! #### `BorrowMutSpec` と `AssertViewNarrowValid` は少しアプローチが違う
+//!
+//! この2つはどちらも返り値が `ViewMut` オンリーの単発メソッド用という点で目的は同じだけど、借用チェッカーへの流し方が異なる。
+//!
+//! - `BorrowMutSpec<M, Path>`（`store.borrow_mut()` 用）= アダプター方式
+//!   - `borrow_mut` は `FetchMut` を直接呼ぶが、`FetchMut` 自体は `M::RANGES`（`true`/`false` ラベルのない範囲の配列）しか持っていない。
+//!   - そこで `BorrowMutSpec` という仮の申請書で `AccessNode::Group(M::RANGES, true)` と `true`（Mut）のラベルを貼り、汎用チェッカーである `AssertNoConflict` のパイプラインに合流させている。
+//! - `AssertViewNarrowValid<Indices>`（`view.narrow_mut()` 用）= ショートカット方式
+//!   - 一方 `narrow_mut` は、`PathAccessNode::Group(Indices::TREES, true)` のような仮の申請書を作って `AssertViewNarrow` に合流させるのではなく、専用の起動装置 `AssertViewNarrowValid` を使って直接 `assert_path_list_internal_disjoint(Indices::TREES)` を叩いている。
+//!
+//! `BorrowMutSpec` も内部的には `assert_access_node_internal` を通って `assert_group_internal_disjoint(M::RANGES)` 1回だけを呼ぶため、やっていることは `AssertViewNarrowValid` と同じ。
+//!
+//! 開発の経緯で、最初は `store.rs` では Store のチェックは全部 `AssertNoConflict` 1本に集約するという方針でアダプター型（`BorrowMutSpec`）を作り、後から追加された `mixed_view.rs` では `narrow_mut` は全部可変確定なのだから、直接 `disjoint` 呼べば型が1個減るためショートカットした。
+//!
+//! ---
+//!
 //! ## 事前生成:
 //! [generated モジュール](crate::generated)
 
@@ -808,7 +855,9 @@ pub struct ViewMut<'a, T: MutTarget> {
 }
 
 // 標準の &'a T と &'a mut T と同じ Send / Sync ルール
-// 中身の `T` がスレッドセーフなら、`&T` や `&mut T` と同じルールでスレッドを跨げる
+// 生ポインタ *const / *mut をフィールドに含むと、Rust は安全側に倒してその構造体を自動で !Send かつ !Sync にするため、
+// 標準の参照と同じ規則を手動で復元する。
+// 中身の `T` がスレッドセーフなら、`&T` や `&mut T` と同じルールでスレッドを跨げる。
 unsafe impl<T: RefTarget + Sync> Send for ViewRef<'_, T> {}
 unsafe impl<T: RefTarget + Sync> Sync for ViewRef<'_, T> {}
 unsafe impl<T: MutTarget + Send> Send for ViewMut<'_, T> {}
@@ -841,6 +890,7 @@ impl private::Sealed for () {}
 pub unsafe trait RefTarget: Sized + private::Sealed {
     /// 内部で保持する `*const` ポインタ（またはそのタプル）。ライフタイムを持たない。
     type ConstPtrs: Copy;
+    // 参照型 &'a T が有効であるためには、参照先 T が、参照のライフタイム 'a よりも長く生きていることが絶対条件
     /// `unpack()` で返される実際の参照（またはそのタプル）。
     type Refs<'a>
     where
@@ -937,6 +987,7 @@ impl<'a, T: RefTarget> ViewRef<'a, T> {
         unsafe { T::ptrs_to_refs(self.ptrs) }
     }
 
+    // ViewRef はそもそも不変参照しか作れず Copy なので、親の寿命 'a のまま &'a C を外へ持ち出してもエイリアシング規約に違反しない。
     /// `ViewRef` から特定の1カラムへの参照を直接取得する
     #[inline(always)]
     #[must_use]
@@ -1018,6 +1069,8 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
         }
     }
 
+    // もしここで &'a C を返してしまうと、その参照を握ったまま直後に view_mut.view_mut() を呼べてしまい、
+    // 同じメモリへの &C と &mut C が同時に存在する未定義動作になる。
     /// ViewMut から特定の1カラムへの不変参照を直接取得する。
     #[inline(always)]
     #[must_use]
@@ -1045,6 +1098,8 @@ impl<'a, T: MutTarget> ViewMut<'a, T> {
 // ============================================================================
 
 // ViewRef は参照（ポインタ）のみを持つため無条件で Copy / Clone
+// #[derive(Copy, Clone)] を使ってしまうと、コンパイラが勝手に不要なトレイト境界を付けてしまい、
+// Vec や SlotMap のような !Copy な型に対して ViewRef が Copy できなくなる。
 impl<T: RefTarget> Copy for ViewRef<'_, T> {}
 impl<T: RefTarget> Clone for ViewRef<'_, T> {
     #[inline(always)]

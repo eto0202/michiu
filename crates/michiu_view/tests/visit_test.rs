@@ -2,12 +2,12 @@ mod common;
 
 use common::*;
 
-use michiu_view::prelude::*;
+use michiu_view::{prelude::*, view_fn};
 use rustc_hash::FxHashMap;
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use std::{collections::HashSet, ops::ControlFlow};
 
-#[michiu_view::view_fn]
+#[view_fn]
 fn cleanup_and_check(
     mut target: ViewMut<
         '_,

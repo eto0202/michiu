@@ -20,14 +20,20 @@
 ///
 /// 4: 単体用の `ExtractRef<From, I>` / `ExtractMut<From, I>`
 ///
-/// 親 `From`（タプルでも `MutPair` でもOK）が `$Ty` を位置 `I` に持っていれば、単体 `$Ty` として切り出せるようになる。
+/// 親 `From` が `$Ty` を位置 `I` に持っていれば、単体 `$Ty` として切り出せるようになる。
 ///
 /// 5: `FetchRef<Store, Path>` / `FetchMut<Store, Path>`
 ///
 /// `Store` の中の `Path` の位置にある `$Ty` について、
 /// `BIT_OFFSET` と `BIT_LEN` から `RangeNode::Span(offset, len)` を作り、ポインタ `col_ptr` で引っ張ってくる実装。
 ///
-/// サブStore自身にも `impl_view_target!` を当てれば、サブStore丸ごとも 1つの `Span` として安全に借りらる。
+/// 6: `ExtractRefFromView` / `ExtractMutFromView`
+///
+/// 単体カラムを新しい View<'a, T> から引き抜く。
+///
+/// ---
+///
+/// サブStore自身にも `impl_view_target!` を当てれば、サブStore丸ごとも 1つの `Span` として安全に借りられる。
 #[macro_export]
 macro_rules! impl_view_target {
     ($($Ty:ty),* $(,)?) => {
@@ -118,8 +124,8 @@ macro_rules! impl_view_target {
                 )];
 
                 #[inline(always)]
-                unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
-                    unsafe { <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::col_ptr(store).cast_const() }
+                unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
+                    unsafe { <Store as $crate::__private::BorrowStoreCol<$Ty, Path>>::col_const_ptr(store) }
                 }
             }
 
@@ -246,6 +252,15 @@ macro_rules! borrow_mut {
         $crate::__private::ViewStoreExt::borrow_mut::<$T, _>($store)
     };
 }
+
+// ============================================================================
+// borrow_ref!(&cx, Map) が返すのは一時値 ViewRef<'a, Map>（'a は &cx の寿命）。
+//
+// 普通の .deref()（*view_ref）だと返り値の &Map が一時値 ViewRef の寿命に縛られてしまうが、
+// .unpack() は ViewRef<'a, T> を消費して元の長い寿命 'a を持つ &'a Map をそのまま返す。
+//
+// 一時値 ViewRef がセミコロンの前に破棄されても、取り出された参照 &'a Map は &cx が生きている限り問題なく使い続けらる。
+// ============================================================================
 
 #[macro_export]
 macro_rules! refs {

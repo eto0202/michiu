@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 
-use michiu_view::{prelude::*, view_borrow, view_split, view_struct};
+use michiu_view::{prelude::*, view_borrow, view_fn, view_split, view_struct};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slotmap::{SecondaryMap, SlotMap, SparseSecondaryMap};
 use smallvec::SmallVec;
@@ -441,7 +441,7 @@ fn test_derive_store_hierarchy() {
 }
 
 // タプル(ローカル構造体) + 単体(直接展開) の基本パターン
-#[michiu_view::view_fn]
+#[view_fn]
 fn spawn_and_loop(
     mut target: ViewMut<'_, (TestSlotMap, TestVec, TestSecondaryMap)>,
     deps: ViewRef<'_, DeriveDebugStore>,
@@ -460,7 +460,7 @@ fn spawn_and_loop(
 
 // 子関数呼び出し
 // 手元のフィールドからそのまま ViewMut / ViewRef を組み立て
-#[michiu_view::view_fn]
+#[view_fn]
 fn sub_step(
     mut target: ViewMut<'_, TestFxHashMap>,
     deps: ViewRef<'_, (TestVec, TestSecondaryMap)>,
@@ -486,7 +486,7 @@ fn dummy_sub_step_2(
     let _ = deps.unpack();
 }
 
-#[michiu_view::view_fn]
+#[view_fn]
 fn parent_with_subcall(
     mut target: ViewMut<'_, (TestFxHashMap, TestVec, TestSecondaryMap)>,
     deps: ViewRef<'_, (TestSlotMap, TestSmallVec)>,
@@ -516,7 +516,7 @@ fn parent_with_subcall(
 }
 
 // 別モジュールの同名型衝突を alias(...) で解決
-#[michiu_view::view_fn(alias(mod_a::Dirty = dirty_a, mod_b::Dirty = dirty_b))]
+#[view_fn(alias(mod_a::Dirty = dirty_a, mod_b::Dirty = dirty_b))]
 fn toggle_dirties(mut target: ViewMut<'_, (mod_a::Dirty, mod_b::Dirty)>) {
     target.dirty_a.0 = true;
     target.dirty_b.0 = true;
@@ -735,7 +735,7 @@ fn test_col_vs_narrow() {
     assert_eq!(val_ref, Some(&32.0));
 }
 
-#[michiu_view::view_fn]
+#[view_fn]
 #[allow(clippy::type_complexity)]
 fn mixed_update(mut v: View<'_, (Mut<(TestVec, TestFxHashMap)>, Ref<TestSecondaryMap>)>, k: Key) {
     v.test_vec.push(k);

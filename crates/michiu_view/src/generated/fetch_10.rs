@@ -9,7 +9,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store),) }
     }
 }
@@ -45,7 +45,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store)) }
     }
 }
@@ -81,7 +81,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store)) }
     }
 }
@@ -117,7 +117,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store)) }
     }
 }
@@ -153,7 +153,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES), RangeNode::Group(T4::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store), T4::fetch_ref_ptrs(store)) }
     }
 }
@@ -189,7 +189,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES), RangeNode::Group(T4::RANGES), RangeNode::Group(T5::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store), T4::fetch_ref_ptrs(store), T5::fetch_ref_ptrs(store)) }
     }
 }
@@ -225,7 +225,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES), RangeNode::Group(T4::RANGES), RangeNode::Group(T5::RANGES), RangeNode::Group(T6::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store), T4::fetch_ref_ptrs(store), T5::fetch_ref_ptrs(store), T6::fetch_ref_ptrs(store)) }
     }
 }
@@ -261,7 +261,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES), RangeNode::Group(T4::RANGES), RangeNode::Group(T5::RANGES), RangeNode::Group(T6::RANGES), RangeNode::Group(T7::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store), T4::fetch_ref_ptrs(store), T5::fetch_ref_ptrs(store), T6::fetch_ref_ptrs(store), T7::fetch_ref_ptrs(store)) }
     }
 }
@@ -297,7 +297,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES), RangeNode::Group(T4::RANGES), RangeNode::Group(T5::RANGES), RangeNode::Group(T6::RANGES), RangeNode::Group(T7::RANGES), RangeNode::Group(T8::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store), T4::fetch_ref_ptrs(store), T5::fetch_ref_ptrs(store), T6::fetch_ref_ptrs(store), T7::fetch_ref_ptrs(store), T8::fetch_ref_ptrs(store)) }
     }
 }
@@ -333,7 +333,7 @@ where
     const RANGES: &'static [RangeNode] = &[RangeNode::Group(T0::RANGES), RangeNode::Group(T1::RANGES), RangeNode::Group(T2::RANGES), RangeNode::Group(T3::RANGES), RangeNode::Group(T4::RANGES), RangeNode::Group(T5::RANGES), RangeNode::Group(T6::RANGES), RangeNode::Group(T7::RANGES), RangeNode::Group(T8::RANGES), RangeNode::Group(T9::RANGES)];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
         unsafe { (T0::fetch_ref_ptrs(store), T1::fetch_ref_ptrs(store), T2::fetch_ref_ptrs(store), T3::fetch_ref_ptrs(store), T4::fetch_ref_ptrs(store), T5::fetch_ref_ptrs(store), T6::fetch_ref_ptrs(store), T7::fetch_ref_ptrs(store), T8::fetch_ref_ptrs(store), T9::fetch_ref_ptrs(store)) }
     }
 }

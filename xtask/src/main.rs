@@ -630,7 +630,7 @@ where
     const RANGES: &'static [RangeNode] = &[{ranges}];
 
     #[inline(always)]
-    unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {{
+    unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {{
         unsafe {{ {rc} }}
     }}
 }}
@@ -1062,7 +1062,7 @@ fn gen_view_tasks_tier(start: usize, end: usize) -> String {
             let fetches: Vec<_> = (0..n)
                 .map(|i| match kinds[i] {
                     ArgKind::Mut => format!("unsafe {{ ViewMut::from_ptrs(<T{i} as FetchMut<Store, P{i}>>::fetch_mut_ptrs(ptr)) }}"),
-                    ArgKind::Ref => format!("unsafe {{ ViewRef::from_ptrs(<T{i} as FetchRef<Store, P{i}>>::fetch_ref_ptrs(ptr)) }}"),
+                    ArgKind::Ref => format!("unsafe {{ ViewRef::from_ptrs(<T{i} as FetchRef<Store, P{i}>>::fetch_ref_ptrs(ptr.cast_const())) }}"),
                     ArgKind::View => format!("unsafe {{ View::from_ptrs(<T{i} as FetchView<Store, P{i}>>::fetch_view_ptrs(ptr)) }}"),
                 })
                 .collect();

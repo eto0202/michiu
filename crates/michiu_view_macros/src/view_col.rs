@@ -112,8 +112,8 @@ pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStrea
             )];
 
             #[inline(always)]
-            unsafe fn fetch_ref_ptrs(store: *mut Store) -> Self::ConstPtrs {
-                unsafe { <Store as #root::BorrowStoreCol<#ty, Path>>::col_ptr(store).cast_const() }
+            unsafe fn fetch_ref_ptrs(store: *const Store) -> Self::ConstPtrs {
+                unsafe { <Store as #root::BorrowStoreCol<#ty, Path>>::col_const_ptr(store) }
             }
         }
 

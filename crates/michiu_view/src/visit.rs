@@ -152,6 +152,13 @@ impl<V: ?Sized, B> TryVisitMutPtrs<V, B> for () {
 
 // `View<'_, (Mut<A>, Ref<B>)>` 用
 // Mut と Ref が混ざった View で v.visit(...) を呼べるようにするため
+//
+// View<'_, (Mut<A>, Ref<B>)> の内部ポインタ Ptrs は (*mut A, *const B)
+//
+// - view.visit(&mut v)
+//   - *mut A にも *const B にも VisitRefPtrs が実装されているため問題なし
+// - view.visit_mut(&mut v)
+//   - VisitMutPtrs は *mut T にしか実装されていないため、Ref<B>（*const B）が1つでも混ざっていると T::Ptrs: VisitMutPtrs<V> が満たされず、コンパイルエラー。
 
 impl<T, V> VisitRefPtrs<V> for *mut T
 where
@@ -188,7 +195,7 @@ where
 //     }
 // }
 //
-// // どんな組み合わせの `ViewMut` でもで全要素に適用される
+// // どんな組み合わせの `ViewMut` でも全要素に適用される
 // view_mut.visit_mut(&mut ClearAll);
 // ```
 //

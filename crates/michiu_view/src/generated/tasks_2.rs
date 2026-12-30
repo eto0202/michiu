@@ -55,7 +55,7 @@ where
     #[inline(always)]
     unsafe fn execute(&mut self, store: &mut Store) -> Out {
         let ptr = ::core::ptr::from_mut(store);
-        self(unsafe { ViewMut::from_ptrs(<T0 as FetchMut<Store, P0>>::fetch_mut_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) })
+        self(unsafe { ViewMut::from_ptrs(<T0 as FetchMut<Store, P0>>::fetch_mut_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
@@ -67,7 +67,7 @@ where
 
     #[inline(always)]
     unsafe fn fetch_output(ptr: *mut Store) -> Self {
-        (unsafe { ViewMut::from_ptrs(<T0 as FetchMut<Store, P0>>::fetch_mut_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) })
+        (unsafe { ViewMut::from_ptrs(<T0 as FetchMut<Store, P0>>::fetch_mut_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
@@ -121,7 +121,7 @@ where
     #[inline(always)]
     unsafe fn execute(&mut self, store: &mut Store) -> Out {
         let ptr = ::core::ptr::from_mut(store);
-        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }, unsafe { ViewMut::from_ptrs(<T1 as FetchMut<Store, P1>>::fetch_mut_ptrs(ptr)) })
+        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }, unsafe { ViewMut::from_ptrs(<T1 as FetchMut<Store, P1>>::fetch_mut_ptrs(ptr)) })
     }
 }
 
@@ -133,7 +133,7 @@ where
 
     #[inline(always)]
     unsafe fn fetch_output(ptr: *mut Store) -> Self {
-        (unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }, unsafe { ViewMut::from_ptrs(<T1 as FetchMut<Store, P1>>::fetch_mut_ptrs(ptr)) })
+        (unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }, unsafe { ViewMut::from_ptrs(<T1 as FetchMut<Store, P1>>::fetch_mut_ptrs(ptr)) })
     }
 }
 
@@ -154,7 +154,7 @@ where
     #[inline(always)]
     unsafe fn execute(&mut self, store: &mut Store) -> Out {
         let ptr = ::core::ptr::from_mut(store);
-        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) })
+        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
@@ -166,7 +166,7 @@ where
 
     #[inline(always)]
     unsafe fn fetch_output(ptr: *mut Store) -> Self {
-        (unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) })
+        (unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
@@ -187,7 +187,7 @@ where
     #[inline(always)]
     unsafe fn execute(&mut self, store: &mut Store) -> Out {
         let ptr = ::core::ptr::from_mut(store);
-        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }, unsafe { View::from_ptrs(<T1 as FetchView<Store, P1>>::fetch_view_ptrs(ptr)) })
+        self(unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }, unsafe { View::from_ptrs(<T1 as FetchView<Store, P1>>::fetch_view_ptrs(ptr)) })
     }
 }
 
@@ -199,7 +199,7 @@ where
 
     #[inline(always)]
     unsafe fn fetch_output(ptr: *mut Store) -> Self {
-        (unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr)) }, unsafe { View::from_ptrs(<T1 as FetchView<Store, P1>>::fetch_view_ptrs(ptr)) })
+        (unsafe { ViewRef::from_ptrs(<T0 as FetchRef<Store, P0>>::fetch_ref_ptrs(ptr.cast_const())) }, unsafe { View::from_ptrs(<T1 as FetchView<Store, P1>>::fetch_view_ptrs(ptr)) })
     }
 }
 
@@ -253,7 +253,7 @@ where
     #[inline(always)]
     unsafe fn execute(&mut self, store: &mut Store) -> Out {
         let ptr = ::core::ptr::from_mut(store);
-        self(unsafe { View::from_ptrs(<T0 as FetchView<Store, P0>>::fetch_view_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) })
+        self(unsafe { View::from_ptrs(<T0 as FetchView<Store, P0>>::fetch_view_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
@@ -265,7 +265,7 @@ where
 
     #[inline(always)]
     unsafe fn fetch_output(ptr: *mut Store) -> Self {
-        (unsafe { View::from_ptrs(<T0 as FetchView<Store, P0>>::fetch_view_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr)) })
+        (unsafe { View::from_ptrs(<T0 as FetchView<Store, P0>>::fetch_view_ptrs(ptr)) }, unsafe { ViewRef::from_ptrs(<T1 as FetchRef<Store, P1>>::fetch_ref_ptrs(ptr.cast_const())) })
     }
 }
 
