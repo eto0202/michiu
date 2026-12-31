@@ -19,7 +19,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
 // impl_view_target! と同じ
 /// 指定された型 `ty` に対して `RefTarget` 〜 `Extract*FromView` のコアトレイトを生成する。
-/// 
+///
 /// `#[derive(ViewStore)]` からも共通で利用する
 #[allow(clippy::too_many_lines)]
 pub fn gen_view_target_impls(ty: &TokenStream, root: &TokenStream) -> TokenStream {

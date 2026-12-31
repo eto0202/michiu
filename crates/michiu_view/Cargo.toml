@@ -40,7 +40,6 @@ view-100 = ["view-90"]
 
 [dev-dependencies]
 michiu_view = { path = ".", features = ["from_deref_mut", "visitor"] }
-
 trybuild = "1.0.127"
 slotmap = "1.1.1"
 smallvec = "1.16.5"

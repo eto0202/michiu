@@ -12,7 +12,7 @@ use syn::{
 // ユーザーが fn update(mut view: ViewMut<(Positions, Velocities)>) と書いたとき、
 // そのままシグネチャに mut を残すと、先頭で即 .unpack() されてシャドーイングされるため、
 // コンパイラが unused_mut 警告を出してしまう。
-// 
+//
 // そこで引数側の mut を外し、シャドーイング側（local_view.rs）で #[allow(unused_mut)] let mut view = ... に付け替えることで警告を抑止する。
 pub fn expand(attr: TokenStream, mut item_fn: ItemFn) -> Result<TokenStream> {
     let aliases = parse_aliases(attr)?;
