@@ -1,8 +1,8 @@
 #![allow(clippy::type_complexity, clippy::doc_markdown, clippy::print_stdout)]
 
 use crate::data::{
-    Children, DfsSorted, DirtyFlag, DirtyFlags, Entities, Entity, Event, Parents, Rect, RenderData,
-    RenderView, RgbColor, Size, poll_dummy_event,
+    Children, DfsSorted, DirtyFlag, DirtyFlags, Entities, Entity, Event, FrameCount, Parents, Rect,
+    RenderData, RenderView, RgbColor, Size, poll_dummy_event,
 };
 use data::{EventQueue, FocusState, LayoutStore, OutputStore, StyleStore, TopologyStore};
 use michiu_view::{ViewStore, prelude::*, view_borrow, view_fn};
@@ -12,6 +12,7 @@ mod data;
 
 #[derive(Debug, Default, ViewStore)]
 struct Ui {
+    frame: FrameCount,
     events: EventQueue,
     flags: DirtyFlags,
     #[view(sub)]
@@ -139,12 +140,16 @@ fn dfs_sort(view: View<(Mut<DfsSorted>, Ref<(Parents, Children)>)>) {
     }
 }
 
+const ONE_FRAME: usize = 64;
+
 // イベントループ
 // 発生したイベントは一度 EventQueue に蓄積され、その後 ReDraw で消費される。Click と Hover は ReDraw を呼ぶ。
 fn event_loop(ui: &mut Ui) {
-    for step in 0..=10 {
+    for step in 0..ONE_FRAME {
         let event = poll_dummy_event(step);
         println!("[{step:>2}回目] イベント受信: {event:?}");
+
+        muts!(ui, FrameCount).0 = step;
 
         let Some(target) = refs!(ui, FocusState).target else {
             return;
@@ -191,6 +196,24 @@ fn event_loop(ui: &mut Ui) {
             Event::None => {}
             Event::Exit => {
                 println!("終了");
+
+                println!("===============================");
+                println!(" ");
+                println!("TopologyStore: {:?}", borrow_ref!(ui, TopologyStore));
+                println!(" ");
+                println!("-------------------------------");
+                println!(" ");
+                println!("LayoutStore: {:?}", borrow_ref!(ui, LayoutStore));
+                println!(" ");
+                println!("-------------------------------");
+                println!(" ");
+                println!("StyleStore: {:?}", borrow_ref!(ui, StyleStore));
+                println!(" ");
+                println!("-------------------------------");
+                println!(" ");
+                println!("OutputStore: {:?}", borrow_ref!(ui, OutputStore));
+                println!(" ");
+                println!("===============================");
                 break;
             }
         }
@@ -202,10 +225,12 @@ fn event_loop(ui: &mut Ui) {
         });
 
         println!("フォーカス中の Entity: {:?}", focus.target);
-        println!("    Padding: {:?}", layout.padding.get(target));
-        println!("    Size: {:?}", layout.size.get(target));
-        println!("    BackGround Color: {:?}", style.bg_colors.get(target));
-        println!("    Text Color: {:?}", style.text_colors.get(target));
+        if let Some(curr) = focus.target {
+            println!("    Padding: {:?}", layout.padding.get(curr));
+            println!("    Size: {:?}", layout.size.get(curr));
+            println!("    BackGround Color: {:?}", style.bg_colors.get(curr));
+            println!("    Text Color: {:?}", style.text_colors.get(curr));
+        }
     }
 }
 
@@ -216,7 +241,7 @@ fn event_loop(ui: &mut Ui) {
 //   - Hover イベント: style を true に。
 //
 // 2. update_layout で、フラグを見て以下のルールに固定して配列を更新する。
-//   - layout が true: DfsSroted を再ソートし、LayoutStore の padding と size を更新（両方 + 10.0 に更新）。
+//   - layout が true: DfsSroted を再ソートし、LayoutStore の padding と size を更新（両方 += 10.0 に更新）。
 //   - style が true: StyleStore の bg_color と text_color を更新（両者の rgb を入れ替えた値に更新）。
 //
 // 3. RenderView を構築し println で確認
@@ -262,47 +287,48 @@ fn handle_redraw(
 #[view_fn]
 fn update_layout(
     mut view: View<(
-        Mut<(FocusState, DfsSorted, DirtyFlags, LayoutStore, StyleStore)>,
+        Mut<(DfsSorted, DirtyFlags, LayoutStore, StyleStore)>,
         Ref<(Parents, Children)>,
     )>,
 ) {
-    let Some(target) = view.focus_state.target else {
-        return;
-    };
-
-    let (need_layout, need_style) = view
-        .dirty_flags
-        .get(target)
-        .map_or((false, false), |f| (f.layout, f.style));
-
-    if need_layout {
-        // ネストした View から (Mut<DfsSorted>, Ref<(Parents, Children)>) だけを自動パス解決で切り出して渡す
+    // 1つでも layout が dirty なら dfs_sort を走らせる
+    let any_layout_dirty = view.dirty_flags.values().any(|f| f.layout);
+    if any_layout_dirty {
         dfs_sort(view.narrow());
-
-        if let Some(pad) = view.layout_store.padding.get_mut(target) {
-            pad.top += 10.0;
-            pad.right += 10.0;
-            pad.bottom += 10.0;
-            pad.left += 10.0;
-        }
-        if let Some(size) = view.layout_store.size.get_mut(target) {
-            size.width += 10.0;
-            size.height += 10.0;
-        }
-        if let Some(f) = view.dirty_flags.get_mut(target) {
-            f.clear_layout();
-        }
     }
 
-    if need_style {
-        if let (Some(bg), Some(fg)) = (
-            view.style_store.bg_colors.get_mut(target),
-            view.style_store.text_colors.get_mut(target),
-        ) {
+    // DfsSorted 順に dirty な Entity を全部処理する
+    for &entity in &view.dfs_sorted.0 {
+        let (need_layout, need_style) = view
+            .dirty_flags
+            .get(entity)
+            .map_or((false, false), |f| (f.layout, f.style));
+
+        if need_layout {
+            let value = 10.0;
+            if let Some(pad) = view.layout_store.padding.get_mut(entity) {
+                pad.top += value;
+                pad.right += value;
+                pad.bottom += value;
+                pad.left += value;
+            }
+            if let Some(size) = view.layout_store.size.get_mut(entity) {
+                size.width += value;
+                size.height += value;
+            }
+        }
+
+        if need_style
+            && let (Some(bg), Some(fg)) = (
+                view.style_store.bg_colors.get_mut(entity),
+                view.style_store.text_colors.get_mut(entity),
+            )
+        {
             core::mem::swap(bg, fg);
         }
-        if let Some(f) = view.dirty_flags.get_mut(target) {
-            f.clear_style();
+
+        if let Some(f) = view.dirty_flags.get_mut(entity) {
+            f.clear_all();
         }
     }
 }
