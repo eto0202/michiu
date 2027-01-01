@@ -89,20 +89,20 @@ unsafe impl BorrowStoreCol<TestVec, Leaf> for LeafStore {
     const BIT_OFFSET: usize = 0;
     const BIT_LEN: usize = 1;
     unsafe fn col_ptr(store: *mut Self) -> *mut TestVec {
-        unsafe { core::ptr::addr_of_mut!((*store).vec) }
+        unsafe { &raw mut (*store).vec }
     }
     unsafe fn col_const_ptr(store: *const Self) -> *const TestVec {
-        unsafe { core::ptr::addr_of!((*store).vec) }
+        unsafe { &raw const (*store).vec }
     }
 }
 unsafe impl BorrowStoreCol<TestFxHashMap, Leaf> for LeafStore {
     const BIT_OFFSET: usize = 1;
     const BIT_LEN: usize = 1;
     unsafe fn col_ptr(store: *mut Self) -> *mut TestFxHashMap {
-        unsafe { core::ptr::addr_of_mut!((*store).fx) }
+        unsafe { &raw mut (*store).fx }
     }
     unsafe fn col_const_ptr(store: *const Self) -> *const TestFxHashMap {
-        unsafe { core::ptr::addr_of!((*store).fx) }
+        unsafe { &raw const (*store).fx }
     }
 }
 
@@ -127,11 +127,11 @@ where
     const BIT_OFFSET: usize = LeafStore::BIT_OFFSET;
     const BIT_LEN: usize = LeafStore::BIT_LEN;
     unsafe fn col_ptr(store: *mut Self) -> *mut Col {
-        let sub = unsafe { core::ptr::addr_of_mut!((*store).leaf) };
+        let sub = unsafe { &raw mut (*store).leaf };
         unsafe { LeafStore::col_ptr(sub) }
     }
     unsafe fn col_const_ptr(store: *const Self) -> *const Col {
-        let sub = unsafe { core::ptr::addr_of!((*store).leaf) };
+        let sub = unsafe { &raw const (*store).leaf };
         unsafe { LeafStore::col_const_ptr(sub) }
     }
 }
@@ -139,10 +139,10 @@ unsafe impl BorrowStoreCol<TestSecondaryMap, Leaf> for MidStore {
     const BIT_OFFSET: usize = LeafStore::SLOT_COUNT;
     const BIT_LEN: usize = 1;
     unsafe fn col_ptr(store: *mut Self) -> *mut TestSecondaryMap {
-        unsafe { core::ptr::addr_of_mut!((*store).sec) }
+        unsafe { &raw mut (*store).sec }
     }
     unsafe fn col_const_ptr(store: *const Self) -> *const TestSecondaryMap {
-        unsafe { core::ptr::addr_of!((*store).sec) }
+        unsafe { &raw const (*store).sec }
     }
 }
 
@@ -154,10 +154,10 @@ unsafe impl BorrowStoreCol<TestSlotMap, Leaf> for RootContext {
     const BIT_OFFSET: usize = 0;
     const BIT_LEN: usize = 1;
     unsafe fn col_ptr(store: *mut Self) -> *mut TestSlotMap {
-        unsafe { core::ptr::addr_of_mut!((*store).slots) }
+        unsafe { &raw mut (*store).slots }
     }
     unsafe fn col_const_ptr(store: *const Self) -> *const TestSlotMap {
-        unsafe { core::ptr::addr_of!((*store).slots) }
+        unsafe { &raw const (*store).slots }
     }
 }
 unsafe impl<Col, Tail> BorrowStoreCol<Col, Step<0, Tail>> for RootContext
@@ -167,11 +167,11 @@ where
     const BIT_OFFSET: usize = 1 + MidStore::BIT_OFFSET;
     const BIT_LEN: usize = MidStore::BIT_LEN;
     unsafe fn col_ptr(store: *mut Self) -> *mut Col {
-        let sub = unsafe { core::ptr::addr_of_mut!((*store).mid) };
+        let sub = unsafe { &raw mut (*store).mid };
         unsafe { MidStore::col_ptr(sub) }
     }
     unsafe fn col_const_ptr(store: *const Self) -> *const Col {
-        let sub = unsafe { core::ptr::addr_of!((*store).mid) };
+        let sub = unsafe { &raw const (*store).mid };
         unsafe { MidStore::col_const_ptr(sub) }
     }
 }

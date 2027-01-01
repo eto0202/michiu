@@ -81,13 +81,13 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
                         #[inline(always)]
                         unsafe fn col_ptr(store: *mut Self) -> *mut Col {
-                            let sub = unsafe { ::core::ptr::addr_of_mut!((*store).#fname) };
+                            let sub = unsafe { &raw mut (*store).#fname };
                             unsafe { <#fty as #root::BorrowStoreCol<Col, Tail>>::col_ptr(sub) }
                         }
 
                         #[inline(always)]
                         unsafe fn col_const_ptr(store: *const Self) -> *const Col {
-                            let sub = unsafe { ::core::ptr::addr_of!((*store).#fname) };
+                            let sub = unsafe { &raw const (*store).#fname };
                             unsafe { <#fty as #root::BorrowStoreCol<Col, Tail>>::col_const_ptr(sub) }
                         }
                     }
@@ -116,12 +116,12 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
                         #[inline(always)]
                         unsafe fn col_ptr(store: *mut Self) -> *mut #fty {
-                            unsafe { ::core::ptr::addr_of_mut!((*store).#fname) }
+                            unsafe { &raw mut (*store).#fname }
                         }
 
                         #[inline(always)]
                         unsafe fn col_const_ptr(store: *const Self) -> *const #fty {
-                            unsafe { ::core::ptr::addr_of!((*store).#fname) }
+                            unsafe { &raw const (*store).#fname }
                         }
                     }
                 });

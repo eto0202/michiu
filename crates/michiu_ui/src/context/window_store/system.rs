@@ -6,9 +6,9 @@ impl WindowStore {
     #[inline]
     pub(crate) fn window_resized(
         window_size: LayoutSize,
-        target: ViewMut<(WindowLastSize, WindowIsResized)>,
+        v_mut: ViewMut<(WindowLastSize, WindowIsResized)>,
     ) {
-        let (win_last_size, win_is_resized) = target.unpack();
+        let (win_last_size, win_is_resized) = v_mut.unpack();
         let window_resized = win_last_size.replace(window_size) != Some(window_size);
         win_is_resized.0 = window_resized;
     }

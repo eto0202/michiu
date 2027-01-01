@@ -89,13 +89,13 @@ macro_rules! impl_view_store {
 
                     #[inline(always)]
                     unsafe fn col_ptr(store: *mut Self) -> *mut Col {
-                        let sub = unsafe { ::core::ptr::addr_of_mut!((*store).$fname) };
+                        let sub = unsafe { &raw mut (*store).$fname };
                         unsafe { <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::col_ptr(sub) }
                     }
 
                     #[inline(always)]
                     unsafe fn col_const_ptr(store: *const Self) -> *const Col {
-                        let sub = unsafe { ::core::ptr::addr_of!((*store).$fname) };
+                        let sub = unsafe { &raw const (*store).$fname };
                         unsafe { <$SubTy as $crate::__private::BorrowStoreCol<Col, Tail>>::col_const_ptr(sub) }
                     }
                 }
@@ -146,12 +146,12 @@ macro_rules! impl_view_store {
 
                     #[inline(always)]
                     unsafe fn col_ptr(store: *mut Self) -> *mut $ColTy {
-                        unsafe { ::core::ptr::addr_of_mut!((*store).$fname) }
+                        unsafe { &raw mut (*store).$fname }
                     }
 
                     #[inline(always)]
                     unsafe fn col_const_ptr(store: *const Self) -> *const $ColTy {
-                        unsafe { ::core::ptr::addr_of!((*store).$fname) }
+                        unsafe { &raw const (*store).$fname }
                     }
                 }
             ],
@@ -234,7 +234,7 @@ macro_rules! impl_view_store {
 /// 1. 通常カラム (`hp: Healths`)
 ///    - `BorrowStoreCol<Healths, Leaf>` を実装。
 ///    - 自分の位置 (`offset`) に幅 1 (`BIT_LEN = 1`) の区間を確保。
-///    - ポインタ取得には `addr_of_mut!((*store).$fname)` / `addr_of!((*store).$fname)` を使い、
+///    - ポインタ取得には `&raw mut (*store).$fname` / `&raw const (*store).$fname` を使い、
 ///      途中に `&mut` / `&` 参照を作らない。
 ///
 /// 2. サブ Store (`physics: sub PhysicsStore`)

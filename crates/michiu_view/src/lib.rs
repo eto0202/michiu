@@ -223,7 +223,7 @@
 //! #### 6. Store & 区間交差判定:
 //! `ViewStore` / `BorrowStoreCol`（`Leaf`・`Step`）・`FetchRef` / `FetchMut` / `FetchView`・`Task` / `BorrowOutput` と `AssertNoConflict`
 //!
-//! `RangeNode::Span` と `Group` / `AccessNode` の区間交差判定で任意階層 Store の親子衝突を防ぎ、親ポインタ1回変換 + `col_ptr`（`addr_of_mut!`）/ `col_const_ptr`（`addr_of!`）で Stacked Borrows 健全性を維持。
+//! `RangeNode::Span` と `Group` / `AccessNode` の区間交差判定で任意階層 Store の親子衝突を防ぎ、親ポインタ1回変換 + `col_ptr`（`&raw mut`）/ `col_const_ptr`（`&raw const!`）で Stacked Borrows 健全性を維持。
 //!
 //! #### 7. ユーザー向けマクロ:
 //! `view_cols!` / `impl_view_target!` / `impl_view_store!` / `view_store!`
@@ -258,7 +258,7 @@
 //! impl_view_store!(MyStore { ... });             // 既存StoreにView実装付与
 //! ```
 //!
-//! `RefTarget` / `MutTarget` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `addr_of_mut!` / `addr_of!` で計算) / `FetchRef` / `FetchMut` 等が実装される。
+//! `RefTarget` / `MutTarget` / `BorrowStoreCol` (`SLOT_COUNT` と `BIT_OFFSET` を `&raw mut` / `&raw const` で計算) / `FetchRef` / `FetchMut` 等が実装される。
 //!
 //! ### proc-macro 版
 //!

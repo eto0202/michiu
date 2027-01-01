@@ -219,7 +219,7 @@ pub unsafe trait BorrowStoreCol<Col, Path> {
     /// Store の不変ポインタから対象カラムの `*const Col` を取得する。
     ///
     /// `ViewStoreExt::borrow_ref(&self)` のように `&Self`（`SharedReadOnly`）起点の経路で
-    /// `addr_of_mut!`（`SharedReadWrite` retag）を踏まないための読み取り専用ルート。
+    /// `&raw mut`（`SharedReadWrite` retag）を踏まないための読み取り専用ルート。
     ///
     /// # Safety
     /// `store` は有効な `*const Self` であること。中間フィールドに `&` / `&mut` を作らずポインタのみ計算すること。
@@ -236,7 +236,7 @@ pub unsafe trait BorrowStoreCol<Col, Path> {
     // `PhysicsStore` 全体が独占され他のポインタは無効という宣言になってしまう。
     // そうすると、隣の `vel` のポインタも同時に取り出して使おうとした瞬間に未定義動作になる。
     //
-    // そのため、途中を絶対に `&mut` にせず、`addr_of_mut!((*store).physics)`（`&raw mut`）のように
+    // そのため、途中を絶対に `&mut` にせず、`&raw mut (*store).physics` のように
     // 生ポインタのオフセット計算だけで目的のフィールドまで直行する必要がある。
 
     /// Store の可変ポインタから対象カラムの `*mut Col` を取得する。
