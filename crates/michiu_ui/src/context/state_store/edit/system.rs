@@ -52,7 +52,7 @@ impl TextEditStore {
     #[view_fn]
     pub(crate) fn clear_selection_highlight_rect(
         e: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             ContInputs,
             ContTextSpans,
@@ -60,16 +60,16 @@ impl TextEditStore {
             EditSelectedRects,
         )>,
     ) {
-        target.edit_text_selections.remove(e);
-        target.edit_selected_rects.remove(e);
-        if let Some(contents) = target.cont_inputs.find_mut(e) {
+        v_mut.edit_text_selections.remove(e);
+        v_mut.edit_selected_rects.remove(e);
+        if let Some(contents) = v_mut.cont_inputs.find_mut(e) {
             contents.selected_range = ByteIndex(0)..ByteIndex(0);
             // 進行中の IME コンポジションをリセットして波線を消去
             contents.ime_state = None;
             contents.marked_range = None;
         }
-        target.cont_text_spans.remove(e);
-        let mask = target.topo_masks.at_mut(e);
+        v_mut.cont_text_spans.remove(e);
+        let mask = v_mut.topo_masks.at_mut(e);
         mask.unset(ComponentMask::STYLE_TEXT_SPANS);
     }
 
@@ -184,10 +184,10 @@ impl TextEditStore {
     pub(crate) fn update_selection_rects(
         e: Entity,
         buffer: &Rc<Buffer>,
-        mut target: ViewMut<EditSelectedRects>,
-        deps: ViewRef<(EditTextSelections, ContInputs)>,
+        mut v_mut: ViewMut<EditSelectedRects>,
+        v_ref: ViewRef<(EditTextSelections, ContInputs)>,
     ) {
-        let (selections, inputs) = deps.unpack();
+        let (selections, inputs) = v_ref.unpack();
         if let Some(range) = selections.get(e).cloned()
             && range.start < range.end
         {
@@ -200,24 +200,24 @@ impl TextEditStore {
             };
 
             let out_rects = TextEditStore::calc_selection_rects(buffer, display_range);
-            target.insert(e, out_rects);
+            v_mut.insert(e, out_rects);
             return;
         }
         // 範囲が 0、または選択なしの時は自動クリーンアップ
-        target.remove(e);
+        v_mut.remove(e);
     }
 
     /// 現在フォーカスされている要素で範囲選択されている文字列を取得します。
     #[track_caller]
     pub(crate) fn get_selected_text(
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             EventInteractionStates,
             ContTexts,
             RenderVisuals,
             EditTextSelections,
         )>,
     ) -> Option<MichiuString> {
-        let (states, texts, visuals, selections) = deps.unpack();
+        let (states, texts, visuals, selections) = v_ref.unpack();
         // フォーカスされている要素を最優先とし、
         // 無い場合は現在有効な空ではない選択範囲を持つ最初の要素を逆引き
         let target_e = states.focused.or_else(|| {
@@ -247,7 +247,7 @@ impl TextEditStore {
         e: Entity,
         pointer_pos: LayoutPoint,
         has_shift: bool,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             TopoMasks,
             RenderDirtyEntities,
@@ -255,7 +255,7 @@ impl TextEditStore {
             EditSelectionStartIndices,
             EditSelectedRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             SysTextBuffers,
             ContTexts,
             ContTextSpans,
@@ -268,18 +268,20 @@ impl TextEditStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
-        let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
+        let debug = v_ref.debug_store;
+        let flex = v_ref
+            .layout_resolved_flexes
+            .find_or(e, &DEFAULT_FLEX, debug);
 
-        let geom = ResolvedGeometry::resolved(e, deps.narrow());
+        let geom = ResolvedGeometry::resolved(e, v_ref.narrow());
 
         let (outer, inner_target, inner_deps) =
-            target.as_view().with_ref(deps.as_view()).into_split_view();
+            v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
             SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
         });
 
-        let text_size = ContentStore::text_size(e, &buffer, deps.narrow());
+        let text_size = ContentStore::text_size(e, &buffer, v_ref.narrow());
 
         let local =
             geom.pressed_local_point(pointer_pos, flex.text_align, flex.align_items, text_size);
@@ -293,34 +295,34 @@ impl TextEditStore {
 
         if has_shift {
             // 共通の Shift選択拡張
-            let anchor = target
+            let anchor = v_mut
                 .edit_selection_start_indices
                 .get(e)
                 .copied()
                 .unwrap_or(final_index);
-            if !target.edit_selection_start_indices.contains_key(e) {
-                target.edit_selection_start_indices.insert(e, final_index);
+            if !v_mut.edit_selection_start_indices.contains_key(e) {
+                v_mut.edit_selection_start_indices.insert(e, final_index);
             }
             let range = if anchor <= final_index {
                 anchor..final_index
             } else {
                 final_index..anchor
             };
-            target.edit_text_selections.insert(e, range);
+            v_mut.edit_text_selections.insert(e, range);
 
             let (sub_target, sub_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
         } else {
             // 共通の通常クリックリセット
-            target.edit_selection_start_indices.insert(e, final_index);
-            target
+            v_mut.edit_selection_start_indices.insert(e, final_index);
+            v_mut
                 .edit_text_selections
                 .insert(e, final_index..final_index);
-            target.edit_selected_rects.remove(e);
+            v_mut.edit_selected_rects.remove(e);
         }
 
-        RenderStore::mark_render_dirty(e, target.narrow());
+        RenderStore::mark_render_dirty(e, v_mut.narrow());
     }
 
     #[track_caller]
@@ -330,7 +332,7 @@ impl TextEditStore {
         start_pos: ByteIndex,
         local: LayoutPoint,
         buffer: &Rc<Buffer>,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             ContTexts,
             ContInputs,
@@ -344,7 +346,7 @@ impl TextEditStore {
             EditTextSelections,
             EditSelectedRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowScaleFactor,
             WindowLastSize,
             SysTextBuffers,
@@ -362,7 +364,7 @@ impl TextEditStore {
         let (display_index, is_trailing) = SysTextEngine::hit_test_point(buffer, local);
 
         // 表示テキストの文字境界を進める
-        let display_text = target.cont_texts.at(e);
+        let display_text = v_mut.cont_texts.at(e);
         let final_display_index = if is_trailing {
             display_text.next_char_boundary(display_index)
         } else {
@@ -370,7 +372,7 @@ impl TextEditStore {
         };
 
         // 生テキストのバイト位置に逆算
-        let final_raw_index = if let Some(contents) = target.cont_inputs.get(e) {
+        let final_raw_index = if let Some(contents) = v_mut.cont_inputs.get(e) {
             let raw_text = contents.to_michiu();
             contents.display_byte_to_raw_byte(final_display_index, &raw_text)
         } else {
@@ -384,23 +386,23 @@ impl TextEditStore {
             (final_raw_index..start_pos, true)
         };
 
-        target.edit_text_selections.insert(e, range.clone());
+        v_mut.edit_text_selections.insert(e, range.clone());
 
-        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let (sub_target, sub_deps) = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         TextEditStore::update_selection_rects(e, buffer, sub_target, sub_deps);
 
-        if let Some(contents) = target.cont_inputs.find_mut(e) {
+        if let Some(contents) = v_mut.cont_inputs.find_mut(e) {
             contents.selection_reversed = is_reversed;
             contents.selected_range = range;
 
             TextEditStore::apply_input_update(
                 e,
                 InputOp::MousePress,
-                target.narrow(),
-                deps.narrow(),
+                v_mut.narrow(),
+                v_ref.narrow(),
             );
         } else {
-            RenderStore::mark_render_dirty(e, target.narrow());
+            RenderStore::mark_render_dirty(e, v_mut.narrow());
         }
     }
 
@@ -409,7 +411,7 @@ impl TextEditStore {
     #[view_fn]
     pub(crate) fn handle_select_all(
         e: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             ContTexts,
             ContInputs,
@@ -423,7 +425,7 @@ impl TextEditStore {
             EditTextSelections,
             EditSelectedRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowScaleFactor,
             WindowLastSize,
             SysTextBuffers,
@@ -438,17 +440,17 @@ impl TextEditStore {
             DebugStore,
         )>,
     ) {
-        let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let sub_deps = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         let geom = ResolvedGeometry::resolved(e, sub_deps);
 
         let (outer, inner_target, inner_deps) =
-            target.as_view().with_ref(deps.as_view()).into_split_view();
+            v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
             SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
         });
 
         // Input 要素の場合は生テキストの長さで全選択範囲を作る
-        let input_full_range = if let Some(contents) = target.cont_inputs.find_mut(e) {
+        let input_full_range = if let Some(contents) = v_mut.cont_inputs.find_mut(e) {
             let raw_text = contents.to_michiu();
             let full_range = ByteIndex(0)..raw_text.byte_len();
 
@@ -460,29 +462,27 @@ impl TextEditStore {
         };
 
         if let Some(full_range) = input_full_range {
-            target.edit_text_selections.insert(e, full_range);
+            v_mut.edit_text_selections.insert(e, full_range);
 
             let (sub_target, sub_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
 
             TextEditStore::apply_input_update(
                 e,
                 InputOp::SelectAll,
-                target.narrow(),
-                deps.narrow(),
+                v_mut.narrow(),
+                v_ref.narrow(),
             );
         } else {
             // 通常のテキスト要素
-            let text_len = target.cont_texts.at(e).byte_len();
-            target
-                .edit_text_selections
-                .insert(e, ByteIndex(0)..text_len);
+            let text_len = v_mut.cont_texts.at(e).byte_len();
+            v_mut.edit_text_selections.insert(e, ByteIndex(0)..text_len);
 
             let (sub_target, sub_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
-            RenderStore::mark_render_dirty(e, target.narrow());
+            RenderStore::mark_render_dirty(e, v_mut.narrow());
         }
     }
 
@@ -491,7 +491,7 @@ impl TextEditStore {
     pub(crate) fn apply_input_update(
         e: Entity,
         op: InputOp,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             ContTexts,
             ContInputs,
@@ -505,7 +505,7 @@ impl TextEditStore {
             EditTextSelections,
             EditSelectedRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowScaleFactor,
             WindowLastSize,
             SysTextBuffers,
@@ -521,47 +521,47 @@ impl TextEditStore {
         )>,
     ) {
         // 直前までハイライトが描画されていたか
-        let has_before = target.edit_selected_rects.contains_key(e);
+        let has_before = v_mut.edit_selected_rects.contains_key(e);
         // 現在（操作後）に範囲選択されているか
-        let has_after = target
+        let has_after = v_mut
             .cont_inputs
             .get(e)
             .is_some_and(|c| c.selected_range.start != c.selected_range.end);
 
         // 選択範囲の描画を更新
         if has_before || has_after {
-            let sub_deps = target.as_view().with_ref(deps.as_view()).into_split_view();
+            let sub_deps = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             let geom = ResolvedGeometry::resolved(e, sub_deps);
 
             let (outer, inner_target, inner_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             let buffer = SystemStore::get_or_create_text_buffer(e, &geom, outer, |max_width| {
                 SystemStore::create_buffer(e, max_width, inner_target, inner_deps)
             });
 
             let (sub_target, sub_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             TextEditStore::update_selection_rects(e, &buffer, sub_target, sub_deps);
         }
 
-        if let Some(c) = target.cont_inputs.find_mut(e) {
+        if let Some(c) = v_mut.cont_inputs.find_mut(e) {
             c.needs_scroll_to_caret = true;
         }
 
         match op {
             // コンテンツのサイズに変動がない（Taffyレイアウトの再計算が不要）操作
             InputOp::MousePress | InputOp::ArrowMove | InputOp::SelectAll => {
-                TextEditStore::update_input_caret_position(e, target.narrow(), deps.narrow());
-                RenderStore::mark_render_dirty(e, target.narrow());
+                TextEditStore::update_input_caret_position(e, v_mut.narrow(), v_ref.narrow());
+                RenderStore::mark_render_dirty(e, v_mut.narrow());
             }
 
             // Taffy計算前に表示用テキストの同期が必須
             // 未確定文字の伸縮時はシグナルが更新されないため ImeUpdated を含める
             InputOp::Init | InputOp::TextEffect | InputOp::ImeUpdated => {
                 // IMEやタイピング中の古いキャッシュを破棄
-                SystemStore::clear_text_buffer_cache(e, deps.narrow());
-                TextEditStore::update_input_caret_position(e, target.narrow(), deps.narrow());
-                TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
+                SystemStore::clear_text_buffer_cache(e, v_ref.narrow());
+                TextEditStore::update_input_caret_position(e, v_mut.narrow(), v_ref.narrow());
+                TopologyStore::mark_dirty(e, v_mut.narrow(), v_ref.narrow());
             }
 
             // シグナルエフェクト側で update_input_caret_position が走るが、
@@ -574,13 +574,13 @@ impl TextEditStore {
             | InputOp::Undo
             | InputOp::Redo => {
                 // IMEやタイピング中の古いキャッシュを破棄
-                SystemStore::clear_text_buffer_cache(e, deps.narrow());
-                TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
+                SystemStore::clear_text_buffer_cache(e, v_ref.narrow());
+                TopologyStore::mark_dirty(e, v_mut.narrow(), v_ref.narrow());
             }
         }
 
         // キャレット点滅用に操作時刻を記録
-        if let Some(c) = target.cont_inputs.find_mut(e) {
+        if let Some(c) = v_mut.cont_inputs.find_mut(e) {
             c.last_interacted_time = Some(std::time::Instant::now());
         }
     }
@@ -590,7 +590,7 @@ impl TextEditStore {
     #[view_fn]
     pub(crate) fn update_input_caret_position(
         e: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             ContTexts,
             ContInputs,
@@ -602,7 +602,7 @@ impl TextEditStore {
             ScrollOffsets,
             EditTextSelections,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowScaleFactor,
             WindowLastSize,
             SysTextBuffers,
@@ -617,24 +617,26 @@ impl TextEditStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
 
-        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let (sub_target, sub_deps) = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         let ime_caret_info = TextEditStore::ime_caret_info(e, sub_target, sub_deps);
 
         let Some((caret, caret_offset, is_multiline)) = ime_caret_info else {
             return;
         };
 
-        let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
+        let flex = v_ref
+            .layout_resolved_flexes
+            .find_or(e, &DEFAULT_FLEX, debug);
         let geom = ResolvedGeometry::resolved(e, sub_deps.narrow());
 
         // キャレットがあるなら Some のはず
-        let contents = target.cont_inputs.at_mut(e);
+        let contents = v_mut.cont_inputs.at_mut(e);
 
         let should_scroll = contents.needs_scroll_to_caret;
 
-        let mut scroll_offset = target.scroll_offsets.find_or_default(e, debug);
+        let mut scroll_offset = v_mut.scroll_offsets.find_or_default(e, debug);
 
         if should_scroll && geom.rect.width > 0.0 && geom.rect.height > 0.0 {
             let content_size = geom.content_size();
@@ -676,8 +678,8 @@ impl TextEditStore {
                 e,
                 scroll_offset.x,
                 scroll_offset.y,
-                target.narrow(),
-                deps.narrow(),
+                v_mut.narrow(),
+                v_ref.narrow(),
             );
         }
 
@@ -687,7 +689,7 @@ impl TextEditStore {
             caret,
             caret_offset,
             scroll_offset,
-            deps.narrow(),
+            v_ref.narrow(),
         );
     }
 
@@ -695,14 +697,14 @@ impl TextEditStore {
     #[view_fn]
     pub(crate) fn ime_caret_info(
         e: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             ContTexts,
             ContInputs,
             RenderVisuals,
             EditTextSelections,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             SysTextBuffers,
             ContTextSpans,
             LayoutResolvedBasics,
@@ -713,9 +715,9 @@ impl TextEditStore {
             DebugStore,
         )>,
     ) -> Option<(LayoutRect, f32, bool)> {
-        let contents = target.cont_inputs.find_mut(e)?;
+        let contents = v_mut.cont_inputs.find_mut(e)?;
         // 入力エンジン側の最新カーソル位置を描画SoA側に同期
-        target
+        v_mut
             .edit_text_selections
             .insert(e, contents.selected_range.clone());
 
@@ -778,26 +780,26 @@ impl TextEditStore {
             text_val_for_display.to_string().into()
         };
 
-        target.cont_texts.insert(e, display_text.clone());
+        v_mut.cont_texts.insert(e, display_text.clone());
 
-        let geom = ResolvedGeometry::resolved(e, deps.narrow());
+        let geom = ResolvedGeometry::resolved(e, v_ref.narrow());
 
         // 備忘録
         // 必要な `ViewRef` だけを作る（`&*` で一時的な不変参照として貸し出す）
         let inner_deps = (
-            ViewRef::from((&*target.cont_texts, &*target.render_visuals)),
-            deps.as_view(),
+            ViewRef::from((&*v_mut.cont_texts, &*v_mut.render_visuals)),
+            v_ref.as_view(),
         )
             .split_view();
 
         // FnOnce ならクロージャ内で engine を直接 .into() できる
-        let sub_deps = ViewRef::from((&*target.render_visuals, deps.sys_text_buffers));
+        let sub_deps = ViewRef::from((&*v_mut.render_visuals, v_ref.sys_text_buffers));
         let buffer =
             SystemStore::get_or_create_text_buffer(e, &geom, sub_deps.narrow(), |max_width| {
                 SystemStore::create_buffer(
                     e,
                     max_width,
-                    (&mut *target.sys_text_engine).into(),
+                    (&mut *v_mut.sys_text_engine).into(),
                     inner_deps,
                 )
             });
@@ -805,7 +807,7 @@ impl TextEditStore {
         // `buffer` が借りているのは `deps.sys_text_buffers` だけなので、
         // これ以降 `target.cont_inputs` / `.cont_texts` / `.render_visuals` を使える。
 
-        let contents = target.cont_inputs.find_mut(e)?;
+        let contents = v_mut.cont_inputs.find_mut(e)?;
         let text_size = SysTextEngine::get_layout_size(&buffer);
         contents.last_layout = Some(LayoutRect::new(0.0, 0.0, text_size.width, text_size.height));
 
@@ -853,20 +855,20 @@ impl TextEditStore {
         contents.current_line_index = curr_line;
 
         // 最終表示用テキストを Context 側に反映
-        target.cont_texts.insert(e, display_text);
+        v_mut.cont_texts.insert(e, display_text);
 
         let is_ime_active = contents
             .ime_state
             .as_ref()
             .is_some_and(|ime| !ime.composition_text.is_empty());
 
-        let visual = target.render_visuals.find_mut(e)?;
+        let visual = v_mut.render_visuals.find_mut(e)?;
 
         if text_val.is_empty() && !is_ime_active {
             // 確定文字列が空で、かつ未確定文字列も存在しない状態のみグレー表示
             visual.text_color = contents.placeholder_color;
         } else {
-            let base_color = deps
+            let base_color = v_ref
                 .render_base_visuals
                 .get(e)
                 .and_then(|v| v.text_color)

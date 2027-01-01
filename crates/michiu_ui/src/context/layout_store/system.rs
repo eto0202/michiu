@@ -15,11 +15,10 @@ use std::sync::Arc;
 impl LayoutStore {
     #[inline]
     pub(crate) fn clear_resolve_layouts(
-        target: ViewMut<(LayoutResolvedBasics, LayoutResolvedFlexes)>,
+        mut v_mut: ViewMut<(LayoutResolvedBasics, LayoutResolvedFlexes)>,
     ) {
-        let (basic, flex) = target.unpack();
-        basic.clear();
-        flex.clear();
+        v_mut.narrow::<LayoutResolvedBasics, _>().clear();
+        v_mut.narrow::<LayoutResolvedFlexes, _>().clear();
     }
     /// 各スタイルの解決を1回のルックアップと1回のカスケード解決ループに統合
     #[track_caller]
@@ -27,7 +26,7 @@ impl LayoutStore {
     #[view_fn]
     pub(crate) fn resolve_active_layouts(
         e: Entity,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             TopoMasks,
             TopoParents,
             LayoutBasics,
@@ -38,21 +37,21 @@ impl LayoutStore {
             DebugStore,
         )>,
     ) -> (BasicLayout, FlexLayout) {
-        let debug = deps.debug_store;
-        let mut basic = deps.layout_basics.find_or_default(e, debug);
-        let mut flex = deps.layout_flexes.find_or_default(e, debug);
+        let debug = v_ref.debug_store;
+        let mut basic = v_ref.layout_basics.find_or_default(e, debug);
+        let mut flex = v_ref.layout_flexes.find_or_default(e, debug);
 
-        let active_mask = deps.topo_masks.at(e);
+        let active_mask = v_ref.topo_masks.at(e);
 
         // 幅・高さ・一括サイズに対して、現在トランジションアニメーションが駆動中であるかを走査
-        let is_transitioning = LayoutStore::is_transition_currently_running(e, deps.narrow());
+        let is_transitioning = LayoutStore::is_transition_currently_running(e, v_ref.narrow());
 
         // 自身、または親先祖から focused / focus_visible のフォーカス関連スタイルを解決
         let [focused_style_resolved, focused_visible_style_resolved] = [
             ComponentMask::STATE_FOCUSED,
             ComponentMask::STATE_FOCUSED_VISIBLE,
         ]
-        .map(|state| RenderStore::resolv_focus_style(e, active_mask, state, deps.narrow()));
+        .map(|state| RenderStore::resolv_focus_style(e, active_mask, state, v_ref.narrow()));
 
         // 状態マッピング解決のルックアップとループを1回に集約
         LayoutStore::apply_interaction_styles(
@@ -62,7 +61,7 @@ impl LayoutStore {
             &mut flex,
             &[focused_style_resolved, focused_visible_style_resolved],
             is_transitioning,
-            deps.narrow(),
+            v_ref.narrow(),
         );
 
         (basic, flex)
@@ -70,9 +69,9 @@ impl LayoutStore {
 
     #[inline]
     pub(crate) fn update_resolved_active_layout_cache(
-        id: Entity,
-        target: ViewMut<(LayoutResolvedBasics, LayoutResolvedFlexes)>,
-        deps: ViewRef<(
+        e: Entity,
+        mut v_mut: ViewMut<(LayoutResolvedBasics, LayoutResolvedFlexes)>,
+        v_ref: ViewRef<(
             TopoMasks,
             TopoParents,
             LayoutBasics,
@@ -83,19 +82,19 @@ impl LayoutStore {
             DebugStore,
         )>,
     ) {
-        let (basic, flex) = LayoutStore::resolve_active_layouts(id, deps.narrow());
+        let (basic, flex) = LayoutStore::resolve_active_layouts(e, v_ref.narrow());
 
-        let (resolved_basic, resolved_flex) = target.unpack();
-        resolved_basic.insert(id, basic);
-        resolved_flex.insert(id, flex);
+        v_mut.narrow::<LayoutResolvedBasics, _>().insert(e, basic);
+        v_mut.narrow::<LayoutResolvedFlexes, _>().insert(e, flex);
     }
     /// ターゲット状態に応じた `BasicLayout` の可変参照を引き出す
     pub(crate) fn get_basic_layout_mut(
         e: Entity,
         mod_target: ModTarget,
-        target: ViewMut<'_, (LayoutBaseBasics, RenderInteractions)>,
+        v_mut: ViewMut<'_, (LayoutBaseBasics, RenderInteractions)>,
     ) -> &mut BasicLayout {
-        let (base_basics, interactions) = target.unpack();
+        let (base_basics, interactions) = v_mut.unpack();
+
         if mod_target == ModTarget::Base {
             base_basics.at_mut(e)
         } else {
@@ -112,9 +111,10 @@ impl LayoutStore {
     pub(crate) fn get_flex_layout_mut(
         e: Entity,
         mod_target: ModTarget,
-        target: ViewMut<'_, (LayoutFlexes, RenderInteractions)>,
+        v_mut: ViewMut<'_, (LayoutFlexes, RenderInteractions)>,
     ) -> &mut FlexLayout {
-        let (flexes, interactions) = target.unpack();
+        let (flexes, interactions) = v_mut.unpack();
+
         if mod_target == ModTarget::Base {
             flexes.at_mut(e)
         } else {
@@ -130,9 +130,9 @@ impl LayoutStore {
 
     pub(crate) fn is_transition_currently_running(
         e: Entity,
-        deps: ViewRef<RenderActiveTransitions>,
+        transitions: ViewRef<RenderActiveTransitions>,
     ) -> (bool, bool) {
-        let Some(transitions) = deps.unpack().find(e) else {
+        let Some(transitions) = transitions.unpack().find(e) else {
             return (false, false);
         };
 
@@ -156,7 +156,7 @@ impl LayoutStore {
     }
 
     pub(crate) fn apply_interaction_styles(
-        id: Entity,
+        e: Entity,
         active_mask: &ComponentMask,
         basic: &mut BasicLayout,
         flex: &mut FlexLayout,
@@ -164,7 +164,7 @@ impl LayoutStore {
         is_transitioning: (bool, bool),
         deps: ViewRef<RenderInteractions>,
     ) {
-        let Some(interaction) = deps.unpack().find(id) else {
+        let Some(interaction) = deps.unpack().find(e) else {
             return;
         };
 
@@ -202,14 +202,14 @@ impl LayoutStore {
     // Taffyスタイルを一括解決するヘルパー
     pub(crate) fn resolve_taffy_style(
         e: Entity,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             LayoutResolvedBasics,
             LayoutResolvedFlexes,
             ScrollbarStyles,
             DebugStore,
         )>,
     ) -> taffy::Style {
-        let (resolved_basic, resolved_flex, bar_styles, debug) = deps.unpack();
+        let (resolved_basic, resolved_flex, bar_styles, debug) = v_ref.unpack();
         let basic = resolved_basic.find_or(e, &DEFAULT_BASIC, debug);
         let flex = resolved_flex.find_or(e, &DEFAULT_FLEX, debug);
         let sb_style = bar_styles.find(e).map(|s| &s.style);
@@ -301,8 +301,8 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn set_taffy_style(
         e: Entity,
-        target: ViewMut<LayoutTaffyTree>,
-        deps: ViewRef<(
+        tree: ViewMut<LayoutTaffyTree>,
+        v_ref: ViewRef<(
             LayoutTaffyNodes,
             LayoutResolvedBasics,
             LayoutResolvedFlexes,
@@ -310,21 +310,20 @@ impl LayoutStore {
             DebugStore,
         )>,
     ) {
-        let style = LayoutStore::resolve_taffy_style(e, deps.narrow());
-        let node = *deps.unpack().0.at(e); // LayoutTaffyNodes
-        target
-            .unpack()
+        let style = LayoutStore::resolve_taffy_style(e, v_ref.narrow());
+        let node = *v_ref.unpack().0.at(e); // LayoutTaffyNodes
+        tree.unpack()
             .set_style(node, style)
-            .unwrap_or_trace(Some(e), deps.unpack().4);
+            .unwrap_or_trace(Some(e), v_ref.unpack().4);
     }
 
     #[track_caller]
     #[inline]
     pub(crate) fn local_rect_from_taffy(
         e: Entity,
-        deps: ViewRef<(LayoutTaffyTree, LayoutTaffyNodes)>,
+        v_ref: ViewRef<(LayoutTaffyTree, LayoutTaffyNodes)>,
     ) -> LayoutRect {
-        let (tree, nodes) = deps.unpack();
+        let (tree, nodes) = v_ref.unpack();
         let taffy_node = *nodes.at(e);
         let Ok(layout) = tree.layout(taffy_node) else {
             return LayoutRect::ZERO;
@@ -343,16 +342,15 @@ impl LayoutStore {
     #[inline]
     pub(crate) fn resync_taffy_children_order(
         parent: Entity,
-        mut target: ViewMut<LayoutTaffyTree>,
-        deps: ViewRef<(TopoChildren, LayoutTaffyNodes, DebugStore)>,
+        mut tree: ViewMut<LayoutTaffyTree>,
+        v_ref: ViewRef<(TopoChildren, LayoutTaffyNodes, DebugStore)>,
     ) {
-        let (children, nodes, debug) = deps.unpack();
+        let (children, nodes, debug) = v_ref.unpack();
         let parent_node = *nodes.at(parent);
         // 一旦現在登録されているすべての子ノードを Taffy 側から安全にデタッチ
-        if let Ok(taffy_children) = target.children(parent_node) {
+        if let Ok(taffy_children) = tree.children(parent_node) {
             for child_node in taffy_children {
-                target
-                    .remove_child(parent_node, child_node)
+                tree.remove_child(parent_node, child_node)
                     .unwrap_or_trace(Some(parent), debug);
             }
         }
@@ -362,8 +360,7 @@ impl LayoutStore {
         // 最新の順序に従って、Taffy 側に再アタッチ
         for &c in children_list {
             let child = *nodes.at(c);
-            target
-                .add_child(parent_node, child)
+            tree.add_child(parent_node, child)
                 .unwrap_or_trace(Some(c), debug);
         }
     }
@@ -371,8 +368,8 @@ impl LayoutStore {
     #[inline]
     #[view_fn]
     pub(crate) fn taffy_skip_children(
-        target: ViewMut<LayoutTaffyTree>,
-        deps: ViewRef<(
+        tree: ViewMut<LayoutTaffyTree>,
+        v_ref: ViewRef<(
             WindowLastSize,
             WindowVisibilityMargin,
             TopoMasks,
@@ -384,35 +381,33 @@ impl LayoutStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
 
-        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        let mut iter = v_ref.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
-            let node = *deps.layout_taffy_nodes.at(id);
+            let node = *v_ref.layout_taffy_nodes.at(id);
 
-            if TopologyStore::skip_content_children_if_needed(id, &mut iter, deps.narrow()) {
-                target
-                    .set_children(node, &[])
+            if TopologyStore::skip_content_children_if_needed(id, &mut iter, v_ref.narrow()) {
+                tree.set_children(node, &[])
                     .unwrap_or_trace(Some(id), debug);
                 iter.skip_children();
             } else {
                 // 通常表示のノードはトポロジー通りの実際の子ノードを接続しておく
-                let real_children: SmallVec<[taffy::NodeId; 8]> = deps
+                let real_children: SmallVec<[taffy::NodeId; 8]> = v_ref
                     .topo_children
                     .at(id)
                     .iter()
-                    .map(|&child_id| *deps.layout_taffy_nodes.at(child_id))
+                    .map(|&child_id| *v_ref.layout_taffy_nodes.at(child_id))
                     .collect();
-                target
-                    .set_children(node, &real_children)
+                tree.set_children(node, &real_children)
                     .unwrap_or_trace(Some(id), debug);
             }
         }
     }
 
     #[inline]
-    pub(crate) fn clear_layout_dirty(target: ViewMut<(TopoMasks, LayoutDirtyEntities)>) {
-        let (masks, entities) = target.unpack();
+    pub(crate) fn clear_layout_dirty(v_mut: ViewMut<(TopoMasks, LayoutDirtyEntities)>) {
+        let (masks, entities) = v_mut.unpack();
         for e in entities.drain(..) {
             if let Some(mask) = masks.find_mut(e) {
                 mask.unset(ComponentMask::STATE_QUEUED_LAYOUT);
@@ -425,30 +420,30 @@ impl LayoutStore {
     #[view_fn]
     pub(crate) fn mark_layout_dirty(
         e: Entity,
-        target: ViewMut<(TopoMasks, LayoutDirtyEntities, LayoutTaffyTree)>,
-        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
+        v_mut: ViewMut<(TopoMasks, LayoutDirtyEntities, LayoutTaffyTree)>,
+        v_ref: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
         let mut curr = e;
         // Taffy 側の該当ノードのレイアウトキャッシュを無効化
-        let taffy_node = *deps.layout_taffy_nodes.at(curr);
-        target
+        let taffy_node = *v_ref.layout_taffy_nodes.at(curr);
+        v_mut
             .layout_taffy_tree
             .mark_dirty(taffy_node)
-            .unwrap_or_trace(Some(curr), deps.debug_store);
+            .unwrap_or_trace(Some(curr), v_ref.debug_store);
 
         loop {
             // マスクが存在する場合のみDirtyマーク
-            if let Some(mask) = target.topo_masks.find_mut(curr) {
+            if let Some(mask) = v_mut.topo_masks.find_mut(curr) {
                 // すでに登録済みなら多重登録を防ぐため探索を早期ブレイク
                 if mask.has_queued_layout() {
                     break;
                 }
                 mask.set(ComponentMask::STATE_QUEUED_LAYOUT); // 自身を Dirty マーク
-                target.layout_dirty_entities.push(curr);
+                v_mut.layout_dirty_entities.push(curr);
             }
 
             // 親要素（先祖）をルートまで辿って Dirty フラグを連鎖伝播させる
-            let Some(parent) = deps.topo_parents.at(curr) else {
+            let Some(parent) = v_ref.topo_parents.at(curr) else {
                 break;
             };
             curr = *parent;

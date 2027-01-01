@@ -80,12 +80,12 @@ impl EventStore {
             return; // リサイズドラッグ中は、通常のホバーやドラッグ判定を完全にスキップして早期リターン
         }
 
-        let (target, deps) = cx.borrow();
-        ScrollStore::sync_scrollbar_drag(logical_pos, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        ScrollStore::sync_scrollbar_drag(logical_pos, v_mut, v_ref);
 
         // ヒットテストのキャッシュ
-        let (target, deps) = cx.borrow();
-        let hit = TopologyStore::hit_test(logical_pos, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        let hit = TopologyStore::hit_test(logical_pos, v_mut, v_ref);
 
         // マウスボタン押し下げ中は、他の要素へのインタラクション漏洩を防ぐためヒット先を押し下げ要素に強制ロック
         let pressed_e = refs!(cx, EventInteractionStates).pressed.or(hit);
@@ -113,14 +113,14 @@ impl EventStore {
             // 異なるホバー状態になった場合、旧要素のカーソル上書きを破棄し本来のスタイルに即時強制リセット
             if Some(prev) != now {
                 // スタイルの再解決を叩き、上書きされていた vis.cursor を本来のカーソル（通常ホバー/ベース等）へ復旧
-                let (sub_target, sub_deps) = cx.borrow();
-                RenderStore::resolve_entity_style_state(prev, false, sub_target, sub_deps);
+                let (v_mut, v_ref) = cx.borrow();
+                RenderStore::resolve_entity_style_state(prev, false, v_mut, v_ref);
                 RenderStore::mark_render_dirty(prev, cx.borrow());
             }
         }
 
-        let (target, deps) = cx.borrow();
-        EventStore::resolve_text_selection(logical_pos, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        EventStore::resolve_text_selection(logical_pos, v_mut, v_ref);
 
         // ホバー（Enter/Leave）状態の解決
         if hit != refs!(cx, EventInteractionStates).hovered {
@@ -148,15 +148,15 @@ impl EventStore {
         let drag_prop = *refs!(cx, DndDragProperties).at(src);
 
         // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従
-        let (target, deps) = cx.borrow();
+        let (v_mut, v_ref) = cx.borrow();
         DndStore::update_inset_based_relative_local(
             root,
             placeholder,
             logical_pos,
             &drag_prop,
             click_offset,
-            target,
-            deps,
+            v_mut,
+            v_ref,
         );
 
         // 現在ホバー侵入中のドロップターゲット要素を検知
@@ -172,7 +172,7 @@ impl EventStore {
     #[view_fn]
     pub(crate) fn resolve_text_selection(
         logical_pos: LayoutPoint,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             SysTextEngine,
             ContTexts,
             ContInputs,
@@ -186,7 +186,7 @@ impl EventStore {
             EditTextSelections,
             EditSelectedRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             WindowScaleFactor,
             SysTextBuffers,
@@ -203,18 +203,18 @@ impl EventStore {
             DebugStore,
         )>,
     ) {
-        let Some(pressed_e) = deps.event_interaction_states.pressed else {
+        let Some(pressed_e) = v_ref.event_interaction_states.pressed else {
             return;
         };
-        if UserSelect::Text != target.render_visuals.user_select(pressed_e) {
+        if UserSelect::Text != v_mut.render_visuals.user_select(pressed_e) {
             return;
         }
-        let Some(start_pos) = deps.edit_selection_start_indices.find(pressed_e).copied() else {
+        let Some(start_pos) = v_ref.edit_selection_start_indices.find(pressed_e).copied() else {
             return;
         };
 
         // プレースホルダー選択のドラッグ遮断
-        if let Some(contents) = target.cont_inputs.find(pressed_e) {
+        if let Some(contents) = v_mut.cont_inputs.find(pressed_e) {
             let is_placeholder = contents.to_michiu().is_empty();
             let is_ime = contents
                 .ime_state
@@ -226,26 +226,27 @@ impl EventStore {
             }
         }
 
-        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
         let geom = ResolvedGeometry::resolved(pressed_e, sub_deps);
 
-        let flex = deps
-            .layout_resolved_flexes
-            .find_or(pressed_e, &DEFAULT_FLEX, deps.debug_store);
+        let flex =
+            v_ref
+                .layout_resolved_flexes
+                .find_or(pressed_e, &DEFAULT_FLEX, v_ref.debug_store);
 
         let (text_align, align_items) = (flex.text_align, flex.align_items);
 
         let (outer, inner_target, inner_deps) =
-            target.as_view().with_ref(deps.as_view()).into_split_view();
+            v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         let buffer = SystemStore::get_or_create_text_buffer(pressed_e, &geom, outer, |max_width| {
             SystemStore::create_buffer(pressed_e, max_width, inner_target, inner_deps)
         });
 
-        let text_size = ContentStore::text_size(pressed_e, &buffer, target.narrow_ref());
+        let text_size = ContentStore::text_size(pressed_e, &buffer, v_mut.narrow_ref());
 
         let local = geom.pressed_local_point(logical_pos, text_align, align_items, text_size);
 
-        let (target, deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let (target, deps) = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         TextEditStore::handle_text_selection_click(
             pressed_e, start_pos, local, &buffer, target, deps,
         );
@@ -627,14 +628,13 @@ impl EventStore {
         );
     }
 
+    #[view_fn]
     fn handle_paste(
         focused_e: Entity,
         text: &MichiuString,
-        target: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
+        mut v_mut: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
     ) {
-        let (inputs, selections, rects) = target.unpack();
-        let contents = inputs.at_mut(focused_e); // マスクがあるなら Some のはず
-
+        let contents = v_mut.cont_inputs.at_mut(focused_e); // マスクがあるなら Some のはず
         let text_val = contents.to_michiu();
         let range = contents.selected_range.clone();
 
@@ -680,8 +680,8 @@ impl EventStore {
 
         let new_range = new_caret..new_caret;
         contents.selected_range = new_range.clone();
-        selections.insert(focused_e, new_range);
-        rects.remove(focused_e);
+        v_mut.edit_text_selections.insert(focused_e, new_range);
+        v_mut.edit_selected_rects.remove(focused_e);
     }
 
     #[track_caller]
@@ -694,10 +694,10 @@ impl EventStore {
         }
 
         EventStore::handle_paste(focused_e, text, cx.borrow());
-        let (target, deps) = cx.borrow();
-        TextEditStore::update_input_caret_position(focused_e, target, deps);
-        let (target, deps) = cx.borrow();
-        TextEditStore::apply_input_update(focused_e, InputOp::Paste, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        TextEditStore::update_input_caret_position(focused_e, v_mut, v_ref);
+        let (v_mut, v_ref) = cx.borrow();
+        TextEditStore::apply_input_update(focused_e, InputOp::Paste, v_mut, v_ref);
     }
 
     #[track_caller]
@@ -721,8 +721,8 @@ impl EventStore {
         muts!(cx, EditSelectedRects).remove(focused);
         muts!(cx, EditSelectionStartIndices).insert(focused, prev_sel.start);
 
-        let (target, deps) = cx.borrow();
-        TextEditStore::apply_input_update(focused, InputOp::Undo, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        TextEditStore::apply_input_update(focused, InputOp::Undo, v_mut, v_ref);
     }
 
     #[track_caller]
@@ -746,17 +746,17 @@ impl EventStore {
         muts!(cx, EditSelectedRects).remove(focused);
         muts!(cx, EditSelectionStartIndices).insert(focused, next_sel.start);
 
-        let (target, deps) = cx.borrow();
-        TextEditStore::apply_input_update(focused, InputOp::Redo, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        TextEditStore::apply_input_update(focused, InputOp::Redo, v_mut, v_ref);
     }
 
+    #[view_fn]
     fn inject_cut_internal(
         focused_e: Entity,
         range: Range<ByteIndex>,
-        target: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
+        v_mut: ViewMut<(ContInputs, EditTextSelections, EditSelectedRects)>,
     ) {
-        let (inputs, selections, rects) = target.unpack();
-        let contents = inputs.at_mut(focused_e); // マスクがあるなら Some のはず
+        let contents = v_mut.cont_inputs.at_mut(focused_e); // マスクがあるなら Some のはず
         // 削除前の履歴セーブ
         let current_text = contents.to_michiu();
         let current_range = contents.selected_range.clone();
@@ -768,8 +768,8 @@ impl EventStore {
         // キャレット位置・選択状態の更新
         let new_range = new_caret..new_caret;
         contents.selected_range = new_range.clone();
-        selections.insert(focused_e, new_range);
-        rects.remove(focused_e);
+        v_mut.edit_text_selections.insert(focused_e, new_range);
+        v_mut.edit_selected_rects.remove(focused_e);
     }
 
     #[track_caller]
@@ -800,8 +800,8 @@ impl EventStore {
         // Input 用のコンテンツが実際に存在する場合のみ実行
         if is_input {
             EventStore::inject_cut_internal(focused, range, cx.borrow());
-            let (target, deps) = cx.borrow();
-            TextEditStore::apply_input_update(focused, InputOp::Cut, target, deps);
+            let (v_mut, v_ref) = cx.borrow();
+            TextEditStore::apply_input_update(focused, InputOp::Cut, v_mut, v_ref);
         }
         // Input・非Inputに関わらず切り出されたテキストを返す
         Some(cut_text.into())

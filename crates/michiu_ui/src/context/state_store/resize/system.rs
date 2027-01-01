@@ -22,9 +22,9 @@ impl ResizeStore {
     pub(crate) fn apply_resizable_cursor_style(
         e: Entity,
         dir: ResizeDirection,
-        mut target: ViewMut<RenderVisuals>,
+        mut v_mut: ViewMut<RenderVisuals>,
     ) {
-        let Some(vis) = target.get_mut(e) else {
+        let Some(vis) = v_mut.get_mut(e) else {
             return;
         };
         // 方向に対応する配列インデックス
@@ -91,14 +91,14 @@ impl ResizeStore {
     pub(crate) fn found_resize_hover(
         target: Option<Entity>,
         logical_pos: LayoutPoint,
-        deps: ViewRef<(TopoMasks, TopoParents, LayoutBasics, OutRects, DebugStore)>,
+        v_ref: ViewRef<(TopoMasks, TopoParents, LayoutBasics, OutRects, DebugStore)>,
     ) -> (Option<Entity>, Option<(Entity, ResizeDirection)>) {
         let mut current = target;
         let mut found_resize_hover = None;
         while let Some(e) = current {
-            if deps.topo_masks.at(e).has(ComponentMask::STYLE_RESIZABLE) {
-                let rect = deps.out_rects.find_or_default(e, deps.debug_store);
-                let resizable_flags = deps
+            if v_ref.topo_masks.at(e).has(ComponentMask::STYLE_RESIZABLE) {
+                let rect = v_ref.out_rects.find_or_default(e, v_ref.debug_store);
+                let resizable_flags = v_ref
                     .layout_basics
                     .find(e)
                     .map_or([false; 4], |l| l.resizable);
@@ -116,7 +116,7 @@ impl ResizeStore {
                     break; // 最も前面寄りのリサイズ親要素を優先採用
                 }
             }
-            current = *deps.topo_parents.at(e);
+            current = *v_ref.topo_parents.at(e);
         }
         (current, found_resize_hover)
     }
@@ -124,20 +124,20 @@ impl ResizeStore {
     #[track_caller]
     #[view_fn]
     pub(crate) fn state_pressed_resize_drag(
-        id: Entity,
+        e: Entity,
         dir: ResizeDirection,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             EventInteractionStates,
             ResizeCurrentState,
             LayoutBasics,
             LayoutBaseBasics,
         )>,
-        deps: ViewRef<(EventCurrentPointerPos, TopoParents, OutRects, DebugStore)>,
+        v_ref: ViewRef<(EventCurrentPointerPos, TopoParents, OutRects, DebugStore)>,
     ) {
-        let rect = deps.out_rects.find_or_default(id, deps.debug_store);
-        let (position, mut start_inset) = target
+        let rect = v_ref.out_rects.find_or_default(e, v_ref.debug_store);
+        let (position, mut start_inset) = v_mut
             .layout_basics
-            .find(id)
+            .find(e)
             .map_or((Position::default(), BasicLayout::default().inset), |l| {
                 (l.position, l.inset)
             });
@@ -147,17 +147,16 @@ impl ResizeStore {
             Length::Percent(p) => ref_size * (p / 100.0),
         };
         // 親要素の矩形と、その左・上ボーダーの厚みを取得
-        let parent_id = deps.topo_parents.at(id);
+        let parent_id = v_ref.topo_parents.at(e);
         let (parent_rect, parent_border_left, parent_border_top) =
             parent_id.map_or((LayoutRect::ZERO, 0.0, 0.0), |p_id| {
-                let p_rect = *deps.out_rects.at(p_id);
+                let p_rect = *v_ref.out_rects.at(p_id);
                 // ボーダー幅の抽出
-                let (border_l, border_t) =
-                    target.layout_basics.find(p_id).map_or((0.0, 0.0), |l| {
-                        let left = resolve_length(l.border.left, p_rect.width);
-                        let top = resolve_length(l.border.top, p_rect.height);
-                        (left, top)
-                    });
+                let (border_l, border_t) = v_mut.layout_basics.find(p_id).map_or((0.0, 0.0), |l| {
+                    let left = resolve_length(l.border.left, p_rect.width);
+                    let top = resolve_length(l.border.top, p_rect.height);
+                    (left, top)
+                });
                 (p_rect, border_l, border_t)
             });
         // 基準原点の決定（Fixed は画面原点 (0, 0)、それ以外は親コンテナのボーダー内側）
@@ -181,22 +180,22 @@ impl ResizeStore {
                 bottom: Val::Auto,
                 left: Val::Px(local_x),
             };
-            let basic = target.layout_basics.get_mut(id);
-            let base_basic = target.layout_base_basics.get_mut(id);
+            let basic = v_mut.layout_basics.get_mut(e);
+            let base_basic = v_mut.layout_base_basics.get_mut(e);
             for layout in [basic, base_basic].into_iter().flatten() {
                 layout.inset = start_inset;
             }
         }
-        let start_pos = deps.event_current_pointer_pos.unwrap_or_default();
-        target.resize_current_state.0 = Some(ResizingState {
-            entity: id,
+        let start_pos = v_ref.event_current_pointer_pos.unwrap_or_default();
+        v_mut.resize_current_state.0 = Some(ResizingState {
+            entity: e,
             direction: dir,
             start_mouse_pos: start_pos,
             start_rect: rect,
             start_inset,
         });
         // リサイズ中の要素は pressed とマーク
-        target.event_interaction_states.pressed = Some(id);
+        v_mut.event_interaction_states.pressed = Some(e);
     }
 
     #[track_caller]
@@ -204,7 +203,7 @@ impl ResizeStore {
     pub(crate) fn sync_resizing_drag(
         logical_pos: LayoutPoint,
         state: &ResizingState,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
@@ -212,7 +211,7 @@ impl ResizeStore {
             LayoutBaseBasics,
             RenderDirtyEntities,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyNodes,
@@ -220,17 +219,17 @@ impl ResizeStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
         let e = state.entity;
         let start_rect = state.start_rect;
         let delta_x = logical_pos.x - state.start_mouse_pos.x;
         let delta_y = logical_pos.y - state.start_mouse_pos.y;
 
-        let basic = target.layout_basics.find_or(e, &DEFAULT_BASIC, debug);
+        let basic = v_mut.layout_basics.find_or(e, &DEFAULT_BASIC, debug);
 
         // 最小サイズ・最大クランプ値の解決
         let (min_w, max_w, min_h, max_h) = {
-            let rect = *deps.out_rects.at(e);
+            let rect = *v_ref.out_rects.at(e);
             let (border, padding) =
                 LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
 
@@ -245,7 +244,7 @@ impl ResizeStore {
 
                 // FitContentPercent もドラッグ制限の境界壁としては親の % と同等
                 Val::Percent(p) | Val::FitContentPercent(p) => {
-                    OutputStore::val_to_px(e, Val::Percent(p), is_width, deps.narrow())
+                    OutputStore::val_to_px(e, Val::Percent(p), is_width, v_ref.narrow())
                 }
 
                 // コンテンツ依存や未指定の値はドラッグを阻害しないよう fallback に
@@ -305,8 +304,8 @@ impl ResizeStore {
         }
 
         let layouts = [
-            target.layout_basics.get_mut(e),
-            target.layout_base_basics.get_mut(e),
+            v_mut.layout_basics.get_mut(e),
+            v_mut.layout_base_basics.get_mut(e),
         ];
 
         for layout in layouts.into_iter().flatten() {
@@ -326,6 +325,6 @@ impl ResizeStore {
             layout.inset.right = Val::Auto;
             layout.inset.bottom = Val::Auto;
         }
-        TopologyStore::mark_dirty(e, target.narrow(), deps.narrow());
+        TopologyStore::mark_dirty(e, v_mut.narrow(), v_ref.narrow());
     }
 }

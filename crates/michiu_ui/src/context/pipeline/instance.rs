@@ -166,9 +166,9 @@ impl Pipeline {
         view: &mut RendererView,
         params: &CommonParameters,
         visual: &VisualProperty,
-        deps: ViewRef<(WindowScaleFactor, ContExternalMasks, DebugStore)>,
+        v_ref: ViewRef<(WindowScaleFactor, ContExternalMasks, DebugStore)>,
     ) {
-        let (scale, masks, debug) = deps.unpack();
+        let (scale, masks, debug) = v_ref.unpack();
         let Some(mask_entry) = masks.find(e) else {
             return;
         };
@@ -312,10 +312,10 @@ impl Pipeline {
         buffer: &Buffer,
         resolved_color: Color,
         align_offset: LayoutPoint,
-        mut target: ViewMut<SysTextEngine>,
-        deps: ViewRef<(WindowScaleFactor, DebugStore)>,
+        mut engine: ViewMut<SysTextEngine>,
+        v_ref: ViewRef<(WindowScaleFactor, DebugStore)>,
     ) {
-        let (scale, debug) = deps.unpack();
+        let (scale, debug) = v_ref.unpack();
         let rect = params.geom.rect;
         let border = params.geom.border;
         let padding = params.geom.padding;
@@ -334,7 +334,7 @@ impl Pipeline {
                 // アトラスにパッキングされた文字がUIの画面上で縦横何ピクセルの大きさで描画されるべきかを逆算
                 // アトラス上の UV 座標を取得
                 let (value, _cleared) =
-                    target.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
+                    engine.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
 
                 // 最終的なポリゴンの左上 ＝ グリフ原点 ＋ 画像オフセット
                 let char_phys_x = physical.x + value.offset_x;
@@ -501,9 +501,9 @@ impl Pipeline {
         params: &CommonParameters,
         flex: &FlexLayout,
         visual: &VisualProperty,
-        deps: ViewRef<(WindowScaleFactor, ContInputs, RenderBaseVisuals)>,
+        v_ref: ViewRef<(WindowScaleFactor, ContInputs, RenderBaseVisuals)>,
     ) {
-        let (scale, inputs, base_visuals) = deps.unpack();
+        let (scale, inputs, base_visuals) = v_ref.unpack();
         // キャレットがあるなら入力コンポーネントもあるはず
         let contents = inputs.at(e);
 
@@ -580,9 +580,9 @@ impl Pipeline {
         e: Entity,
         render_data: &mut RenderData,
         params: &CommonParameters,
-        deps: ViewRef<ContExternalTextures>,
+        tex: ViewRef<ContExternalTextures>,
     ) {
-        let provider = deps.unpack().at(e);
+        let provider = tex.unpack().at(e);
         let meta = provider.metadata();
 
         let alpha_val = match meta.alpha_mode {

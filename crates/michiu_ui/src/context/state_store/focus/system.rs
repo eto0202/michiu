@@ -40,9 +40,9 @@ impl FocusStore {
 
     pub(crate) fn restrict_focusable_entity(
         e: Entity,
-        deps: ViewRef<(TopoMasks, RenderVisuals)>,
+        v_ref: ViewRef<(TopoMasks, RenderVisuals)>,
     ) -> bool {
-        let (masks, visuals) = deps.unpack();
+        let (masks, visuals) = v_ref.unpack();
         let focusable = visuals.find(e).and_then(|v| v.focusable).or_else(|| {
             let mask = masks.at(e);
             if mask.has_input_content() || mask.has_external_visual_content() {
@@ -155,7 +155,7 @@ impl FocusStore {
     #[view_fn]
     pub(crate) fn is_keyboard_focusable(
         e: Entity,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoEntities,
             TopoMasks,
@@ -165,17 +165,17 @@ impl FocusStore {
             OutRects,
         )>,
     ) -> bool {
-        if !deps.topo_entities.contains_key(e) {
+        if !v_ref.topo_entities.contains_key(e) {
             return false;
         }
         // 無効化（Disabled）状態でないか検証
-        let mask = deps.topo_masks.at(e);
+        let mask = v_ref.topo_masks.at(e);
         if mask.has(ComponentMask::STATE_DISABLED) {
             return false;
         }
 
         // 暗黙的または明示的にキーボードフォーカスを要求しているか
-        let focusable = deps.render_visuals.find(e).and_then(|v| v.focusable);
+        let focusable = v_ref.render_visuals.find(e).and_then(|v| v.focusable);
         let is_target = match focusable {
             // 明示的にフォーカス設定がある場合
             Some(Focusable::SelfStyle(trigger) | Focusable::Inherit(trigger)) => {
@@ -193,7 +193,7 @@ impl FocusStore {
         // 自分自身、および親先祖ツリーに非表示（Display::None）が1つも含まれていないか検証
         let mut current = Some(e);
         while let Some(cur) = current {
-            if let Some(layout) = deps.layout_basics.find(cur) {
+            if let Some(layout) = v_ref.layout_basics.find(cur) {
                 if layout.display == Display::None {
                     return false;
                 }
@@ -207,7 +207,7 @@ impl FocusStore {
                         let is_visible = OutputStore::intersects_window(
                             cur,
                             WindowVisibilityMargin(None), // 厳密に画面内か判定
-                            deps.narrow(),
+                            v_ref.narrow(),
                         );
                         if !is_visible {
                             return false;
@@ -217,7 +217,7 @@ impl FocusStore {
                     ContentVisibility::Visible => {}
                 }
             }
-            current = *deps.topo_parents.at(cur);
+            current = *v_ref.topo_parents.at(cur);
         }
         true
     }

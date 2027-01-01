@@ -22,9 +22,9 @@ impl DndStore {
     fn resolve_dnd_placeholder_parent(
         root: Entity,
         drag_prop: &DndDragProperty,
-        deps: ViewRef<(LayoutBasics, OutRects, DebugStore)>,
+        v_ref: ViewRef<(LayoutBasics, OutRects, DebugStore)>,
     ) -> PlaceholderAttachment {
-        let (basics, rects, debug) = deps.unpack();
+        let (basics, rects, debug) = v_ref.unpack();
         match drag_prop.placeholder_parent {
             DndDragPlaceholderParent::Root => PlaceholderAttachment {
                 parent: Some(root),
@@ -52,7 +52,7 @@ impl DndStore {
     fn spawn_dnd_placeholder(
         root: Entity,
         drag_prop: &DndDragProperty,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoEntities,
             TopoActiveEntities,
             TopoMasks,
@@ -66,15 +66,15 @@ impl DndStore {
             LayoutTaffyNodes,
             RenderDirtyEntities,
         )>,
-        deps: ViewRef<(LayoutBasics, OutRects, DebugStore)>,
+        v_ref: ViewRef<(LayoutBasics, OutRects, DebugStore)>,
     ) -> Entity {
-        let placeholder = DndStore::resolve_dnd_placeholder_parent(root, drag_prop, deps.narrow());
+        let placeholder = DndStore::resolve_dnd_placeholder_parent(root, drag_prop, v_ref.narrow());
 
         let placeholder_id =
-            TopologyStore::spawn(placeholder.parent, target.narrow(), deps.narrow());
+            TopologyStore::spawn(placeholder.parent, v_mut.narrow(), v_ref.narrow());
 
         if let Some(p_id) = placeholder.parent {
-            TopologyStore::add_child(p_id, placeholder_id, target.narrow(), deps.narrow());
+            TopologyStore::add_child(p_id, placeholder_id, v_mut.narrow(), v_ref.narrow());
         }
 
         placeholder_id
@@ -130,44 +130,44 @@ impl DndStore {
     fn transfer_children_to_placeholder(
         pressed_e: Entity,
         placeholder: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             TopoParents,
             TopoChildren,
             LayoutDirtyEntities,
             LayoutTaffyTree,
         )>,
-        deps: ViewRef<(LayoutTaffyNodes, DebugStore)>,
+        v_ref: ViewRef<(LayoutTaffyNodes, DebugStore)>,
     ) {
-        for child in target.topo_children.at(pressed_e).clone() {
+        for child in v_mut.topo_children.at(pressed_e).clone() {
             // 子要素の親ポインタをプレースホルダーに付け替え
-            target.topo_parents.insert(child, Some(placeholder));
+            v_mut.topo_parents.insert(child, Some(placeholder));
             // プレースホルダー側の子要素リストへ追加
-            target.topo_children.at_mut(placeholder).push(child);
+            v_mut.topo_children.at_mut(placeholder).push(child);
 
             // Taffy 側の親子構造も、一時的にプレースホルダーに繋ぎ替え
-            let src_node = *deps.layout_taffy_nodes.at(pressed_e);
-            let ph_node = *deps.layout_taffy_nodes.at(placeholder);
-            let child_node = *deps.layout_taffy_nodes.at(child);
+            let src_node = *v_ref.layout_taffy_nodes.at(pressed_e);
+            let ph_node = *v_ref.layout_taffy_nodes.at(placeholder);
+            let child_node = *v_ref.layout_taffy_nodes.at(child);
 
-            target
+            v_mut
                 .layout_taffy_tree
                 .remove_child(src_node, child_node)
-                .unwrap_or_trace(Some(child), deps.debug_store);
-            target
+                .unwrap_or_trace(Some(child), v_ref.debug_store);
+            v_mut
                 .layout_taffy_tree
                 .add_child(ph_node, child_node)
-                .unwrap_or_trace(Some(child), deps.debug_store);
+                .unwrap_or_trace(Some(child), v_ref.debug_store);
         }
 
         // 元の要素の子要素リストは一時的にクリア（プレースホルダーに避難しているため）
-        target.topo_children.at_mut(pressed_e).clear();
+        v_mut.topo_children.at_mut(pressed_e).clear();
 
         // 元要素とプレースホルダー要素の両方をダーティマーク
 
         for e in [pressed_e, placeholder] {
             let (sub_target, sub_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             LayoutStore::mark_layout_dirty(e, sub_target, sub_deps);
         }
     }
@@ -264,7 +264,7 @@ impl DndStore {
         logical_pos: LayoutPoint,
         drag_prop: &DndDragProperty,
         click_offset: LayoutPoint,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
@@ -272,10 +272,10 @@ impl DndStore {
             LayoutBaseBasics,
             RenderDirtyEntities,
         )>,
-        deps: ViewRef<(TopoParents, LayoutTaffyNodes, OutRects, DebugStore)>,
+        v_ref: ViewRef<(TopoParents, LayoutTaffyNodes, OutRects, DebugStore)>,
     ) {
         // アタッチ先親コンテナ基準での相対ローカル座標を逆算して追従（Inset更新）
-        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
         let (parent_rect, b_l, b_t) =
             DndStore::calculate_dnd_relative_local(root, drag_prop, sub_deps);
 
@@ -283,32 +283,32 @@ impl DndStore {
         let local_x = logical_pos.x - (parent_rect.x + b_l) - click_offset.x;
         let local_y = logical_pos.y - (parent_rect.y + b_t) - click_offset.y;
 
-        let basic = target.layout_basics.at_mut(placeholder);
+        let basic = v_mut.layout_basics.at_mut(placeholder);
         basic.inset.left = Val::Px(local_x);
         basic.inset.top = Val::Px(local_y);
         basic.inset.right = Val::Auto;
         basic.inset.bottom = Val::Auto;
 
-        let base_basic = target.layout_base_basics.at_mut(placeholder);
+        let base_basic = v_mut.layout_base_basics.at_mut(placeholder);
         base_basic.inset.left = Val::Px(local_x);
         base_basic.inset.top = Val::Px(local_y);
         base_basic.inset.right = Val::Auto;
         base_basic.inset.bottom = Val::Auto;
 
-        TopologyStore::mark_dirty(placeholder, target.narrow(), deps.narrow());
+        TopologyStore::mark_dirty(placeholder, v_mut.narrow(), v_ref.narrow());
     }
 
     pub(crate) fn detect_drop_target_during_intrusion(
         src: Entity,
         hit: Option<Entity>,
         placeholder: Entity,
-        deps: ViewRef<(TopoMasks, TopoParents)>,
+        v_ref: ViewRef<(TopoMasks, TopoParents)>,
     ) -> Option<Entity> {
         let hit = hit?;
-        let (masks, parents) = deps.unpack();
+        let (masks, parents) = v_ref.unpack();
         // ヒットした要素がドラッグ元自身、またはその子孫である場合は、
         // 自身のサブツリーをすべてスキップするためにドラッグ元の親から探索を開始
-        let is_descendant = TopologyStore::is_descendant_of(hit, src, deps.narrow());
+        let is_descendant = TopologyStore::is_descendant_of(hit, src, v_ref.narrow());
         let mut cur = if hit == src || is_descendant {
             *parents.at(src)
         } else {
@@ -369,28 +369,25 @@ impl DndStore {
     fn remove_dragged_elemet(
         src: Entity,
         drag_state: &ActiveDragState,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             TopoChildren,
             LayoutDirtyEntities,
             LayoutTaffyTree,
         )>,
-        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
+        v_ref: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
         let Some(src_parent) = drag_state.original_parent else {
             return;
         };
 
-        target
-            .topo_children
-            .at_mut(src_parent)
-            .retain(|x| *x != src);
+        v_mut.topo_children.at_mut(src_parent).retain(|x| *x != src);
 
         // 旧親側の Taffy 順序も再同期
-        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let (sub_target, sub_deps) = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         LayoutStore::resync_taffy_children_order(src_parent, sub_target, sub_deps);
 
-        LayoutStore::mark_layout_dirty(src_parent, target.narrow(), deps.narrow());
+        LayoutStore::mark_layout_dirty(src_parent, v_mut.narrow(), v_ref.narrow());
     }
 
     #[track_caller]
@@ -400,7 +397,7 @@ impl DndStore {
         target_e: Entity,
         holder: Entity,
         drag_prop: &DndDragProperty,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             TopoParents,
             TopoChildren,
@@ -412,19 +409,19 @@ impl DndStore {
             LayoutBasics,
             LayoutBaseBasics,
         )>,
-        deps: ViewRef<(EventCurrentPointerPos, LayoutFlexes, OutRects, DebugStore)>,
+        v_ref: ViewRef<(EventCurrentPointerPos, LayoutFlexes, OutRects, DebugStore)>,
     ) {
-        let debug = deps.debug_store;
-        let basic = target.layout_basics.at_mut(src_e);
+        let debug = v_ref.debug_store;
+        let basic = v_mut.layout_basics.at_mut(src_e);
 
         // ドラッグ元要素の配置
         if basic.position == Position::Absolute {
             // 絶対配置: 位置移動（補正）を伴うアタッチ
             if drag_prop.update_position {
                 // プレースホルダーの最終的な絶対画面座標を取得
-                let ph_abs_rect = deps.out_rects.find_or_default(holder, debug);
+                let ph_abs_rect = v_ref.out_rects.find_or_default(holder, debug);
                 // 新しい親（target_id）の絶対画面座標とボーダー厚みを取得
-                let target_rect = deps.out_rects.find_or_default(target_e, debug);
+                let target_rect = v_ref.out_rects.find_or_default(target_e, debug);
 
                 let border = LayoutStore::get_physical_border(target_rect, basic.border);
 
@@ -440,36 +437,36 @@ impl DndStore {
                 };
 
                 basic.inset = new_inset;
-                target.layout_base_basics.at_mut(src_e).inset = new_inset;
+                v_mut.layout_base_basics.at_mut(src_e).inset = new_inset;
             }
 
             // ドロップ先コンテナ（target_id）の末尾の子要素としてマウント
-            TopologyStore::add_child(target_e, src_e, target.narrow(), deps.narrow());
+            TopologyStore::add_child(target_e, src_e, v_mut.narrow(), v_ref.narrow());
 
             return;
         }
         // 相対配置: マウス座標に基づいた子要素の動的並び替えアタッチ
         if drag_prop.update_position {
-            let mouse_pos = deps.event_current_pointer_pos.unwrap_or_default();
-            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let mouse_pos = v_ref.event_current_pointer_pos.unwrap_or_default();
+            let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
             let insert_idx = TopologyStore::calculate_insert_index(target_e, mouse_pos, sub_deps);
 
             // 算出されたインデックス位置へ挿入
-            target
+            v_mut
                 .topo_children
                 .at_mut(target_e)
                 .insert(insert_idx, src_e);
-            target.topo_parents.insert(src_e, Some(target_e));
+            v_mut.topo_parents.insert(src_e, Some(target_e));
 
             // Taffy 側のノード順序を物理並び替え結果に沿って一括して再同期
             let (sub_target, sub_deps) =
-                target.as_view().with_ref(deps.as_view()).into_split_view();
+                v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             LayoutStore::resync_taffy_children_order(target_e, sub_target, sub_deps);
         } else {
             // 自動更新オフの場合は末尾に通常アタッチ
-            TopologyStore::add_child(target_e, src_e, target.narrow(), deps.narrow());
+            TopologyStore::add_child(target_e, src_e, v_mut.narrow(), v_ref.narrow());
         }
-        let (sub_target, sub_deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+        let (sub_target, sub_deps) = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
         LayoutStore::mark_layout_dirty(target_e, sub_target, sub_deps);
     }
 

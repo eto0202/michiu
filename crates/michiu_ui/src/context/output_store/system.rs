@@ -11,9 +11,9 @@ use michiu_view::{ViewMut, ViewRef, view_fn};
 impl OutputStore {
     #[inline]
     pub(crate) fn swap_buffer(
-        target: ViewMut<(OutRects, OutPrevRects, OutClipRects, OutPrevClipRects)>,
+        v_mut: ViewMut<(OutRects, OutPrevRects, OutClipRects, OutPrevClipRects)>,
     ) {
-        let (rects, prev_rects, clip, prev_clip) = target.unpack();
+        let (rects, prev_rects, clip, prev_clip) = v_mut.unpack();
         std::mem::swap(&mut rects.0, &mut prev_rects.0);
         std::mem::swap(&mut clip.0, &mut prev_clip.0);
         rects.clear();
@@ -24,7 +24,7 @@ impl OutputStore {
     #[inline]
     pub(crate) fn has_parent_changed(
         e: Entity,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             TopoMasks,
             TopoParents,
             OutRects,
@@ -33,7 +33,7 @@ impl OutputStore {
             OutPrevClipRects,
         )>,
     ) -> bool {
-        let (masks, parents, rects, clip, p_rects, p_clip) = deps.unpack();
+        let (masks, parents, rects, clip, p_rects, p_clip) = v_ref.unpack();
         let Some(parent_id) = *parents.at(e) else {
             return false;
         };
@@ -48,9 +48,9 @@ impl OutputStore {
     pub(crate) fn intersects_window(
         e: Entity,
         visibility_margin: WindowVisibilityMargin,
-        deps: ViewRef<(WindowLastSize, OutRects)>,
+        v_ref: ViewRef<(WindowLastSize, OutRects)>,
     ) -> bool {
-        let (window_size, rects) = deps.unpack();
+        let (window_size, rects) = v_ref.unpack();
         let Some(self_rect) = rects.find(e) else {
             return false;
         };
@@ -84,12 +84,12 @@ impl OutputStore {
         e: Entity,
         target: Entity,
         visibility_margin: WindowVisibilityMargin,
-        view: ViewRef<OutRects>,
+        rects: ViewRef<OutRects>,
     ) -> bool {
-        let Some(self_rect) = view.find(e) else {
+        let Some(self_rect) = rects.find(e) else {
             return false;
         };
-        let Some(target_rect) = view.find(target) else {
+        let Some(target_rect) = rects.find(target) else {
             return false;
         };
 
@@ -117,7 +117,7 @@ impl OutputStore {
     #[view_fn]
     pub(crate) fn calc_local_rect(
         e: Entity,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyTree,
@@ -129,11 +129,11 @@ impl OutputStore {
             DebugStore,
         )>,
     ) -> (LayoutRect, LayoutRect) {
-        let window_size = deps.window_last_size.unwrap_or_default();
+        let window_size = v_ref.window_last_size.unwrap_or_default();
         let initial_clip = LayoutRect::new(0.0, 0.0, window_size.width, window_size.height);
-        let local_rect = LayoutStore::local_rect_from_taffy(e, deps.narrow());
+        let local_rect = LayoutStore::local_rect_from_taffy(e, v_ref.narrow());
 
-        let position = deps
+        let position = v_ref
             .layout_basics
             .find(e)
             .map_or(Position::default(), |l| l.position);
@@ -148,25 +148,25 @@ impl OutputStore {
         // 基準となる親を決定
         let target_parent_id = if is_absolute {
             // Absolute の場合、Static 以外の直近の祖先を遡って探す
-            let mut curr = *deps.topo_parents.at(e);
+            let mut curr = *v_ref.topo_parents.at(e);
             loop {
                 match curr {
                     Some(p) => {
-                        let pos = deps
+                        let pos = v_ref
                             .layout_basics
                             .find(p)
                             .map_or(Position::default(), |l| l.position);
                         if pos != Position::Static {
                             break Some(p);
                         }
-                        curr = *deps.topo_parents.at(p);
+                        curr = *v_ref.topo_parents.at(p);
                     }
                     None => break None,
                 }
             }
         } else {
             // 通常フローは直近の親
-            *deps.topo_parents.at(e)
+            *v_ref.topo_parents.at(e)
         };
 
         // ルート要素、または Absolute で祖先に Static 以外がない場合
@@ -175,8 +175,8 @@ impl OutputStore {
         };
 
         let (Some(&parent_rect), Some(&parent_clip)) = (
-            deps.out_rects.find(parent),
-            deps.out_clip_rects.find(parent),
+            v_ref.out_rects.find(parent),
+            v_ref.out_clip_rects.find(parent),
         ) else {
             return (local_rect, initial_clip);
         };
@@ -185,8 +185,9 @@ impl OutputStore {
         let parent_scroll = if is_absolute {
             LayoutPoint::ZERO
         } else {
-            deps.scroll_offsets
-                .find_or_default(parent, deps.debug_store)
+            v_ref
+                .scroll_offsets
+                .find_or_default(parent, v_ref.debug_store)
         };
 
         let abs_x = parent_rect.x + local_rect.x - parent_scroll.x;
@@ -200,16 +201,16 @@ impl OutputStore {
     /// 単位（Px, Percent, Auto）を親要素のサイズまたはウィンドウ基準をベースに物理ピクセルへ解決します。
     #[track_caller]
     pub(crate) fn val_to_px(
-        id: Entity,
+        e: Entity,
         val: Val,
         is_width: bool,
-        deps: ViewRef<(WindowLastSize, TopoParents, OutRects, DebugStore)>,
+        v_ref: ViewRef<(WindowLastSize, TopoParents, OutRects, DebugStore)>,
     ) -> f32 {
-        let (window_size, parents, rects, debug) = deps.unpack();
+        let (window_size, parents, rects, debug) = v_ref.unpack();
         // 親要素（またはウィンドウ）の基準サイズを取得
         let get_parent_ref = || {
             let parent_size = parents
-                .at(id)
+                .at(e)
                 .and_then(|p_id| rects.find(p_id))
                 .map(|r| LayoutSize::new(r.width, r.height));
 
@@ -223,7 +224,7 @@ impl OutputStore {
 
         // 前フレームで確定している自身の Taffy 結果を取得
         let prev_size = rects
-            .find(id)
+            .find(e)
             .map(|r| if is_width { r.width } else { r.height });
 
         match val {
@@ -234,7 +235,7 @@ impl OutputStore {
             Val::Stretch => prev_size.unwrap_or_else(get_parent_ref),
             // 前フレームの Taffy 計算値をベースにする
             Val::Auto | Val::Content => {
-                let r = rects.find_or_default(id, debug);
+                let r = rects.find_or_default(e, debug);
                 if is_width { r.width } else { r.height }
             }
             Val::MinContent => {
@@ -331,7 +332,7 @@ impl OutputStore {
     #[inline]
     #[view_fn]
     pub(crate) fn is_drag_autoscroll_active(
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             EventInteractionStates,
             EventCurrentPointerPos,
             RenderVisuals,
@@ -339,15 +340,15 @@ impl OutputStore {
             DebugStore,
         )>,
     ) -> bool {
-        let Some(e) = deps.event_interaction_states.pressed else {
+        let Some(e) = v_ref.event_interaction_states.pressed else {
             return false;
         };
-        let Some(pointer_pos) = deps.event_current_pointer_pos.0 else {
+        let Some(pointer_pos) = v_ref.event_current_pointer_pos.0 else {
             return false;
         };
 
-        let clip = deps.out_clip_rects.find_or_default(e, deps.debug_store);
-        let user_select = deps.render_visuals.user_select(e);
+        let clip = v_ref.out_clip_rects.find_or_default(e, v_ref.debug_store);
+        let user_select = v_ref.render_visuals.user_select(e);
 
         if user_select != UserSelect::Text {
             return false;
@@ -372,15 +373,15 @@ impl ResolvedGeometry {
     #[view_fn]
     pub(crate) fn resolved(
         e: Entity,
-        deps: ViewRef<(ScrollOffsets, LayoutResolvedBasics, OutRects, DebugStore)>,
+        v_ref: ViewRef<(ScrollOffsets, LayoutResolvedBasics, OutRects, DebugStore)>,
     ) -> Self {
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
 
-        let basic = deps
+        let basic = v_ref
             .layout_resolved_basics
             .find_or(e, &DEFAULT_BASIC, debug);
-        let rect = deps.out_rects.find_or_default(e, debug);
-        let scroll = deps.scroll_offsets.find_or_default(e, debug);
+        let rect = v_ref.out_rects.find_or_default(e, debug);
+        let scroll = v_ref.scroll_offsets.find_or_default(e, debug);
 
         let (border, padding) =
             LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);

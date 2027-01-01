@@ -18,8 +18,8 @@ use windows::Win32::UI::Input::{
 impl SystemStore {
     /// テキスト変更やスタイル更新時にキャッシュを安全に破棄します。
     #[inline]
-    pub(crate) fn clear_text_buffer_cache(e: Entity, deps: ViewRef<SysTextBuffers>) {
-        deps.borrow_mut().remove(e);
+    pub(crate) fn clear_text_buffer_cache(e: Entity, v_ref: ViewRef<SysTextBuffers>) {
+        v_ref.borrow_mut().remove(e);
     }
 
     /// キャッシュされたレイアウトがあればそれを返し、無ければ安全に生成して保持。
@@ -28,17 +28,17 @@ impl SystemStore {
     pub(crate) fn get_or_create_text_buffer<F>(
         e: Entity,
         geom: &ResolvedGeometry,
-        deps: ViewRef<(SysTextBuffers, RenderVisuals)>,
+        v_ref: ViewRef<(SysTextBuffers, RenderVisuals)>,
         create_buffer: F,
     ) -> Rc<Buffer>
     where
         F: FnOnce(Option<f32>) -> Buffer,
     {
-        let auto_wrap = deps.render_visuals.auto_wrap(e);
+        let auto_wrap = v_ref.render_visuals.auto_wrap(e);
         let max_width = geom.calc_max_width(auto_wrap);
 
         // キャッシュ存在時に現在の幅の制約と一致しているか検証
-        if let Some(buffer) = deps.sys_text_buffers.borrow().find(e).cloned() {
+        if let Some(buffer) = v_ref.sys_text_buffers.borrow().find(e).cloned() {
             let cached_size = buffer.size().0; // Option<f32>
 
             let is_width_matched = match (cached_size, max_width) {
@@ -55,10 +55,13 @@ impl SystemStore {
             }
         }
 
-        SystemStore::clear_text_buffer_cache(e, deps.narrow());
+        SystemStore::clear_text_buffer_cache(e, v_ref.narrow());
 
         let buffer = Rc::new(create_buffer(max_width));
-        deps.sys_text_buffers.borrow_mut().insert(e, buffer.clone());
+        v_ref
+            .sys_text_buffers
+            .borrow_mut()
+            .insert(e, buffer.clone());
         buffer
     }
 
@@ -66,8 +69,8 @@ impl SystemStore {
     pub(crate) fn create_buffer(
         e: Entity,
         max_width: Option<f32>,
-        target: ViewMut<SysTextEngine>,
-        deps: ViewRef<(
+        v_mut: ViewMut<SysTextEngine>,
+        v_ref: ViewRef<(
             ContTexts,
             ContTextSpans,
             LayoutResolvedFlexes,
@@ -75,16 +78,16 @@ impl SystemStore {
             DebugStore,
         )>,
     ) -> Buffer {
-        let text = deps.cont_texts.at(e);
-        let font = deps.render_visuals.font(e);
-        let auto_wrap = deps.render_visuals.auto_wrap(e);
-        let spans = deps.cont_text_spans.span(e);
-        let text_align = deps.layout_resolved_flexes.text_algin(e);
+        let text = v_ref.cont_texts.at(e);
+        let font = v_ref.render_visuals.font(e);
+        let auto_wrap = v_ref.render_visuals.auto_wrap(e);
+        let spans = v_ref.cont_text_spans.span(e);
+        let text_align = v_ref.layout_resolved_flexes.text_algin(e);
         let font_size = font.size.unwrap_or_default();
         let line_height = font.line_height();
 
         let metrics = cosmic_text::Metrics::new(font_size, line_height);
-        let mut buffer = Buffer::new(&mut target.font_system, metrics);
+        let mut buffer = Buffer::new(&mut v_mut.font_system, metrics);
         let mut default_attrs = cosmic_text::Attrs::new();
 
         if let Some(ref family) = font.family {
@@ -182,7 +185,7 @@ impl SystemStore {
             );
         }
 
-        buffer.shape_until_scroll(&mut target.font_system, false);
+        buffer.shape_until_scroll(&mut v_mut.font_system, false);
         buffer
     }
 
@@ -193,7 +196,7 @@ impl SystemStore {
         caret: LayoutRect,
         caret_offset: f32,
         scroll: LayoutPoint,
-        deps: ViewRef<WindowScaleFactor>,
+        v_ref: ViewRef<WindowScaleFactor>,
     ) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
@@ -208,7 +211,7 @@ impl SystemStore {
         let rect = geom.rect;
         let border = geom.border;
         let padding = geom.padding;
-        let scale = deps.0;
+        let scale = v_ref.0;
 
         // スクロールオフセット（scroll.x / scroll.y）を正確に引いた実座標で同期
         let caret_phys_x =
@@ -267,8 +270,8 @@ impl SystemStore {
     #[inline]
     pub(crate) fn unassociate_ime(
         e: Entity,
-        mut target: ViewMut<WindowDefaultHimc>,
-        deps: ViewRef<ContInputs>,
+        mut v_mut: ViewMut<WindowDefaultHimc>,
+        v_ref: ViewRef<ContInputs>,
     ) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
@@ -276,8 +279,8 @@ impl SystemStore {
         }
 
         // IMEが有効な場合、コンテキストを元に戻して早期リターン
-        if deps.at(e).is_ime {
-            if let Some(win_default_himc) = target.0 {
+        if v_ref.at(e).is_ime {
+            if let Some(win_default_himc) = v_mut.0 {
                 let _ = unsafe { ImmAssociateContext(hwnd, win_default_himc) };
             }
             return;
@@ -287,21 +290,21 @@ impl SystemStore {
         let old_himc = unsafe { ImmAssociateContext(hwnd, HIMC::default()) };
 
         // 取得した古いコンテキストが無効、またはすでにデフォルト値が保存済みの場合は早期リターン
-        if old_himc.is_invalid() || target.is_some() {
+        if old_himc.is_invalid() || v_mut.is_some() {
             return;
         }
 
         // デフォルト値が未保存の場合のみ、ここで新しく保存
-        *target = Some(old_himc).into();
+        *v_mut = Some(old_himc).into();
     }
 
     #[inline]
-    pub(crate) fn reset_ime_default_state(deps: ViewRef<WindowDefaultHimc>) {
+    pub(crate) fn reset_ime_default_state(v_ref: ViewRef<WindowDefaultHimc>) {
         let hwnd = unsafe { GetFocus() };
         if hwnd.is_invalid() {
             return;
         }
-        let Some(himc) = deps.0 else {
+        let Some(himc) = v_ref.0 else {
             return;
         };
         let _ = unsafe { ImmAssociateContext(hwnd, himc) };
@@ -311,8 +314,8 @@ impl SystemStore {
     pub(crate) fn measure_text(
         e: Entity,
         max_width: Option<f32>,
-        target: ViewMut<SysTextEngine>,
-        deps: ViewRef<(
+        v_mut: ViewMut<SysTextEngine>,
+        v_ref: ViewRef<(
             ContTexts,
             ContTextSpans,
             LayoutResolvedFlexes,
@@ -320,11 +323,11 @@ impl SystemStore {
             DebugStore,
         )>,
     ) -> TextLayoutSize {
-        let (texts, _, _, _, _) = deps.unpack();
+        let (texts, _, _, _, _) = v_ref.unpack();
         if texts.at(e).is_empty() {
             return TextLayoutSize::DEFAULT;
         }
-        let buffer = SystemStore::create_buffer(e, max_width, target, deps);
+        let buffer = SystemStore::create_buffer(e, max_width, v_mut, v_ref);
         SysTextEngine::get_layout_size(&buffer)
     }
 }

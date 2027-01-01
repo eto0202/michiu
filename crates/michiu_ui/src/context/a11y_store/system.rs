@@ -226,7 +226,7 @@ impl A11yStore {
         buffer: &mut Vec<NodeSnapshot>,
         e: Entity,
         user_node: Option<Node>,
-        deps: ViewRef<(
+        view: ViewRef<(
             TopoChildren,
             TopoMasks,
             EventListeners,
@@ -239,13 +239,13 @@ impl A11yStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
-        let rect = deps.out_rects.find_or_default(e, debug);
-        let basic = deps
+        let debug = view.debug_store;
+        let rect = view.out_rects.find_or_default(e, debug);
+        let basic = view
             .layout_resolved_basics
             .find_or(e, &DEFAULT_BASIC, debug);
 
-        let children = deps
+        let children = view
             .topo_children
             .find(e)
             .map_or_else(Vec::new, |children_small| {
@@ -253,7 +253,7 @@ impl A11yStore {
                     .iter()
                     .copied()
                     .filter(|&c_id| {
-                        if let Some(c_basic) = deps.layout_basics.find(c_id) {
+                        if let Some(c_basic) = view.layout_basics.find(c_id) {
                             // Display::None または Hidden の子は A11y ツリーから除外
                             c_basic.display != Display::None
                                 && c_basic.content_visibility != ContentVisibility::Hidden
@@ -265,8 +265,8 @@ impl A11yStore {
                     .collect()
             });
 
-        let mask = deps.topo_masks.find_or_default(e, debug);
-        let listeners = deps.event_listeners.find(e);
+        let mask = view.topo_masks.find_or_default(e, debug);
+        let listeners = view.event_listeners.find(e);
 
         let is_pressed = mask.has(ComponentMask::STATE_PRESSED);
         let pressed = if is_pressed || listeners.is_some_and(|l| l.on_click.is_some()) {
@@ -319,7 +319,7 @@ impl A11yStore {
         let is_hidden = display || is_content_hidden || rect.width == 0.0 || rect.height == 0.0;
         let scrollbar = mask.has(ComponentMask::STYLE_SCROLLBAR);
 
-        let base_node = deps
+        let base_node = view
             .a11y_nodes
             .find(e)
             .map(|f| f.clone().unwrap_or(Node::new(Role::Unknown)));
@@ -328,10 +328,10 @@ impl A11yStore {
         let label = if let Some(node) = &base_node {
             node.label().map(|f| Arc::new(f.to_owned().into()))
         } else if mask.has_text_content() {
-            deps.cont_texts.find(e).map(|t| Arc::new(t.0.clone()))
-        } else if let Some(children) = deps.topo_children.find(e) {
+            view.cont_texts.find(e).map(|t| Arc::new(t.0.clone()))
+        } else if let Some(children) = view.topo_children.find(e) {
             children.iter().find_map(|c| {
-                deps.cont_texts
+                view.cont_texts
                     .find(*c)
                     .map(|text| Arc::new(text.0.clone()))
             })
@@ -347,7 +347,7 @@ impl A11yStore {
         let value = if mask.has_input_content() {
             // 入力要素はデフォルトでフォーカス可能
             focused = Some(true);
-            if let Some(contents) = deps.cont_inputs.find(e) {
+            if let Some(contents) = view.cont_inputs.find(e) {
                 if contents.numeric_only {
                     is_numeric = true;
                 } else if contents.mask_text.is_some() {
@@ -360,9 +360,9 @@ impl A11yStore {
             } else {
                 None
             }
-        } else if let Some(children) = deps.topo_children.find(e) {
+        } else if let Some(children) = view.topo_children.find(e) {
             children.iter().find_map(|child| {
-                if let Some(contents) = deps.cont_inputs.find(*child) {
+                if let Some(contents) = view.cont_inputs.find(*child) {
                     if contents.numeric_only {
                         is_numeric = true;
                     } else if contents.mask_text.is_some() {

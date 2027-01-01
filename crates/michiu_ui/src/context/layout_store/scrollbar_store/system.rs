@@ -7,18 +7,18 @@ use crate::{
     ScrollStore, ScrollbarDisplay, ScrollbarStore, ScrollbarStyles, Size, TaffyResultTraceExt,
     TopoMasks, TopoParents, Val, WindowLastSize, WindowStore, scrollbar_store::ScrollbarComponent,
 };
-use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn};
+use michiu_view::{ViewMut, ViewRef, prelude::ViewGroupExt, view_fn, view_split};
 use smallvec::SmallVec;
 use std::time::{Duration, Instant};
 
 impl ScrollbarStore {
     #[inline]
     pub(crate) fn get_scrollbar_dirty_ids(
-        mut target: ViewMut<ScrollbarStyles>,
+        mut v_mut: ViewMut<ScrollbarStyles>,
     ) -> SmallVec<[Entity; 4]> {
         let mut dirty_ids = SmallVec::<[Entity; 4]>::new();
 
-        for (id, state) in target.iter_mut() {
+        for (id, state) in v_mut.iter_mut() {
             if state.v_thumb_dragged || state.h_thumb_dragged {
                 state.v_thumb_dragged = false;
                 state.h_thumb_dragged = false;
@@ -33,7 +33,7 @@ impl ScrollbarStore {
     pub(crate) fn hit_decision_entity_scrollbar(
         target_e: Entity,
         pointer_pos: LayoutPoint,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             EventInteractionStates,
             TopoMasks,
             LayoutDirtyEntities,
@@ -42,7 +42,7 @@ impl ScrollbarStore {
             RenderDirtyEntities,
             ScrollOffsets,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyNodes,
@@ -52,35 +52,33 @@ impl ScrollbarStore {
             DebugStore,
         )>,
     ) -> bool {
-        let Some((c_id, component)) =
-            target.scrollbar_styles.iter().find_map(|(c_id, sb_state)| {
-                if sb_state.v_thumb_id == Some(target_e) {
-                    Some((c_id, ScrollbarComponent::VThumb))
-                } else if sb_state.h_thumb_id == Some(target_e) {
-                    Some((c_id, ScrollbarComponent::HThumb))
-                } else if sb_state.v_track_id == Some(target_e) {
-                    Some((c_id, ScrollbarComponent::VTrack))
-                } else if sb_state.h_track_id == Some(target_e) {
-                    Some((c_id, ScrollbarComponent::HTrack))
-                } else {
-                    None
-                }
-            })
-        else {
+        let Some((c_id, component)) = v_mut.scrollbar_styles.iter().find_map(|(c_id, sb_state)| {
+            if sb_state.v_thumb_id == Some(target_e) {
+                Some((c_id, ScrollbarComponent::VThumb))
+            } else if sb_state.h_thumb_id == Some(target_e) {
+                Some((c_id, ScrollbarComponent::HThumb))
+            } else if sb_state.v_track_id == Some(target_e) {
+                Some((c_id, ScrollbarComponent::VTrack))
+            } else if sb_state.h_track_id == Some(target_e) {
+                Some((c_id, ScrollbarComponent::HTrack))
+            } else {
+                None
+            }
+        }) else {
             return false;
         };
 
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
         // 親スクロールコンテナ
-        let sb_state = target.scrollbar_styles.at(c_id);
-        let container_rect = deps.out_rects.find_or_default(c_id, debug);
-        let scroll_size = deps.scroll_sizes.find_or_default(c_id, debug);
-        let offset = target.scroll_offsets.find_or_default(c_id, debug);
+        let sb_state = v_mut.scrollbar_styles.at(c_id);
+        let container_rect = v_ref.out_rects.find_or_default(c_id, debug);
+        let scroll_size = v_ref.scroll_sizes.find_or_default(c_id, debug);
+        let offset = v_mut.scroll_offsets.find_or_default(c_id, debug);
 
         match component {
             ScrollbarComponent::VThumb | ScrollbarComponent::HThumb => {
                 // サムをクリックした場合：ドラッグを開始
-                if let Some(st) = target.scrollbar_styles.find_mut(c_id) {
+                if let Some(st) = v_mut.scrollbar_styles.find_mut(c_id) {
                     if component == ScrollbarComponent::VThumb {
                         st.v_thumb_dragged = true;
                     } else {
@@ -89,8 +87,8 @@ impl ScrollbarStore {
                     st.drag_start_mouse = pointer_pos;
                     st.drag_start_offset = offset;
                 }
-                target.event_interaction_states.pressed = Some(target_e);
-                RenderStore::mark_render_dirty(target_e, target.narrow());
+                v_mut.event_interaction_states.pressed = Some(target_e);
+                RenderStore::mark_render_dirty(target_e, v_mut.narrow());
             }
             ScrollbarComponent::VTrack | ScrollbarComponent::HTrack => {
                 // レールをクリックした場合：ダイレクトジャンプスクロールを実行
@@ -102,11 +100,11 @@ impl ScrollbarStore {
                 };
 
                 // ヒット先があるなら Some のはず
-                let track_rect = deps.out_rects.find_or_default(target_e, debug);
+                let track_rect = v_ref.out_rects.find_or_default(target_e, debug);
                 let thumb_rect = thumb_id
-                    .and_then(|i| deps.out_rects.find(i).copied())
+                    .and_then(|i| v_ref.out_rects.find(i).copied())
                     .unwrap_or_default();
-                let visible_size = WindowStore::calc_visible_size(container_rect, deps.narrow());
+                let visible_size = WindowStore::calc_visible_size(container_rect, v_ref.narrow());
 
                 // 縦・横の計算用パラメータ
                 let (pointer_coord, track_coord, track_len, thumb_len, scroll_total, visible_total) =
@@ -145,10 +143,10 @@ impl ScrollbarStore {
                     (target_val, offset.y)
                 };
 
-                ScrollStore::scroll_to(c_id, target_x, target_y, target.narrow(), deps.narrow());
+                ScrollStore::scroll_to(c_id, target_x, target_y, v_mut.narrow(), v_ref.narrow());
 
-                let new_offset = target.scroll_offsets.find_or_default(c_id, debug);
-                if let Some(st) = target.scrollbar_styles.find_mut(c_id) {
+                let new_offset = v_mut.scroll_offsets.find_or_default(c_id, debug);
+                if let Some(st) = v_mut.scrollbar_styles.find_mut(c_id) {
                     if is_vertical {
                         st.v_thumb_dragged = true;
                     } else {
@@ -158,9 +156,9 @@ impl ScrollbarStore {
                     st.drag_start_offset = new_offset;
                 }
 
-                target.event_interaction_states.pressed = thumb_id;
+                v_mut.event_interaction_states.pressed = thumb_id;
                 if let Some(tid) = thumb_id {
-                    RenderStore::mark_render_dirty(tid, target.narrow());
+                    RenderStore::mark_render_dirty(tid, v_mut.narrow());
                 }
             }
         }
@@ -262,7 +260,7 @@ impl ScrollbarStore {
     #[track_caller]
     #[view_fn]
     pub(crate) fn sync_bar_styles(
-        target: ViewMut<(
+        v_mut: ViewMut<(
             LayoutTaffyTree,
             LayoutBasics,
             LayoutBaseBasics,
@@ -271,7 +269,7 @@ impl ScrollbarStore {
             RenderVisuals,
             RenderBaseVisuals,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoMasks,
             TopoParents,
@@ -286,25 +284,25 @@ impl ScrollbarStore {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
-        let scrollbar_ids = deps.scrollbar_styles.keys();
+        let debug = v_ref.debug_store;
+        let scrollbar_ids = v_ref.scrollbar_styles.keys();
 
         for id in scrollbar_ids {
-            let sb_state = deps.scrollbar_styles.at(id);
+            let sb_state = v_ref.scrollbar_styles.at(id);
             let sb_width = sb_state.style.width;
             let sb_display = sb_state.style.display;
             let sb_time = sb_state.last_scroll_time;
 
-            let rect = deps.out_rects.find_or_default(id, debug);
-            let scroll_size = deps.scroll_sizes.find_or_default(id, debug);
-            let current_scroll = deps.scroll_offsets.find_or_default(id, debug);
+            let rect = v_ref.out_rects.find_or_default(id, debug);
+            let scroll_size = v_ref.scroll_sizes.find_or_default(id, debug);
+            let current_scroll = v_ref.scroll_offsets.find_or_default(id, debug);
 
-            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
             let resolved_geom = ResolvedGeometry::resolved(id, sub_deps);
             let border = resolved_geom.border;
             let (b_t, b_r, b_b, b_l) = (border.top, border.right, border.bottom, border.left);
 
-            let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
+            let visible_size = WindowStore::calc_visible_size(rect, v_ref.narrow());
             let (height, width) = (visible_size.height, visible_size.width);
 
             let content_size = resolved_geom.inner_content_size(visible_size);
@@ -333,11 +331,11 @@ impl ScrollbarStore {
                         Size::new(Val::Px(sb_width), Val::Px(track_h)),
                         Rect::new(Val::Px(0.0), Val::Px(0.0), Val::Auto, Val::Auto),
                         opacity,
-                        target.narrow(),
-                        deps.narrow(),
+                        v_mut.narrow(),
+                        v_ref.narrow(),
                     );
                 } else {
-                    ScrollbarStore::hide_scrollbar_entity(v_track, target.narrow(), deps.narrow());
+                    ScrollbarStore::hide_scrollbar_entity(v_track, v_mut.narrow(), v_ref.narrow());
                 }
             }
 
@@ -367,11 +365,11 @@ impl ScrollbarStore {
                         Size::new(Val::Px(w), Val::Px(h)),
                         Rect::new(Val::Px(y), Val::Auto, Val::Auto, Val::Px(x)),
                         opacity,
-                        target.narrow(),
-                        deps.narrow(),
+                        v_mut.narrow(),
+                        v_ref.narrow(),
                     );
                 } else {
-                    ScrollbarStore::hide_scrollbar_entity(v_thumb, target.narrow(), deps.narrow());
+                    ScrollbarStore::hide_scrollbar_entity(v_thumb, v_mut.narrow(), v_ref.narrow());
                 }
             }
 
@@ -385,11 +383,11 @@ impl ScrollbarStore {
                         Size::new(Val::Px(track_w), Val::Px(sb_width)),
                         Rect::new(Val::Auto, Val::Auto, Val::Px(0.0), Val::Px(0.0)),
                         opacity,
-                        target.narrow(),
-                        deps.narrow(),
+                        v_mut.narrow(),
+                        v_ref.narrow(),
                     );
                 } else {
-                    ScrollbarStore::hide_scrollbar_entity(h_track, target.narrow(), deps.narrow());
+                    ScrollbarStore::hide_scrollbar_entity(h_track, v_mut.narrow(), v_ref.narrow());
                 }
             }
 
@@ -419,11 +417,11 @@ impl ScrollbarStore {
                         Size::new(Val::Px(w), Val::Px(h)),
                         Rect::new(Val::Px(y), Val::Auto, Val::Auto, Val::Px(x)),
                         opacity,
-                        target.narrow(),
-                        deps.narrow(),
+                        v_mut.narrow(),
+                        v_ref.narrow(),
                     );
                 } else {
-                    ScrollbarStore::hide_scrollbar_entity(h_thumb, target.narrow(), deps.narrow());
+                    ScrollbarStore::hide_scrollbar_entity(h_thumb, v_mut.narrow(), v_ref.narrow());
                 }
             }
         }
@@ -434,9 +432,9 @@ impl ScrollbarStore {
         id: Entity,
         size: Size<Val>,
         inset: Rect<Val>,
-        target: ViewMut<(LayoutBasics, LayoutBaseBasics)>,
+        mut v_mut: ViewMut<(LayoutBasics, LayoutBaseBasics)>,
     ) {
-        let (basic, base_basic) = target.unpack();
+        view_split!(v_mut => { basic: mut LayoutBasics, base_basic: mut LayoutBaseBasics });
         let layouts = [basic.find_mut(id), base_basic.find_mut(id)];
 
         for layout in layouts.into_iter().flatten() {
@@ -451,9 +449,9 @@ impl ScrollbarStore {
     fn update_scrollbar_entity_opacity(
         id: Entity,
         opacity: f32,
-        target: ViewMut<(RenderVisuals, RenderBaseVisuals)>,
+        mut v_mut: ViewMut<(RenderVisuals, RenderBaseVisuals)>,
     ) {
-        let (visual, base_visual) = target.unpack();
+        view_split!(v_mut => { visual: mut RenderVisuals, base_visual: mut RenderBaseVisuals });
         let visuals = [visual.find_mut(id), base_visual.find_mut(id)];
 
         for vis in visuals.into_iter().flatten() {
@@ -469,7 +467,7 @@ impl ScrollbarStore {
         size: Size<Val>,
         inset: Rect<Val>,
         opacity: f32,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             LayoutTaffyTree,
             LayoutBasics,
             LayoutBaseBasics,
@@ -478,7 +476,7 @@ impl ScrollbarStore {
             RenderVisuals,
             RenderBaseVisuals,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             TopoMasks,
             TopoParents,
             LayoutTaffyNodes,
@@ -489,15 +487,15 @@ impl ScrollbarStore {
             DebugStore,
         )>,
     ) {
-        ScrollbarStore::update_scrollbar_entity_layout(e, size, inset, target.narrow());
-        ScrollbarStore::update_scrollbar_entity_opacity(e, opacity, target.narrow());
+        ScrollbarStore::update_scrollbar_entity_layout(e, size, inset, v_mut.narrow());
+        ScrollbarStore::update_scrollbar_entity_opacity(e, opacity, v_mut.narrow());
 
         // 変更されたスクロールバー要素のキャッシュを更新
-        let (sub_target, sub_deps) = target.with_ref(deps.as_view()).into_split_view();
-        LayoutStore::update_resolved_active_layout_cache(e, sub_target, sub_deps);
+        let (sub_mut, sub_ref) = v_mut.with_ref(v_ref.as_view()).into_split_view();
+        LayoutStore::update_resolved_active_layout_cache(e, sub_mut, sub_ref);
 
-        let (sub_target, sub_deps) = target.with_ref(deps.as_view()).into_split_view();
-        LayoutStore::set_taffy_style(e, sub_target, sub_deps);
+        let (sub_mut, sub_ref) = v_mut.with_ref(v_ref.as_view()).into_split_view();
+        LayoutStore::set_taffy_style(e, sub_mut, sub_ref);
     }
 
     /// スクロールバー用要素をレイアウト上から安全に隠します。
@@ -505,13 +503,13 @@ impl ScrollbarStore {
     #[inline]
     #[view_fn]
     fn hide_scrollbar_entity(
-        id: Entity,
-        target: ViewMut<(LayoutTaffyTree, LayoutBasics, LayoutBaseBasics)>,
-        deps: ViewRef<(LayoutTaffyNodes, DebugStore)>,
+        e: Entity,
+        v_mut: ViewMut<(LayoutTaffyTree, LayoutBasics, LayoutBaseBasics)>,
+        v_ref: ViewRef<(LayoutTaffyNodes, DebugStore)>,
     ) {
         let layouts = [
-            target.layout_basics.find_mut(id),
-            target.layout_base_basics.find_mut(id),
+            v_mut.layout_basics.find_mut(e),
+            v_mut.layout_base_basics.find_mut(e),
         ];
 
         for layout in layouts.into_iter().flatten() {
@@ -519,8 +517,8 @@ impl ScrollbarStore {
         }
 
         // 非表示パスで、Taffy側ノードスタイルを確実に Display::None にして同期する
-        let node_id = *deps.layout_taffy_nodes.at(id);
-        target
+        let node_id = *v_ref.layout_taffy_nodes.at(e);
+        v_mut
             .layout_taffy_tree
             .set_style(
                 node_id,
@@ -529,7 +527,7 @@ impl ScrollbarStore {
                     ..Default::default()
                 },
             )
-            .unwrap_or_trace(Some(id), deps.debug_store);
+            .unwrap_or_trace(Some(e), v_ref.debug_store);
     }
 }
 

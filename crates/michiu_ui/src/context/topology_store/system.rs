@@ -31,7 +31,7 @@ impl TopologyStore {
     #[view_fn]
     pub(crate) fn spawn(
         parent_e: Option<Entity>,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoEntities,
             TopoActiveEntities,
             TopoMasks,
@@ -44,23 +44,23 @@ impl TopologyStore {
             LayoutTaffyNodes,
             RenderDirtyEntities,
         )>,
-        deps: ViewRef<DebugStore>,
+        debug: ViewRef<DebugStore>,
     ) -> Entity {
-        let e = target.topo_entities.insert(());
-        target.topo_parents.insert(e, parent_e);
-        target.topo_children.insert(e, SmallVec::new());
-        target.topo_masks.insert(e, ComponentMask::new(0));
-        target.topo_active_entities.push(e);
-        target.topo_session_spawns.push(e);
+        let e = v_mut.topo_entities.insert(());
+        v_mut.topo_parents.insert(e, parent_e);
+        v_mut.topo_children.insert(e, SmallVec::new());
+        v_mut.topo_masks.insert(e, ComponentMask::new(0));
+        v_mut.topo_active_entities.push(e);
+        v_mut.topo_session_spawns.push(e);
         // Taffyノードとの同期
-        let node = target
+        let node = v_mut
             .layout_taffy_tree
             .new_leaf_with_context(taffy::Style::default(), e)
-            .unwrap_or_trace(Some(e), deps);
-        target.layout_taffy_nodes.insert(e, node);
-        *target.topo_is_structure_dirty = true.into();
-        *target.topo_is_sort_dirty = true.into();
-        RenderStore::mark_render_dirty(e, target.narrow());
+            .unwrap_or_trace(Some(e), debug);
+        v_mut.layout_taffy_nodes.insert(e, node);
+        *v_mut.topo_is_structure_dirty = true.into();
+        *v_mut.topo_is_sort_dirty = true.into();
+        RenderStore::mark_render_dirty(e, v_mut.narrow());
 
         e
     }
@@ -72,7 +72,7 @@ impl TopologyStore {
     pub(crate) fn add_child(
         parent: Entity,
         child: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             TopoParents,
             TopoChildren,
@@ -82,47 +82,47 @@ impl TopologyStore {
             LayoutTaffyTree,
             LayoutTaffyNodes,
         )>,
-        deps: ViewRef<DebugStore>,
+        debug: ViewRef<DebugStore>,
     ) {
         // 子がすでに別の親に属している場合は、古い親からデタッチ
-        if let Some(old_parent) = *target.topo_parents.at(child)
+        if let Some(old_parent) = *v_mut.topo_parents.at(child)
             && old_parent != parent
         {
-            TopologyStore::detach_from_parent(child, target.narrow());
+            TopologyStore::detach_from_parent(child, v_mut.narrow());
 
             // 古い親の Taffy ノードから安全にデタッチ
-            let old_parent_node = *target.layout_taffy_nodes.at(old_parent);
-            let child_node = *target.layout_taffy_nodes.at(child);
+            let old_parent_node = *v_mut.layout_taffy_nodes.at(old_parent);
+            let child_node = *v_mut.layout_taffy_nodes.at(child);
 
-            if let Ok(taffy_children) = target.layout_taffy_tree.children(old_parent_node)
+            if let Ok(taffy_children) = v_mut.layout_taffy_tree.children(old_parent_node)
                 && taffy_children.contains(&child_node)
             {
-                target
+                v_mut
                     .layout_taffy_tree
                     .remove_child(old_parent_node, child_node)
-                    .unwrap_or_trace(Some(old_parent), deps);
+                    .unwrap_or_trace(Some(old_parent), debug);
             }
 
             // 古い親側の Taffy 順序とレイアウトを再同期して Dirty マーク
-            let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
+            let (sub_target, sub_deps) = v_mut.as_view().with_ref(debug.into()).into_split_view();
             LayoutStore::resync_taffy_children_order(old_parent, sub_target, sub_deps);
 
-            let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
+            let (sub_target, sub_deps) = v_mut.as_view().with_ref(debug.into()).into_split_view();
             LayoutStore::mark_layout_dirty(old_parent, sub_target, sub_deps);
         }
 
         // 新しい親へのトポロジーアタッチ
-        TopologyStore::attach_to_parent(parent, child, target.narrow());
+        TopologyStore::attach_to_parent(parent, child, v_mut.narrow());
 
         // 新しい親の Taffy ツリーの親子関係を永続的に更新
-        let parent_node = *target.layout_taffy_nodes.at(parent);
-        let child_node = *target.layout_taffy_nodes.at(child);
-        target
+        let parent_node = *v_mut.layout_taffy_nodes.at(parent);
+        let child_node = *v_mut.layout_taffy_nodes.at(child);
+        v_mut
             .layout_taffy_tree
             .add_child(parent_node, child_node)
-            .unwrap_or_trace(Some(parent), deps);
+            .unwrap_or_trace(Some(parent), debug);
 
-        let (sub_target, sub_deps) = target.as_view().with_ref(deps.into()).into_split_view();
+        let (sub_target, sub_deps) = v_mut.as_view().with_ref(debug.into()).into_split_view();
         LayoutStore::mark_layout_dirty(parent, sub_target, sub_deps);
     }
 
@@ -243,14 +243,14 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn detach_from_parent(
         child: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoParents,
             TopoChildren,
             TopoIsStructureDirty,
             TopoIsSortDirty,
         )>,
     ) -> Option<Entity> {
-        let (parents, children, is_struct, is_sort) = target.unpack();
+        let (parents, children, is_struct, is_sort) = v_mut.unpack();
         let parent_id = (*parents.at(child))?;
         children.at_mut(parent_id).retain(|x| *x != child);
         parents.insert(child, None);
@@ -264,14 +264,14 @@ impl TopologyStore {
     pub(crate) fn attach_to_parent(
         parent: Entity,
         child: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoParents,
             TopoChildren,
             TopoIsStructureDirty,
             TopoIsSortDirty,
         )>,
     ) {
-        let (parents, children, is_struct, is_sort) = target.unpack();
+        let (parents, children, is_struct, is_sort) = v_mut.unpack();
         parents.insert(child, Some(parent));
         let children_list = children.at_mut(parent);
         if !children_list.contains(&child) {
@@ -287,14 +287,14 @@ impl TopologyStore {
         parent: Entity,
         old_child: Entity,
         new_child: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoParents,
             TopoChildren,
             TopoIsStructureDirty,
             TopoIsSortDirty,
         )>,
     ) {
-        let (parents, children, is_struct, is_sort) = target.unpack();
+        let (parents, children, is_struct, is_sort) = v_mut.unpack();
         if let Some(child) = children
             .at_mut(parent)
             .iter_mut()
@@ -310,7 +310,7 @@ impl TopologyStore {
     #[inline]
     #[view_fn]
     pub(crate) fn need_re_layout(
-        deps: ViewRef<(
+        v_mut: ViewRef<(
             WindowLastSize,
             WindowIsResized,
             LayoutDirtyEntities,
@@ -318,42 +318,42 @@ impl TopologyStore {
             OutRects,
         )>,
     ) -> bool {
-        let is_resized = deps.window_is_resized.0;
-        let is_structure_dirty = deps.topo_is_structure_dirty.0;
-        let has_dirty_entities = !deps.layout_dirty_entities.is_empty();
-        let is_rect_empty = deps.out_rects.is_empty();
+        let is_resized = v_mut.window_is_resized.0;
+        let is_structure_dirty = v_mut.topo_is_structure_dirty.0;
+        let has_dirty_entities = !v_mut.layout_dirty_entities.is_empty();
+        let is_rect_empty = v_mut.out_rects.is_empty();
 
         is_resized || is_structure_dirty || has_dirty_entities || is_rect_empty
     }
 
     #[inline]
-    pub(crate) fn mark_sort_dirty(target: ViewMut<TopoIsSortDirty>) {
-        let sort = target.unpack();
+    pub(crate) fn mark_sort_dirty(v_mut: ViewMut<TopoIsSortDirty>) {
+        let sort = v_mut.unpack();
         sort.0 = true;
     }
     #[inline]
-    pub(crate) fn mark_structure_dirty(target: ViewMut<TopoIsStructureDirty>) {
-        let structure = target.unpack();
+    pub(crate) fn mark_structure_dirty(v_mut: ViewMut<TopoIsStructureDirty>) {
+        let structure = v_mut.unpack();
         structure.0 = true;
     }
     #[inline]
-    pub(crate) fn clear_sort_dirty(target: ViewMut<TopoIsSortDirty>) {
-        let sort = target.unpack();
+    pub(crate) fn clear_sort_dirty(v_mut: ViewMut<TopoIsSortDirty>) {
+        let sort = v_mut.unpack();
         sort.0 = false;
     }
     #[inline]
-    pub(crate) fn clear_structure_dirty(target: ViewMut<TopoIsStructureDirty>) {
-        let structure = target.unpack();
+    pub(crate) fn clear_structure_dirty(v_mut: ViewMut<TopoIsStructureDirty>) {
+        let structure = v_mut.unpack();
         structure.0 = false;
     }
     #[inline]
-    pub(crate) fn sort_dirty(deps: ViewRef<TopoIsSortDirty>) -> bool {
-        let sort = deps.unpack();
+    pub(crate) fn sort_dirty(v_mut: ViewRef<TopoIsSortDirty>) -> bool {
+        let sort = v_mut.unpack();
         sort.0
     }
     #[inline]
-    pub(crate) fn structure_dirty(deps: ViewRef<TopoIsStructureDirty>) -> bool {
-        let structure = deps.unpack();
+    pub(crate) fn structure_dirty(v_mut: ViewRef<TopoIsStructureDirty>) -> bool {
+        let structure = v_mut.unpack();
         structure.0
     }
 
@@ -363,16 +363,16 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn rebuild_dfs_sequence(
         root: Entity,
-        target: ViewMut<(TopoFlatDfsSequence, TopoIsStructureDirty)>,
-        deps: ViewRef<(TopoChildren, DebugStore)>,
+        v_mut: ViewMut<(TopoFlatDfsSequence, TopoIsStructureDirty)>,
+        v_ref: ViewRef<(TopoChildren, DebugStore)>,
     ) {
         enum Task {
             Visit(Entity),
             Finish { idx: usize },
         }
 
-        let (dfs, is_structure_dirty) = target.unpack();
-        let (children, debug) = deps.unpack();
+        let (dfs, is_structure_dirty) = v_mut.unpack();
+        let (children, debug) = v_ref.unpack();
 
         dfs.clear();
 
@@ -419,9 +419,9 @@ impl TopologyStore {
 
     #[inline]
     pub(crate) fn skip_content_children_if_needed(
-        id: Entity,
+        e: Entity,
         iter: &mut DfsSkippableIter,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             WindowVisibilityMargin,
             TopoMasks,
@@ -429,13 +429,13 @@ impl TopologyStore {
             OutRects,
         )>,
     ) -> bool {
-        let (_, win_visibility_margin, masks, basics, rects) = deps.unpack();
-        let mask = masks.at(id);
+        let (_, win_visibility_margin, masks, basics, rects) = v_ref.unpack();
+        let mask = masks.at(e);
         if !mask.has_content_visibility() {
             return false;
         }
         // 設定されている場合のみ BasicLayout を見に行く
-        let basic = basics.at(id);
+        let basic = basics.at(e);
 
         let should_skip = match basic.content_visibility {
             ContentVisibility::Visible => false,
@@ -444,8 +444,8 @@ impl TopologyStore {
             // 画面外にある場合のみスキップ
             ContentVisibility::Auto => {
                 // 初回などで rect がまだ無いノードはスキップせず一度レイアウトさせる
-                rects.find(id).is_some()
-                    && !OutputStore::intersects_window(id, *win_visibility_margin, deps.narrow())
+                rects.find(e).is_some()
+                    && !OutputStore::intersects_window(e, *win_visibility_margin, v_ref.narrow())
             }
         };
 
@@ -459,7 +459,7 @@ impl TopologyStore {
     #[inline]
     #[view_fn]
     pub(crate) fn for_each_visibility(
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             WindowVisibilityMargin,
             TopoMasks,
@@ -469,12 +469,12 @@ impl TopologyStore {
         )>,
         mut f: impl FnMut(Entity),
     ) {
-        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        let mut iter = v_ref.topo_flat_dfs_sequence.iter_skippable();
 
         while let Some(id) = iter.next() {
             f(id);
 
-            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, deps.narrow());
+            let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, v_ref.narrow());
         }
     }
 
@@ -485,9 +485,9 @@ impl TopologyStore {
     pub(crate) fn has_descendant_with_state(
         parent: Entity,
         state_flag: u128,
-        deps: ViewRef<(TopoEntities, TopoMasks, TopoChildren)>,
+        v_ref: ViewRef<(TopoEntities, TopoMasks, TopoChildren)>,
     ) -> bool {
-        let (entities, masks, children) = deps.unpack();
+        let (entities, masks, children) = v_ref.unpack();
         let mut stack = SmallVec::<[Entity; 16]>::new();
 
         let list = children.at(parent);
@@ -507,9 +507,9 @@ impl TopologyStore {
     /// ウィンドウ内の最上位ルート要素の `Entity` を自律解決して返します。
     #[inline]
     pub(crate) fn find_root(
-        deps: ViewRef<(TopoEntities, TopoParents, TopoFlatDfsSequence)>,
+        v_ref: ViewRef<(TopoEntities, TopoParents, TopoFlatDfsSequence)>,
     ) -> Option<Entity> {
-        let (entities, parents, dfs) = deps.unpack();
+        let (entities, parents, dfs) = v_ref.unpack();
         // すでにフラットシーケンスが構築されていればその先頭、
         // 無ければ topo_parents マップをスキャンして親が None の生存要素をフォールバック解決します
         dfs.entities.first().copied().or_else(|| {
@@ -529,9 +529,9 @@ impl TopologyStore {
     pub(crate) fn has_parent_with_state(
         e: Entity,
         state_flag: u128,
-        deps: ViewRef<(TopoEntities, TopoMasks, TopoParents)>,
+        v_ref: ViewRef<(TopoEntities, TopoMasks, TopoParents)>,
     ) -> bool {
-        let (entities, masks, parents) = deps.unpack();
+        let (entities, masks, parents) = v_ref.unpack();
         let Some(parent_id) = *parents.at(e) else {
             return false;
         };
@@ -549,9 +549,9 @@ impl TopologyStore {
     pub(crate) fn calculate_insert_index(
         parent: Entity,
         logical_pos: LayoutPoint,
-        deps: ViewRef<(TopoChildren, LayoutFlexes, OutRects)>,
+        v_ref: ViewRef<(TopoChildren, LayoutFlexes, OutRects)>,
     ) -> usize {
-        let (children, flexes, rects) = deps.unpack();
+        let (children, flexes, rects) = v_ref.unpack();
         let is_row = flexes.flex_direction(parent).is_row();
 
         let mut insert_idx = 0;
@@ -600,7 +600,7 @@ impl TopologyStore {
     #[inline]
     #[view_fn]
     pub(crate) fn prepare_sorted_entities(
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             TopoEffectiveZindices,
             TopoSortedEntities,
@@ -608,7 +608,7 @@ impl TopologyStore {
             TopoIsSortDirty,
             OutClipRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoEntities,
             TopoParents,
@@ -619,40 +619,40 @@ impl TopologyStore {
             DebugStore,
         )>,
     ) {
-        if !target.topo_is_sort_dirty.0 {
+        if !v_mut.topo_is_sort_dirty.0 {
             return;
         }
 
         let mut stack = smallvec::SmallVec::<[StackFrame; 32]>::new();
 
-        let debug = deps.debug_store;
-        let masks = target.topo_masks;
-        let window_size = deps.window_last_size.unwrap_or_default_trace(None, debug);
+        let debug = v_ref.debug_store;
+        let masks = v_mut.topo_masks;
+        let window_size = v_ref.window_last_size.unwrap_or_default_trace(None, debug);
         let default_clip = LayoutRect::new(0.0, 0.0, window_size.width, window_size.height);
 
-        target.topo_effective_zindices.clear();
-        target.topo_sort_caches.clear();
+        v_mut.topo_effective_zindices.clear();
+        v_mut.topo_sort_caches.clear();
 
-        let seq_len = deps.topo_flat_dfs_sequence.entities.len();
+        let seq_len = v_ref.topo_flat_dfs_sequence.entities.len();
         let mut i = 0;
 
         // DFS順配列を使って可視性フラグを高速に伝播、および出現インデックスの記録
         while i < seq_len {
-            let e = deps.topo_flat_dfs_sequence.entities[i];
-            let subtree_size = deps.topo_flat_dfs_sequence.subtree_sizes[i] as usize;
+            let e = v_ref.topo_flat_dfs_sequence.entities[i];
+            let subtree_size = v_ref.topo_flat_dfs_sequence.subtree_sizes[i] as usize;
 
             // すでにデスポーンされた Entity はスキップ
-            if !deps.topo_entities.contains_key(e) {
+            if !v_ref.topo_entities.contains_key(e) {
                 i += subtree_size.max(1);
                 continue;
             }
 
-            let parent_e = *deps.topo_parents.at(e);
+            let parent_e = *v_ref.topo_parents.at(e);
 
             // content-visibility: Hidden の一括スキップ
             let visibility = masks.at(e).has_content_visibility();
             if visibility
-                && let Some(basic) = deps.layout_basics.find(e)
+                && let Some(basic) = v_ref.layout_basics.find(e)
                 && basic.content_visibility == ContentVisibility::Hidden
             {
                 masks.at_mut(e).unset(ComponentMask::STATE_RENDER_VISIBLE);
@@ -675,14 +675,14 @@ impl TopologyStore {
             };
 
             // 実効 z_index のカスケード計算
-            let self_z = deps.render_visuals.find(e).and_then(|v| v.z_index);
+            let self_z = v_ref.render_visuals.find(e).and_then(|v| v.z_index);
             let parent_z =
-                parent_e.and_then(|pid| target.topo_effective_zindices.find(pid).copied());
+                parent_e.and_then(|pid| v_mut.topo_effective_zindices.find(pid).copied());
             let eff_z = self_z.or(parent_z).unwrap_or(0);
-            target.topo_effective_zindices.insert(e, eff_z);
+            v_mut.topo_effective_zindices.insert(e, eff_z);
 
             // トランスフォームのインライン累積
-            let (self_transform, transform_inherit) = match deps.render_visuals.find(e) {
+            let (self_transform, transform_inherit) = match v_ref.render_visuals.find(e) {
                 Some(v) => (
                     v.transform.unwrap_or(IDENTITY_MATRIX),
                     v.transform_inherit.unwrap_or(false),
@@ -699,13 +699,13 @@ impl TopologyStore {
             };
 
             // クリップ矩形のインライン累積
-            let rect = deps.out_rects.find_or_default(e, debug);
-            let eff_clip = *target.out_clip_rects.find_or(e, &default_clip, debug);
+            let rect = v_ref.out_rects.find_or_default(e, debug);
+            let eff_clip = *v_mut.out_clip_rects.find_or(e, &default_clip, debug);
 
             // トランスフォームの適用されているブランチか伝播判定
             let is_parent_transform =
                 parent_e.is_some_and(|p| masks.at(p).has(ComponentMask::STATE_TRANSFORM_ACTIVE));
-            let has_self_transform = deps
+            let has_self_transform = v_ref
                 .render_visuals
                 .find(e)
                 .is_some_and(|v| v.transform.is_some());
@@ -737,7 +737,7 @@ impl TopologyStore {
             // content-visibility: Auto で画面外の場合の一括スキップ
             if visibility
                 && (is_parent_invisible || is_self_invisible)
-                && let Some(basic) = deps.layout_basics.find(e)
+                && let Some(basic) = v_ref.layout_basics.find(e)
                 && basic.content_visibility == ContentVisibility::Auto
             {
                 masks.at_mut(e).unset(ComponentMask::STATE_RENDER_VISIBLE);
@@ -749,7 +749,7 @@ impl TopologyStore {
 
             if is_visible {
                 masks.at_mut(e).set(ComponentMask::STATE_RENDER_VISIBLE);
-                target
+                v_mut
                     .topo_sort_caches
                     .push((e, eff_z, u32::try_from(i).unwrap_or(u32::MAX)));
             } else {
@@ -767,21 +767,21 @@ impl TopologyStore {
         }
 
         // 抽出された可視要素のみを z_index と出現順でソート
-        target
+        v_mut
             .topo_sort_caches
             .sort_unstable_by_key(|&(_, z, dfs)| (z, dfs));
 
         // ソート結果から ID 配列を再構成
-        target.topo_sorted_entities.clear();
-        target
+        v_mut.topo_sorted_entities.clear();
+        v_mut
             .topo_sorted_entities
-            .extend(target.topo_sort_caches.iter().map(|&(id, _, _)| id));
+            .extend(v_mut.topo_sort_caches.iter().map(|&(id, _, _)| id));
 
-        *target.topo_is_sort_dirty = false.into();
+        *v_mut.topo_is_sort_dirty = false.into();
 
         #[cfg(feature = "trace-lifecycle")]
         trace_lifecycle!(None, debug, || MichiuTrace::Sorted {
-            after: Arc::from(target.topo_sorted_entities.0.clone()),
+            after: Arc::from(v_mut.topo_sorted_entities.0.clone()),
             add: Some("Here, the is_sort_dirty flag changes to false.")
         });
     }
@@ -791,10 +791,10 @@ impl TopologyStore {
     pub(crate) fn restore_child(
         src_id: Entity,
         holder: Entity,
-        target: ViewMut<(TopoParents, TopoChildren, LayoutTaffyTree, LayoutTaffyNodes)>,
+        v_mut: ViewMut<(TopoParents, TopoChildren, LayoutTaffyTree, LayoutTaffyNodes)>,
         debug: ViewRef<DebugStore>,
     ) {
-        let (parents, children, tree, nodes) = target.unpack();
+        let (parents, children, tree, nodes) = v_mut.unpack();
         for child_id in children.at(holder).clone() {
             // 子要素の親ポインタを元の要素に書き戻し
             parents.insert(child_id, Some(src_id));
@@ -818,16 +818,16 @@ impl TopologyStore {
     #[view_fn]
     pub(crate) fn mark_dirty(
         e: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
             RenderDirtyEntities,
         )>,
-        deps: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
+        v_ref: ViewRef<(TopoParents, LayoutTaffyNodes, DebugStore)>,
     ) {
-        LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
-        RenderStore::mark_render_dirty(e, target.narrow());
+        LayoutStore::mark_layout_dirty(e, v_mut.narrow(), v_ref.narrow());
+        RenderStore::mark_render_dirty(e, v_mut.narrow());
     }
 
     /// マウス座標などが、要素の描画領域かつ表示枠内に収まっているかを判定。
@@ -837,7 +837,7 @@ impl TopologyStore {
     #[view_fn]
     pub(crate) fn hit_test(
         point: LayoutPoint,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             TopoEffectiveZindices,
             TopoSortedEntities,
@@ -845,7 +845,7 @@ impl TopologyStore {
             TopoIsSortDirty,
             OutClipRects,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             EventInteractionStates,
             TopoEntities,
@@ -858,27 +858,27 @@ impl TopologyStore {
             DebugStore,
         )>,
     ) -> Option<Entity> {
-        TopologyStore::prepare_sorted_entities(target.narrow(), deps.narrow());
+        TopologyStore::prepare_sorted_entities(v_mut.narrow(), v_ref.narrow());
 
-        let debug = deps.debug_store;
-        for &e in target.topo_sorted_entities.iter().rev() {
-            let is_drag_over = target
+        let debug = v_ref.debug_store;
+        for &e in v_mut.topo_sorted_entities.iter().rev() {
+            let is_drag_over = v_mut
                 .topo_masks
                 .at(e)
                 .has(ComponentMask::STATE_DND_DRAG_OVER);
 
             // ドラッグ中かつゴースト化した元の実体要素、およびプレースホルダー要素はヒットテストを強制スルーさせる
-            if Some(e) == deps.event_interaction_states.dragged || is_drag_over {
+            if Some(e) == v_ref.event_interaction_states.dragged || is_drag_over {
                 continue;
             }
 
             // 物理範囲に含まれているか
-            if !deps.out_rects.find_or_default(e, debug).contains(point) {
+            if !v_ref.out_rects.find_or_default(e, debug).contains(point) {
                 continue;
             }
 
             // 親などの overflow 等でクリップされている表示範囲外ならスキップ
-            if !target
+            if !v_mut
                 .out_clip_rects
                 .find_or_default(e, debug)
                 .contains(point)
@@ -887,9 +887,9 @@ impl TopologyStore {
             }
 
             // pointer-events 設定の解決
-            let pointer_events = deps
+            let pointer_events = v_ref
                 .render_visuals
-                .pointer_events(e, deps.render_base_visuals);
+                .pointer_events(e, v_ref.render_base_visuals);
             if pointer_events == PointerEvents::None {
                 continue; // 透過設定
             }
@@ -941,8 +941,8 @@ impl TopologyStore {
 
     #[track_caller]
     #[inline]
-    pub(crate) fn query_first<T: 'static>(deps: ViewRef<(TopoTagRegistry, DebugStore)>) -> Entity {
-        let (reg, debug) = deps.unpack();
+    pub(crate) fn query_first<T: 'static>(v_ref: ViewRef<(TopoTagRegistry, DebugStore)>) -> Entity {
+        let (reg, debug) = v_ref.unpack();
         reg.get_entities::<T>()
             .and_then(|t| t.first().copied())
             .unwrap_or_trace(None, debug, || MichiuUiError::TagNotFound {
@@ -965,9 +965,9 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn try_query_descendant<T: 'static>(
         parent: Entity,
-        deps: ViewRef<(TopoTagRegistry, TopoFlatDfsSequence)>,
+        v_ref: ViewRef<(TopoTagRegistry, TopoFlatDfsSequence)>,
     ) -> Option<Entity> {
-        let (reg, dfs) = deps.unpack();
+        let (reg, dfs) = v_ref.unpack();
         reg.query_first_descendant_of_type::<T>(parent, dfs)
     }
 
@@ -975,9 +975,9 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn query_descendant<T: 'static>(
         parent: Entity,
-        deps: ViewRef<(TopoTagRegistry, TopoFlatDfsSequence, DebugStore)>,
+        v_ref: ViewRef<(TopoTagRegistry, TopoFlatDfsSequence, DebugStore)>,
     ) -> Entity {
-        let (reg, dfs, debug) = deps.unpack();
+        let (reg, dfs, debug) = v_ref.unpack();
         reg.query_first_descendant_of_type::<T>(parent, dfs)
             .unwrap_or_trace(None, debug, || MichiuUiError::TagNotFound {
                 type_name: std::any::type_name::<T>(),
@@ -987,9 +987,9 @@ impl TopologyStore {
     #[inline]
     pub(crate) fn query_descendants<T: 'static>(
         parent: Entity,
-        deps: ViewRef<'_, (TopoTagRegistry, TopoFlatDfsSequence)>,
+        v_ref: ViewRef<'_, (TopoTagRegistry, TopoFlatDfsSequence)>,
     ) -> impl Iterator<Item = Entity> + '_ {
-        let (reg, dfs) = deps.unpack();
+        let (reg, dfs) = v_ref.unpack();
         reg.query_descendants_of_type::<T>(parent, dfs)
     }
 

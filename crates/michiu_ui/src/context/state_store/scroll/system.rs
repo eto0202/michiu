@@ -19,14 +19,14 @@ impl ScrollStore {
         e: Entity,
         mut x: f32,
         mut y: f32,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
             ScrollbarStyles,
             ScrollOffsets,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyNodes,
@@ -36,15 +36,15 @@ impl ScrollStore {
             DebugStore,
         )>,
     ) -> bool {
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
 
-        let rect = deps.out_rects.find_or_default(e, debug);
-        let scroll_size = deps.scroll_sizes.find_or_default(e, debug);
+        let rect = v_ref.out_rects.find_or_default(e, debug);
+        let scroll_size = v_ref.scroll_sizes.find_or_default(e, debug);
 
-        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
         let resolved_geom = ResolvedGeometry::resolved(e, sub_deps);
 
-        let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
+        let visible_size = WindowStore::calc_visible_size(rect, v_ref.narrow());
         let content_size = resolved_geom.inner_content_size(visible_size);
 
         // コンテンツサイズと内枠表示領域サイズの差分として、正確な最大スクロール量を算出
@@ -55,21 +55,21 @@ impl ScrollStore {
         y = y.clamp(0.0, max_scroll_y);
 
         // スロットが存在しない場合はあらかじめ挿入して初期化
-        if !target.scroll_offsets.contains_key(e) {
-            target.scroll_offsets.insert(e, LayoutPoint::ZERO);
+        if !v_mut.scroll_offsets.contains_key(e) {
+            v_mut.scroll_offsets.insert(e, LayoutPoint::ZERO);
         }
         // 上で入れたばっかなので Some のはず
-        let current = target.scroll_offsets.at_mut(e);
+        let current = v_mut.scroll_offsets.at_mut(e);
         if (current.x - x).abs() > 0.01 || (current.y - y).abs() > 0.01 {
             current.x = x;
             current.y = y;
 
             // スクロールバー状態の最終スクロール時刻を更新
-            if let Some(sb_state) = target.scrollbar_styles.find_mut(e) {
+            if let Some(sb_state) = v_mut.scrollbar_styles.find_mut(e) {
                 sb_state.last_scroll_time = Some(Instant::now());
             }
             // オフセット変化に伴い、子孫全体の絶対座標を再同期させる
-            LayoutStore::mark_layout_dirty(e, target.narrow(), deps.narrow());
+            LayoutStore::mark_layout_dirty(e, v_mut.narrow(), v_ref.narrow());
             true
         } else {
             false
@@ -120,7 +120,7 @@ impl ScrollStore {
 
     #[view_fn]
     pub(crate) fn resolve_pending_scroll_into_view(
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
@@ -128,7 +128,7 @@ impl ScrollStore {
             ScrollOffsets,
             FocusCurrentScrollReq,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyNodes,
@@ -138,35 +138,35 @@ impl ScrollStore {
             DebugStore,
         )>,
     ) -> bool {
-        let Some(req) = target.focus_current_scroll_req.take() else {
+        let Some(req) = v_mut.focus_current_scroll_req.take() else {
             return false;
         };
 
-        let rects = deps.out_rects;
-        let debug = deps.debug_store;
+        let rects = v_ref.out_rects;
+        let debug = v_ref.debug_store;
 
         let Some(mut target_rect) = rects.find(req.target).copied() else {
             return false;
         };
 
         // ターゲットの親からルートへ遡り、スクロールコンテナごとに位置を調整
-        let mut current = deps.topo_parents.find(req.target).copied().flatten();
+        let mut current = v_ref.topo_parents.find(req.target).copied().flatten();
 
         while let Some(ancestor_id) = current {
-            let is_scrollable = target
+            let is_scrollable = v_mut
                 .topo_masks
                 .find(ancestor_id)
                 .is_some_and(|f| f.has(ComponentMask::STYLE_OVERFLOW));
             // この祖先がスクロール可能コンテナ（sc_sizes やスクロールスタイル等で判定）か確認
             // スクロール対象でない単なる箱は素通りする
             if is_scrollable {
-                let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+                let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
                 let resolved_geom = ResolvedGeometry::resolved(ancestor_id, sub_deps);
 
                 let rect = rects.find_or_default(ancestor_id, debug);
 
                 // scroll_to と同じ基準で内枠の表示領域サイズを算出
-                let visible_size = WindowStore::calc_visible_size(rect, deps.narrow());
+                let visible_size = WindowStore::calc_visible_size(rect, v_ref.narrow());
                 let content_size = resolved_geom.inner_content_size(visible_size);
 
                 // 内枠の左上座標
@@ -195,14 +195,14 @@ impl ScrollStore {
                 );
 
                 if dx != 0.0 || dy != 0.0 {
-                    let before = target
+                    let before = v_mut
                         .scroll_offsets
                         .find(ancestor_id)
                         .copied()
                         .unwrap_or_default();
 
                     let (sub_target, sub_deps) =
-                        target.as_view().with_ref(deps.as_view()).into_split_view();
+                        v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
                     let changed = ScrollStore::scroll_to(
                         ancestor_id,
                         before.x + dx,
@@ -212,7 +212,7 @@ impl ScrollStore {
                     );
 
                     if changed {
-                        let after = target.scroll_offsets.at(ancestor_id);
+                        let after = v_mut.scroll_offsets.at(ancestor_id);
                         // クランプ後の実際の移動量分だけ target_rect を逆方向にずらし、さらに外側の親スクロールコンテナの計算へ引き継ぐ
                         target_rect.x -= after.x - before.x;
                         target_rect.y -= after.y - before.y;
@@ -220,7 +220,7 @@ impl ScrollStore {
                 }
             }
 
-            current = deps.topo_parents.find(ancestor_id).copied().flatten();
+            current = v_ref.topo_parents.find(ancestor_id).copied().flatten();
         }
         true
     }
@@ -229,7 +229,7 @@ impl ScrollStore {
     #[view_fn]
     pub(crate) fn sync_scrollbar_drag(
         logical_pos: LayoutPoint,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
@@ -237,7 +237,7 @@ impl ScrollStore {
             RenderDirtyEntities,
             ScrollOffsets,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyNodes,
@@ -264,10 +264,10 @@ impl ScrollStore {
             start_scroll_offset: f32,
         }
 
-        let debug = deps.debug_store;
-        let rects = deps.out_rects;
+        let debug = v_ref.debug_store;
+        let rects = v_ref.out_rects;
 
-        let active_drag_target = target.scrollbar_styles.iter().find_map(|(id, state)| {
+        let active_drag_target = v_mut.scrollbar_styles.iter().find_map(|(id, state)| {
             if state.v_thumb_dragged {
                 Some((id, DragDirection::Vertical))
             } else if state.h_thumb_dragged {
@@ -282,13 +282,13 @@ impl ScrollStore {
         };
 
         let (sb_state, container_rect, scroll_size) = {
-            let sb_state = target.scrollbar_styles.find_or_default(current_e, debug);
+            let sb_state = v_mut.scrollbar_styles.find_or_default(current_e, debug);
             let container_rect = rects.find_or_default(current_e, debug);
-            let scroll_size = deps.scroll_sizes.find_or_default(current_e, debug);
+            let scroll_size = v_ref.scroll_sizes.find_or_default(current_e, debug);
             (sb_state, container_rect, scroll_size)
         };
 
-        let visible_size = WindowStore::calc_visible_size(container_rect, deps.narrow());
+        let visible_size = WindowStore::calc_visible_size(container_rect, v_ref.narrow());
 
         let date = match direction {
             DragDirection::Vertical => {
@@ -357,34 +357,34 @@ impl ScrollStore {
 
             let (target_x, target_y) = match direction {
                 DragDirection::Vertical => {
-                    let current_x = target.scroll_offsets.find(current_e).map_or(0.0, |o| o.x);
+                    let current_x = v_mut.scroll_offsets.find(current_e).map_or(0.0, |o| o.x);
                     (current_x, target_scroll)
                 }
                 DragDirection::Horizontal => {
-                    let current_y = target.scroll_offsets.find(current_e).map_or(0.0, |o| o.y);
+                    let current_y = v_mut.scroll_offsets.find(current_e).map_or(0.0, |o| o.y);
                     (target_scroll, current_y)
                 }
             };
 
-            let (target, deps) = target.as_view().with_ref(deps.as_view()).into_split_view();
+            let (target, deps) = v_mut.as_view().with_ref(v_ref.as_view()).into_split_view();
             ScrollStore::scroll_to(current_e, target_x, target_y, target, deps);
         }
 
-        RenderStore::mark_render_dirty(current_e, target.narrow());
+        RenderStore::mark_render_dirty(current_e, v_mut.narrow());
     }
 
     pub(crate) fn scroll_by(
         e: Entity,
         dx: f32,
         dy: f32,
-        mut target: ViewMut<(
+        mut v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
             ScrollbarStyles,
             ScrollOffsets,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoParents,
             LayoutTaffyNodes,
@@ -394,25 +394,25 @@ impl ScrollStore {
             DebugStore,
         )>,
     ) -> bool {
-        let offsets = target.view::<ScrollOffsets, _>();
-        let debug = deps.view::<DebugStore, _>();
+        let offsets = v_mut.view::<ScrollOffsets, _>();
+        let debug = v_ref.view::<DebugStore, _>();
         let current = offsets.find_or_default(e, debug);
         let (x, y) = (current.x + dx, current.y + dy);
-        ScrollStore::scroll_to(e, x, y, target.narrow(), deps.narrow())
+        ScrollStore::scroll_to(e, x, y, v_mut.narrow(), v_ref.narrow())
     }
 
     #[track_caller]
     #[view_fn]
     pub(crate) fn autoscroll_occurred(
         e: Entity,
-        target: ViewMut<(
+        v_mut: ViewMut<(
             TopoMasks,
             LayoutDirtyEntities,
             LayoutTaffyTree,
             ScrollbarStyles,
             ScrollOffsets,
         )>,
-        deps: ViewRef<(
+        v_ref: ViewRef<(
             WindowLastSize,
             EventCurrentPointerPos,
             TopoParents,
@@ -426,13 +426,13 @@ impl ScrollStore {
         )>,
     ) -> (bool, Option<LayoutPoint>) {
         // ポインタ位置、またはクリップ領域がない場合
-        let Some(pointer_pos) = deps.event_current_pointer_pos.0 else {
+        let Some(pointer_pos) = v_ref.event_current_pointer_pos.0 else {
             return (false, None);
         };
-        let clip = *deps.out_clip_rects.at(e);
+        let clip = *v_ref.out_clip_rects.at(e);
 
         // テキスト選択状態
-        let user_select = deps.render_visuals.user_select(e);
+        let user_select = v_ref.render_visuals.user_select(e);
         if user_select != UserSelect::Text {
             return (false, None);
         }
@@ -448,7 +448,7 @@ impl ScrollStore {
         let dx = distance.x * speed_factor;
         let dy = distance.y * speed_factor;
 
-        if ScrollStore::scroll_by(e, dx, dy, target.narrow(), deps.narrow()) {
+        if ScrollStore::scroll_by(e, dx, dy, v_mut.narrow(), v_ref.narrow()) {
             (true, Some(pointer_pos))
         } else {
             (false, None)
@@ -460,8 +460,8 @@ impl ScrollStore {
     #[view_fn]
     pub(crate) fn get_scroll_size(
         e: Entity,
-        target: ViewMut<SysTextEngine>,
-        deps: ViewRef<(
+        v_mut: ViewMut<SysTextEngine>,
+        v_ref: ViewRef<(
             SysTextBuffers,
             ContTexts,
             ContTextSpans,
@@ -480,21 +480,21 @@ impl ScrollStore {
         let mut max_x = 0.0f32;
         let mut max_y = 0.0f32;
 
-        let geom = ResolvedGeometry::resolved(e, deps.narrow());
+        let geom = ResolvedGeometry::resolved(e, v_ref.narrow());
 
         // 自身に内包されたインラインコンテンツの計測サイズを初期値とする
-        if deps.topo_masks.at(e).has_input_content() {
+        if v_ref.topo_masks.at(e).has_input_content() {
             // マスクがあるなら Some のはず
-            let contents = deps.cont_inputs.at(e);
+            let contents = v_ref.cont_inputs.at(e);
             if let Some(layout_rect) = contents.last_layout {
                 max_x = layout_rect.width
                     + contents.caret_width.unwrap_or(contents.default_caret_width);
                 max_y = layout_rect.height;
             }
-        } else if deps.topo_masks.at(e).has_text_content() {
+        } else if v_ref.topo_masks.at(e).has_text_content() {
             let buffer =
-                SystemStore::get_or_create_text_buffer(e, &geom, deps.narrow(), |max_width| {
-                    SystemStore::create_buffer(e, max_width, target.into(), deps.narrow())
+                SystemStore::get_or_create_text_buffer(e, &geom, v_ref.narrow(), |max_width| {
+                    SystemStore::create_buffer(e, max_width, v_mut.into(), v_ref.narrow())
                 });
 
             let size = SysTextEngine::get_layout_size(&buffer);
@@ -506,13 +506,13 @@ impl ScrollStore {
         let offset_y = geom.border.top + geom.padding.top;
 
         // スクロールバー要素のIDを取得して除外対象にする
-        let (v_track_opt, h_track_opt) = if let Some(sb_state) = deps.scrollbar_styles.find(e) {
+        let (v_track_opt, h_track_opt) = if let Some(sb_state) = v_ref.scrollbar_styles.find(e) {
             (sb_state.v_track_id, sb_state.h_track_id)
         } else {
             (None, None)
         };
 
-        let children_list = deps.topo_children.at(e);
+        let children_list = v_ref.topo_children.at(e);
         for &child in children_list {
             // スクロールバーのトラックはサイズ計算から除外
             if Some(child) == v_track_opt || Some(child) == h_track_opt {
@@ -520,7 +520,7 @@ impl ScrollStore {
             }
 
             // フロー外要素はスクロール領域サイズ計算から除外
-            let is_out_of_flow = deps
+            let is_out_of_flow = v_ref
                 .layout_resolved_basics
                 .find(child)
                 .is_some_and(|l| matches!(l.position, Position::Absolute | Position::Fixed));
@@ -529,9 +529,9 @@ impl ScrollStore {
                 continue;
             }
 
-            let child_rect = *deps.out_rects.at(child);
-            let parent_rect = *deps.out_rects.at(e);
-            let scroll_offset = deps.scroll_offsets.find_or_default(e, deps.debug_store);
+            let child_rect = *v_ref.out_rects.at(child);
+            let parent_rect = *v_ref.out_rects.at(e);
+            let scroll_offset = v_ref.scroll_offsets.find_or_default(e, v_ref.debug_store);
 
             // 親の左上（border+padding除外）を原点 (0,0) とした子要素の右下端
             let local_right =
@@ -547,16 +547,16 @@ impl ScrollStore {
     }
 
     #[inline]
-    pub(crate) fn clear_scroll_size(target: ViewMut<ScrollSizes>) {
-        target.unpack().clear();
+    pub(crate) fn clear_scroll_size(v_mut: ViewMut<ScrollSizes>) {
+        v_mut.unpack().clear();
     }
 
     #[inline]
     #[view_fn]
     pub(crate) fn resolve_scroll_size(
         e: Entity,
-        target: ViewMut<(SysTextEngine, ScrollSizes)>,
-        deps: ViewRef<(
+        v_mut: ViewMut<(SysTextEngine, ScrollSizes)>,
+        v_ref: ViewRef<(
             SysTextBuffers,
             ContTexts,
             ContTextSpans,
@@ -572,12 +572,12 @@ impl ScrollStore {
             DebugStore,
         )>,
     ) {
-        let has_overflow = deps.topo_masks.at(e).has(ComponentMask::STYLE_OVERFLOW);
+        let has_overflow = v_ref.topo_masks.at(e).has(ComponentMask::STYLE_OVERFLOW);
         if !has_overflow {
             return;
         }
 
-        let size = ScrollStore::get_scroll_size(e, target.narrow(), deps.narrow());
-        target.scroll_sizes.insert(e, size);
+        let size = ScrollStore::get_scroll_size(e, v_mut.narrow(), v_ref.narrow());
+        v_mut.scroll_sizes.insert(e, size);
     }
 }

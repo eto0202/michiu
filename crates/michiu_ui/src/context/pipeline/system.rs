@@ -570,7 +570,7 @@ impl Pipeline {
         }
 
         // 全アクティブコンテナのスクロールオフセット自動クランプ同期
-        let (dfs, mut target, deps): (
+        let (dfs, mut v_mut, v_ref): (
             ViewRef<TopoFlatDfsSequence>,
             ViewMut<_>,
             ViewRef<(
@@ -589,14 +589,14 @@ impl Pipeline {
         let mut iter = dfs.iter_skippable();
         while let Some(e) = iter.next() {
             // Deref 対策
-            if let Some(cur) = ViewMut::view::<ScrollOffsets, _>(&target).find(e).copied() {
+            if let Some(cur) = ViewMut::view::<ScrollOffsets, _>(&v_mut).find(e).copied() {
                 // 既存のスクロール処理
                 // 枠サイズの変更など、現在のスクロール位置からはみ出していれば自動クランプ調整
-                let sub_target = ViewMut::reborrow(&mut target);
-                need_resync |= ScrollStore::scroll_to(e, cur.x, cur.y, sub_target, deps.narrow());
+                let sub_mut = ViewMut::reborrow(&mut v_mut);
+                need_resync |= ScrollStore::scroll_to(e, cur.x, cur.y, sub_mut, v_ref.narrow());
             }
-            let sub_deps = (&mut target, deps).split_view(); // + TopoMasks
-            let _ = TopologyStore::skip_content_children_if_needed(e, &mut iter, sub_deps);
+            let sub_ref = (&mut v_mut, v_ref).split_view(); // + TopoMasks
+            let _ = TopologyStore::skip_content_children_if_needed(e, &mut iter, sub_ref);
         }
 
         if need_resync {
@@ -642,8 +642,8 @@ impl Pipeline {
             let Some(e) = refs!(cx, EventInteractionStates).pressed else {
                 return;
             };
-            let (target, deps) = cx.borrow();
-            let (occurred, active_pos) = ScrollStore::autoscroll_occurred(e, target, deps);
+            let (v_mut, v_ref) = cx.borrow();
+            let (occurred, active_pos) = ScrollStore::autoscroll_occurred(e, v_mut, v_ref);
 
             #[cfg(feature = "trace-lifecycle")]
             trace_lifecycle!(None, &cx.debug, || MichiuTrace::Animation {
@@ -689,8 +689,8 @@ impl Pipeline {
             add: Some("The RendererView hasn't changed, so we won't record it here."),
         });
 
-        let (target, deps) = cx.borrow();
-        Pipeline::iter_render_data(view, target, deps);
+        let (v_mut, v_ref) = cx.borrow();
+        Pipeline::iter_render_data(view, v_mut, v_ref);
     }
 
     #[track_caller]
@@ -889,8 +889,8 @@ impl Pipeline {
 impl Pipeline {
     // 全スクロールバー関連IDを一括抽出
     #[inline]
-    pub(crate) fn scrollbar_es(deps: ViewRef<ScrollbarStyles>) -> HashSet<Entity> {
-        deps.values()
+    pub(crate) fn scrollbar_es(bar: ViewRef<ScrollbarStyles>) -> HashSet<Entity> {
+        bar.values()
             .flat_map(|sb_state| {
                 [
                     sb_state.v_track_id,
@@ -908,8 +908,8 @@ impl Pipeline {
     #[track_caller]
     pub(crate) fn sync_dirty_styles_to_taffy(
         scrollbar_es: &HashSet<Entity>,
-        mut target: ViewMut<LayoutTaffyTree>,
-        deps: ViewRef<(
+        mut tree: ViewMut<LayoutTaffyTree>,
+        v_ref: ViewRef<(
             LayoutDirtyEntities,
             LayoutTaffyNodes,
             LayoutResolvedBasics,
@@ -919,11 +919,11 @@ impl Pipeline {
         )>,
     ) {
         // LayoutDirtyEntities
-        for &e in deps.unpack().0 {
+        for &e in v_ref.unpack().0 {
             if scrollbar_es.contains(&e) {
                 continue;
             }
-            LayoutStore::set_taffy_style(e, target.reborrow(), deps.narrow());
+            LayoutStore::set_taffy_style(e, tree.reborrow(), v_ref.narrow());
         }
     }
 
@@ -932,8 +932,8 @@ impl Pipeline {
     pub(crate) fn taffy_first_measure(
         root: Entity,
         window_size: LayoutSize,
-        target: ViewMut<(SysTextEngine, ContInputs, LayoutTaffyTree)>,
-        deps: ViewRef<(
+        v_mut: ViewMut<(SysTextEngine, ContInputs, LayoutTaffyTree)>,
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoMasks,
             ContTexts,
@@ -944,9 +944,9 @@ impl Pipeline {
             DebugStore,
         )>,
     ) {
-        let root_node = *deps.layout_taffy_nodes.at(root);
+        let root_node = *v_ref.layout_taffy_nodes.at(root);
 
-        target
+        v_mut
             .layout_taffy_tree
             .compute_layout_with_measure(
                 root_node,
@@ -972,20 +972,20 @@ impl Pipeline {
                         e,
                         layout.known_dimensions,
                         layout.available_space,
-                        target.cont_inputs.into(),
-                        deps.narrow(),
+                        v_mut.cont_inputs.into(),
+                        v_ref.narrow(),
                         |max_width| {
                             SystemStore::measure_text(
                                 e,
                                 max_width,
-                                target.sys_text_engine.into(),
-                                deps.narrow(),
+                                v_mut.sys_text_engine.into(),
+                                v_ref.narrow(),
                             )
                         },
                     )
                 },
             )
-            .unwrap_or_trace(Some(root), deps.debug_store);
+            .unwrap_or_trace(Some(root), v_ref.debug_store);
     }
 
     #[inline]
@@ -993,8 +993,8 @@ impl Pipeline {
     pub(crate) fn taffy_final_measure(
         root: Entity,
         window_size: LayoutSize,
-        target: ViewMut<LayoutTaffyTree>,
-        deps: ViewRef<(
+        tree: ViewMut<LayoutTaffyTree>,
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoMasks,
             ContInputs,
@@ -1003,56 +1003,56 @@ impl Pipeline {
             DebugStore,
         )>,
     ) {
-        let root_node = *deps.layout_taffy_nodes.at(root);
-        target
-            .compute_layout_with_measure(
-                root_node,
-                taffy::Size {
-                    width: taffy::AvailableSpace::Definite(window_size.width),
-                    height: taffy::AvailableSpace::Definite(window_size.height),
-                },
-                |layout: taffy::LayoutInput,
-                 _,
-                 context: Option<&mut Entity>,
-                 _|
-                 -> taffy::LayoutOutput {
-                    let Some(&e) = context.as_deref() else {
-                        return taffy::LayoutOutput::HIDDEN;
-                    };
+        let root_node = *v_ref.layout_taffy_nodes.at(root);
+        tree.compute_layout_with_measure(
+            root_node,
+            taffy::Size {
+                width: taffy::AvailableSpace::Definite(window_size.width),
+                height: taffy::AvailableSpace::Definite(window_size.height),
+            },
+            |layout: taffy::LayoutInput,
+             _,
+             context: Option<&mut Entity>,
+             _|
+             -> taffy::LayoutOutput {
+                let Some(&e) = context.as_deref() else {
+                    return taffy::LayoutOutput::HIDDEN;
+                };
 
-                    let known_dims = layout.known_dimensions;
-                    let is_input = deps.topo_masks.at(e).has_input_content();
-                    if is_input {
-                        // マスクがあるなら Some のはず
-                        let contents = deps.cont_inputs.at(e);
-                        if let Some(layout_rect) = contents.last_layout {
-                            return taffy::LayoutOutput::from_outer_size(taffy::Size {
-                                width: known_dims.width.unwrap_or(layout_rect.width),
-                                height: known_dims.height.unwrap_or(layout_rect.height),
-                            });
-                        }
+                let known_dims = layout.known_dimensions;
+                let is_input = v_ref.topo_masks.at(e).has_input_content();
+                if is_input {
+                    // マスクがあるなら Some のはず
+                    let contents = v_ref.cont_inputs.at(e);
+                    if let Some(layout_rect) = contents.last_layout {
+                        return taffy::LayoutOutput::from_outer_size(taffy::Size {
+                            width: known_dims.width.unwrap_or(layout_rect.width),
+                            height: known_dims.height.unwrap_or(layout_rect.height),
+                        });
                     }
+                }
 
-                    // 2回目パスはキャッシュサイズを即時引き出して高速マッピング
-                    deps.out_rects
-                        .find(e)
-                        .map_or(taffy::LayoutOutput::HIDDEN, |rect| {
-                            taffy::LayoutOutput::from_outer_size(taffy::Size {
-                                width: known_dims.width.unwrap_or(rect.width),
-                                height: known_dims.height.unwrap_or(rect.height),
-                            })
+                // 2回目パスはキャッシュサイズを即時引き出して高速マッピング
+                v_ref
+                    .out_rects
+                    .find(e)
+                    .map_or(taffy::LayoutOutput::HIDDEN, |rect| {
+                        taffy::LayoutOutput::from_outer_size(taffy::Size {
+                            width: known_dims.width.unwrap_or(rect.width),
+                            height: known_dims.height.unwrap_or(rect.height),
                         })
-                },
-            )
-            .unwrap_or_trace(Some(root), deps.debug_store);
+                    })
+            },
+        )
+        .unwrap_or_trace(Some(root), v_ref.debug_store);
     }
 
     /// 物理位置を算出して、rects / `clip_rects` と入力状態へマウント
     #[view_fn]
     pub(crate) fn update_entity_output_rect_and_clip(
         e: Entity,
-        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
-        deps: ViewRef<(
+        v_mut: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        v_ref: ViewRef<(
             WindowLastSize,
             TopoMasks,
             TopoParents,
@@ -1063,16 +1063,16 @@ impl Pipeline {
             DebugStore,
         )>,
     ) {
-        let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+        let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
         let (abs_rect, parent_clip) = OutputStore::calc_local_rect(e, sub_deps);
 
-        target.out_rects.insert(e, abs_rect);
+        v_mut.out_rects.insert(e, abs_rect);
 
-        let mask = deps.topo_masks.at(e);
+        let mask = v_ref.topo_masks.at(e);
 
         if mask.has_input_content() {
             // マスクがあるなら Some のはず
-            let contents = target.cont_inputs.at_mut(e);
+            let contents = v_mut.cont_inputs.at_mut(e);
             contents.last_bounds = Some(abs_rect);
         }
 
@@ -1082,16 +1082,16 @@ impl Pipeline {
             parent_clip
         };
 
-        target.out_clip_rects.insert(e, current_clip);
-        target.topo_active_entities.push(e);
+        v_mut.out_clip_rects.insert(e, current_clip);
+        v_mut.topo_active_entities.push(e);
     }
 
     /// 1回目の出力領域決定（静的キャッシュバイパス判定含む）
     #[view_fn]
     pub(crate) fn resolve_first_pass_rects(
         scrollbar_es: &HashSet<Entity>,
-        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
-        deps: ViewRef<(
+        v_mut: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        v_ref: ViewRef<(
             WindowLastSize,
             WindowIsResized,
             WindowVisibilityMargin,
@@ -1107,41 +1107,41 @@ impl Pipeline {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
+        let debug = v_ref.debug_store;
 
-        target.topo_active_entities.clear();
+        v_mut.topo_active_entities.clear();
 
-        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        let mut iter = v_ref.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
             // スクロールバー専用子要素は手動で物理座標を強制更新するため、この走査ループから完全にスルー
             if scrollbar_es.contains(&id) {
                 continue;
             }
 
-            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
             let parent_changed = OutputStore::has_parent_changed(id, sub_deps);
 
-            let has_style_changed = deps.topo_masks.at(id).has_queued_layout();
+            let has_style_changed = v_ref.topo_masks.at(id).has_queued_layout();
 
             // 静的キャッシュの判定と適用
             // 自分自身のスタイルが変わっておらず、親も動いていない、かつモニターリサイズもされていないならキャッシュ利用
-            if !deps.window_is_resized.0 && !has_style_changed && !parent_changed {
-                let cached_rect = deps.out_prev_rects.find_or_default(id, debug);
-                let cached_clip = deps.out_prev_clip_rects.find_or_default(id, debug);
+            if !v_ref.window_is_resized.0 && !has_style_changed && !parent_changed {
+                let cached_rect = v_ref.out_prev_rects.find_or_default(id, debug);
+                let cached_clip = v_ref.out_prev_clip_rects.find_or_default(id, debug);
 
-                target.out_rects.insert(id, cached_rect);
-                target.out_clip_rects.insert(id, cached_clip);
-                target.topo_active_entities.push(id);
+                v_mut.out_rects.insert(id, cached_rect);
+                v_mut.out_clip_rects.insert(id, cached_clip);
+                v_mut.topo_active_entities.push(id);
 
-                let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+                let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
                 let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
                 continue;
             }
 
             // キャッシュが無効な場合は共通ヘルパーで再計算
-            Pipeline::update_entity_output_rect_and_clip(id, target.narrow(), deps.narrow());
+            Pipeline::update_entity_output_rect_and_clip(id, v_mut.narrow(), v_ref.narrow());
 
-            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
             let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
     }
@@ -1149,8 +1149,8 @@ impl Pipeline {
     /// 最終的な出力領域とアクセシビリティ用のバッファの構築
     #[view_fn]
     pub(crate) fn resolve_final_pass_rects(
-        target: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
-        deps: ViewRef<(
+        v_mut: ViewMut<(ContInputs, TopoActiveEntities, OutRects, OutClipRects)>,
+        v_ref: ViewRef<(
             WindowLastSize,
             WindowVisibilityMargin,
             TopoMasks,
@@ -1163,12 +1163,12 @@ impl Pipeline {
             DebugStore,
         )>,
     ) {
-        target.topo_active_entities.clear();
+        v_mut.topo_active_entities.clear();
 
-        let mut iter = deps.topo_flat_dfs_sequence.iter_skippable();
+        let mut iter = v_ref.topo_flat_dfs_sequence.iter_skippable();
         while let Some(id) = iter.next() {
-            Pipeline::update_entity_output_rect_and_clip(id, target.narrow(), deps.narrow());
-            let sub_deps = (target.as_view_ref(), deps.as_view()).split_view();
+            Pipeline::update_entity_output_rect_and_clip(id, v_mut.narrow(), v_ref.narrow());
+            let sub_deps = (v_mut.as_view_ref(), v_ref.as_view()).split_view();
             let _ = TopologyStore::skip_content_children_if_needed(id, &mut iter, sub_deps);
         }
     }
@@ -1177,8 +1177,8 @@ impl Pipeline {
     #[view_fn]
     pub(crate) fn iter_render_data(
         view: &mut RendererView,
-        target: ViewMut<SysTextEngine>,
-        deps: ViewRef<(
+        engine: ViewMut<SysTextEngine>,
+        v_ref: ViewRef<(
             WindowScaleFactor,
             SysTextBuffers,
             TopoMasks,
@@ -1202,12 +1202,12 @@ impl Pipeline {
             DebugStore,
         )>,
     ) {
-        let debug = deps.debug_store;
-        let masks = deps.topo_masks;
+        let debug = v_ref.debug_store;
+        let masks = v_ref.topo_masks;
 
         let mut force_full_scan = false;
-        for &e in deps.topo_sorted_entities {
-            let buffers = deps.sys_text_buffers.borrow();
+        for &e in v_ref.topo_sorted_entities {
+            let buffers = v_ref.sys_text_buffers.borrow();
             let Some(buffer) = buffers.find(e) else {
                 continue;
             };
@@ -1219,8 +1219,8 @@ impl Pipeline {
                 let cleared = Pipeline::scan_and_register_entity_glyphs(
                     view,
                     buffer,
-                    target.into(),
-                    deps.narrow(),
+                    engine.into(),
+                    v_ref.narrow(),
                 );
 
                 if cleared {
@@ -1245,8 +1245,8 @@ impl Pipeline {
         });
 
         if force_full_scan {
-            for &e in deps.topo_sorted_entities {
-                let buffers = deps.sys_text_buffers.borrow();
+            for &e in v_ref.topo_sorted_entities {
+                let buffers = v_ref.sys_text_buffers.borrow();
                 let Some(buffer) = buffers.find(e) else {
                     continue;
                 };
@@ -1257,8 +1257,8 @@ impl Pipeline {
                     let _ = Pipeline::scan_and_register_entity_glyphs(
                         view,
                         buffer,
-                        target.into(),
-                        deps.narrow(),
+                        engine.into(),
+                        v_ref.narrow(),
                     );
                 }
             }
@@ -1305,27 +1305,29 @@ impl Pipeline {
 
         let default_visual = VisualProperty::default();
 
-        for &e in deps.topo_sorted_entities {
-            let rect = deps.out_rects.find_or_default(e, debug);
+        for &e in v_ref.topo_sorted_entities {
+            let rect = v_ref.out_rects.find_or_default(e, debug);
             if rect.width <= 0.0 || rect.height <= 0.0 {
                 continue;
             }
-            let clip = deps.out_clip_rects.find_or_default(e, debug);
+            let clip = v_ref.out_clip_rects.find_or_default(e, debug);
 
-            let basic = deps
+            let basic = v_ref
                 .layout_resolved_basics
                 .find_or(e, &DEFAULT_BASIC, debug);
-            let flex = deps.layout_resolved_flexes.find_or(e, &DEFAULT_FLEX, debug);
-            let visual = deps.render_visuals.find_or(e, &default_visual, debug);
+            let flex = v_ref
+                .layout_resolved_flexes
+                .find_or(e, &DEFAULT_FLEX, debug);
+            let visual = v_ref.render_visuals.find_or(e, &default_visual, debug);
 
             let (border, padding) =
                 LayoutStore::get_physical_border_padding(rect, basic.border, basic.padding);
-            let scroll = deps.scroll_offsets.find_or_default(e, debug);
+            let scroll = v_ref.scroll_offsets.find_or_default(e, debug);
 
             // トランスフォームブランチの場合のみその場で累積を解決
             // それ以外は IDENTITY_MATRIX
             let eff_transform = if masks.at(e).has(ComponentMask::STATE_TRANSFORM_ACTIVE) {
-                RenderStore::resolve_effective_transform(e, deps.narrow())
+                RenderStore::resolve_effective_transform(e, v_ref.narrow())
             } else {
                 IDENTITY_MATRIX
             };
@@ -1342,7 +1344,7 @@ impl Pipeline {
             let is_extrnal_visual = masks.at(e).has_external_visual_content();
             // コントローラーがまだ初期化されていない場合は通常通り背景を描画し透過を防止
             let is_extrnal_visual_ready =
-                is_extrnal_visual && deps.cont_external_visuals.contains(e);
+                is_extrnal_visual && v_ref.cont_external_visuals.contains(e);
 
             #[cfg(feature = "trace-lifecycle")]
             {
@@ -1400,7 +1402,7 @@ impl Pipeline {
                     e,
                     view.render_data,
                     &params,
-                    deps.narrow(),
+                    v_ref.narrow(),
                 );
 
                 // テクスチャが固有に切り替わるため独立してバッチをフラッシュ
@@ -1471,23 +1473,23 @@ impl Pipeline {
                     has_external_mask = true;
                 }
 
-                Pipeline::push_external_mask_instance(e, view, &params, visual, deps.narrow());
+                Pipeline::push_external_mask_instance(e, view, &params, visual, v_ref.narrow());
             }
 
             // 選択ハイライト背景
-            if let Some(sel_rects) = deps.edit_selected_rects.find(e) {
+            if let Some(sel_rects) = v_ref.edit_selected_rects.find(e) {
                 #[cfg(feature = "trace-lifecycle")]
                 {
                     has_selection_highlight = true;
                 }
 
                 let buffer =
-                    SystemStore::get_or_create_text_buffer(e, &geom, deps.narrow(), |max_width| {
-                        SystemStore::create_buffer(e, max_width, target.into(), deps.narrow())
+                    SystemStore::get_or_create_text_buffer(e, &geom, v_ref.narrow(), |max_width| {
+                        SystemStore::create_buffer(e, max_width, engine.into(), v_ref.narrow())
                     });
 
                 let align_offset =
-                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
+                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, v_ref.narrow());
 
                 Pipeline::push_selection_highlight_instances(
                     e,
@@ -1508,14 +1510,14 @@ impl Pipeline {
                 }
 
                 let buffer =
-                    SystemStore::get_or_create_text_buffer(e, &geom, deps.narrow(), |max_width| {
-                        SystemStore::create_buffer(e, max_width, target.into(), deps.narrow())
+                    SystemStore::get_or_create_text_buffer(e, &geom, v_ref.narrow(), |max_width| {
+                        SystemStore::create_buffer(e, max_width, engine.into(), v_ref.narrow())
                     });
 
-                let spans = deps.cont_text_spans.span(e);
+                let spans = v_ref.cont_text_spans.span(e);
                 let align_offset =
-                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, deps.narrow());
-                let resolved_color = Pipeline::resolve_text_color(e, visual, deps.narrow());
+                    Pipeline::text_size_to_align_offset(e, &params, &buffer, flex, v_ref.narrow());
+                let resolved_color = Pipeline::resolve_text_color(e, visual, v_ref.narrow());
 
                 Pipeline::push_text_background_instances(
                     e,
@@ -1533,8 +1535,8 @@ impl Pipeline {
                     &buffer,
                     resolved_color,
                     align_offset,
-                    target.into(),
-                    deps.narrow(),
+                    engine.into(),
+                    v_ref.narrow(),
                 );
 
                 Pipeline::push_text_front_instances(
@@ -1550,7 +1552,7 @@ impl Pipeline {
 
             // インプット要素のキャレット
             let is_input = masks.at(e).has_input_content();
-            let is_focused = deps.event_interaction_states.focused == Some(e);
+            let is_focused = v_ref.event_interaction_states.focused == Some(e);
 
             #[cfg(feature = "trace-lifecycle")]
             {
@@ -1564,7 +1566,7 @@ impl Pipeline {
                     &params,
                     flex,
                     visual,
-                    deps.narrow(),
+                    v_ref.narrow(),
                 );
             }
 
@@ -1657,9 +1659,9 @@ impl Pipeline {
         params: &CommonParameters,
         buffer: &Buffer,
         flex: &FlexLayout,
-        deps: ViewRef<ContInputs>,
+        inputs: ViewRef<ContInputs>,
     ) -> LayoutPoint {
-        let text_size = if let Some(c) = deps.unpack().find(id) {
+        let text_size = if let Some(c) = inputs.unpack().find(id) {
             if let Some(l) = c.last_layout {
                 // コンテンツが存在し前回のレイアウトもある場合
                 TextLayoutSize::new(l.width, l.height, Some(c.is_multiline))
@@ -1683,10 +1685,10 @@ impl Pipeline {
     pub(crate) fn scan_and_register_entity_glyphs(
         view: &mut RendererView,
         buffer: &Buffer,
-        mut target: ViewMut<SysTextEngine>,
-        deps: ViewRef<(WindowScaleFactor, DebugStore)>,
+        mut engine: ViewMut<SysTextEngine>,
+        v_ref: ViewRef<(WindowScaleFactor, DebugStore)>,
     ) -> bool {
-        let (scale, debug) = deps.unpack();
+        let (scale, debug) = v_ref.unpack();
         let mut atlas_cleared = false;
 
         // レイアウト結果からグリフを直接取り出してキャッシュ
@@ -1695,7 +1697,7 @@ impl Pipeline {
                 let offset = (glyph.x_offset, glyph.y_offset);
                 let physical = glyph.physical(offset, scale.0);
                 let (_, cleared) =
-                    target.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
+                    engine.get_or_create_glyph_uv(physical.cache_key, view, scale.0, debug);
                 if cleared {
                     atlas_cleared = true;
                 }
@@ -1709,13 +1711,13 @@ impl Pipeline {
     pub(crate) fn resolve_text_color(
         id: Entity,
         visual: &VisualProperty,
-        deps: ViewRef<ContInputs>,
+        inputs: ViewRef<ContInputs>,
     ) -> Color {
         // 通常のテキスト色
         let default_color = visual.text_color.unwrap_or(Color::WHITE);
 
         // そもそも入力コンポーネントを持っていないなら通常色を返して終了
-        let Some(input) = deps.unpack().find(id) else {
+        let Some(input) = inputs.unpack().find(id) else {
             return default_color;
         };
 

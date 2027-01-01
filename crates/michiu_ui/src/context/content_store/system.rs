@@ -5,7 +5,7 @@ use crate::{
     LayoutRect, RenderVisuals, SysTextEngine, TextLayoutSize, TextSpan, TopoMasks, soa::MichiuSoA,
 };
 use cosmic_text::Buffer;
-use michiu_view::{ViewMut, ViewRef};
+use michiu_view::{ViewMut, ViewRef, view_split};
 
 impl ContTextSpans {
     pub(crate) fn span(&self, e: Entity) -> &[TextSpan] {
@@ -17,36 +17,36 @@ impl ContentStore {
     #[inline]
     pub(crate) fn last_caret_state(
         e: Entity,
-        deps: ViewRef<ContInputs>,
+        view: ViewRef<ContInputs>,
     ) -> Option<CaretBlinkState> {
-        deps.find(e)?.last_caret_visible
+        view.find(e)?.last_caret_visible
     }
 
     #[inline]
     pub(crate) fn current_caret_state(
         e: Entity,
-        deps: ViewRef<ContInputs>,
+        view: ViewRef<ContInputs>,
     ) -> Option<CaretBlinkState> {
-        let state = deps.find(e)?.caret_blink_state();
+        let state = view.find(e)?.caret_blink_state();
         Some(state)
     }
 
     #[inline]
-    pub(crate) fn clear_caret_state(e: Entity, target: ViewMut<ContInputs>) {
-        if let Some(c) = target.unpack().find_mut(e) {
+    pub(crate) fn clear_caret_state(e: Entity, view: ViewMut<ContInputs>) {
+        if let Some(c) = view.unpack().find_mut(e) {
             c.last_caret_visible = None;
         }
     }
 
     #[inline]
     pub(crate) fn sync_caret_state(
-        mut target: ViewMut<ContInputs>,
-        deps: ViewRef<EventInteractionStates>,
+        mut inputs: ViewMut<ContInputs>,
+        states: ViewRef<EventInteractionStates>,
     ) -> bool {
-        let Some(e) = deps.focused else {
+        let Some(e) = states.focused else {
             return false;
         };
-        let Some(c) = target.find_mut(e) else {
+        let Some(c) = inputs.find_mut(e) else {
             return false;
         };
         let cur = Some(c.caret_blink_state());
@@ -65,14 +65,14 @@ impl ContentStore {
         e: Entity,
         known_dimensions: taffy::Size<Option<f32>>,
         available_space: taffy::Size<taffy::AvailableSpace>,
-        mut target: ViewMut<ContInputs>,
-        deps: ViewRef<(TopoMasks, RenderVisuals)>,
+        mut inputs: ViewMut<ContInputs>,
+        view: ViewRef<(TopoMasks, RenderVisuals)>,
         measure_text: F,
     ) -> taffy::LayoutOutput
     where
         F: FnOnce(Option<f32>) -> TextLayoutSize,
     {
-        let (masks, visuals) = deps.unpack();
+        view_split!(view => { masks: ref TopoMasks, visuals: ref RenderVisuals });
         let mask = masks.at(e);
         let has_input = mask.has_input_content();
         let has_text = mask.has_text_content();
@@ -80,7 +80,7 @@ impl ContentStore {
         // キャッシュの取得
         let last_layout = if has_input {
             // has_input が true なら Some のはず
-            target.at(e).last_layout
+            inputs.at(e).last_layout
         } else {
             None
         };
@@ -141,7 +141,7 @@ impl ContentStore {
         // 計測した文字自体の正確なサイズをここでインプット要素にキャッシュする
         if has_input {
             // has_input が true なら Some のはず
-            let contents = target.at_mut(e);
+            let contents = inputs.at_mut(e);
             contents.last_layout = Some(LayoutRect::new(0.0, 0.0, size.width, size.height));
         }
 
@@ -155,9 +155,9 @@ impl ContentStore {
     pub(crate) fn text_size(
         e: Entity,
         buffer: &Rc<Buffer>,
-        deps: ViewRef<ContInputs>,
+        inputs: ViewRef<ContInputs>,
     ) -> TextLayoutSize {
-        if let Some(c) = deps.find(e) {
+        if let Some(c) = inputs.find(e) {
             c.last_layout.map_or(TextLayoutSize::DEFAULT, |r| {
                 TextLayoutSize::new(r.width, r.height, Some(c.is_multiline))
             })
