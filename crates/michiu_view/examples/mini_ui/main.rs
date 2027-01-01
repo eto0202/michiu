@@ -2,10 +2,10 @@
 
 use crate::data::{
     Children, DfsSorted, DirtyFlag, DirtyFlags, Entities, Entity, Event, FrameCount, Parents, Rect,
-    RenderData, RenderView, RgbColor, Size, poll_dummy_event,
+    Rects, RenderData, RenderView, RgbColor, Size, Sizes, poll_dummy_event,
 };
 use data::{EventQueue, FocusState, LayoutStore, OutputStore, StyleStore, TopologyStore};
-use michiu_view::{ViewStore, prelude::*, view_borrow, view_fn};
+use michiu_view::{ViewStore, prelude::*, view_borrow, view_fn, view_split, view_struct};
 use smallvec::SmallVec;
 
 mod data;
@@ -113,7 +113,7 @@ fn add_child(
     key
 }
 
-// この関数は初期化時と、その後は ReDraw イベントの EventQueue 消費後に実行される（他イベントで要素の追加や削除が行われたという仮定）。
+// この関数は初期化時と、その後は ReDraw イベントの EventQueue 消費後に実行される（他イベントで要素の追加や削除が行われたと仮定）。
 #[view_fn]
 fn dfs_sort(view: View<(Mut<DfsSorted>, Ref<(Parents, Children)>)>) {
     let mut stack = Vec::new();
@@ -199,6 +199,7 @@ fn event_loop(ui: &mut Ui) {
 
                 println!("===============================");
                 println!(" ");
+                // ViewRef のデバッグ出力
                 println!("TopologyStore: {:?}", borrow_ref!(ui, TopologyStore));
                 println!(" ");
                 println!("-------------------------------");
@@ -231,6 +232,27 @@ fn event_loop(ui: &mut Ui) {
             println!("    BackGround Color: {:?}", style.bg_colors.get(curr));
             println!("    Text Color: {:?}", style.text_colors.get(curr));
         }
+
+        let view = borrow_ref!(ui, (Entities, DfsSorted));
+        // タプルを分解する際、unpack だと並び順を揃えないといけない。
+        let (_entities, _dfs_sorted) = view.unpack();
+        // マクロの場合、並び順を気にする必要がない
+        view_split!(view => { _dfs_sorted: ref DfsSorted, _entities: ref Entities });
+
+        // ViewRef / ViewMut が混ざっているとき
+        let (view_ref, mut view_mut): (ViewRef<(Entities, DfsSorted)>, ViewMut<(Rects, Sizes)>) =
+            ui.borrow();
+
+        // let (_entities, _dfs_sorted) = view_ref.unpack();
+        // let (_rect, _sizes) = view_mut.unpack();
+
+        view_split!((&mut view_mut, view_ref) => {
+            _dfs_sorted: ref DfsSorted,
+            _entities: ref Entities,
+            _sizes: mut Sizes,
+            // 使わないものは書かなくても問題ない
+            // _rects: mut Rects,
+        });
     }
 }
 
@@ -333,11 +355,13 @@ fn update_layout(
     }
 }
 
-#[view_fn]
 fn create_render_view(
-    mut out: ViewMut<RenderView>,
+    out: ViewMut<RenderView>,
     view: ViewRef<(DfsSorted, Parents, Children, LayoutStore, StyleStore)>,
 ) {
+    // #[view_fn] を使わずにローカル構造体を展開する
+    view_struct!(out: mut RenderView, view: ref (DfsSorted, Parents, Children, LayoutStore, StyleStore));
+
     out.clear();
 
     for &entity in &view.dfs_sorted.0 {
