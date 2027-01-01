@@ -219,6 +219,7 @@ fn event_loop(ui: &mut Ui) {
             }
         }
 
+        // 複数バインディングなので、内部では &mut Ui を要求する点に注意
         view_borrow!(ui => {
             focus: ref FocusState,
             layout: ref LayoutStore,
